@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
+import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 import { daysBetween, endFromDays, type DurationMode } from "@/lib/rangeDuration";
 import { DateChangeHint } from "@/components/ui/DateChangeHint";
 
@@ -224,6 +225,7 @@ export function PhaseRangeDialog({
               onChange={(e) => changeStart(e.target.value)}
               className={field}
             />
+            <DateWeekdayHint value={startDate} />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-neutral-500 dark:text-neutral-400">結束日</span>
@@ -235,6 +237,7 @@ export function PhaseRangeDialog({
               onChange={(e) => changeEnd(e.target.value)}
               className={field}
             />
+            <DateWeekdayHint value={endDate} />
           </label>
         </div>
 

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { DependentSummary } from "@/lib/predecessorLink";
+import { withWeekday } from "@/lib/weekdayLabel";
 import type { PredDrives } from "@/lib/scheduleExplain";
 import { PredecessorTimeButton } from "./PredecessorTimeDialog";
 
@@ -129,7 +130,7 @@ function RelatedList({
                 >
                   {d.link ?? "未設 Link"}
                   {d.lag ? ` ${d.lag > 0 ? "+" : "−"} Lag ${Math.abs(d.lag)} 天` : ""}
-                  {d.start && d.end ? `・${d.start} → ${d.end}` : ""}
+                  {d.start && d.end ? `・${withWeekday(d.start)} → ${withWeekday(d.end)}` : ""}
                 </span>
                 {adjust && kind === "predecessors" && d.start && d.end ? (
                   <PredecessorTimeButton
