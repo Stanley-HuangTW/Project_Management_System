@@ -10,7 +10,7 @@
  * 不假裝比得出來,直接說這是第一份。
  */
 
-import { RISK_KIND_LABELS, RISK_STATUS_LABELS, riskLinkTag, riskScore } from "@/lib/riskRegister";
+import { RISK_KIND_LABELS, RISK_STATUS_LABELS, isResolvedRiskStatus, riskLinkTag, riskScore } from "@/lib/riskRegister";
 import { taipeiDateOf } from "@/lib/itemEvents";
 
 /** 一個工作項在快照裡的樣子。存得下整份名單,差異才算得出來。 */
@@ -103,7 +103,7 @@ export type RiskLine = {
   boardName: string;
   programName: string | null;
   kind: "RISK" | "ISSUE";
-  status: "OPEN" | "MITIGATING" | "PENDING_REVIEW" | "CLOSED";
+  status: "OPEN" | "MITIGATING" | "PENDING_REVIEW" | "CLOSED" | "PENDING" | "NAI";
   title: string;
   probability: number;
   impact: number;
@@ -384,10 +384,10 @@ export function risksToList(risks: RiskLine[], weekStart: string, weekEnd: strin
     return day >= weekStart && day <= weekEnd;
   };
   return risks
-    .filter((r) => r.status !== "CLOSED" || touchedThisWeek(r))
+    .filter((r) => !isResolvedRiskStatus(r.status) || touchedThisWeek(r))
     .sort(
       (a, b) =>
-        Number(a.status === "CLOSED") - Number(b.status === "CLOSED") ||
+        Number(isResolvedRiskStatus(a.status)) - Number(isResolvedRiskStatus(b.status)) ||
         riskScore(b.probability, b.impact) - riskScore(a.probability, a.impact) ||
         a.title.localeCompare(b.title, "zh-TW")
     );
@@ -1035,7 +1035,7 @@ function renderProgram(
   if (risks.length === 0) {
     out.push("沒有登記風險或議題。");
   } else {
-    const open = risks.filter((r) => r.status !== "CLOSED");
+    const open = risks.filter((r) => !isResolvedRiskStatus(r.status));
     out.push(
       `${RISK_KIND_LABELS.RISK} ${risks.filter((r) => r.kind === "RISK").length} 項、` +
         `${RISK_KIND_LABELS.ISSUE} ${risks.filter((r) => r.kind === "ISSUE").length} 項,` +

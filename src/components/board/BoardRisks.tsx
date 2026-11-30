@@ -19,6 +19,9 @@ import {
   riskKindLabel,
   RISK_KIND_LABELS,
   RISK_STATUS_LABELS,
+  REVIEW_TARGET_BECOME,
+  REVIEW_TARGET_LABELS,
+  isResolvedRiskStatus,
 } from "@/lib/riskRegister";
 import { riskEmv, summarizeEmv, resolveProbability, PROBABILITY_BY_LEVEL } from "@/lib/riskEmv";
 import { WRITE_FIELD_LABELS, type WriteField } from "@/lib/mantisMapping";
@@ -29,6 +32,7 @@ import {
   createRisk,
   updateRisk,
   setRiskStatus,
+  requestRiskClosure,
   deleteRisk,
   type RiskRow,
   type RiskInput,
@@ -179,6 +183,23 @@ export function BoardRisks({
   async function handleStatus(risk: RiskRow, status: RiskStatus) {
     setBusy(true);
     try {
+      // Pending、NAI 跟結案一樣:不是直接改,是申請,要審核人全部同意才生效。
+      if (status === "PENDING" || status === "NAI") {
+        const what = REVIEW_TARGET_LABELS[status];
+        if (risk.reviewers.length === 0) {
+          await notify(`請先在「審核人」欄位指定至少一位審核人,再申請${what}。`, { title: `無法申請${what}` });
+        } else if (
+          await confirm(
+            `申請${what}後,要由 ${risk.reviewers.map((r) => r.name).join("、")} 全部同意才會${REVIEW_TARGET_BECOME[status]}。確定申請?`,
+            { title: `申請${what}`, confirmLabel: `申請${what}` }
+          )
+        ) {
+          const asked = await requestRiskClosure(risk.id, status);
+          if (asked.error) await notify(asked.error, { title: `無法申請${what}` });
+        }
+        await reload();
+        return;
+      }
       const result = await setRiskStatus(risk.id, status);
       if (result.error) await notify(result.error, { title: "無法變更狀態" });
       await reload();
@@ -202,11 +223,11 @@ export function BoardRisks({
 
   const hasMantis = risks.some((r) => r.mantis);
   const sorted = sortRisks(risks)
-    .filter((r) => showClosed || r.status !== "CLOSED")
+    .filter((r) => showClosed || !isResolvedRiskStatus(r.status))
     .filter((r) => source === "all" || (source === "mantis" ? !!r.mantis : !r.mantis));
-  const openCount = risks.filter((r) => r.status !== "CLOSED").length;
+  const openCount = risks.filter((r) => !isResolvedRiskStatus(r.status)).length;
   const highCount = risks.filter(
-    (r) => r.status !== "CLOSED" && riskBand(riskScore(r.probability, r.impact)).key === "critical"
+    (r) => !isResolvedRiskStatus(r.status) && riskBand(riskScore(r.probability, r.impact)).key === "critical"
   ).length;
 
   const emv = summarizeEmv(risks);
@@ -350,7 +371,7 @@ export function BoardRisks({
                     }}
                     tabIndex={0}
                     data-risk-row={risk.id}
-                    className={`${risk.status === "CLOSED" ? "opacity-50" : ""} cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800`}
+                    className={`${isResolvedRiskStatus(risk.status) ? "opacity-50" : ""} cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800`}
                   >
                     <td className="px-3 py-2 text-neutral-500 dark:text-neutral-400">
                       {riskKindLabel({ kind: risk.kind, mantisId: risk.mantis?.id ?? null })}
@@ -420,13 +441,23 @@ export function BoardRisks({
                               {RISK_STATUS_LABELS[key]}
                             </option>
                           ))}
+                          {risk.permissions.canRequestClosure && (
+                            <>
+                              <option value="PENDING">Pending(要審核人同意)</option>
+                              <option value="NAI">NAI(要審核人同意)</option>
+                            </>
+                          )}
                         </select>
                       ) : (
                         <span className="inline-flex flex-wrap items-center gap-1">
                           <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${STATUS_CHIP_CLASS[risk.status]}`}>
                             {RISK_STATUS_LABELS[risk.status]}
                             {risk.status === "PENDING_REVIEW" &&
-                              ` ${risk.reviewers.filter((r) => r.approvedAt).length}/${risk.reviewers.length}`}
+                              ` ${risk.reviewers.filter((r) => r.approvedAt).length}/${risk.reviewers.length}${
+                                risk.requestedStatus === "PENDING" || risk.requestedStatus === "NAI"
+                                  ? `(申請 ${RISK_STATUS_LABELS[risk.requestedStatus]})`
+                                  : ""
+                              }`}
                           </span>
                           {risk.permissions.canReview && (
                             <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950 dark:text-red-200">

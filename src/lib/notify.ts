@@ -5,6 +5,7 @@ import { sendMail } from "@/lib/mail";
 import { mailBody } from "@/lib/appUrl";
 import { DEFAULT_NOTIFICATION_PREFERENCE } from "@/lib/notificationTypes";
 import { riskLink } from "@/lib/notificationLink";
+import { REVIEW_TARGET_DONE, REVIEW_TARGET_LABELS, type ReviewTarget } from "@/lib/riskRegister";
 
 const DEFAULT_IN_APP: Record<NotificationType, boolean> = Object.fromEntries(
   Object.entries(DEFAULT_NOTIFICATION_PREFERENCE).map(([t, p]) => [t, p.inApp])
@@ -235,7 +236,9 @@ export async function notifyRiskReviewRequested(
   riskId: string,
   actorId: string,
   risk: { title: string; kindLabel: string },
-  reviewerIds: string[]
+  reviewerIds: string[],
+  /** 申請的是什麼:結案、設為 Pending、設為 NAI(預設結案)。 */
+  target: ReviewTarget = "CLOSED"
 ) {
   const [actor, row] = await Promise.all([
     prisma.user.findUnique({ where: { id: actorId }, select: { name: true } }),
@@ -247,7 +250,7 @@ export async function notifyRiskReviewRequested(
     actorId,
     riskId,
     link: riskLink(row.boardId, riskId),
-    message: `${actor?.name ?? "負責人"}申請結案${risk.kindLabel}「${risk.title}」,等你審核`,
+    message: `${actor?.name ?? "負責人"}申請${REVIEW_TARGET_LABELS[target]}${risk.kindLabel}「${risk.title}」,等你審核`,
   });
 }
 
@@ -255,7 +258,9 @@ export async function notifyRiskReviewRequested(
 export async function notifyRiskReviewResult(
   riskId: string,
   reviewerId: string,
-  result: { kind: "rejected"; reason: string } | { kind: "approved"; approved: number; total: number } | { kind: "closed" }
+  result: { kind: "rejected"; reason: string } | { kind: "approved"; approved: number; total: number } | { kind: "closed" },
+  /** 這一輪申請的是什麼:結案、設為 Pending、設為 NAI(預設結案)。 */
+  target: ReviewTarget = "CLOSED"
 ) {
   const [reviewer, risk] = await Promise.all([
     prisma.user.findUnique({ where: { id: reviewerId }, select: { name: true } }),
@@ -266,10 +271,10 @@ export async function notifyRiskReviewResult(
   const who = reviewer?.name ?? "審核人";
   const message =
     result.kind === "rejected"
-      ? `${who}退回了${kindLabel}「${risk.title}」的結案申請:${result.reason}`
+      ? `${who}退回了${kindLabel}「${risk.title}」的${REVIEW_TARGET_LABELS[target]}申請:${result.reason}`
       : result.kind === "closed"
-        ? `${kindLabel}「${risk.title}」的結案申請已通過(全部審核人都同意),已結案`
-        : `${who}同意了${kindLabel}「${risk.title}」的結案申請(${result.approved}/${result.total})`;
+        ? `${kindLabel}「${risk.title}」的${REVIEW_TARGET_LABELS[target]}申請已通過(全部審核人都同意),${REVIEW_TARGET_DONE[target]}`
+        : `${who}同意了${kindLabel}「${risk.title}」的${REVIEW_TARGET_LABELS[target]}申請(${result.approved}/${result.total})`;
   await notifyApproval({ userIds: [risk.ownerId], actorId: reviewerId, riskId, link: riskLink(risk.boardId, riskId), message });
 }
 

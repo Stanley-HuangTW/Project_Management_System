@@ -52,7 +52,34 @@ export const RISK_STATUS_LABELS: Record<RiskStatus, string> = {
   MITIGATING: "處理中",
   PENDING_REVIEW: "待審核",
   CLOSED: "已結案",
+  PENDING: "Pending",
+  NAI: "NAI",
 };
+
+/** 要審核人全部同意才會設成的最終狀態:結案、Pending(擱置)、NAI(Not An Issue)。 */
+export const REVIEW_TARGETS = ["CLOSED", "PENDING", "NAI"] as const;
+export type ReviewTarget = (typeof REVIEW_TARGETS)[number];
+/** 申請審核時講的動作(「申請結案」「申請設為 Pending」)。 */
+export const REVIEW_TARGET_LABELS: Record<ReviewTarget, string> = { CLOSED: "結案", PENDING: "設為 Pending", NAI: "設為 NAI" };
+/** 全部同意之後的結果(「已結案」「已設為 Pending」)。 */
+export const REVIEW_TARGET_DONE: Record<ReviewTarget, string> = { CLOSED: "已結案", PENDING: "已設為 Pending", NAI: "已設為 NAI" };
+
+/** 「全部同意才會…」後面接的字(「變成已結案」「設成 Pending」)。 */
+export const REVIEW_TARGET_BECOME: Record<ReviewTarget, string> = { CLOSED: "變成已結案", PENDING: "設成 Pending", NAI: "設成 NAI" };
+
+export function isReviewTarget(status: string): status is ReviewTarget {
+  return (REVIEW_TARGETS as readonly string[]).includes(status);
+}
+
+/** 已經處理完、不再算「還沒解決」的:已結案、NAI(不是議題)。Pending 只是擱置,還是算未解決。 */
+export function isResolvedRiskStatus(status: RiskStatus): boolean {
+  return status === "CLOSED" || status === "NAI";
+}
+
+/** 走完審核才會到的最終狀態(要改回去得「重新開啟」)。 */
+export function isFinalRiskStatus(status: RiskStatus): boolean {
+  return status === "CLOSED" || status === "PENDING" || status === "NAI";
+}
 
 export type SortableRisk = {
   status: RiskStatus;
@@ -69,7 +96,7 @@ export type SortableRisk = {
  */
 export function sortRisks<T extends SortableRisk>(risks: T[]): T[] {
   return [...risks].sort((a, b) => {
-    const closed = Number(a.status === "CLOSED") - Number(b.status === "CLOSED");
+    const closed = Number(isResolvedRiskStatus(a.status)) - Number(isResolvedRiskStatus(b.status));
     if (closed !== 0) return closed;
     const score = riskScore(b.probability, b.impact) - riskScore(a.probability, a.impact);
     if (score !== 0) return score;

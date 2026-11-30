@@ -260,7 +260,7 @@ export async function getTimesheetOptions(): Promise<TimesheetOptions> {
       id: r.id,
       title: r.title,
       boardName: r.board.name,
-      closed: r.status === "CLOSED",
+      closed: r.status === "CLOSED" || r.status === "NAI",
       tag: riskLinkTag(r),
     })),
   };

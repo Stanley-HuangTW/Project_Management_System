@@ -1352,6 +1352,10 @@ enum RiskStatus {
   /// 負責人申請結案,等所有審核人同意。全部同意才會變成 CLOSED。
   PENDING_REVIEW
   CLOSED
+  /// 暫時擱置(Pending)。跟結案一樣:負責人申請、審核人全部同意才會設成這個狀態。
+  PENDING
+  /// NAI(Not An Issue,不是議題)。同上,要審核人全部同意;算「已解決」,不再出現在未結案清單。
+  NAI
 }
 
 /// The Risk/Issue register: what could go wrong, how bad it would be, who is
@@ -1363,6 +1367,8 @@ model RiskEntry {
   board          Board      @relation(fields: [boardId], references: [id], onDelete: Cascade)
   kind           RiskKind   @default(RISK)
   status         RiskStatus @default(OPEN)
+  /// 狀態是 PENDING_REVIEW(申請審核中)時,審核人全部同意之後要變成的狀態:CLOSED、PENDING 或 NAI。沒有 = 結案。
+  requestedStatus RiskStatus?
   title          String
   description    String?
   /// 1-5 each; the register sorts on their product — see riskScore.

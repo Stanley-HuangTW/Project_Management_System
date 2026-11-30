@@ -6,7 +6,15 @@ import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import type { SessionPayload } from "@/lib/jwt";
 import { requireBoardAccess } from "@/lib/boardAccess";
-import { clampLevel, RISK_STATUS_LABELS } from "@/lib/riskRegister";
+import {
+  clampLevel,
+  RISK_STATUS_LABELS,
+  REVIEW_TARGET_DONE,
+  REVIEW_TARGET_LABELS,
+  isFinalRiskStatus,
+  isReviewTarget,
+  type ReviewTarget,
+} from "@/lib/riskRegister";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
 import { logAudit } from "@/lib/activityLog";
 import { notifyRiskAssigned, notifyRiskReviewRequested, notifyRiskReviewResult } from "@/lib/notify";
@@ -84,6 +92,8 @@ export type RiskRow = RiskInput & {
   createdById: string | null;
   createdByName: string | null;
   reviewers: RiskReviewerRow[];
+  /** 待審核時,審核人全部同意之後要變成的狀態(結案、Pending、NAI);沒在審核中是 null。 */
+  requestedStatus: RiskStatus | null;
   /** 目前登入的人對這一筆能做什麼(同一份規則,server 也會再檢查一次)。 */
   permissions: RiskPermissions;
 };
@@ -212,6 +222,7 @@ export async function listRisks(boardId: string): Promise<RiskRow[]> {
     createdAt: risk.createdAt.toISOString(),
     createdById: risk.createdById,
     createdByName: risk.createdById ? (creatorNameById.get(risk.createdById) ?? null) : null,
+    requestedStatus: risk.requestedStatus,
     permissions: permissionsFor(risk, session, writeBack),
     };
   });
@@ -418,13 +429,13 @@ async function updateMantisRisk(existing: RiskWithReviewers, input: RiskInput, s
   if (input.status !== existing.status) {
     if (existing.status === "PENDING_REVIEW") return { error: "待審核中的狀態要用「撤回申請」或由審核人處理" };
     if (!isWorkingStatus(input.status)) return { error: "結案要由負責人申請、審核人全部同意,不能直接改成這個狀態" };
-    if (existing.status === "CLOSED" ? !permissions.canReopen : !permissions.canSetWorkingStatus) {
+    if (isFinalRiskStatus(existing.status) ? !permissions.canReopen : !permissions.canSetWorkingStatus) {
       return { error: "這個連線沒有開啟寫回「狀態」,或你沒有權限變更狀態" };
     }
     change.status = input.status;
     status = input.status;
   }
-  const reopening = existing.status === "CLOSED" && status !== "CLOSED";
+  const reopening = isFinalRiskStatus(existing.status) && !isFinalRiskStatus(status);
 
   let pushed: Awaited<ReturnType<typeof pushMantisChanges>> = { ok: true, wrote: false, summary: [] };
   if (Object.keys(change).length > 0) {
@@ -510,10 +521,10 @@ export async function updateRisk(riskId: string, input: RiskInput): Promise<Resu
   let status = existing.status;
   if (input.status !== existing.status) {
     if (existing.status === "PENDING_REVIEW") return { error: "待審核中的狀態要用「撤回申請」或由審核人處理" };
-    if (!isWorkingStatus(input.status)) return { error: "結案要由負責人申請、審核人全部同意,不能直接改成這個狀態" };
+    if (!isWorkingStatus(input.status)) return { error: "結案、Pending、NAI 要由負責人申請、審核人全部同意,不能直接改成這個狀態" };
     status = input.status;
   }
-  const reopening = existing.status === "CLOSED" && status !== "CLOSED";
+  const reopening = isFinalRiskStatus(existing.status) && !isFinalRiskStatus(status);
 
   const names = await namesFor(
     [...(existing.ownerId ? [existing.ownerId] : []), ...(data.ownerId ? [data.ownerId] : []), ...beforeReviewerIds, ...reviewerIds],
@@ -573,12 +584,12 @@ export async function setRiskStatus(riskId: string, status: RiskStatus): Promise
   const existing = await prisma.riskEntry.findUnique({ where: { id: riskId }, include: { reviewers: true } });
   if (!existing) return { error: "找不到這筆紀錄" };
   await requireBoardAccess(existing.boardId, session);
-  if (!isWorkingStatus(status)) return { error: "結案要由負責人申請、審核人全部同意,不能直接改成這個狀態" };
-  if (existing.status === "PENDING_REVIEW") return { error: "待審核中,請先撤回申請結案" };
+  if (!isWorkingStatus(status)) return { error: "結案、Pending、NAI 要由負責人申請、審核人全部同意,不能直接改成這個狀態" };
+  if (existing.status === "PENDING_REVIEW") return { error: "待審核中,請先撤回申請" };
 
   const mapping = existing.mantisId === null ? undefined : await writeBackFor(existing.boardId);
   const permissions = permissionsFor(existing, session, mapping?.writeBack);
-  const reopening = existing.status === "CLOSED";
+  const reopening = isFinalRiskStatus(existing.status);
   if (reopening ? !permissions.canReopen : !permissions.canSetWorkingStatus) {
     return { error: "權限不足:只有負責人、建立者、審核人與管理者可以變更狀態" };
   }
@@ -593,7 +604,7 @@ export async function setRiskStatus(riskId: string, status: RiskStatus): Promise
   }
 
   await prisma.$transaction([
-    prisma.riskEntry.update({ where: { id: riskId }, data: { status } }),
+    prisma.riskEntry.update({ where: { id: riskId }, data: { status, requestedStatus: null } }),
     ...(reopening ? [prisma.riskReviewer.updateMany({ where: { riskId }, data: { approvedAt: null } })] : []),
     prisma.activityLogEntry.create({
       data: {
@@ -640,17 +651,22 @@ export async function addRiskUpdate(riskId: string, body: string): Promise<Resul
   return {};
 }
 
-/** 負責人申請結案:狀態變成待審核,所有審核人這一輪都要重新同意。 */
-export async function requestRiskClosure(riskId: string): Promise<Result> {
+/**
+ * 負責人申請結案(或申請設為 Pending、NAI):狀態變成待審核,所有審核人這一輪都要重新同意,
+ * 全部同意才會變成申請的那個狀態。target 沒給就是結案。
+ */
+export async function requestRiskClosure(riskId: string, target: ReviewTarget = "CLOSED"): Promise<Result> {
   const session = await requireSession();
+  if (!isReviewTarget(target)) return { error: "不認得的狀態" };
+  const what = REVIEW_TARGET_LABELS[target];
   const existing = await prisma.riskEntry.findUnique({ where: { id: riskId }, include: { reviewers: true } });
   if (!existing) return { error: "找不到這筆紀錄" };
   await requireBoardAccess(existing.boardId, session);
-  if (!isWorkingStatus(existing.status)) return { error: "目前的狀態不能申請結案" };
+  if (!isWorkingStatus(existing.status)) return { error: `目前的狀態不能申請${what}` };
   if (!(await permissionsOf(existing, session)).canRequestClosure) {
-    return { error: "權限不足:只有負責人(或管理者)可以申請結案" };
+    return { error: `權限不足:只有負責人(或管理者)可以申請${what}` };
   }
-  if (existing.reviewers.length === 0) return { error: "請先指定至少一位審核人,再申請結案" };
+  if (existing.reviewers.length === 0) return { error: `請先指定至少一位審核人,再申請${what}` };
   // 「待審核」預設不寫回 Mantis(Mantis 沒有對應的狀態);設定裡有指定的話才會動 Mantis。
   if (existing.mantisId !== null) {
     const pushed = await pushMantisChanges(riskId, { status: "PENDING_REVIEW" });
@@ -658,24 +674,24 @@ export async function requestRiskClosure(riskId: string): Promise<Result> {
   }
 
   await prisma.$transaction([
-    prisma.riskEntry.update({ where: { id: riskId }, data: { status: "PENDING_REVIEW" } }),
+    prisma.riskEntry.update({ where: { id: riskId }, data: { status: "PENDING_REVIEW", requestedStatus: target } }),
     prisma.riskReviewer.updateMany({ where: { riskId }, data: { approvedAt: null } }),
     prisma.activityLogEntry.create({
       data: {
         riskId,
         boardId: existing.boardId,
-        ...attributeAudit(session, session.userId, `「${existing.title}」申請結案,等待 ${existing.reviewers.length} 位審核人同意`),
+        ...attributeAudit(session, session.userId, `「${existing.title}」申請${what},等待 ${existing.reviewers.length} 位審核人同意`),
         category: "RISK",
       },
     }),
   ]);
   // 每位審核人收到「等你審核」的通知。
-  await notifyRiskReviewRequested(riskId, session.userId, { title: existing.title, kindLabel: existing.kind === "ISSUE" ? "議題" : "風險" }, existing.reviewers.map((r) => r.userId));
+  await notifyRiskReviewRequested(riskId, session.userId, { title: existing.title, kindLabel: existing.kind === "ISSUE" ? "議題" : "風險" }, existing.reviewers.map((r) => r.userId), target);
   revalidatePath(`/boards/${existing.boardId}`);
   return {};
 }
 
-/** 撤回申請結案,回到處理中(例如要先換審核人)。 */
+/** 撤回申請結案(或 Pending、NAI),回到處理中(例如要先換審核人)。 */
 export async function withdrawRiskClosure(riskId: string): Promise<Result> {
   const session = await requireSession();
   const existing = await prisma.riskEntry.findUnique({ where: { id: riskId }, include: { reviewers: true } });
@@ -691,13 +707,13 @@ export async function withdrawRiskClosure(riskId: string): Promise<Result> {
   }
 
   await prisma.$transaction([
-    prisma.riskEntry.update({ where: { id: riskId }, data: { status: "MITIGATING" } }),
+    prisma.riskEntry.update({ where: { id: riskId }, data: { status: "MITIGATING", requestedStatus: null } }),
     prisma.riskReviewer.updateMany({ where: { riskId }, data: { approvedAt: null } }),
     prisma.activityLogEntry.create({
       data: {
         riskId,
         boardId: existing.boardId,
-        ...attributeAudit(session, session.userId, `撤回「${existing.title}」的結案申請`),
+        ...attributeAudit(session, session.userId, `撤回「${existing.title}」的${REVIEW_TARGET_LABELS[existing.requestedStatus && isReviewTarget(existing.requestedStatus) ? existing.requestedStatus : "CLOSED"]}申請`),
         category: "RISK",
       },
     }),
@@ -707,8 +723,8 @@ export async function withdrawRiskClosure(riskId: string): Promise<Result> {
 }
 
 /**
- * 審核人同意或退回。全部審核人都同意 → 已結案;任何一位退回 → 回到處理中,退回的原因記進進度更新,
- * 下一次申請所有人重新同意。
+ * 審核人同意或退回。全部審核人都同意 → 變成申請的那個狀態(已結案、Pending 或 NAI);任何一位退回 → 回到處理中,
+ * 退回的原因記進進度更新,下一次申請所有人重新同意。
  */
 export async function reviewRiskClosure(
   riskId: string,
@@ -716,8 +732,11 @@ export async function reviewRiskClosure(
   comment = ""
 ): Promise<Result> {
   const session = await requireSession();
-  const peek = await prisma.riskEntry.findUnique({ where: { id: riskId }, select: { boardId: true, mantisId: true } });
+  const peek = await prisma.riskEntry.findUnique({ where: { id: riskId }, select: { boardId: true, mantisId: true, requestedStatus: true } });
   if (!peek) return { error: "找不到這筆紀錄" };
+  // 這一輪申請的是什麼(結案、Pending、NAI);舊資料沒有記就是結案。
+  const target: ReviewTarget = peek.requestedStatus && isReviewTarget(peek.requestedStatus) ? peek.requestedStatus : "CLOSED";
+  const what = REVIEW_TARGET_LABELS[target];
   await requireBoardAccess(peek.boardId, session);
   const reason = comment.trim();
   if (decision === "REJECT" && !reason) return { error: "退回要寫原因,負責人才知道要補什麼" };
@@ -750,11 +769,11 @@ export async function reviewRiskClosure(
 
       if (decision === "REJECT") {
         await tx.riskUpdate.create({
-          data: { riskId, authorId: session.userId, body: `【退回結案申請】${reason}` },
+          data: { riskId, authorId: session.userId, body: `【退回${what}申請】${reason}` },
         });
-        await tx.riskEntry.update({ where: { id: riskId }, data: { status: "MITIGATING" } });
+        await tx.riskEntry.update({ where: { id: riskId }, data: { status: "MITIGATING", requestedStatus: null } });
         await tx.riskReviewer.updateMany({ where: { riskId }, data: { approvedAt: null } });
-        await log(`退回「${risk.title}」的結案申請:${reason}`);
+        await log(`退回「${risk.title}」的${what}申請:${reason}`);
         return {};
       }
 
@@ -767,20 +786,20 @@ export async function reviewRiskClosure(
       if (allReviewersApproved(reviewers.map((r) => ({ approved: r.approvedAt !== null })))) {
         if (risk.mantisId !== null) {
           // 全部同意了,但要先把 Mantis 改成結案;寫回成功才算結案(下面交易外做)。
-          await log(`同意「${risk.title}」解除(${approved}/${reviewers.length}),全部審核人同意,正在寫回 Mantis`);
+          await log(`同意「${risk.title}」${what}(${approved}/${reviewers.length}),全部審核人同意,正在寫回 Mantis`);
           return { closing: true };
         }
-        await tx.riskEntry.update({ where: { id: riskId }, data: { status: "CLOSED" } });
-        await log(`同意「${risk.title}」解除(${approved}/${reviewers.length}),全部審核人同意,已結案`);
+        await tx.riskEntry.update({ where: { id: riskId }, data: { status: target, requestedStatus: null } });
+        await log(`同意「${risk.title}」${what}(${approved}/${reviewers.length}),全部審核人同意,${REVIEW_TARGET_DONE[target]}`);
       } else {
-        await log(`同意「${risk.title}」解除(${approved}/${reviewers.length})`);
+        await log(`同意「${risk.title}」${what}(${approved}/${reviewers.length})`);
       }
       return {};
     },
     { timeout: 15_000 }
   );
   if (result.closing) {
-    const pushed = await pushMantisChanges(riskId, { status: "CLOSED" });
+    const pushed = await pushMantisChanges(riskId, { status: target });
     if ("error" in pushed) {
       // Mantis 沒有接受:這位審核人的同意收回,排除問題後他可以再按一次同意。
       await prisma.$transaction([
@@ -790,15 +809,15 @@ export async function reviewRiskClosure(
         }),
       ]);
       revalidatePath(`/boards/${peek.boardId}`);
-      return { error: `全部審核人都同意了,但寫回 Mantis 失敗,所以還沒結案、你的同意也先收回:${pushed.error}` };
+      return { error: `全部審核人都同意了,但寫回 Mantis 失敗,所以還沒${REVIEW_TARGET_LABELS[target]}、你的同意也先收回:${pushed.error}` };
     }
     await prisma.$transaction([
-      prisma.riskEntry.update({ where: { id: riskId }, data: { status: "CLOSED" } }),
+      prisma.riskEntry.update({ where: { id: riskId }, data: { status: target, requestedStatus: null } }),
       prisma.activityLogEntry.create({
         data: {
           riskId,
           boardId: peek.boardId,
-          ...attributeAudit(session, session.userId, `已寫回 Mantis #${peek.mantisId} 並結案`),
+          ...attributeAudit(session, session.userId, `已寫回 Mantis #${peek.mantisId} 並${REVIEW_TARGET_DONE[target]}`),
           category: "RISK",
         },
       }),
@@ -807,16 +826,21 @@ export async function reviewRiskClosure(
   if (!result.error) {
     // 處理結果通知負責人:退回(附原因)、全部同意而結案、或還在等其他審核人。
     if (decision === "REJECT") {
-      await notifyRiskReviewResult(riskId, session.userId, { kind: "rejected", reason });
+      await notifyRiskReviewResult(riskId, session.userId, { kind: "rejected", reason }, target);
     } else {
       const after = await prisma.riskEntry.findUnique({ where: { id: riskId }, select: { status: true, reviewers: { select: { approvedAt: true } } } });
-      if (after?.status === "CLOSED") await notifyRiskReviewResult(riskId, session.userId, { kind: "closed" });
+      if (after?.status === target) await notifyRiskReviewResult(riskId, session.userId, { kind: "closed" }, target);
       else if (after) {
-        await notifyRiskReviewResult(riskId, session.userId, {
-          kind: "approved",
-          approved: after.reviewers.filter((r) => r.approvedAt !== null).length,
-          total: after.reviewers.length,
-        });
+        await notifyRiskReviewResult(
+          riskId,
+          session.userId,
+          {
+            kind: "approved",
+            approved: after.reviewers.filter((r) => r.approvedAt !== null).length,
+            total: after.reviewers.length,
+          },
+          target
+        );
       }
     }
     revalidatePath(`/boards/${peek.boardId}`);

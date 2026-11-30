@@ -21,6 +21,7 @@ import {
 import { RISK_STATUS_LABELS } from "@/lib/riskRegister";
 import { STATUS_CHIP_CLASS } from "./RiskWorkflow";
 import { actionErrorMessage } from "@/lib/userError";
+import { isResolvedRiskStatus } from "@/lib/riskRegister";
 
 const selectClass =
   "rounded border border-neutral-300 bg-white px-2 py-1 text-xs outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900";
@@ -177,6 +178,8 @@ export function BoardMantisIssues({
                 ["OPEN", `未處理 ${counts.open}`],
                 ["MITIGATING", `處理中 ${counts.working}`],
                 ["CLOSED", `已結案 ${counts.closed}`],
+                ["PENDING", "Pending"],
+                ["NAI", "NAI"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -242,7 +245,7 @@ export function BoardMantisIssues({
                     <Fragment key={r.riskId}>
                       <tr
                         onClick={() => setOpenRow(openRow === r.riskId ? null : r.riskId)}
-                        className={`cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800 ${r.status === "CLOSED" ? "opacity-60" : ""}`}
+                        className={`cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800 ${isResolvedRiskStatus(r.status) ? "opacity-60" : ""}`}
                       >
                         <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                           {idLink(r)}
@@ -310,7 +313,7 @@ export function BoardMantisIssues({
                   </header>
                   <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
                     {g.issues.map((r) => (
-                      <li key={r.riskId} className={`flex items-center gap-2 px-3 py-1.5 text-sm ${r.status === "CLOSED" ? "opacity-60" : ""}`}>
+                      <li key={r.riskId} className={`flex items-center gap-2 px-3 py-1.5 text-sm ${isResolvedRiskStatus(r.status) ? "opacity-60" : ""}`}>
                         {idLink(r)}
                         <span className="min-w-0 flex-1 truncate text-neutral-700 dark:text-neutral-200" title={r.title}>
                           {r.title}

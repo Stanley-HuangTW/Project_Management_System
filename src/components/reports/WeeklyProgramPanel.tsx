@@ -15,7 +15,7 @@ import {
   type RiskLine,
   type WeeklyReportDiff,
 } from "@/lib/weeklyReport";
-import { RISK_KIND_LABELS, RISK_STATUS_LABELS, riskLinkTag, riskScore } from "@/lib/riskRegister";
+import { RISK_KIND_LABELS, RISK_STATUS_LABELS, isResolvedRiskStatus, riskLinkTag, riskScore } from "@/lib/riskRegister";
 import { PRIORITY_OPTIONS } from "@/lib/statusDefaults";
 
 const PRIORITY_COLOR: Record<string, string> = Object.fromEntries(
@@ -334,7 +334,7 @@ function RiskList({
   statusChanged: { line: RiskLine; from: RiskLine["status"]; to: RiskLine["status"] }[];
   updated: RiskLine[];
 }) {
-  const open = risks.filter((r) => r.status !== "CLOSED");
+  const open = risks.filter((r) => !isResolvedRiskStatus(r.status));
   return (
     <div className="space-y-1.5">
       <p className="text-xs text-neutral-500 dark:text-neutral-400">

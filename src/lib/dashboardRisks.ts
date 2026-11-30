@@ -1,5 +1,5 @@
 import type { RiskKind, RiskStatus } from "@prisma/client";
-import { riskBand, riskScore, sortRisks } from "./riskRegister";
+import { isResolvedRiskStatus, riskBand, riskScore, sortRisks } from "./riskRegister";
 
 /**
  * 儀表板「未結案的風險與議題」:風險登記冊(風險 / 議題分頁、Mantis 同步來的議題)裡還沒結案的那些,
@@ -36,7 +36,7 @@ export type OpenRiskRow = OpenRiskInput & {
 
 /** 還沒結案的(未處理、處理中、待審核),最嚴重的在最前面(同分的先建立的在前)。 */
 export function toOpenRiskRows(entries: OpenRiskInput[], boardNameOf: Map<string, string>, today: string): OpenRiskRow[] {
-  return sortRisks(entries.filter((e) => e.status !== "CLOSED")).map((e) => {
+  return sortRisks(entries.filter((e) => !isResolvedRiskStatus(e.status))).map((e) => {
     const score = riskScore(e.probability, e.impact);
     const band = riskBand(score);
     return {

@@ -30,7 +30,7 @@ type Row = { key: string; kind: RefKind; id: string; name: string; hint: string;
 type Section = { kind: RefKind; rows: (Row & { header: string | null })[]; total: number; more: number };
 
 function statusLabel(status: string): string {
-  return { OPEN: "未處理", MITIGATING: "處理中", PENDING_REVIEW: "待審核", CLOSED: "已結案" }[status] ?? status;
+  return { OPEN: "未處理", MITIGATING: "處理中", PENDING_REVIEW: "待審核", CLOSED: "已結案", PENDING: "Pending", NAI: "NAI" }[status] ?? status;
 }
 
 /**

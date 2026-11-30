@@ -5,7 +5,7 @@ import { Check, Circle, X } from "lucide-react";
 import type { RiskStatus } from "@prisma/client";
 import { PersonPicker } from "@/components/ui/PersonPicker";
 import { useDialogs } from "@/components/ui/DialogProvider";
-import { RISK_STATUS_LABELS } from "@/lib/riskRegister";
+import { RISK_STATUS_LABELS, REVIEW_TARGET_BECOME, REVIEW_TARGET_DONE, REVIEW_TARGET_LABELS, isReviewTarget, type ReviewTarget } from "@/lib/riskRegister";
 import {
   addRiskUpdate,
   requestRiskClosure,
@@ -24,6 +24,8 @@ export const STATUS_CHIP_CLASS: Record<RiskStatus, string> = {
   MITIGATING: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200",
   PENDING_REVIEW: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
   CLOSED: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200",
+  PENDING: "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200",
+  NAI: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
 };
 
 const formatTime = (iso: string) => new Date(iso).toLocaleString("zh-TW");
@@ -33,7 +35,7 @@ const primaryButton = `${buttonBase} bg-blue-600 text-white hover:bg-blue-700`;
 const neutralButton = `${buttonBase} border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-800`;
 const dangerButton = `${buttonBase} border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950`;
 
-/** 審核人:一排名字加上「新增審核人」。申請結案後每一位都同意才算解除。 */
+/** 審核人:一排名字加上「新增審核人」。申請結案(或設為 Pending、NAI)後每一位都同意才算數。 */
 export function ReviewerEditor({
   users,
   value,
@@ -108,16 +110,21 @@ export function ClosureBar({ risk, onChanged }: { risk: RiskRow; onChanged: () =
     }
   }
 
-  async function handleRequest() {
+  // 待審核時,這一輪申請的是什麼(結案、設為 Pending、設為 NAI)。
+  const target: ReviewTarget = risk.requestedStatus && isReviewTarget(risk.requestedStatus) ? risk.requestedStatus : "CLOSED";
+  const targetLabel = REVIEW_TARGET_LABELS[target];
+
+  async function handleRequest(want: ReviewTarget) {
+    const what = REVIEW_TARGET_LABELS[want];
     const ok = await confirm(
-      `申請結案後,要由 ${risk.reviewers.map((r) => r.name).join("、")} 全部同意才會變成已結案。確定申請?`,
-      { title: "申請結案", confirmLabel: "申請結案" }
+      `申請${what}後,要由 ${risk.reviewers.map((r) => r.name).join("、")} 全部同意才會${REVIEW_TARGET_BECOME[want]}。確定申請?`,
+      { title: `申請${what}`, confirmLabel: `申請${what}` }
     );
-    if (ok) await run(() => requestRiskClosure(risk.id), "無法申請結案");
+    if (ok) await run(() => requestRiskClosure(risk.id, want), `無法申請${what}`);
   }
 
   async function handleApprove() {
-    const ok = await confirm(`確定同意「${risk.title}」解除嗎?`, { title: "同意解除", confirmLabel: "同意" });
+    const ok = await confirm(`確定同意「${risk.title}」${targetLabel}嗎?`, { title: `同意${targetLabel}`, confirmLabel: "同意" });
     if (ok) await run(() => reviewRiskClosure(risk.id, "APPROVE"), "無法同意");
   }
 
@@ -132,13 +139,15 @@ export function ClosureBar({ risk, onChanged }: { risk: RiskRow; onChanged: () =
   const hint =
     risk.status === "CLOSED"
       ? "全部審核人都同意,已結案。"
-      : risk.status === "PENDING_REVIEW"
-        ? `等審核人同意(${approved}/${risk.reviewers.length}),全部同意才會結案;任何一位退回就回到處理中。`
-        : p.canRequestClosure
-          ? risk.reviewers.length === 0
-            ? "要結案,請先在「審核人」欄位指定至少一位審核人並儲存。"
-            : "處理完成後,按「申請結案」,由審核人確認。"
-          : "結案要由負責人申請、審核人全部同意。";
+      : risk.status === "PENDING" || risk.status === "NAI"
+        ? `全部審核人都同意,${REVIEW_TARGET_DONE[risk.status]}。要繼續處理請按「重新開啟」。`
+        : risk.status === "PENDING_REVIEW"
+          ? `申請${targetLabel},等審核人同意(${approved}/${risk.reviewers.length}),全部同意才會${REVIEW_TARGET_BECOME[target]};任何一位退回就回到處理中。`
+          : p.canRequestClosure
+            ? risk.reviewers.length === 0
+              ? "要結案、設為 Pending 或 NAI,請先在「審核人」欄位指定至少一位審核人並儲存。"
+              : "處理完成後,按「申請結案」;要擱置或判定不是議題,按「申請設為 Pending / NAI」,都由審核人確認。"
+            : "結案、設為 Pending 或 NAI,要由負責人申請、審核人全部同意。";
 
   return (
     <div className="space-y-2 rounded-md border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 p-3">
@@ -148,14 +157,36 @@ export function ClosureBar({ risk, onChanged }: { risk: RiskRow; onChanged: () =
         </span>
         <span className="min-w-0 flex-1 text-xs text-neutral-500 dark:text-neutral-400">{hint}</span>
         {p.canRequestClosure && (
-          <button
-            type="button"
-            disabled={busy || risk.reviewers.length === 0}
-            onClick={handleRequest}
-            className={primaryButton}
-          >
-            申請結案
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={busy || risk.reviewers.length === 0}
+              onClick={() => handleRequest("CLOSED")}
+              className={primaryButton}
+            >
+              申請結案
+            </button>
+            <button
+              type="button"
+              data-request-pending
+              disabled={busy || risk.reviewers.length === 0}
+              onClick={() => handleRequest("PENDING")}
+              title="暫時擱置,等審核人全部同意才會設成 Pending"
+              className={neutralButton}
+            >
+              申請設為 Pending
+            </button>
+            <button
+              type="button"
+              data-request-nai
+              disabled={busy || risk.reviewers.length === 0}
+              onClick={() => handleRequest("NAI")}
+              title="NAI = Not An Issue(不是議題),等審核人全部同意才會設成 NAI"
+              className={neutralButton}
+            >
+              申請設為 NAI
+            </button>
+          </>
         )}
         {p.canWithdrawClosure && (
           <button
@@ -170,7 +201,7 @@ export function ClosureBar({ risk, onChanged }: { risk: RiskRow; onChanged: () =
         {p.canReview && !rejecting && (
           <>
             <button type="button" disabled={busy} onClick={handleApprove} className={primaryButton}>
-              同意解除
+              {target === "CLOSED" ? "同意解除" : `同意${targetLabel}`}
             </button>
             <button type="button" disabled={busy} onClick={() => setRejecting(true)} className={dangerButton}>
               退回…

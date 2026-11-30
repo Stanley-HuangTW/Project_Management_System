@@ -2,6 +2,7 @@
  * 看板「問題」分頁(同步自 MantisBT 的問題)的排序、篩選、依處理人分組。純邏輯。
  */
 import type { RiskStatus } from "@prisma/client";
+import { isResolvedRiskStatus } from "@/lib/riskRegister";
 
 export type MantisIssueRow = {
   riskId: string;
@@ -43,7 +44,7 @@ export function handlerNameOf(r: Pick<MantisIssueRow, "ownerName" | "handlerName
   return r.ownerName ?? r.handlerName ?? "未指派";
 }
 
-const STATUS_RANK: Record<RiskStatus, number> = { OPEN: 0, MITIGATING: 1, PENDING_REVIEW: 2, CLOSED: 3 };
+const STATUS_RANK: Record<RiskStatus, number> = { OPEN: 0, MITIGATING: 1, PENDING_REVIEW: 2, PENDING: 3, CLOSED: 4, NAI: 5 };
 
 /** 未結案的在前;同一狀態內嚴重的(衝擊高)在前,再依最近更新、編號。 */
 export function sortIssues<T extends Pick<MantisIssueRow, "status" | "impact" | "updatedAt" | "mantisId">>(rows: T[]): T[] {
@@ -69,7 +70,7 @@ export type IssueFilter = {
 export function filterIssues(rows: MantisIssueRow[], f: IssueFilter): MantisIssueRow[] {
   const words = f.query.toLowerCase().split(/\s+/).filter(Boolean);
   return rows.filter((r) => {
-    if (!f.showClosed && f.status === "all" && r.status === "CLOSED") return false;
+    if (!f.showClosed && f.status === "all" && isResolvedRiskStatus(r.status)) return false;
     if (f.status !== "all" && r.status !== f.status) return false;
     if (f.handler !== "all" && handlerKeyOf(r) !== f.handler) return false;
     if (words.length === 0) return true;
@@ -99,7 +100,7 @@ export function countByStatus(rows: Pick<MantisIssueRow, "status">[]): StatusCou
     total: rows.length,
     open: rows.filter((r) => r.status === "OPEN").length,
     working: rows.filter((r) => r.status === "MITIGATING").length,
-    closed: rows.filter((r) => r.status === "CLOSED").length,
+    closed: rows.filter((r) => isResolvedRiskStatus(r.status)).length,
   };
 }
 

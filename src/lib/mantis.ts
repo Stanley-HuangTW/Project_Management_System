@@ -162,6 +162,8 @@ export function resolveLocalStatus(
   mantisStatusId: number | null,
   pendingReviewWrittenAs: number | undefined
 ): RiskStatus {
+  // Pending、NAI 是本系統審核通過的狀態,Mantis 上沒有對應:只有 Mantis 結案了才會被蓋掉。
+  if ((current === "PENDING" || current === "NAI") && mapped !== "CLOSED") return current;
   if (current !== "PENDING_REVIEW") return mapped;
   if (mapped !== "CLOSED") return current;
   return mantisStatusId !== null && mantisStatusId === pendingReviewWrittenAs ? current : mapped;

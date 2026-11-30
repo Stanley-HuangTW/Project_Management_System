@@ -148,7 +148,7 @@ export async function previewHandover(fromId: string, toId: string): Promise<{ e
   }
   rows.sort((a, b) => a.boardName.localeCompare(b.boardName, "zh-TW") || a.itemName.localeCompare(b.itemName, "zh-TW", { numeric: true }));
 
-  const openRisk = { status: { not: "CLOSED" as const }, board: { deletedAt: null } };
+  const openRisk = { status: { notIn: ["CLOSED", "NAI"] as ("CLOSED" | "NAI")[] }, board: { deletedAt: null } };
   const [owned, reviewing, slots, groupRoles, boardRoles] = await Promise.all([
     prisma.riskEntry.findMany({ where: { ownerId: fromId, ...openRisk }, select: { id: true, title: true, kind: true, board: { select: { name: true } } } }),
     prisma.riskReviewer.findMany({

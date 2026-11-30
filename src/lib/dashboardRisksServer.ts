@@ -11,7 +11,7 @@ const MAX_ROWS = 500;
 export async function loadOpenRiskRows(boards: { id: string; name: string }[]): Promise<OpenRiskRow[]> {
   if (boards.length === 0) return [];
   const entries = await prisma.riskEntry.findMany({
-    where: { boardId: { in: boards.map((b) => b.id) }, status: { not: "CLOSED" } },
+    where: { boardId: { in: boards.map((b) => b.id) }, status: { notIn: ["CLOSED", "NAI"] } },
     select: {
       id: true,
       boardId: true,

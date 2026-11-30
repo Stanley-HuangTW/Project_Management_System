@@ -1,5 +1,5 @@
 import type { RiskKind, RiskStatus, UserRole } from "@prisma/client";
-import { RISK_KIND_LABELS, RISK_STATUS_LABELS } from "@/lib/riskRegister";
+import { RISK_KIND_LABELS, RISK_STATUS_LABELS, isFinalRiskStatus } from "@/lib/riskRegister";
 
 /**
  * 風險/議題的分工與結案流程(純邏輯,畫面與 server action 共用同一份判斷)。
@@ -7,9 +7,10 @@ import { RISK_KIND_LABELS, RISK_STATUS_LABELS } from "@/lib/riskRegister";
  *   指派的人(建立者)寫「對策與驗收標準」、指定負責人與審核人;
  *   負責人寫進度更新,做完按「申請結案」→ 待審核;
  *   所有審核人都同意才變成已結案,任何一位退回就回到處理中。
+ *   「設為 Pending」「設為 NAI」走一樣的流程:申請 → 待審核 → 審核人全部同意才生效。
  */
 
-/** 可以由人直接切換的狀態;「待審核」「已結案」只能走申請 → 審核。 */
+/** 可以由人直接切換的狀態;「待審核」「已結案」「Pending」「NAI」只能走申請 → 審核。 */
 export const WORKING_STATUSES: RiskStatus[] = ["OPEN", "MITIGATING"];
 
 export function isWorkingStatus(status: RiskStatus): boolean {
@@ -29,7 +30,7 @@ export type RiskPermissions = {
   canWithdrawClosure: boolean;
   /** 同意或退回:輪到你、而且你這一輪還沒同意的審核人。 */
   canReview: boolean;
-  /** 已結案的重新開啟。 */
+  /** 已結案 / Pending / NAI 的重新開啟。 */
   canReopen: boolean;
   /** 刪除:建立者與管理者。 */
   canDelete: boolean;
@@ -62,7 +63,7 @@ export function riskPermissions(args: {
     canRequestClosure: working && (isOwner || isAdmin),
     canWithdrawClosure: status === "PENDING_REVIEW" && (isOwner || canEditContent),
     canReview: status === "PENDING_REVIEW" && !!mine && !mine.approved,
-    canReopen: status === "CLOSED" && canEditContent,
+    canReopen: isFinalRiskStatus(status) && canEditContent,
     canDelete: isAdmin || isCreator,
   };
 }

@@ -1,5 +1,5 @@
 import type { RiskStatus } from "@prisma/client";
-import { clampLevel } from "@/lib/riskRegister";
+import { clampLevel, isResolvedRiskStatus } from "@/lib/riskRegister";
 
 /**
  * EMV — 期望貨幣價值:機率 × 發生時的金額。
@@ -76,7 +76,7 @@ export type EmvSummary = {
 };
 
 export function summarizeEmv(risks: EmvRisk[]): EmvSummary {
-  const live = risks.filter((r) => r.status !== "CLOSED");
+  const live = risks.filter((r) => !isResolvedRiskStatus(r.status));
   const priced = live.filter((r) => r.costImpact !== null && Number.isFinite(r.costImpact));
 
   return {
