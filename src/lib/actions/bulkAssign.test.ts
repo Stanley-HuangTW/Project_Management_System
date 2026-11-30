@@ -12,6 +12,8 @@ const state = {
   /** 這些項目單項動作會被擋下(沒權限) */
   denied: new Set<string>(),
   calls: [] as string[],
+  /** 寄出的 Email(userId: 內容) */
+  emails: [] as string[],
   warning: undefined as string | undefined,
 };
 
@@ -32,11 +34,20 @@ vi.mock("@/lib/prisma", () => ({
     },
   },
 }));
-vi.mock("@/lib/actions/assignment", () => ({
-  upsertAssignment: async (_b: string, itemId: string, userId: string, pct: number) => {
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("@/lib/notify", () => ({
+  notifyEmailIfNeeded: async (userId: string, _type: string, message: string) => {
+    state.emails.push(`${userId}: ${message}`);
+  },
+}));
+vi.mock("@/lib/assignmentServer", () => ({
+  upsertAssignmentFor: async (_s: unknown, itemId: string, userId: string, pct: number) => {
     if (state.denied.has(itemId)) throw new UserError("權限不足:僅該項目的負責人或管理者可以調整人員分配");
     state.calls.push(`upsert ${itemId} ${userId} ${pct}`);
+    return { boardId: "b1", itemName: "名稱" + itemId, pct, newlyAssignedOther: !state.items[itemId].users.includes(userId) };
   },
+}));
+vi.mock("@/lib/actions/assignment", () => ({
   removeAssignment: async (_b: string, itemId: string, userId: string) => {
     if (state.denied.has(itemId)) throw new UserError("權限不足:僅該項目的負責人或管理者可以調整人員分配");
     state.calls.push(`remove ${itemId} ${userId}`);
@@ -56,6 +67,7 @@ beforeEach(() => {
   state.items = { a: { users: [], units: ["p1"] }, b: { users: ["u_x"], units: [] }, c: { users: [], units: ["p1", "p2"] } };
   state.denied = new Set();
   state.calls = [];
+  state.emails = [];
   state.warning = undefined;
 });
 
@@ -64,6 +76,21 @@ describe("bulkAssignUsers", () => {
     const result = await bulkAssignUsers("b1", ["a", "b"], "u_x", 50, "add");
     expect(result).toEqual({ applied: 2, skipped: [] });
     expect(state.calls).toEqual(["upsert a u_x 50", "upsert b u_x 50"]);
+  });
+
+  it("新被指派的項目很多:Email 只合併寄一封(一項一封會讓整個請求超時)", async () => {
+    state.items = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`i${i}`, { users: [], units: [] }]));
+    const result = await bulkAssignUsers("b1", Object.keys(state.items), "u_x", 40, "add");
+    expect(result).toEqual({ applied: 30, skipped: [] });
+    expect(state.emails).toHaveLength(1);
+    expect(state.emails[0]).toContain("指派給你 30 個工作項,配置 40%");
+    expect(state.emails[0]).toContain("另外還有 10 項");
+  });
+
+  it("本來就有這個人的項目(只是改比例)不算新指派,沒有新指派就不寄信", async () => {
+    const result = await bulkAssignUsers("b1", ["b"], "u_x", 70, "add");
+    expect(result.applied).toBe(1);
+    expect(state.emails).toEqual([]);
   });
 
   it("沒權限的項目略過並說明,其他項目照做", async () => {

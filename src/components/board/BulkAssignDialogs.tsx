@@ -138,7 +138,7 @@ export function BulkAssignDialog({
     <Modal open onOpenChange={(open) => !open && !busy && onClose()} title="指派人員">
       <div className="space-y-4 text-sm text-neutral-700 dark:text-neutral-200" data-bulk-assign-dialog>
         <p>
-          已選 {count} 項。照一個一個指派的規則處理:你沒有權限的項目會略過並說明原因;新被指派的人每個項目各收到一則通知。
+          已選 {count} 項。照一個一個指派的規則處理:你沒有權限的項目會略過並說明原因;新被指派的人每個項目各收到一則站內通知(Email 合併成一封)。
         </p>
         <ModeChoice mode={mode} onChange={setMode} addLabel="加入人員分配" removeLabel="移除人員分配" disabled={busy} />
         <div className="flex flex-wrap items-center gap-2">

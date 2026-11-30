@@ -1,9 +1,12 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { requireBoardAccess } from "@/lib/boardAccess";
-import { upsertAssignment, removeAssignment } from "@/lib/actions/assignment";
+import { removeAssignment } from "@/lib/actions/assignment";
+import { upsertAssignmentFor } from "@/lib/assignmentServer";
+import { notifyEmailIfNeeded } from "@/lib/notify";
 import { setItemProtoUnits } from "@/lib/actions/itemProtoUnits";
 import { normalizeAllocationPct } from "@/lib/allocationPct";
 import { UserError } from "@/lib/userError";
@@ -29,7 +32,8 @@ const reasonOf = (err: unknown) => (err instanceof UserError ? err.message : "�
  * Team Leader…)、主管只能指派自己團隊、活動紀錄、被指派的人收到通知,都跟一個一個設定一樣。
  * 沒權限或做不到的項目略過並說明原因,不會讓整批失敗——選了 200 項,一項不能改不該讓其他 199 項也不做。
  *
- * 注意:被指派的人每個新指派的項目會各收到一則通知(跟一個一個指派一樣)。
+ * 注意:被指派的人每個新指派的項目會各收到一則站內通知(跟一個一個指派一樣);Email 則是最後合併成一封
+ * (一項一封依序寄,項目一多整個請求會超時,畫面就一直沒有「已完成」的提示)。
  */
 export async function bulkAssignUsers(
   boardId: string,
@@ -53,6 +57,7 @@ export async function bulkAssignUsers(
   });
   const reasons: string[] = ids.length > items.length ? Array(ids.length - items.length).fill("項目不存在或不屬於這個看板") : [];
   let applied = 0;
+  const newlyAssigned: string[] = [];
 
   for (const item of items) {
     const already = item.assignments.some((a) => a.userId === userId);
@@ -61,13 +66,33 @@ export async function bulkAssignUsers(
       continue;
     }
     try {
-      if (mode === "add") await upsertAssignment(boardId, item.id, userId, pct);
-      else await removeAssignment(boardId, item.id, userId);
+      if (mode === "add") {
+        const result = await upsertAssignmentFor(session, item.id, userId, pct);
+        if (result.newlyAssignedOther) newlyAssigned.push(result.itemName);
+      } else {
+        await removeAssignment(boardId, item.id, userId);
+      }
       applied++;
     } catch (err) {
       reasons.push(reasonOf(err));
     }
   }
+  if (newlyAssigned.length > 0) {
+    // 寄不出去不影響結果:站內通知已經建好了。
+    try {
+      const shown = newlyAssigned.slice(0, 20).map((name) => `・${name}`);
+      if (newlyAssigned.length > shown.length) shown.push(`・…另外還有 ${newlyAssigned.length - shown.length} 項`);
+      await notifyEmailIfNeeded(
+        userId,
+        "ASSIGNED",
+        [`指派給你 ${newlyAssigned.length} 個工作項,配置 ${pct}%:`, ...shown].join("\n"),
+        `/boards/${boardId}`
+      );
+    } catch {
+      // 同上
+    }
+  }
+  revalidatePath(`/boards/${boardId}`);
   return { applied, skipped: tally(reasons) };
 }
 
