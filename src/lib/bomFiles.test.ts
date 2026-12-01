@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { downloadHeaders, formatFileSize, isBomFileUrl, MAX_BOM_FILE_SIZE, safeFileName } from "./bomFiles";
+import { downloadHeaders, formatFileSize, isBomFileUrl, isPreviewableImage, MAX_BOM_FILE_SIZE, safeFileName } from "./bomFiles";
 
 describe("safeFileName", () => {
   it("keeps an ordinary name, including Chinese and spaces", () => {
@@ -68,5 +68,14 @@ describe("isBomFileUrl", () => {
     for (const bad of ["/uploads/cmabc123/spec.pdf", "/uploads/bom/../x/spec.pdf", "/uploads/bom/a/b/c.pdf", "/etc/passwd", "uploads/bom/a/b.pdf", "/uploads/bom//b.pdf", "/uploads/bom/a/..\\b"]) {
       expect(isBomFileUrl(bad)).toBe(false);
     }
+  });
+});
+
+describe("isPreviewableImage:格子裡做縮圖預覽的檔案", () => {
+  it("png / jpg / jpeg / gif / webp(不分大小寫)", () => {
+    for (const name of ["a.png", "B.JPG", "c.jpeg", "d.GIF", "e.webp", "有 空白.Png"]) expect(isPreviewableImage(name)).toBe(true);
+  });
+  it("SVG 不算(可以夾 script),PDF、Office、沒有副檔名也不算", () => {
+    for (const name of ["x.svg", "y.pdf", "z.xlsx", "noext", "png", ".png.exe"]) expect(isPreviewableImage(name)).toBe(false);
   });
 });

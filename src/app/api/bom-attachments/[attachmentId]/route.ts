@@ -4,7 +4,7 @@ import { requireSession } from "@/lib/session";
 import { requireBoardAccess } from "@/lib/boardAccess";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
 import { readBomFile } from "@/lib/bomFilesServer";
-import { downloadHeaders } from "@/lib/bomFiles";
+import { downloadHeaders, isPreviewableImage } from "@/lib/bomFiles";
 
 /**
  * 下載 BOM 的檔案附件。檔案寫在 public/uploads/bom/ 底下,但不開放直接取用:這裡先查看板存取,
@@ -38,7 +38,9 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       "Content-Disposition": disposition,
       // 瀏覽器不要自己猜檔案種類:上傳的東西不能被當成網頁執行。
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, no-store",
+      // 圖片(格子裡的縮圖預覽)讓瀏覽器自己留一下:一張表十幾張照片,不然每次重畫都重新下載。
+      // 只留在這個人的瀏覽器(private),檔案內容換掉會是新的附件編號,所以不會看到舊圖。
+      "Cache-Control": isPreviewableImage(attachment.fileName) ? "private, max-age=600" : "private, no-store",
     },
   });
 }

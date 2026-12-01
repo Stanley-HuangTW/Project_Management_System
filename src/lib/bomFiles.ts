@@ -32,6 +32,13 @@ const INLINE_TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
 };
 
+/** 瀏覽器可以直接顯示的圖片(跟下面 INLINE_TYPES 的圖片是同一批;SVG 不算,它可以夾 script)。畫面用它決定要不要做縮圖預覽。 */
+export function isPreviewableImage(fileName: string): boolean {
+  const dot = fileName.lastIndexOf(".");
+  if (dot < 0) return false;
+  return [".png", ".jpg", ".jpeg", ".gif", ".webp"].includes(fileName.slice(dot).toLowerCase());
+}
+
 /**
  * 下載時的回應:PDF、圖片、純文字直接在瀏覽器裡開,其他(Office 檔、壓縮檔、SVG、HTML…)一律當下載的檔案——
  * 使用者上傳的東西不能讓瀏覽器當網頁執行(SVG、HTML 裡可以夾 script)。
