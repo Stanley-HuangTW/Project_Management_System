@@ -1,8 +1,8 @@
 "use client";
 
 import * as Popover from "@radix-ui/react-popover";
-import { ListFilter } from "lucide-react";
-import { describeFilter, isFilterActive, type ColumnFilter, type FilterKind } from "@/lib/bomFilter";
+import { ArrowDown, ArrowUp, ListFilter } from "lucide-react";
+import { describeFilter, isFilterActive, type ColumnFilter, type FilterKind, type SortDir } from "@/lib/bomFilter";
 
 export type FilterOption = { value: string; label: string };
 
@@ -38,7 +38,15 @@ export function BomColumnFilter({
   value,
   options = [],
   onChange,
+  sort = null,
+  onSort,
+  sortable = true,
 }: {
+  /** 這個欄位現在的排序方向;沒有排序是 null。 */
+  sort?: SortDir | null;
+  /** 設定排序(再按一次同一個方向就取消);不給就沒有排序區。 */
+  onSort?: (dir: SortDir | null) => void;
+  sortable?: boolean;
   colKey: string;
   label: string;
   kind: FilterKind;
@@ -59,15 +67,19 @@ export function BomColumnFilter({
           type="button"
           data-bom-filter-btn={colKey}
           data-active={active ? "true" : undefined}
-          title={active && value ? `篩選中:${describeFilter(value, labelOf)}` : `篩選「${label}」`}
-          aria-label={`篩選${label}`}
+          data-sorted={sort ?? undefined}
+          title={
+            [sort ? `排序:${sort === "asc" ? "升冪" : "降冪"}` : "", active && value ? `篩選中:${describeFilter(value, labelOf)}` : ""].filter(Boolean).join(";") ||
+            `排序與篩選「${label}」`
+          }
+          aria-label={`排序與篩選${label}`}
           className={`ml-1 inline-flex shrink-0 items-center rounded p-0.5 align-middle ${
-            active
+            active || sort
               ? "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-200"
               : "text-neutral-300 hover:bg-neutral-200 hover:text-neutral-600 dark:text-neutral-600 dark:hover:bg-neutral-700 dark:hover:text-neutral-300"
           }`}
         >
-          <ListFilter size={12} />
+          {sort === "asc" ? <ArrowUp size={12} /> : sort === "desc" ? <ArrowDown size={12} /> : <ListFilter size={12} />}
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -77,6 +89,37 @@ export function BomColumnFilter({
           sideOffset={6}
           className="z-[70] w-64 space-y-3 rounded-lg border border-neutral-200 bg-white p-3 text-sm text-neutral-800 shadow-lg dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
         >
+          {sortable && onSort && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">排序「{label}」</p>
+              <div className="flex gap-2" role="radiogroup">
+                {(
+                  [
+                    ["asc", "升冪", ArrowUp],
+                    ["desc", "降冪", ArrowDown],
+                  ] as const
+                ).map(([dir, text, Icon]) => (
+                  <button
+                    key={dir}
+                    type="button"
+                    role="radio"
+                    data-bom-sort={dir}
+                    aria-checked={sort === dir}
+                    onClick={() => onSort(sort === dir ? null : dir)}
+                    className={`flex flex-1 items-center justify-center gap-1 rounded-md border px-2 py-1 text-sm ${
+                      sort === dir
+                        ? "border-blue-600 bg-blue-600 text-white"
+                        : "border-neutral-300 hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800"
+                    }`}
+                  >
+                    <Icon size={13} /> {text}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-neutral-400 dark:text-neutral-500">只排同一層的列,子項目仍跟著它的上層。空白的排最後。</p>
+            </div>
+          )}
+
           <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">篩選「{label}」</p>
 
           {current.kind === "text" && (

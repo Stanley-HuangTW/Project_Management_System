@@ -116,3 +116,32 @@ describe("describeFilter", () => {
     expect(describeFilter({ kind: "has", has: false })).toBe("沒有");
   });
 });
+
+import { compareForSort, sortedBy } from "./bomFilter";
+
+describe("排序", () => {
+  const names = ["零件 10", "零件 2", "", "零件 1", null as unknown as string];
+  it("升冪:自然順序(2 在 10 前面),空白在最後", () => {
+    expect(sortedBy(names, (n) => n, "asc")).toEqual(["零件 1", "零件 2", "零件 10", "", null]);
+  });
+  it("降冪:順序反過來,空白還是在最後", () => {
+    expect(sortedBy(names, (n) => n, "desc")).toEqual(["零件 10", "零件 2", "零件 1", "", null]);
+  });
+  it("數字比大小(不是比字);數字字串也一樣", () => {
+    expect(sortedBy([9, 100, 20], (n) => n, "asc")).toEqual([9, 20, 100]);
+    expect(sortedBy(["9", "100", "20"], (n) => n, "desc")).toEqual(["100", "20", "9"]);
+  });
+  it("值一樣的維持原本的順序(穩定)", () => {
+    const rows = [
+      { id: "a", v: 1 },
+      { id: "b", v: 1 },
+      { id: "c", v: 0 },
+    ];
+    expect(sortedBy(rows, (r) => r.v, "asc").map((r) => r.id)).toEqual(["c", "a", "b"]);
+    expect(sortedBy(rows, (r) => r.v, "desc").map((r) => r.id)).toEqual(["a", "b", "c"]);
+  });
+  it("有檔案(true)與沒有(null):沒有的在最後", () => {
+    expect(sortedBy([null, true, null, true], (v) => v, "asc")).toEqual([true, true, null, null]);
+    expect(compareForSort(null, null, "asc")).toBe(0);
+  });
+});

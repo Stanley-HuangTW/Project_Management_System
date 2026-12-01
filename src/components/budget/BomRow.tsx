@@ -34,6 +34,7 @@ export const MONEY_MIN_WIDTH = {
   currency: "min-w-[4.5rem]",
   fx: "min-w-[5rem]",
   subtotal: "min-w-[6.5rem]",
+  share: "min-w-[5rem]",
 } as const;
 
 /** 名稱欄與內建欄位的最小寬度:自訂欄位一多,它們不能被擠到只剩一兩個字。 */
@@ -151,6 +152,7 @@ export function BomRow({
   initial,
   disablePrice,
   extendedTwd,
+  sharePct = null,
   leading,
   actions,
   levelCell,
@@ -171,6 +173,8 @@ export function BomRow({
   disablePrice: boolean;
   /** 這一列對上一層的貢獻(台幣)。空白列還沒有東西可以算,傳 null。 */
   extendedTwd: number | null;
+  /** 這一列(連同它的子項目)占整份 BOM 單台成本的百分比(0–100);空白列、還算不出來傳 null。 */
+  sharePct?: number | null;
   /** 縮排前面的小圖示(展開/收合的箭頭,或純粹佔位的空白)。 */
   leading?: React.ReactNode;
   /** 動作欄(新增子項目、刪除),唯讀時不會有。 */
@@ -435,6 +439,7 @@ export function BomRow({
             fxRate={fxRate}
             setFxRate={setFxRate}
             extendedTwd={extendedTwd}
+            sharePct={sharePct}
             blurOnEnter={blurOnEnter}
             cellAttrs={cellAttrs}
           />
@@ -453,7 +458,14 @@ export function BomRow({
   );
 }
 
-/** 金額欄位那一塊:數量、單價、幣別、(匯率)、小計。 */
+/** 占比給人看:一位小數;有成本但小於 0.05% 寫「<0.1%」,不要寫成 0.0%。 */
+export function formatShare(pct: number | null): string {
+  if (pct === null) return "";
+  if (pct > 0 && pct < 0.05) return "<0.1%";
+  return `${pct.toFixed(1)}%`;
+}
+
+/** 金額欄位那一塊:數量、單價、幣別、(匯率)、小計、占比。 */
 function MoneyCells({
   canEdit,
   disablePrice,
@@ -469,9 +481,11 @@ function MoneyCells({
   fxRate,
   setFxRate,
   extendedTwd,
+  sharePct,
   blurOnEnter,
   cellAttrs,
 }: {
+  sharePct: number | null;
   canEdit: boolean;
   disablePrice: boolean;
   twd: boolean;
@@ -563,6 +577,14 @@ function MoneyCells({
       )}
       <td className={`px-3 py-1.5 text-right tabular-nums font-medium text-neutral-800 dark:text-neutral-100 ${MONEY_MIN_WIDTH.subtotal}`} style={colStyle("subtotal")}>
         {extendedTwd !== null ? formatMoney(extendedTwd) : ""}
+      </td>
+      <td
+        data-bom-share
+        title="這一列(連同子項目)占整份 BOM 單台成本的百分比"
+        className={`px-3 py-1.5 text-right tabular-nums text-neutral-600 dark:text-neutral-300 ${MONEY_MIN_WIDTH.share}`}
+        style={colStyle("share")}
+      >
+        {formatShare(sharePct)}
       </td>
     </>
   );

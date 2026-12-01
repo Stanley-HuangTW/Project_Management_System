@@ -28,7 +28,7 @@ import {
 } from "@/lib/actions/bom";
 import { BomColumnWidthsProvider } from "./BomColumnWidthsContext";
 import { BomColumnFilter, type FilterOption } from "./BomColumnFilter";
-import { describeFilter, isFilterActive, visibleLineIds, type ColumnFilter, type FilterKind } from "@/lib/bomFilter";
+import { describeFilter, isFilterActive, sortedBy, visibleLineIds, type ColumnFilter, type FilterKind, type SortDir } from "@/lib/bomFilter";
 import { clampColWidth, colWidthStyle, loadColWidths, saveColWidths, type BomColWidths } from "@/lib/bomColumnWidths";
 import { BomRow, columnMinWidth, LEVEL_MIN_WIDTH, MONEY_MIN_WIDTH, NAME_MIN_WIDTH, type BomRowInitial } from "./BomRow";
 import { BomLevelCell } from "./BomLevelCell";
@@ -99,8 +99,10 @@ function filterKindOf(column: BomColumnDef): FilterKind {
 }
 
 /** 一列在篩選用的欄位(key)上的值:金額區塊的欄位用畫面上看到的數字。 */
-function filterValue(line: BomLineRow, key: string, columns: BomColumnDef[]): unknown {
+function filterValue(line: BomLineRow, key: string, columns: BomColumnDef[], shares?: Map<string, number>): unknown {
   switch (key) {
+    case "share":
+      return shares?.get(line.id) ?? null;
     case "name":
       return line.name;
     case "level":
@@ -167,7 +169,16 @@ function BomNodeRows({
   selectedIds,
   onToggleSelect,
   visibleIds,
+  shareById,
+  orderNodes,
+  levelLocked,
 }: {
+  /** 每一列占整份 BOM 單台成本的百分比(0–100)。 */
+  shareById: Map<string, number>;
+  /** 同一層的列排好序(沒有排序就原樣)。 */
+  orderNodes: (nodes: BomLineRow[]) => BomLineRow[];
+  /** 排序中:階層(BOM LEVEL)是照資料原本的順序算的,畫面順序變了就不能改。 */
+  levelLocked: boolean;
   /** 篩選中:只畫在這個集合裡的列(符合的列加上它們的上層);null = 沒有篩選,全部畫。 */
   visibleIds: Set<string> | null;
   node: BomLineRow;
@@ -217,6 +228,7 @@ function BomNodeRows({
         }}
         disablePrice={node.isAssembly}
         extendedTwd={node.extendedTwd}
+        sharePct={shareById.get(node.id) ?? null}
         canEdit={canEdit}
         columns={columns}
         showFx={showFx}
@@ -240,7 +252,7 @@ function BomNodeRows({
             key={node.depth}
             level={node.depth + 1}
             maxLevel={maxLevelOf.get(node.id) ?? 1}
-            canEdit={canEdit}
+            canEdit={canEdit && !levelLocked}
             onSet={(level) => onSetLevel(node.id, level)}
           />
         }
@@ -282,7 +294,7 @@ function BomNodeRows({
         }
       />
       {!collapsed &&
-        node.children.map((child) => (
+        orderNodes(node.children).map((child) => (
           <BomNodeRows
             key={child.id}
             node={child}
@@ -304,6 +316,9 @@ function BomNodeRows({
             selectedIds={selectedIds}
             onToggleSelect={onToggleSelect}
             visibleIds={visibleIds}
+            shareById={shareById}
+            orderNodes={orderNodes}
+            levelLocked={levelLocked}
           />
         ))}
       {showNewChildRow && (
@@ -464,6 +479,8 @@ export function BomTable({ boardId }: { boardId: string }) {
   // 在頁面最下面,要先把整個頁面捲到底才看得到。
   // 欄位篩選:換產品 / 階段就清掉(那是另一份 BOM)。scope 對不上現在的就當作沒有條件。
   const [filterState, setFilterState] = useState<{ scope: string; filters: Record<string, ColumnFilter> }>({ scope: "", filters: {} });
+  // 欄位排序:一次排一個欄位(同一層的列互相排,子項目跟著上層);換產品 / 階段就清掉。
+  const [sortState, setSortState] = useState<{ scope: string; key: string; dir: SortDir } | null>(null);
   const topScrollRef = useRef<HTMLDivElement>(null);
   const [hScroll, setHScroll] = useState({ scrollWidth: 0, clientWidth: 0 });
   const [fitMaxHeight, setFitMaxHeight] = useState<number | null>(null);
@@ -780,11 +797,30 @@ export function BomTable({ boardId }: { boardId: string }) {
   // 表格太寬放不進一個畫面時:拖曳表頭右緣調欄寬、用表格底下的橫向捲軸,或切全螢幕。
   const columns = ctx.columns.filter((c) => isMoneyBlock(c) || c.visible);
 
+  // ---- 占比:每一列(連同子項目)占整份 BOM 單台成本的百分比 ----
+  // 子項目對整份的貢獻 = 它自己的小計 × 往上每一層的數量(小計只算到它的上一層為止)。最上層加起來是 100%。
+  const totalTwd = view?.unitCostTwd ?? 0;
+  const shareById = new Map<string, number>();
+  (function walkShare(nodes: BomLineRow[], multiplier: number) {
+    for (const node of nodes) {
+      shareById.set(node.id, totalTwd > 0 ? ((node.extendedTwd * multiplier) / totalTwd) * 100 : 0);
+      if (node.children.length > 0) walkShare(node.children, multiplier * node.qty);
+    }
+  })(lines.filter((l) => l.depth === 0), 1);
+
   // ---- 欄位篩選 ----
   const filterScope = `${view?.product ?? ""}|${view?.phaseId ?? ""}`;
   const filters = filterState.scope === filterScope ? filterState.filters : {};
   const lineById = new Map(lines.map((l) => [l.id, l]));
-  const visibleIds = visibleLineIds(lines, filters, (id, key) => filterValue(lineById.get(id)!, key, columns));
+  const visibleIds = visibleLineIds(lines, filters, (id, key) => filterValue(lineById.get(id)!, key, columns, shareById));
+  const sort = sortState && sortState.scope === filterScope ? sortState : null;
+  function setSort(key: string, dir: SortDir | null) {
+    setSortState(dir ? { scope: filterScope, key, dir } : null);
+  }
+  /** 同一層的列排好序(沒有排序就維持資料原本的順序)。 */
+  const orderNodes = sort
+    ? (nodes: BomLineRow[]) => sortedBy(nodes, (n) => filterValue(n, sort.key, columns, shareById), sort.dir)
+    : (nodes: BomLineRow[]) => nodes;
   const shownLines = visibleIds ? lines.filter((l) => visibleIds.has(l.id)) : lines;
   const activeFilterKeys = Object.keys(filters).filter((k) => isFilterActive(filters[k]));
   function setFilter(key: string, next: ColumnFilter | undefined) {
@@ -796,13 +832,13 @@ export function BomTable({ boardId }: { boardId: string }) {
       return { scope: filterScope, filters: copy };
     });
   }
-  const columnLabels: Record<string, string> = { name: "名稱", level: "BOM LEVEL", qty: "數量", unitPrice: "單價", currency: "幣別", fxRate: "匯率", subtotal: "小計" };
+  const columnLabels: Record<string, string> = { name: "名稱", level: "BOM LEVEL", qty: "數量", unitPrice: "單價", currency: "幣別", fxRate: "匯率", subtotal: "小計", share: "占比" };
   for (const c of columns) if (!isMoneyBlock(c)) columnLabels[c.id] = c.name;
   /** 挑值用的選項:這個欄位現在實際有哪些值(含「空白」)。人員顯示姓名。 */
   function optionsFor(key: string): FilterOption[] {
     const seen = new Set<string>();
     for (const l of lines) {
-      const raw = filterValue(l, key, columns);
+      const raw = filterValue(l, key, columns, shareById);
       seen.add(raw === null || raw === undefined ? "" : String(raw).trim());
     }
     const nameOfUser = (id: string) => ctx!.users.find((u) => u.id === id)?.name ?? id;
@@ -819,9 +855,12 @@ export function BomTable({ boardId }: { boardId: string }) {
       value={filters[key]}
       options={kind === "values" ? optionsFor(key) : undefined}
       onChange={(next) => setFilter(key, next)}
+      sort={sort?.key === key ? sort.dir : null}
+      onSort={(dir) => setSort(key, dir)}
+      sortable={key !== "level"}
     />
   );
-  const roots = lines.filter((l) => l.depth === 0);
+  const roots = orderNodes(lines.filter((l) => l.depth === 0));
   // 每一列最深可以放到第幾層:前一列(畫面上的順序)的階層 + 1;第一列只能是 1。
   const maxLevelOf = new Map(lines.map((l, i) => [l.id, i === 0 ? 1 : lines[i - 1].depth + 2]));
   const lineIds = new Set(lines.map((l) => l.id));
@@ -837,7 +876,7 @@ export function BomTable({ boardId }: { boardId: string }) {
   // 頁尾的「單台成本」要橫跨到小計之前:名稱、金額區塊前面的欄位、數量、單價、幣別(+匯率)。
   const moneyAt = columns.findIndex(isMoneyBlock);
   const leadCols = 2 + moneyAt + 3 + (showFx ? 1 : 0) + (ctx.canEdit ? 1 : 0);
-  const trailCols = columns.length - moneyAt - 1 + (ctx.canEdit ? 1 : 0);
+  const trailCols = columns.length - moneyAt - 1 + 1 + (ctx.canEdit ? 1 : 0); // +1:占比欄
   const totalCols = leadCols + 1 + trailCols;
 
   return (
@@ -1094,13 +1133,21 @@ export function BomTable({ boardId }: { boardId: string }) {
             </p>
           )}
 
-          {activeFilterKeys.length > 0 && (
+          {(activeFilterKeys.length > 0 || sort) && (
             <div
               data-bom-filter-bar
               className="flex flex-wrap items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200"
             >
               <ListFilter size={13} className="shrink-0" />
-              <span className="font-medium">篩選中</span>
+              <span className="font-medium">{activeFilterKeys.length > 0 ? "篩選中" : "排序中"}</span>
+              {sort && (
+                <span data-bom-sort-chip={sort.key} className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 dark:bg-neutral-900">
+                  排序:{columnLabels[sort.key] ?? sort.key} {sort.dir === "asc" ? "↑ 升冪" : "↓ 降冪"}
+                  <button type="button" aria-label="取消排序" onClick={() => setSortState(null)} className="text-blue-400 hover:text-red-600">
+                    <X size={11} />
+                  </button>
+                </span>
+              )}
               {activeFilterKeys.map((key) => (
                 <span key={key} data-bom-filter-chip={key} className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 dark:bg-neutral-900">
                   {columnLabels[key] ?? key}:
@@ -1110,11 +1157,22 @@ export function BomTable({ boardId }: { boardId: string }) {
                   </button>
                 </span>
               ))}
-              <span data-bom-filter-count>
-                顯示 {shownLines.length} / {lines.length} 列(符合的列連同它的上層)
-              </span>
-              <button type="button" data-bom-filter-clear-all onClick={() => setFilterState({ scope: filterScope, filters: {} })} className="ml-auto rounded border border-blue-300 px-2 py-0.5 hover:bg-white dark:border-blue-800 dark:hover:bg-neutral-900">
-                清除全部篩選
+              {activeFilterKeys.length > 0 && (
+                <span data-bom-filter-count>
+                  顯示 {shownLines.length} / {lines.length} 列(符合的列連同它的上層)
+                </span>
+              )}
+              {sort && <span className="text-blue-700 dark:text-blue-300">排序中不能改 BOM LEVEL(階層以資料原本的順序為準),取消排序就可以。</span>}
+              <button
+                type="button"
+                data-bom-filter-clear-all
+                onClick={() => {
+                  setFilterState({ scope: filterScope, filters: {} });
+                  setSortState(null);
+                }}
+                className="ml-auto rounded border border-blue-300 px-2 py-0.5 hover:bg-white dark:border-blue-800 dark:hover:bg-neutral-900"
+              >
+                {activeFilterKeys.length > 0 && sort ? "清除篩選與排序" : activeFilterKeys.length > 0 ? "清除全部篩選" : "取消排序"}
               </button>
             </div>
           )}
@@ -1187,6 +1245,7 @@ export function BomTable({ boardId }: { boardId: string }) {
                         <th data-bom-col-header="currency" data-bom-wkey="currency" style={colWidthStyle(colWidths, "currency")} title="點一下選取整欄" className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 cursor-pointer select-none px-3 py-2 text-center font-medium ${MONEY_MIN_WIDTH.currency}`}>幣別{filterBtn("currency", "values")}{resizeHandle("currency")}</th>
                         {showFx && <th data-bom-col-header="fxRate" data-bom-wkey="fxRate" style={colWidthStyle(colWidths, "fxRate")} title="點一下選取整欄" className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 cursor-pointer select-none px-3 py-2 text-right font-medium ${MONEY_MIN_WIDTH.fx}`}>匯率{filterBtn("fxRate", "range")}{resizeHandle("fxRate")}</th>}
                         <th data-bom-wkey="subtotal" style={colWidthStyle(colWidths, "subtotal")} className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 px-3 py-2 text-right font-medium ${MONEY_MIN_WIDTH.subtotal}`}>小計(台幣){filterBtn("subtotal", "range")}{resizeHandle("subtotal")}</th>
+                        <th data-bom-wkey="share" style={colWidthStyle(colWidths, "share")} title="這一列(連同子項目)占整份 BOM 單台成本的百分比;最上層加起來是 100%" className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 px-3 py-2 text-right font-medium ${MONEY_MIN_WIDTH.share}`}>占比(%){filterBtn("share", "range")}{resizeHandle("share")}</th>
                       </Fragment>
                     ) : (
                       <th
@@ -1241,6 +1300,9 @@ export function BomTable({ boardId }: { boardId: string }) {
                     selectedIds={liveSelected}
                     onToggleSelect={toggleSelect}
                     visibleIds={visibleIds}
+                    shareById={shareById}
+                    orderNodes={orderNodes}
+                    levelLocked={!!sort}
                   />
                 ))}
                 {view.canEdit && (
@@ -1269,7 +1331,8 @@ export function BomTable({ boardId }: { boardId: string }) {
                   <td className="px-3 py-2 text-right font-semibold tabular-nums text-neutral-900 dark:text-neutral-50">
                     {formatMoney(view.unitCostTwd)}
                   </td>
-                  {trailCols > 0 && <td colSpan={trailCols} />}
+                  <td className="px-3 py-2 text-right text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{view.lineCount > 0 ? "100.0%" : ""}</td>
+                  {trailCols - 1 > 0 && <td colSpan={trailCols - 1} />}
                 </tr>
                 {view.lineCount > 0 && (
                   <tr>

@@ -111,3 +111,34 @@ export function visibleLineIds(
   }
   return visible;
 }
+
+// ---------- 排序 ----------
+
+export type SortDir = "asc" | "desc";
+
+const isEmptyValue = (raw: unknown): boolean => raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "") || raw === false;
+
+/**
+ * 兩格的值怎麼排。空白(沒填、false、沒有檔案)不管升冪降冪都排在最後——降冪不該把一堆空白頂到最上面;
+ * 兩邊都是數字(或數字字串)就比大小,不然照字比(中文、數字照自然順序:零件 2 排在零件 10 前面)。
+ */
+export function compareForSort(a: unknown, b: unknown, dir: SortDir): number {
+  const emptyA = isEmptyValue(a);
+  const emptyB = isEmptyValue(b);
+  if (emptyA || emptyB) return emptyA === emptyB ? 0 : emptyA ? 1 : -1;
+  const na = asNumber(a);
+  const nb = asNumber(b);
+  const cmp =
+    na !== null && nb !== null
+      ? na - nb
+      : String(a).trim().localeCompare(String(b).trim(), "zh-Hant", { numeric: true, sensitivity: "base" });
+  return dir === "asc" ? cmp : -cmp;
+}
+
+/** 穩定排序(值一樣的維持原本的順序)。不改原陣列。 */
+export function sortedBy<T>(items: T[], valueOf: (item: T) => unknown, dir: SortDir): T[] {
+  return items
+    .map((item, index) => ({ item, index, value: valueOf(item) }))
+    .sort((x, y) => compareForSort(x.value, y.value, dir) || x.index - y.index)
+    .map((x) => x.item);
+}
