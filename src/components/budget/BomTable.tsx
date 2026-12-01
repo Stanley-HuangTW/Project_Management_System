@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeftRight, ChevronDown, ChevronRight, ClipboardPaste, Copy, Maximize2, Minimize2, Pencil, Plus, Settings2, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ChevronDown, ChevronRight, ClipboardPaste, Copy, ListFilter, Maximize2, Minimize2, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { isStaleBuildError } from "@/lib/staleBuild";
 import { formatMoney } from "@/lib/cost";
@@ -27,6 +27,8 @@ import {
   type BomLineDraft,
 } from "@/lib/actions/bom";
 import { BomColumnWidthsProvider } from "./BomColumnWidthsContext";
+import { BomColumnFilter, type FilterOption } from "./BomColumnFilter";
+import { describeFilter, isFilterActive, visibleLineIds, type ColumnFilter, type FilterKind } from "@/lib/bomFilter";
 import { clampColWidth, colWidthStyle, loadColWidths, saveColWidths, type BomColWidths } from "@/lib/bomColumnWidths";
 import { BomRow, columnMinWidth, LEVEL_MIN_WIDTH, MONEY_MIN_WIDTH, NAME_MIN_WIDTH, type BomRowInitial } from "./BomRow";
 import { BomLevelCell } from "./BomLevelCell";
@@ -78,6 +80,48 @@ function lineValue(line: BomLineRow, column: BomColumnDef): unknown {
   }
 }
 
+/** 這個欄位用哪一種篩選:文字(包含)、數字(範圍)、日期、挑值、有 / 沒有。 */
+function filterKindOf(column: BomColumnDef): FilterKind {
+  switch (column.type) {
+    case "NUMBER":
+      return "range";
+    case "DATE":
+      return "date";
+    case "SELECT":
+    case "PERSON":
+      return "values";
+    case "CHECKBOX":
+    case "FILE":
+      return "has";
+    default:
+      return "text";
+  }
+}
+
+/** 一列在篩選用的欄位(key)上的值:金額區塊的欄位用畫面上看到的數字。 */
+function filterValue(line: BomLineRow, key: string, columns: BomColumnDef[]): unknown {
+  switch (key) {
+    case "name":
+      return line.name;
+    case "level":
+      return line.depth + 1;
+    case "qty":
+      return line.qty;
+    case "unitPrice":
+      return line.isAssembly ? line.unitCostTwd : line.unitPrice;
+    case "currency":
+      return line.currency;
+    case "fxRate":
+      return line.fxRate;
+    case "subtotal":
+      return line.extendedTwd;
+    default: {
+      const column = columns.find((c) => c.id === key);
+      return column ? lineValue(line, column) : null;
+    }
+  }
+}
+
 /** 空白列:各欄位帶設定好的預設值。 */
 function blankRow(columns: BomColumnDef[]): Omit<BomRowInitial, "parentId"> {
   const defaults = initialColumnValues(columns);
@@ -122,7 +166,10 @@ function BomNodeRows({
   onSetLevel,
   selectedIds,
   onToggleSelect,
+  visibleIds,
 }: {
+  /** 篩選中:只畫在這個集合裡的列(符合的列加上它們的上層);null = 沒有篩選,全部畫。 */
+  visibleIds: Set<string> | null;
   node: BomLineRow;
   canEdit: boolean;
   columns: BomColumnDef[];
@@ -144,8 +191,10 @@ function BomNodeRows({
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
 }) {
-  const collapsed = collapsedIds.has(node.id);
-  const showNewChildRow = canEdit && !collapsed && (node.isAssembly || childEntryIds.has(node.id));
+  if (visibleIds && !visibleIds.has(node.id)) return null;
+  // 篩選中:符合的列可能藏在收起來的子集底下,所以篩選時一律展開,而且不顯示「新增子項目」那一列。
+  const collapsed = visibleIds ? false : collapsedIds.has(node.id);
+  const showNewChildRow = canEdit && !visibleIds && !collapsed && (node.isAssembly || childEntryIds.has(node.id));
 
   return (
     <>
@@ -254,6 +303,7 @@ function BomNodeRows({
             onSetLevel={onSetLevel}
             selectedIds={selectedIds}
             onToggleSelect={onToggleSelect}
+            visibleIds={visibleIds}
           />
         ))}
       {showNewChildRow && (
@@ -412,6 +462,8 @@ export function BomTable({ boardId }: { boardId: string }) {
 
   // 橫向捲軸:表格上方多一條(跟下面那條同步),而且表格的高度算到剛好放進畫面——不然表格底下那條捲軸
   // 在頁面最下面,要先把整個頁面捲到底才看得到。
+  // 欄位篩選:換產品 / 階段就清掉(那是另一份 BOM)。scope 對不上現在的就當作沒有條件。
+  const [filterState, setFilterState] = useState<{ scope: string; filters: Record<string, ColumnFilter> }>({ scope: "", filters: {} });
   const topScrollRef = useRef<HTMLDivElement>(null);
   const [hScroll, setHScroll] = useState({ scrollWidth: 0, clientWidth: 0 });
   const [fitMaxHeight, setFitMaxHeight] = useState<number | null>(null);
@@ -723,17 +775,59 @@ export function BomTable({ boardId }: { boardId: string }) {
     setCtx(await getBomContext(boardId));
   }
 
-  const roots = view?.lines.filter((l) => l.depth === 0) ?? [];
   const lines = view?.lines ?? [];
+  // 欄位設定裡勾了「顯示」的欄位就一定顯示(交期、備註也一樣,不再因為還沒有資料就自動收起來)。
+  // 表格太寬放不進一個畫面時:拖曳表頭右緣調欄寬、用表格底下的橫向捲軸,或切全螢幕。
+  const columns = ctx.columns.filter((c) => isMoneyBlock(c) || c.visible);
+
+  // ---- 欄位篩選 ----
+  const filterScope = `${view?.product ?? ""}|${view?.phaseId ?? ""}`;
+  const filters = filterState.scope === filterScope ? filterState.filters : {};
+  const lineById = new Map(lines.map((l) => [l.id, l]));
+  const visibleIds = visibleLineIds(lines, filters, (id, key) => filterValue(lineById.get(id)!, key, columns));
+  const shownLines = visibleIds ? lines.filter((l) => visibleIds.has(l.id)) : lines;
+  const activeFilterKeys = Object.keys(filters).filter((k) => isFilterActive(filters[k]));
+  function setFilter(key: string, next: ColumnFilter | undefined) {
+    setFilterState((prev) => {
+      const base = prev.scope === filterScope ? prev.filters : {};
+      const copy = { ...base };
+      if (next) copy[key] = next;
+      else delete copy[key];
+      return { scope: filterScope, filters: copy };
+    });
+  }
+  const columnLabels: Record<string, string> = { name: "名稱", level: "BOM LEVEL", qty: "數量", unitPrice: "單價", currency: "幣別", fxRate: "匯率", subtotal: "小計" };
+  for (const c of columns) if (!isMoneyBlock(c)) columnLabels[c.id] = c.name;
+  /** 挑值用的選項:這個欄位現在實際有哪些值(含「空白」)。人員顯示姓名。 */
+  function optionsFor(key: string): FilterOption[] {
+    const seen = new Set<string>();
+    for (const l of lines) {
+      const raw = filterValue(l, key, columns);
+      seen.add(raw === null || raw === undefined ? "" : String(raw).trim());
+    }
+    const nameOfUser = (id: string) => ctx!.users.find((u) => u.id === id)?.name ?? id;
+    const column = columns.find((c) => c.id === key);
+    return [...seen]
+      .sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "zh-Hant")))
+      .map((v) => ({ value: v, label: v === "" ? "(空白)" : column?.type === "PERSON" ? nameOfUser(v) : v }));
+  }
+  const filterBtn = (key: string, kind: FilterKind) => (
+    <BomColumnFilter
+      colKey={key}
+      label={columnLabels[key] ?? key}
+      kind={kind}
+      value={filters[key]}
+      options={kind === "values" ? optionsFor(key) : undefined}
+      onChange={(next) => setFilter(key, next)}
+    />
+  );
+  const roots = lines.filter((l) => l.depth === 0);
   // 每一列最深可以放到第幾層:前一列(畫面上的順序)的階層 + 1;第一列只能是 1。
   const maxLevelOf = new Map(lines.map((l, i) => [l.id, i === 0 ? 1 : lines[i - 1].depth + 2]));
   const lineIds = new Set(lines.map((l) => l.id));
   const liveSelected = new Set([...selected].filter((id) => lineIds.has(id)));
-  const allSelected = lines.length > 0 && liveSelected.size === lines.length;
+  const allSelected = shownLines.length > 0 && shownLines.every((l) => liveSelected.has(l.id));
   const showFx = showAllCols || lines.some((l) => l.currency !== "TWD");
-  // 欄位設定裡勾了「顯示」的欄位就一定顯示(交期、備註也一樣,不再因為還沒有資料就自動收起來)。
-  // 表格太寬放不進一個畫面時:拖曳表頭右緣調欄寬、用表格底下的橫向捲軸,或切全螢幕。
-  const columns = ctx.columns.filter((c) => isMoneyBlock(c) || c.visible);
   const blank = blankRow(ctx.columns);
   const rowsMissing = countRowsMissingRequired(
     columns,
@@ -1000,6 +1094,30 @@ export function BomTable({ boardId }: { boardId: string }) {
             </p>
           )}
 
+          {activeFilterKeys.length > 0 && (
+            <div
+              data-bom-filter-bar
+              className="flex flex-wrap items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200"
+            >
+              <ListFilter size={13} className="shrink-0" />
+              <span className="font-medium">篩選中</span>
+              {activeFilterKeys.map((key) => (
+                <span key={key} data-bom-filter-chip={key} className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 dark:bg-neutral-900">
+                  {columnLabels[key] ?? key}:
+                  {describeFilter(filters[key], (v) => (columns.find((c) => c.id === key)?.type === "PERSON" ? (ctx.users.find((u) => u.id === v)?.name ?? v) : v))}
+                  <button type="button" aria-label={`清除${columnLabels[key] ?? key}的篩選`} onClick={() => setFilter(key, undefined)} className="text-blue-400 hover:text-red-600">
+                    <X size={11} />
+                  </button>
+                </span>
+              ))}
+              <span data-bom-filter-count>
+                顯示 {shownLines.length} / {lines.length} 列(符合的列連同它的上層)
+              </span>
+              <button type="button" data-bom-filter-clear-all onClick={() => setFilterState({ scope: filterScope, filters: {} })} className="ml-auto rounded border border-blue-300 px-2 py-0.5 hover:bg-white dark:border-blue-800 dark:hover:bg-neutral-900">
+                清除全部篩選
+              </button>
+            </div>
+          )}
           <BomColumnWidthsProvider value={layout}>
           {/* 上方的橫向捲軸:放不下才出現,跟下面那條一起動。 */}
           <div
@@ -1040,12 +1158,13 @@ export function BomTable({ boardId }: { boardId: string }) {
                         ref={(el) => {
                           if (el) el.indeterminate = liveSelected.size > 0 && !allSelected;
                         }}
-                        onChange={() => setSelected(allSelected ? new Set() : new Set(lines.map((l) => l.id)))}
+                        onChange={() => setSelected(allSelected ? new Set() : new Set(shownLines.map((l) => l.id)))}
                       />
                     </th>
                   )}
                   <th data-bom-col-header="name" data-bom-wkey="name" data-bom-frozen style={{ ...colWidthStyle(colWidths, "name"), left: frozen.name, zIndex: 30 }} title="點一下選取整欄(可以接著 Ctrl+C 複製、Ctrl+V 貼上更新)" className={`sticky top-0 cursor-pointer select-none px-3 py-2 text-left font-medium ${NAME_MIN_WIDTH} bg-neutral-50 dark:bg-neutral-800`}>
                     名稱
+                    {filterBtn("name", "text")}
                     {resizeHandle("name")}
                   </th>
                   <th
@@ -1057,16 +1176,17 @@ export function BomTable({ boardId }: { boardId: string }) {
                     title="階層:1 = 最上層。數字可以直接改,或用左右箭頭升階 / 降階;底下的子項目一起走"
                   >
                     BOM LEVEL
+                    {filterBtn("level", "range")}
                     {resizeHandle("level")}
                   </th>
                   {columns.map((c) =>
                     isMoneyBlock(c) ? (
                       <Fragment key={c.id}>
-                        <th data-bom-col-header="qty" data-bom-wkey="qty" style={colWidthStyle(colWidths, "qty")} title="點一下選取整欄" className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 cursor-pointer select-none px-3 py-2 text-right font-medium ${MONEY_MIN_WIDTH.qty}`}>數量{resizeHandle("qty")}</th>
-                        <th data-bom-col-header="unitPrice" data-bom-wkey="unitPrice" style={colWidthStyle(colWidths, "unitPrice")} title="點一下選取整欄" className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 cursor-pointer select-none px-3 py-2 text-right font-medium ${MONEY_MIN_WIDTH.price}`}>單價{resizeHandle("unitPrice")}</th>
-                        <th data-bom-col-header="currency" data-bom-wkey="currency" style={colWidthStyle(colWidths, "currency")} title="點一下選取整欄" className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 cursor-pointer select-none px-3 py-2 text-center font-medium ${MONEY_MIN_WIDTH.currency}`}>幣別{resizeHandle("currency")}</th>
-                        {showFx && <th data-bom-col-header="fxRate" data-bom-wkey="fxRate" style={colWidthStyle(colWidths, "fxRate")} title="點一下選取整欄" className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 cursor-pointer select-none px-3 py-2 text-right font-medium ${MONEY_MIN_WIDTH.fx}`}>匯率{resizeHandle("fxRate")}</th>}
-                        <th data-bom-wkey="subtotal" style={colWidthStyle(colWidths, "subtotal")} className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 px-3 py-2 text-right font-medium ${MONEY_MIN_WIDTH.subtotal}`}>小計(台幣){resizeHandle("subtotal")}</th>
+                        <th data-bom-col-header="qty" data-bom-wkey="qty" style={colWidthStyle(colWidths, "qty")} title="點一下選取整欄" className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 cursor-pointer select-none px-3 py-2 text-right font-medium ${MONEY_MIN_WIDTH.qty}`}>數量{filterBtn("qty", "range")}{resizeHandle("qty")}</th>
+                        <th data-bom-col-header="unitPrice" data-bom-wkey="unitPrice" style={colWidthStyle(colWidths, "unitPrice")} title="點一下選取整欄" className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 cursor-pointer select-none px-3 py-2 text-right font-medium ${MONEY_MIN_WIDTH.price}`}>單價{filterBtn("unitPrice", "range")}{resizeHandle("unitPrice")}</th>
+                        <th data-bom-col-header="currency" data-bom-wkey="currency" style={colWidthStyle(colWidths, "currency")} title="點一下選取整欄" className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 cursor-pointer select-none px-3 py-2 text-center font-medium ${MONEY_MIN_WIDTH.currency}`}>幣別{filterBtn("currency", "values")}{resizeHandle("currency")}</th>
+                        {showFx && <th data-bom-col-header="fxRate" data-bom-wkey="fxRate" style={colWidthStyle(colWidths, "fxRate")} title="點一下選取整欄" className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 cursor-pointer select-none px-3 py-2 text-right font-medium ${MONEY_MIN_WIDTH.fx}`}>匯率{filterBtn("fxRate", "range")}{resizeHandle("fxRate")}</th>}
+                        <th data-bom-wkey="subtotal" style={colWidthStyle(colWidths, "subtotal")} className={`sticky top-0 z-20 bg-neutral-50 dark:bg-neutral-800 px-3 py-2 text-right font-medium ${MONEY_MIN_WIDTH.subtotal}`}>小計(台幣){filterBtn("subtotal", "range")}{resizeHandle("subtotal")}</th>
                       </Fragment>
                     ) : (
                       <th
@@ -1083,6 +1203,7 @@ export function BomTable({ boardId }: { boardId: string }) {
                             *
                           </span>
                         )}
+                        {filterBtn(c.id, filterKindOf(c))}
                         {resizeHandle(c.id)}
                       </th>
                     )
@@ -1119,6 +1240,7 @@ export function BomTable({ boardId }: { boardId: string }) {
                     onSetLevel={setLevel}
                     selectedIds={liveSelected}
                     onToggleSelect={toggleSelect}
+                    visibleIds={visibleIds}
                   />
                 ))}
                 {view.canEdit && (
