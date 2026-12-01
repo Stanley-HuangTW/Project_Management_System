@@ -2,7 +2,8 @@ import ExcelJS from "exceljs";
 import { reconstructBomTree, type BomNode, type IndentedBomLine, type RootedBomLine } from "@/lib/bom";
 import type { BomColumnType } from "@/lib/bomColumns";
 import { assertSafeXlsx } from "@/lib/xlsxGuard";
-import { extractPictures, type SheetPicture } from "@/lib/export/xlsxPictures";
+import { extractPictures, type PictureExt, type SheetPicture } from "@/lib/export/xlsxPictures";
+import { fitInBox, imageSize } from "@/lib/export/imageSize";
 
 /** 一次匯入最多幾列 BOM(所有區塊加起來)。一份 BOM 通常幾十到幾百列;再大,載入與運算都會拖垮伺服器。 */
 export const MAX_BOM_IMPORT_ROWS = 5000;
@@ -60,6 +61,22 @@ export type BomWorkbookInput = {
   customColumns?: BomWorkbookCustomColumn[];
   /** 「人員」欄位寫姓名不寫代號:使用者代號 → 姓名。 */
   userNames?: Map<string, string>;
+  /** 要嵌進「檔案附件」欄位格子的圖片:附件編號 → 圖片。沒給(或這個附件不在裡面)的附件只寫檔名。 */
+  pictures?: Map<string, EmbeddedPicture>;
+};
+
+/** 嵌進 Excel 的圖片。webp 以外才嵌得進去(exceljs 只支援 png / jpg / gif),其他格式只寫檔名。 */
+export type EmbeddedPicture = { bytes: Buffer; ext: PictureExt };
+export const EMBEDDABLE_EXT: PictureExt[] = ["png", "jpg", "gif"];
+
+/** 格子裡每張圖片放進的方框(像素)、與同一格圖片之間的間距、一格最多嵌幾張(再多的寫檔名)。 */
+const PIC_BOX = 56;
+const PIC_GAP = 4;
+export const MAX_EMBEDDED_PER_CELL = 6;
+
+type PictureContext = {
+  wb: ExcelJS.Workbook;
+  pictures: Map<string, EmbeddedPicture>;
 };
 
 export type ParsedBomBlock = {
@@ -128,13 +145,20 @@ function customCellValue(column: BomWorkbookCustomColumn, value: unknown, userNa
   }
 }
 
+/** 這一格要嵌的圖片(附件順序,最多 MAX_EMBEDDED_PER_CELL 張)。 */
+function embeddedOf(node: BomNode, columnId: string, pic: PictureContext | null) {
+  if (!pic) return [];
+  return (node.files?.[columnId] ?? []).filter((f) => pic.pictures.has(f.id)).slice(0, MAX_EMBEDDED_PER_CELL);
+}
+
 function writeNode(
   ws: ExcelJS.Worksheet,
   node: BomNode,
   rowRef: { current: number },
   rowNumberOf: Map<string, number>,
   custom: BomWorkbookCustomColumn[],
-  userNames: Map<string, string>
+  userNames: Map<string, string>,
+  pic: PictureContext | null
 ) {
   const row = rowRef.current++;
   rowNumberOf.set(node.id, row);
@@ -152,12 +176,40 @@ function writeNode(
     r.getCell(FX_COL).value = node.fxRate;
   }
   custom.forEach((column, i) => {
-    // 檔案附件欄位:Excel 裡只列檔名(唯讀,檔案要在系統上傳 / 下載)。
-    const value = column.type === "FILE" ? (node.files?.[column.id] ?? []).map((f) => f.fileName).join("、") : node.extra?.[column.id];
-    r.getCell(FIXED_COLUMNS + 1 + i).value = customCellValue(column, value, userNames);
+    const colNumber = FIXED_COLUMNS + 1 + i;
+    if (column.type === "FILE") {
+      // 檔案附件欄位:圖片嵌在格子裡(照原本的比例縮小),沒嵌的檔案(PDF、Office、webp、超過一格的張數)寫檔名。
+      // 檔案本身還是要在系統上傳 / 下載;匯入時格子上的圖片會存回來(內容一樣的不重複存)。
+      const embedded = embeddedOf(node, column.id, pic);
+      const embeddedIds = new Set(embedded.map((f) => f.id));
+      const names = (node.files?.[column.id] ?? []).filter((f) => !embeddedIds.has(f.id)).map((f) => f.fileName);
+      const cell = r.getCell(colNumber);
+      cell.value = names.join("、");
+      if (embedded.length > 0 && pic) {
+        const colPx = (ws.getColumn(colNumber).width ?? 16) * 7 + 5;
+        const rowPt = PIC_BOX * 0.75 + 8 + (names.length > 0 ? 16 : 0);
+        r.height = Math.max(r.height ?? 0, rowPt);
+        if (names.length > 0) cell.alignment = { vertical: "bottom", wrapText: true };
+        embedded.forEach((f, k) => {
+          const item = pic.pictures.get(f.id)!;
+          const fit = fitInBox(imageSize(item.bytes, item.ext), PIC_BOX);
+          const imageId = pic.wb.addImage({
+            buffer: item.bytes as unknown as ExcelJS.Buffer,
+            extension: item.ext === "jpg" ? "jpeg" : (item.ext as "png" | "gif"),
+          });
+          ws.addImage(imageId, {
+            tl: { col: colNumber - 1 + (k * (PIC_BOX + PIC_GAP) + 2) / colPx, row: row - 1 + 3 / ((r.height ?? rowPt) / 0.75) },
+            ext: fit,
+            editAs: "oneCell",
+          });
+        });
+      }
+      return;
+    }
+    r.getCell(colNumber).value = customCellValue(column, node.extra?.[column.id], userNames);
   });
 
-  for (const child of node.children) writeNode(ws, child, rowRef, rowNumberOf, custom, userNames);
+  for (const child of node.children) writeNode(ws, child, rowRef, rowNumberOf, custom, userNames, pic);
 
   const priceLetter = ws.getColumn(9).letter; // 單價(台幣)
   const subtotalLetter = ws.getColumn(10).letter; // 小計(台幣)
@@ -192,8 +244,19 @@ export async function buildBomWorkbook(input: BomWorkbookInput): Promise<Buffer>
   ws.getColumn(DELIVERY_COL).width = 12;
   const custom = input.customColumns ?? [];
   const userNames = input.userNames ?? new Map<string, string>();
-  custom.forEach((_, i) => {
-    ws.getColumn(FIXED_COLUMNS + 1 + i).width = 16;
+  const pic: PictureContext | null = input.pictures && input.pictures.size > 0 ? { wb, pictures: input.pictures } : null;
+  // 檔案附件欄位的寬度:一格嵌最多張的那一格放得下(每張 PIC_BOX 像素,7 像素約一個字元寬)。
+  const maxEmbedded = new Map<string, number>();
+  const scan = (nodes: BomNode[]) => {
+    for (const n of nodes) {
+      for (const c of custom) if (c.type === "FILE") maxEmbedded.set(c.id, Math.max(maxEmbedded.get(c.id) ?? 0, embeddedOf(n, c.id, pic).length));
+      scan(n.children);
+    }
+  };
+  for (const block of input.blocks) scan(block.nodes);
+  custom.forEach((c, i) => {
+    const count = c.type === "FILE" ? (maxEmbedded.get(c.id) ?? 0) : 0;
+    ws.getColumn(FIXED_COLUMNS + 1 + i).width = count > 0 ? Math.max(16, Math.ceil((count * (PIC_BOX + PIC_GAP) + 4 - 5) / 7)) : 16;
   });
 
   let r = 1;
@@ -210,7 +273,7 @@ export async function buildBomWorkbook(input: BomWorkbookInput): Promise<Buffer>
 
     const rowRef = { current: r };
     const rowNumberOf = new Map<string, number>();
-    for (const node of block.nodes) writeNode(ws, node, rowRef, rowNumberOf, custom, userNames);
+    for (const node of block.nodes) writeNode(ws, node, rowRef, rowNumberOf, custom, userNames, pic);
     r = rowRef.current + 1; // 區塊之間留一列空白,純粹排版用,匯入時當區塊結束。
   }
 

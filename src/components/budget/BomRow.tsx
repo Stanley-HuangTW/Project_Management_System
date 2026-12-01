@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { cellFieldClass } from "@/components/board/cell-editors/cellFieldClass";
-import { formatMoney } from "@/lib/cost";
+import { formatBomMoney } from "@/lib/cost";
 import type { BomLineDraft } from "@/lib/actions/bom";
 import { isCustomColumn, isEmptyCellValue, isMoneyBlock, isStoredCustomColumn, type BomColumnDef } from "@/lib/bomColumns";
 import { BomFileCell, type BomFileRef } from "./BomFileCell";
@@ -576,7 +576,7 @@ function MoneyCells({
         </td>
       )}
       <td className={`px-3 py-1.5 text-right tabular-nums font-medium text-neutral-800 dark:text-neutral-100 ${MONEY_MIN_WIDTH.subtotal}`} style={colStyle("subtotal")}>
-        {extendedTwd !== null ? formatMoney(extendedTwd) : ""}
+        {extendedTwd !== null ? formatBomMoney(extendedTwd) : ""}
       </td>
       <td
         data-bom-share

@@ -356,3 +356,73 @@ describe("Excel 格子裡的照片", () => {
     expect(parsed.warnings).toEqual([]);
   });
 });
+
+describe("匯出:圖片嵌進「檔案附件」欄位的格子", () => {
+  const RED = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+  const BLUE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPj/HwADBwIAMCbHYQAAAABJRU5ErkJggg==", "base64");
+
+  const withFiles = (): BomLineInput[] =>
+    m3EfsLines.map((l) =>
+      l.id === "mcu"
+        ? {
+            ...l,
+            files: {
+              c_pic00001: [
+                { id: "f-red", fileName: "front.png", size: RED.length },
+                { id: "f-blue", fileName: "back.png", size: BLUE.length },
+                { id: "f-pdf", fileName: "spec.pdf", size: 100 },
+              ],
+            },
+          }
+        : l
+    );
+
+  async function exportWith(pictures?: Map<string, { bytes: Buffer; ext: "png" | "jpg" | "gif" | "webp" }>) {
+    return buildBomWorkbook({
+      boardName: "M3專案",
+      blocks: [block("M3", "EFS", withFiles())],
+      customColumns: [{ id: "c_pic00001", name: "PICTURE", type: "FILE" }],
+      pictures,
+    });
+  }
+
+  it("圖片嵌進去,匯入再讀回來:同一格、同樣的位元組、順序不變;PDF 只寫檔名", async () => {
+    const buffer = await exportWith(
+      new Map([
+        ["f-red", { bytes: RED, ext: "png" as const }],
+        ["f-blue", { bytes: BLUE, ext: "png" as const }],
+      ])
+    );
+    const parsed = await parseBomWorkbook(buffer);
+    const mcu = parsed.blocks[0].rows.find((r) => r.name === "MCU 晶片")!;
+    const pics = mcu.pictures?.PICTURE ?? [];
+    expect(pics).toHaveLength(2);
+    expect(pics.map((p) => (p.bytes.equals(RED) ? "red" : p.bytes.equals(BLUE) ? "blue" : "?")).sort()).toEqual(["blue", "red"]);
+    expect(parsed.pictureCount).toBe(2);
+    expect(parsed.warnings).toEqual([]);
+
+    const wb = new ExcelJS.Workbook();
+    // @ts-expect-error - exceljs 的 Buffer 型別衝突
+    await wb.xlsx.load(buffer);
+    const ws = wb.getWorksheet(SHEET_NAME)!;
+    let cellText = "";
+    ws.eachRow((row) => {
+      if (row.getCell(2).value === "MCU 晶片") cellText = String(row.getCell(13).value ?? "");
+    });
+    expect(cellText).toBe("spec.pdf"); // 圖片不寫檔名,沒嵌的才寫
+  });
+
+  it("沒有給圖片:照舊只寫檔名", async () => {
+    const parsed = await parseBomWorkbook(await exportWith());
+    const mcu = parsed.blocks[0].rows.find((r) => r.name === "MCU 晶片")!;
+    expect(mcu.pictures).toBeUndefined();
+    const wb = new ExcelJS.Workbook();
+    // @ts-expect-error - exceljs 的 Buffer 型別衝突
+    await wb.xlsx.load(await exportWith());
+    let cellText = "";
+    wb.getWorksheet(SHEET_NAME)!.eachRow((row) => {
+      if (row.getCell(2).value === "MCU 晶片") cellText = String(row.getCell(13).value ?? "");
+    });
+    expect(cellText).toBe("front.png、back.png、spec.pdf");
+  });
+});

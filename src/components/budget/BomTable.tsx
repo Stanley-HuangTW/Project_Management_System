@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { AlertTriangle, ArrowLeftRight, ChevronDown, ChevronRight, ClipboardPaste, Copy, ListFilter, Maximize2, Minimize2, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { isStaleBuildError } from "@/lib/staleBuild";
-import { formatMoney } from "@/lib/cost";
+import { formatBomMoney, formatMoney } from "@/lib/cost";
 import { PRODUCT_SOURCE_LABELS } from "@/lib/bom";
 import {
   addProduct,
@@ -1329,7 +1329,7 @@ export function BomTable({ boardId }: { boardId: string }) {
                     單台成本
                   </td>
                   <td className="px-3 py-2 text-right font-semibold tabular-nums text-neutral-900 dark:text-neutral-50">
-                    {formatMoney(view.unitCostTwd)}
+                    {formatBomMoney(view.unitCostTwd)}
                   </td>
                   <td className="px-3 py-2 text-right text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{view.lineCount > 0 ? "100.0%" : ""}</td>
                   {trailCols - 1 > 0 && <td colSpan={trailCols - 1} />}

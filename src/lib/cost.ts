@@ -92,3 +92,11 @@ export function formatIndex(value: number | null): string {
 export function formatMoney(value: number): string {
   return Math.round(value).toLocaleString("zh-TW");
 }
+
+/**
+ * BOM 表上的金額:最多 3 位小數(零件單價常常小於 1 元,四捨五入成整數會把 0.125 × 4 = 0.5 寫成 1 或 0)。
+ * 沒有小數就不寫小數點;整份預算、階段預算那些仍然四捨五入到元(formatMoney)。
+ */
+export function formatBomMoney(value: number): string {
+  return value.toLocaleString("zh-TW", { maximumFractionDigits: 3 });
+}
