@@ -128,6 +128,20 @@ export function BomExcelButtons({
           <p>
             匯入完成:{result.blocksWritten} 個產品/階段區塊、{result.linesWritten} 列。
           </p>
+          {result.blocks.length > 0 && (
+            <ul data-bom-import-blocks className="list-inside list-disc text-green-800 dark:text-green-300">
+              {result.blocks.map((b, i) => (
+                <li key={i}>
+                  {b.product} / {b.phaseName}:{b.lines} 列
+                </li>
+              ))}
+            </ul>
+          )}
+          {result.missingPhases.length > 0 && (
+            <p data-bom-import-missing className="font-medium text-amber-800 dark:text-amber-300">
+              注意:這份檔案裡,{result.missingPhases.join(";")}。匯入只會換掉檔案裡有的區塊,沒有的階段維持原樣。要匯入的階段如果不在這份檔案裡,請確認選對了檔案。
+            </p>
+          )}
           {result.untouched.length > 0 && (
             <p>Excel 裡沒有提到的區塊({result.untouched.join("、")})維持原樣,沒有刪除。</p>
           )}

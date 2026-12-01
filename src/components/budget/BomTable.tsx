@@ -410,6 +410,40 @@ export function BomTable({ boardId }: { boardId: string }) {
     return () => observer.disconnect();
   }, [tableReady, canEditView, tableVersion]);
 
+  // 橫向捲軸:表格上方多一條(跟下面那條同步),而且表格的高度算到剛好放進畫面——不然表格底下那條捲軸
+  // 在頁面最下面,要先把整個頁面捲到底才看得到。
+  const topScrollRef = useRef<HTMLDivElement>(null);
+  const [hScroll, setHScroll] = useState({ scrollWidth: 0, clientWidth: 0 });
+  const [fitMaxHeight, setFitMaxHeight] = useState<number | null>(null);
+  useEffect(() => {
+    const wrap = tableWrapRef.current;
+    if (!wrap) return;
+    // 外面真正在捲動的那一層(頁面內容區);頁面捲了多少要加回來,高度才不會跟著捲動一直變。
+    let scroller: HTMLElement | null = wrap.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    const measure = () => {
+      setHScroll((prev) =>
+        prev.scrollWidth === wrap.scrollWidth && prev.clientWidth === wrap.clientWidth
+          ? prev
+          : { scrollWidth: wrap.scrollWidth, clientWidth: wrap.clientWidth }
+      );
+      if (isFullscreen) return;
+      const room = window.innerHeight - wrap.getBoundingClientRect().top - (scroller?.scrollTop ?? 0) - 12;
+      const next = Math.max(160, Math.floor(room));
+      setFitMaxHeight((prev) => (prev === next ? prev : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(wrap);
+    if (wrap.firstElementChild) observer.observe(wrap.firstElementChild);
+    if (wrap.parentElement) observer.observe(wrap.parentElement);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [tableReady, canEditView, tableVersion, isFullscreen]);
+
   const cellSel = useBomCellSelection(tableWrapRef, {
     enabled: !!view?.canEdit,
     onPasteUpdate: (trigger) => {
@@ -967,10 +1001,30 @@ export function BomTable({ boardId }: { boardId: string }) {
           )}
 
           <BomColumnWidthsProvider value={layout}>
+          {/* 上方的橫向捲軸:放不下才出現,跟下面那條一起動。 */}
+          <div
+            ref={topScrollRef}
+            data-bom-top-scroll
+            onScroll={() => {
+              const top = topScrollRef.current;
+              const wrap = tableWrapRef.current;
+              if (top && wrap && wrap.scrollLeft !== top.scrollLeft) wrap.scrollLeft = top.scrollLeft;
+            }}
+            style={{ height: 16 }}
+            className={`overflow-x-auto overflow-y-hidden ${hScroll.scrollWidth > hScroll.clientWidth + 1 ? "" : "hidden"}`}
+          >
+            <div style={{ width: hScroll.scrollWidth, height: 1 }} />
+          </div>
           <div
             ref={tableWrapRef}
             data-bom-table-wrap
-            className={`overflow-auto rounded-lg border border-neutral-200 dark:border-neutral-700 ${isFullscreen ? "min-h-0 flex-1" : "max-h-[70vh]"}`}
+            onScroll={() => {
+              const top = topScrollRef.current;
+              const wrap = tableWrapRef.current;
+              if (top && wrap && top.scrollLeft !== wrap.scrollLeft) top.scrollLeft = wrap.scrollLeft;
+            }}
+            style={!isFullscreen ? { maxHeight: fitMaxHeight ?? "70vh" } : undefined}
+            className={`overflow-auto rounded-lg border border-neutral-200 dark:border-neutral-700 ${isFullscreen ? "min-h-0 flex-1" : ""}`}
           >
             <table className="w-full text-sm" style={hasCustomWidths ? { width: "max-content" } : undefined}>
               <thead className="border-b border-neutral-200 bg-neutral-50 text-xs text-neutral-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400">
