@@ -13,14 +13,19 @@ const PUBLIC_DIR = () => path.join(process.cwd(), "public");
 
 /** 寫一個上傳的檔案,回傳要存進資料庫的資訊(url 是相對於 public/ 的路徑)。 */
 export async function writeBomFile(boardId: string, file: File): Promise<{ url: string; fileName: string; size: number }> {
+  return writeBomBytes(boardId, file.name, Buffer.from(await file.arrayBuffer()));
+}
+
+/** 寫一段位元組(例如從 Excel 讀出來的圖片)成 BOM 檔案。 */
+export async function writeBomBytes(boardId: string, rawName: string, bytes: Buffer): Promise<{ url: string; fileName: string; size: number }> {
   if (!/^[A-Za-z0-9_-]+$/.test(boardId)) throw new Error("看板代號不正確");
-  const fileName = safeFileName(file.name);
+  const fileName = safeFileName(rawName);
   // 時間 + 亂數:同一秒傳兩個同名檔案不會互相蓋掉,也猜不到別人檔案的路徑。
   const stored = `${Date.now()}-${randomBytes(4).toString("hex")}-${fileName}`;
   const dir = path.join(PUBLIC_DIR(), "uploads", "bom", boardId);
   await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, stored), Buffer.from(await file.arrayBuffer()));
-  return { url: `/uploads/bom/${boardId}/${stored}`, fileName, size: file.size };
+  await writeFile(path.join(dir, stored), bytes);
+  return { url: `/uploads/bom/${boardId}/${stored}`, fileName, size: bytes.length };
 }
 
 export async function readBomFile(url: string): Promise<Buffer | null> {

@@ -301,3 +301,58 @@ describe("自訂欄位(第 13 欄起)", () => {
     expect(parsed.blocks[0].rows[0].extra).toEqual({ 到貨日: "2026-11-30" });
   });
 });
+
+describe("Excel 格子裡的照片", () => {
+  const RED = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+
+  async function withPictures(place: { name: string; col?: number }[]) {
+    const lines: BomLineInput[] = m3EfsLines.map((l) => ({ ...l }));
+    const buffer = await buildBomWorkbook({
+      boardName: "M3專案",
+      blocks: [block("M3", "EFS", lines)],
+      customColumns: [{ id: "c_pic00001", name: "PICTURE", type: "FILE" }],
+    });
+    const wb = new ExcelJS.Workbook();
+    // @ts-expect-error - exceljs 的 Buffer 型別衝突
+    await wb.xlsx.load(buffer);
+    const ws = wb.getWorksheet(SHEET_NAME)!;
+    const image = wb.addImage({ buffer: RED as unknown as ExcelJS.Buffer, extension: "png" });
+    // 找到每個名稱所在的列,把圖片放在第 13 欄(第一個自訂欄位 = PICTURE)
+    for (const p of place) {
+      let rowNumber = 0;
+      ws.eachRow((row, n) => {
+        if (row.getCell(2).value === p.name) rowNumber = n;
+      });
+      expect(rowNumber).toBeGreaterThan(0);
+      ws.addImage(image, { tl: { col: (p.col ?? 13) - 1, row: rowNumber - 1 }, ext: { width: 20, height: 20 } });
+    }
+    return Buffer.from(await wb.xlsx.writeBuffer());
+  }
+
+  it("圖片放在「檔案附件」欄位的格子上:掛到那一列(用欄位標題對)", async () => {
+    const parsed = await parseBomWorkbook(await withPictures([{ name: "MCU 晶片" }, { name: "螺絲 M3x8" }]));
+    const rows = parsed.blocks[0].rows;
+    const mcu = rows.find((r) => r.name === "MCU 晶片")!;
+    const screw = rows.find((r) => r.name === "螺絲 M3x8")!;
+    const mod = rows.find((r) => r.name === "主機板")!;
+    expect(mcu.pictures?.PICTURE).toHaveLength(1);
+    expect(mcu.pictures?.PICTURE[0].ext).toBe("png");
+    expect(mcu.pictures?.PICTURE[0].bytes.equals(RED)).toBe(true);
+    expect(screw.pictures?.PICTURE).toHaveLength(1);
+    expect(mod.pictures).toBeUndefined();
+    expect(parsed.pictureCount).toBe(2);
+    expect(parsed.warnings).toEqual([]);
+  });
+
+  it("圖片不在資料列的自訂欄位上(例如放在第 2 欄):沒有地方存,說一聲", async () => {
+    const parsed = await parseBomWorkbook(await withPictures([{ name: "MCU 晶片", col: 2 }]));
+    expect(parsed.pictureCount).toBe(0);
+    expect(parsed.warnings.join("\n")).toMatch(/1 張圖片不在 BOM 資料列的自訂欄位格子上/);
+  });
+
+  it("沒有圖片的檔案:照舊,沒有多餘的警告", async () => {
+    const parsed = await parseBomWorkbook(await buildBomWorkbook({ boardName: "M3專案", blocks: [block("M3", "EFS", m3EfsLines)] }));
+    expect(parsed.pictureCount).toBe(0);
+    expect(parsed.warnings).toEqual([]);
+  });
+});

@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { reconstructBomTree, type BomNode, type IndentedBomLine, type RootedBomLine } from "@/lib/bom";
 import type { BomColumnType } from "@/lib/bomColumns";
 import { assertSafeXlsx } from "@/lib/xlsxGuard";
+import { extractPictures, type SheetPicture } from "@/lib/export/xlsxPictures";
 
 /** 一次匯入最多幾列 BOM(所有區塊加起來)。一份 BOM 通常幾十到幾百列;再大,載入與運算都會拖垮伺服器。 */
 export const MAX_BOM_IMPORT_ROWS = 5000;
@@ -72,6 +73,8 @@ export type ParsedBomBlock = {
 export type ParsedBomWorkbook = {
   blocks: ParsedBomBlock[];
   warnings: string[];
+  /** 對得到 BOM 列、等著存成檔案附件的圖片張數(列裡的 pictures 加起來)。 */
+  pictureCount: number;
 };
 
 function numberOf(value: ExcelJS.CellValue): number | null {
@@ -239,6 +242,15 @@ export async function parseBomWorkbook(buffer: Buffer): Promise<ParsedBomWorkboo
   const ws = wb.getWorksheet(SHEET_NAME) ?? wb.worksheets[0];
   if (!ws) throw new Error("這個檔案裡沒有工作表");
 
+  // Excel 裡的圖片(浮動的、放在儲存格內的都讀):依「第幾列、第幾欄」,讀到資料列時掛到那一列。
+  const extracted = await extractPictures(buffer, wb, ws);
+  const picturesByCell = new Map<string, SheetPicture[]>();
+  for (const p of extracted.pictures) {
+    const key = `${p.row}:${p.col}`;
+    picturesByCell.set(key, [...(picturesByCell.get(key) ?? []), p]);
+  }
+  let pictureCount = 0;
+
   const warnings: string[] = [];
   const blocks: ParsedBomBlock[] = [];
   let current: { product: string; phaseName: string; lines: IndentedBomLine[]; extraCols: { col: number; name: string }[] } | null = null;
@@ -314,7 +326,18 @@ export async function parseBomWorkbook(buffer: Buffer): Promise<ParsedBomWorkboo
       continue;
     }
 
+    // 這一列的自訂欄位格子上有圖片(標題 → 圖片);是不是「檔案附件」欄位由匯入的動作決定。
+    const pictures: Record<string, { bytes: Buffer; ext: string }[]> = {};
+    for (const c of current.extraCols) {
+      const found = picturesByCell.get(`${r}:${c.col}`);
+      if (found) {
+        pictures[c.name] = found.map((p) => ({ bytes: p.bytes, ext: p.ext }));
+        pictureCount += found.length;
+      }
+    }
+
     current.lines.push({
+      ...(Object.keys(pictures).length > 0 ? { pictures } : {}),
       depth,
       name,
       vendor: textOf(row.getCell(VENDOR_COL).value),
@@ -343,5 +366,14 @@ export async function parseBomWorkbook(buffer: Buffer): Promise<ParsedBomWorkboo
     throw new Error(`這份檔案有 ${totalRows} 列 BOM,一次最多匯入 ${MAX_BOM_IMPORT_ROWS} 列(所有區塊加起來)。請分成幾個檔案匯入。`);
   }
 
-  return { blocks, warnings };
+  // 圖片不在任何 BOM 資料列的自訂欄位格子上(放在別處、那一列被略過、不支援的格式),沒有地方存。
+  const orphaned = extracted.pictures.length - pictureCount;
+  if (orphaned > 0) {
+    warnings.push(`Excel 裡有 ${orphaned} 張圖片不在 BOM 資料列的自訂欄位格子上(或那一列被略過),沒有匯入。照片要放在那一列「檔案附件」欄位的格子裡。`);
+  }
+  if (extracted.unsupported > 0) {
+    warnings.push(`Excel 裡有 ${extracted.unsupported} 張圖片的格式不支援(只收 png、jpg、gif、webp)或超過數量上限,沒有匯入。`);
+  }
+
+  return { blocks, warnings, pictureCount };
 }

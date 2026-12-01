@@ -113,7 +113,7 @@ export function BomExcelButtons({
           </>
         )}
         <span className="text-[11px] text-neutral-400 dark:text-neutral-500">
-          帶公式(子集單價、小計自動算)。匯入時 Excel 裡提到的每個產品/階段區塊整個換掉,沒提到的維持原樣。
+          帶公式(子集單價、小計自動算)。匯入時 Excel 裡提到的每個產品/階段區塊整個換掉,沒提到的維持原樣;放在「檔案附件」欄位格子裡的照片會一起匯入。
         </span>
       </div>
 
@@ -126,7 +126,8 @@ export function BomExcelButtons({
       {result && (
         <div className="space-y-1 rounded-md border border-green-300 bg-green-50 p-2 text-xs text-green-900 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200">
           <p>
-            匯入完成:{result.blocksWritten} 個產品/階段區塊、{result.linesWritten} 列。
+            匯入完成:{result.blocksWritten} 個產品/階段區塊、{result.linesWritten} 列
+            {result.picturesImported > 0 && <span data-bom-import-pictures>,圖片 {result.picturesImported} 張(存成「檔案附件」欄位的檔案)</span>}。
           </p>
           {result.blocks.length > 0 && (
             <ul data-bom-import-blocks className="list-inside list-disc text-green-800 dark:text-green-300">

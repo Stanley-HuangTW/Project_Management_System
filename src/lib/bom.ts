@@ -214,6 +214,8 @@ export type IndentedBomLine = {
   deliveryDate: string | null;
   /** Excel 裡自訂欄位的文字(欄位標題 → 格子裡的字),沒讀過、沒有自訂欄位就不帶。 */
   extra?: Record<string, string>;
+  /** Excel 裡這一列各欄格子上的圖片(欄位標題 → 圖片),匯入時存成「檔案附件」欄位的檔案;沒有圖片就不帶。 */
+  pictures?: Record<string, { bytes: Buffer; ext: string }[]>;
 };
 
 export type RootedBomLine = IndentedBomLine & {
