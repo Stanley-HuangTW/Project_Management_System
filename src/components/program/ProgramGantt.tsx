@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Maximize2,
   Minimize2,
+  X,
 } from "lucide-react";
 import type { UserRole } from "@prisma/client";
 import type { ProgramTask, ProgramView } from "@/lib/programView";
@@ -118,6 +119,8 @@ export function ProgramGantt({
   }
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  /** 時程比較的疊圖:舊的一版畫成虛線半透明的長條,疊在目前的長條底下(一次一個看板)。 */
+  const [overlay, setOverlay] = useState<{ label: string; boardId: string; snaps: Map<string, ScheduleSnap> } | null>(null);
   const router = useRouter();
   const { notify } = useDialogs();
   const [itemDetail, setItemDetail] = useState<ItemDetailContext | null>(null);
@@ -153,14 +156,22 @@ export function ProgramGantt({
   // days would put every other board's bars in the wrong place.
   const days = useMemo(() => {
     if (!view.startDate || !view.finishDate) return [] as Date[];
-    const start = new Date(`${view.startDate}T00:00:00.000Z`);
-    const end = new Date(`${view.finishDate}T00:00:00.000Z`);
+    let first = new Date(`${view.startDate}T00:00:00.000Z`).getTime();
+    let last = new Date(`${view.finishDate}T00:00:00.000Z`).getTime();
+    // 疊圖的舊日期可能比現在整個群組都早或晚,軸要延伸過去,虛線才有地方畫。
+    if (overlay) {
+      for (const snap of overlay.snaps.values()) {
+        if (!snap.start || !snap.end) continue;
+        first = Math.min(first, Date.parse(snap.start));
+        last = Math.max(last, Date.parse(snap.end));
+      }
+    }
     const out: Date[] = [];
-    for (let t = start.getTime() - 2 * DAY_MS; t <= end.getTime() + 2 * DAY_MS; t += DAY_MS) {
+    for (let t = first - 2 * DAY_MS; t <= last + 2 * DAY_MS; t += DAY_MS) {
       out.push(new Date(t));
     }
     return out;
-  }, [view.startDate, view.finishDate]);
+  }, [view.startDate, view.finishDate, overlay]);
 
   const headerSegments = useMemo(() => buildHeaderSegmentsUtc(days, zoom), [days, zoom]);
 
@@ -540,6 +551,21 @@ export function ProgramGantt({
           <span className="inline-block h-0.5 w-5 bg-blue-500" style={{ borderTop: "2px dashed" }} />
           跨看板相依 {view.crossBoardEdgeCount} 條
         </span>
+        {overlay && (
+          <span
+            data-compare-overlay-chip
+            className="flex items-center gap-1.5 rounded-md border border-neutral-300 bg-neutral-50 px-2 py-1 text-xs text-neutral-700 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-200"
+            title="疊圖中:虛線半透明 = 舊的,實線 = 目前"
+          >
+            <span className="inline-block h-3 w-6 rounded-sm border-2 border-dashed border-neutral-600 bg-neutral-400/25 dark:border-neutral-300" />
+            舊:{overlay.label}
+            <span className="inline-block h-3 w-6 rounded-sm bg-blue-500" />
+            目前
+            <button type="button" data-compare-overlay-close onClick={() => setOverlay(null)} className="ml-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-100" aria-label="關閉疊圖" title="關閉疊圖">
+              <X size={12} />
+            </button>
+          </span>
+        )}
         <button
           type="button"
           data-schedule-compare-button
@@ -711,6 +737,8 @@ export function ProgramGantt({
                     onToggleCollapsed={toggleCollapsed}
                     isOpeningDetail={openingItemId === row.task.id}
                     onOpenDetail={openItemDetail}
+                    ghost={overlay && row.task.boardId === overlay.boardId ? overlay.snaps.get(row.task.id) : undefined}
+                    ghostLabel={overlay?.label}
                   />
                 )
               )}
@@ -735,6 +763,10 @@ export function ProgramGantt({
         onJump={(boardId, itemId) => {
           setCompareOpen(false);
           router.push(`/boards/${boardId}?view=gantt&highlight=${itemId}&highlightAt=${Date.now()}`);
+        }}
+        onOverlay={({ label, boardId, snaps }) => {
+          const boardName = view.boards.find((b) => b.id === boardId)?.name;
+          setOverlay({ label: boardName && view.boards.length > 1 ? `${boardName}・${label}` : label, boardId, snaps });
         }}
       />
 
@@ -774,6 +806,8 @@ function TaskRow({
   onToggleCollapsed,
   isOpeningDetail,
   onOpenDetail,
+  ghost,
+  ghostLabel,
 }: {
   task: ProgramTask;
   color: string;
@@ -789,7 +823,13 @@ function TaskRow({
   onToggleCollapsed: (id: string) => void;
   isOpeningDetail: boolean;
   onOpenDetail: (itemId: string) => void;
+  /** 時程比較疊圖:這一項舊的起訖(虛線半透明)。跟目前一樣的不畫。 */
+  ghost?: ScheduleSnap;
+  ghostLabel?: string;
 }) {
+  // 摘要項目的日期是子項目推出來的,基準線 / 快照裡沒有它自己的日期,不畫虛線(畫了只會是假的差異)。
+  const ghostStart = ghost?.start && ghost.end && !task.isSummary && !(ghost.start === task.start && ghost.end === task.end) ? dayIndexByIso.get(ghost.start) : undefined;
+  const ghostEnd = ghost?.end && ghostStart !== undefined ? dayIndexByIso.get(ghost.end) : undefined;
   const startIndex = task.start ? dayIndexByIso.get(task.start) : undefined;
   const endIndex = task.end ? dayIndexByIso.get(task.end) : undefined;
   const isCritical = showCritical && task.isCritical && !task.isSummary;
@@ -856,6 +896,14 @@ function TaskRow({
             );
           })}
         </div>
+        {ghostStart !== undefined && ghostEnd !== undefined && (
+          <div
+            data-gantt-ghost
+            className="pointer-events-none absolute top-1/2 -translate-y-1/2 rounded border-2 border-dashed border-neutral-600 bg-neutral-400/25 dark:border-neutral-300 dark:bg-neutral-300/20"
+            style={{ left: ghostStart * dayWidth, width: Math.max((ghostEnd - ghostStart + 1) * dayWidth, 4), height: 14 }}
+            title={`${ghostLabel ?? "舊的"}:${ghost!.start} ~ ${ghost!.end}`}
+          />
+        )}
         {startIndex !== undefined && endIndex !== undefined && (
           <div
             className={`absolute top-1/2 flex -translate-y-1/2 items-center rounded ${

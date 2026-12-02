@@ -306,6 +306,7 @@ model Board {
   activityLog    ActivityLogEntry[]
   webhooks       Webhook[]
   baselines      Baseline[]
+  scheduleSnapshots ScheduleSnapshot[]
   budgetPhases   BudgetPhase[]
   planMilestones PlanMilestone[]
   milestoneTypes MilestoneType[]
@@ -1266,6 +1267,8 @@ model SystemSettings {
   /// 上次成功備份的日期("YYYY-MM-DD")——跟 weeklyReportLastRunWeek 同一個
   /// 判斷邏輯,只是改成「今天跑過了沒」,DAILY/WEEKLY 共用同一個欄位。
   backupLastRunDate         String?
+  /// 上次替全部看板留下時程快照的日期("YYYY-MM-DD"):每天台北時間 23:50 之後做一次。
+  scheduleSnapshotLastRunDate String?
   /// 請假、工時的「主管這一條路」要幾階主管都同意才算核准(1 = 只要直屬主管,2 = 直屬 + 二階 …)。
   /// 各階同時送審,全部都同意才成立;沒有那麼多階主管就算到最高那一階。
   leaveApprovalLevels       Int                @default(1)
@@ -1775,6 +1778,22 @@ model Baseline {
   changeRequests ChangeRequest[]
 
   @@index([boardId, capturedAt])
+}
+
+/// 看板每天的時程快照,給「時程比較」選任一天的時程用(基準線是人為留下的一版,這個是系統每天自動留的)。
+///
+/// day 是台北時間的日期,存的是「那一天結束時」每個工作項自己的起訖(跟建立基準線同一個算法)。
+/// 跟前一份一樣就不存:要查某一天的時程,取 day <= 那天的最新一份即可,沒有變動的日子不佔空間。
+/// data 是 { 工作項編號: [開始日, 完成日] }。
+model ScheduleSnapshot {
+  id      String   @id @default(cuid())
+  boardId String
+  board   Board    @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  day     String
+  takenAt DateTime @default(now())
+  data    Json
+
+  @@unique([boardId, day])
 }
 
 /// One item's dates within one saved baseline.

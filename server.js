@@ -53,6 +53,7 @@ if (cluster.isPrimary && !dev) {
       tick("backup-tick");
       tick("mantis-sync-tick");
       tick("todo-deadline-tick");
+      tick("schedule-snapshot-tick");
     }, 5 * 60 * 1000);
   } else {
     console.warn("INTERNAL_CRON_SECRET not set — 專案週報排程、資料庫備份排程都不會自動觸發。");

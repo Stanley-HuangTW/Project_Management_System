@@ -41,7 +41,7 @@ import { useItemProtoUnits } from "./ItemProtoUnitsContext";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { ScheduleCompareDialog } from "./ScheduleCompareDialog";
-import { compareWbs, currentSnapshots } from "@/lib/scheduleCompare";
+import { compareWbs, currentSnapshots, type ScheduleSnap } from "@/lib/scheduleCompare";
 import type { BoardWithData, ItemData, UserOption, ExternalPredecessor, PredOption } from "@/types/board";
 import type { GanttDurationMode, Holiday, UserRole } from "@prisma/client";
 import {
@@ -722,6 +722,14 @@ export function BoardGantt({
     return typeOptions.find((o) => o.id === value)?.label === "Milestone";
   }
 
+  // 時程比較的「疊圖」:舊的一版畫成虛線半透明的長條,疊在目前的長條底下。
+  const [overlay, setOverlay] = useState<{ label: string; snaps: Map<string, ScheduleSnap> } | null>(null);
+  // 疊圖要跟「自己的開始日 + 天數」比(快照就是這樣存的),不是跟甘特圖上推出來的範圍——不然有子項目的摘要項目會多出假的虛線。
+  const ownCurrent = useMemo(
+    () => (overlay && startColumnId && durationColumnId ? currentSnapshots(board.items, startColumnId, durationColumnId, durationMode, holidaySet) : new Map<string, ScheduleSnap>()),
+    [overlay, board.items, startColumnId, durationColumnId, durationMode, holidaySet]
+  );
+
   const ranges = useMemo(() => {
     const map = new Map<string, DateRange>();
     if (!startColumnId || !durationColumnId) return map;
@@ -779,6 +787,14 @@ export function BoardGantt({
       min = Math.min(min, Date.parse(pred.start));
       max = Math.max(max, Date.parse(pred.end));
     }
+    // 疊圖的舊日期可能比現在所有長條都早或晚,軸要延伸過去,虛線才有地方畫。
+    if (overlay) {
+      for (const snap of overlay.snaps.values()) {
+        if (!snap.start || !snap.end) continue;
+        min = Math.min(min, Date.parse(snap.start));
+        max = Math.max(max, Date.parse(snap.end));
+      }
+    }
     const minD = new Date(min);
     const totalDays = Math.round((max - min) / 86400000) + 1;
     const list: Date[] = [];
@@ -791,7 +807,7 @@ export function BoardGantt({
       list.push(d);
     }
     return list;
-  }, [ranges, today, isBusinessMode, holidaySet, externalPreds]);
+  }, [ranges, today, isBusinessMode, holidaySet, externalPreds, overlay]);
 
   const dayIndexByIso = useMemo(() => new Map(days.map((d, i) => [toIsoDate(d), i])), [days]);
   const externalById = useMemo(
@@ -1790,6 +1806,9 @@ export function BoardGantt({
               ))}
             </div>
             {showBaseline && <BaselineBar item={item} dayIndexByIso={dayIndexByIso} dayWidth={dayWidth} />}
+            {overlay && (
+              <GhostBar snap={overlay.snaps.get(item.id)} current={ownCurrent.get(item.id)} days={days} dayIndexByIso={dayIndexByIso} dayWidth={dayWidth} label={overlay.label} />
+            )}
             {range && (
               <GanttBar
                 boardId={board.id}
@@ -1989,6 +2008,21 @@ export function BoardGantt({
         >
           <GitCompareArrows size={13} /> 時程比較
         </button>
+        {overlay && (
+          <span
+            data-compare-overlay-chip
+            className="flex items-center gap-1.5 rounded-md border border-neutral-300 bg-neutral-50 px-2 py-1 text-xs text-neutral-700 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-200"
+            title="疊圖中:虛線半透明 = 舊的,實線 = 目前"
+          >
+            <span className="inline-block h-3 w-6 rounded-sm border-2 border-dashed border-neutral-600 bg-neutral-400/25 dark:border-neutral-300" />
+            舊:{overlay.label}
+            <span className="inline-block h-3 w-6 rounded-sm bg-blue-500" />
+            目前
+            <button type="button" data-compare-overlay-close onClick={() => setOverlay(null)} className="ml-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-100" aria-label="關閉疊圖" title="關閉疊圖">
+              <X size={12} />
+            </button>
+          </span>
+        )}
         {linkMode && (
           <span className="text-xs text-blue-700 dark:text-blue-300">
             {linkSourceId
@@ -2397,6 +2431,7 @@ export function BoardGantt({
           // highlightAt 每次不同:連點同一個也會再捲一次、再閃一次。
           router.push(`/boards/${boardId}?view=gantt&highlight=${itemId}&highlightAt=${Date.now()}`);
         }}
+        onOverlay={({ label, snaps }) => setOverlay({ label, snaps })}
       />
 
       <ItemDetailModal
@@ -2943,6 +2978,38 @@ function GanttBar({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * 時程比較的疊圖:舊的起訖畫成虛線框、半透明的長條,蓋在同一列目前長條的底下(目前的維持原本的實線)。
+ * 起訖跟目前一樣的不畫(整根都被目前的蓋住,只會多一層雜訊);舊的沒有日期或現在才排入的也不畫。
+ */
+function GhostBar({
+  snap,
+  current,
+  days,
+  dayIndexByIso,
+  dayWidth,
+  label,
+}: {
+  snap: ScheduleSnap | undefined;
+  current: ScheduleSnap | undefined;
+  days: Date[];
+  dayIndexByIso: Map<string, number>;
+  dayWidth: number;
+  label: string;
+}) {
+  if (!snap?.start || !snap.end) return null;
+  if (current && current.start === snap.start && current.end === snap.end) return null;
+  const { startIndex, endIndex } = barIndexRange(days, { start: new Date(snap.start), end: new Date(snap.end) }, dayIndexByIso);
+  return (
+    <div
+      data-gantt-ghost
+      className="pointer-events-none absolute top-1/2 z-[6] -translate-y-1/2 rounded border-2 border-dashed border-neutral-600 bg-neutral-400/25 dark:border-neutral-300 dark:bg-neutral-300/20"
+      style={{ left: startIndex * dayWidth, width: Math.max((endIndex - startIndex + 1) * dayWidth, 4), height: 20 }}
+      title={`${label}:${withWeekday(snap.start)} ~ ${withWeekday(snap.end)}`}
+    />
   );
 }
 
