@@ -10,7 +10,7 @@ import { canEditBoardBudget } from "@/lib/boardBudgetRights";
 import { resyncBomMaterial } from "@/lib/bomMaterial";
 import { UserError } from "@/lib/userError";
 import { asExtra, compactExtra, loadBomColumns } from "@/lib/bomColumnsServer";
-import { removeBomFiles } from "@/lib/bomFilesServer";
+import { readBomFile, removeBomFiles, writeBomBytes } from "@/lib/bomFilesServer";
 import { isCustomColumn, normalizeCellValue } from "@/lib/bomColumns";
 import { validateProductName } from "@/lib/bom";
 import { leadTimeOf } from "@/lib/bomPaste";
@@ -326,8 +326,9 @@ export async function bulkCopyBomLines(
   boardId: string,
   from: { product: string; phaseId: string },
   ids: string[],
-  target: BulkPlaceTarget
-): Promise<{ error?: string; copied?: number; notice?: string }> {
+  target: BulkPlaceTarget,
+  withFiles = false
+): Promise<{ error?: string; copied?: number; filesCopied?: number; notice?: string }> {
   const session = await guard(boardId);
   const dest = await resolveTarget(boardId, target);
   if ("error" in dest) return { error: dest.error };
@@ -350,6 +351,7 @@ export async function bulkCopyBomLines(
   const byId = new Map(source.map((r) => [r.id, r]));
 
   const newParents = new Map<string, string | null>();
+  const newIdOf = new Map<string, string>();
   let created = 0;
   await prisma.$transaction(async (tx) => {
     for (const m of renumber) await tx.bomLine.update({ where: { id: m.id }, data: { parentId: m.parentId, order: m.order } });
@@ -377,6 +379,7 @@ export async function bulkCopyBomLines(
       });
       created++;
       newParents.set(made.id, parentId);
+      newIdOf.set(row.id, made.id);
       for (const child of childrenOf.get(row.id) ?? []) await copy(child, made.id, child.order);
     };
     for (const id of rootIds) {
@@ -388,12 +391,37 @@ export async function bulkCopyBomLines(
   const parentAfter = parentMapAfter(tgt.rows, renumber);
   for (const [id, parent] of newParents) parentAfter.set(id, parent);
   const notes = priceNotices(tgt.rows, parentAfter);
+
+  // 檔案附件:每個檔案在磁碟上另存一份(兩邊各管各的,刪掉一邊不會影響另一邊),再建新列的附件紀錄。
+  // 檔案在交易外複製:磁碟寫入沒辦法跟著資料庫一起回復,寫到一半失敗最多是少幾個附件,列本身已經複製好了。
+  let filesCopied = 0;
+  if (withFiles) {
+    const attachments = await prisma.bomAttachment.findMany({
+      where: { boardId, bomLineId: { in: [...newIdOf.keys()] } },
+      orderBy: { createdAt: "asc" },
+    });
+    let missing = 0;
+    for (const a of attachments) {
+      const bytes = await readBomFile(a.url);
+      const lineId = newIdOf.get(a.bomLineId);
+      if (!bytes || !lineId) {
+        missing++;
+        continue;
+      }
+      const saved = await writeBomBytes(boardId, a.fileName, bytes);
+      await prisma.bomAttachment.create({
+        data: { boardId, bomLineId: lineId, columnId: a.columnId, fileName: a.fileName, url: saved.url, size: saved.size, uploaderId: a.uploaderId },
+      });
+      filesCopied++;
+    }
+    if (missing > 0) notes.push(`有 ${missing} 個檔案附件在磁碟上找不到,沒有複製。`);
+  }
   await logAudit(
     "COST",
     session.userId,
-    `批次複製 BOM「${from.product}」${rootIds.length} 列(連同子項目共 ${created} 列)到「${dest.product} / ${dest.phaseName}」`,
+    `批次複製 BOM「${from.product}」${rootIds.length} 列(連同子項目共 ${created} 列${withFiles ? `、檔案附件 ${filesCopied} 個` : ""})到「${dest.product} / ${dest.phaseName}」`,
     boardId
   );
   await finish(boardId, [target.phaseId]);
-  return { copied: created, notice: notes.length > 0 ? notes.join("\n") : undefined };
+  return { copied: created, filesCopied, notice: notes.length > 0 ? notes.join("\n") : undefined };
 }

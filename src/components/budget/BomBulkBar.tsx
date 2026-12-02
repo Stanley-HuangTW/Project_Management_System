@@ -172,10 +172,13 @@ export function BomBulkBar({
         rootIds={rootIds}
         subtreeIds={subtreeIds}
         selectedCount={ids.length}
-        onApply={(mode, target: BulkPlaceTarget) =>
+        onApply={(mode, target: BulkPlaceTarget, withFiles) =>
           inDialog(
-            () => (mode === "move" ? bulkMoveBomLines(boardId, from, ids, target) : bulkCopyBomLines(boardId, from, ids, target)),
-            (r) => (mode === "move" ? `已移動 ${"moved" in r ? (r.moved ?? 0) : 0} 列(連同子項目共 ${subtreeIds.size} 列)。` : `已複製 ${"copied" in r ? (r.copied ?? 0) : 0} 列。`)
+            () => (mode === "move" ? bulkMoveBomLines(boardId, from, ids, target) : bulkCopyBomLines(boardId, from, ids, target, withFiles)),
+            (r) =>
+              mode === "move"
+                ? `已移動 ${"moved" in r ? (r.moved ?? 0) : 0} 列(連同子項目共 ${subtreeIds.size} 列)。`
+                : `已複製 ${"copied" in r ? (r.copied ?? 0) : 0} 列${withFiles ? `、檔案附件 ${"filesCopied" in r ? (r.filesCopied ?? 0) : 0} 個` : ""}。`
           )
         }
       />

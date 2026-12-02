@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeftRight, ChevronDown, ChevronRight, ClipboardPaste, Copy, ListFilter, Maximize2, Minimize2, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ChartPie, ChevronDown, ChevronRight, ClipboardPaste, Copy, ListFilter, Maximize2, Minimize2, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { isStaleBuildError } from "@/lib/staleBuild";
 import { formatBomMoney, formatMoney } from "@/lib/cost";
@@ -28,6 +28,8 @@ import {
 } from "@/lib/actions/bom";
 import { BomColumnWidthsProvider } from "./BomColumnWidthsContext";
 import { BomColumnFilter, type FilterOption } from "./BomColumnFilter";
+import { BomShareChart, type ShareChartMode } from "./BomShareChart";
+import { bomDepthCount, defaultShareLevel, shareSlices, type ShareLevel } from "@/lib/bomShare";
 import { describeFilter, isFilterActive, sortedBy, visibleLineIds, type ColumnFilter, type FilterKind, type SortDir } from "@/lib/bomFilter";
 import { clampColWidth, colWidthStyle, loadColWidths, saveColWidths, type BomColWidths } from "@/lib/bomColumnWidths";
 import { BomRow, columnMinWidth, LEVEL_MIN_WIDTH, MONEY_MIN_WIDTH, NAME_MIN_WIDTH, type BomRowInitial } from "./BomRow";
@@ -370,6 +372,7 @@ export function BomTable({ boardId }: { boardId: string }) {
   const [tableVersion, setTableVersion] = useState(0);
   const [newBomOpen, setNewBomOpen] = useState(false);
   const [diffOpen, setDiffOpen] = useState(false);
+  const [shareChart, setShareChart] = useState<{ open: boolean; mode: ShareChartMode; level: ShareLevel | null }>({ open: false, mode: "pie", level: null });
   /** 勾選的列(id)。換了產品 / 階段或列被刪掉,不在畫面上的 id 自然被過濾掉。 */
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [paste, setPaste] = useState<{ open: boolean; text: string }>({ open: false, text: "" });
@@ -808,6 +811,14 @@ export function BomTable({ boardId }: { boardId: string }) {
     }
   })(lines.filter((l) => l.depth === 0), 1);
 
+  // 占比圖看哪一層:沒選過就自動挑(最上層只有一塊就往下找);換了一份 BOM 層數不夠時退回最深的一層。
+  const shareLevel: ShareLevel =
+    shareChart.level === null
+      ? defaultShareLevel(lines, shareById)
+      : shareChart.level === "leaf"
+        ? "leaf"
+        : Math.min(shareChart.level, bomDepthCount(lines));
+
   // ---- 欄位篩選 ----
   const filterScope = `${view?.product ?? ""}|${view?.phaseId ?? ""}`;
   const filters = filterState.scope === filterScope ? filterState.filters : {};
@@ -1069,6 +1080,20 @@ export function BomTable({ boardId }: { boardId: string }) {
               </button>
               <button
                 type="button"
+                data-bom-share-button
+                onClick={() => setShareChart((c) => ({ ...c, open: !c.open }))}
+                aria-pressed={shareChart.open}
+                className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs ${
+                  shareChart.open
+                    ? "border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950 dark:text-blue-300"
+                    : "border-neutral-300 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-100 dark:hover:bg-neutral-800"
+                }`}
+                title="零件占整份 BOM 單台成本的百分比:圓餅圖 / 長條圖"
+              >
+                <ChartPie size={12} /> 占比圖
+              </button>
+              <button
+                type="button"
                 data-bom-diff-button
                 onClick={() => setDiffOpen(true)}
                 disabled={ctx.sources.length < 2}
@@ -1105,6 +1130,18 @@ export function BomTable({ boardId }: { boardId: string }) {
               </label>
             </div>
           </div>
+
+          {shareChart.open && (
+            <BomShareChart
+              slices={shareSlices(lines, shareById, totalTwd, shareLevel)}
+              totalTwd={totalTwd}
+              mode={shareChart.mode}
+              onMode={(mode) => setShareChart((c) => ({ ...c, mode }))}
+              level={shareLevel}
+              onLevel={(level) => setShareChart((c) => ({ ...c, level }))}
+              depthCount={bomDepthCount(lines)}
+            />
+          )}
 
           {ctx.canEdit && liveSelected.size > 0 && (
             <BomBulkBar

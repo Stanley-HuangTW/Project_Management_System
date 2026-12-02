@@ -12,7 +12,7 @@ const selectClass =
 /**
  * 勾選之後「移動或複製到…」:選目標那一份 BOM(產品與階段,預設是目前這一份)、目標的上層(最上層或某一列底下)與位置
  * (最後面、最前面、接在某一列後面)。同一份 BOM 內就是重新排序 / 換上層;搬到別份時,列連同子項目換到那一份。
- * 複製不會帶檔案附件。
+ * 複製可以選要不要連同檔案附件一起複製(預設要;檔案在磁碟上另存一份)。
  */
 export function BomBulkMoveDialog({
   open,
@@ -37,13 +37,14 @@ export function BomBulkMoveDialog({
   subtreeIds: Set<string>;
   selectedCount: number;
   /** 回傳錯誤說明就留在視窗;null = 成功,視窗關掉。 */
-  onApply: (mode: "move" | "copy", target: BulkPlaceTarget) => Promise<string | null>;
+  onApply: (mode: "move" | "copy", target: BulkPlaceTarget, withFiles: boolean) => Promise<string | null>;
 }) {
   const [mode, setMode] = useState<"move" | "copy">("move");
   const [product, setProduct] = useState(from.product);
   const [phaseId, setPhaseId] = useState(from.phaseId);
   const [parentId, setParentId] = useState("");
   const [position, setPosition] = useState("last");
+  const [withFiles, setWithFiles] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -57,6 +58,7 @@ export function BomBulkMoveDialog({
       setPhaseId(from.phaseId);
       setParentId("");
       setPosition("last");
+      setWithFiles(true);
       setError(null);
     }
   }
@@ -109,7 +111,7 @@ export function BomBulkMoveDialog({
         phaseId,
         parentId: parentId || null,
         position: position === "last" ? "last" : position === "first" ? "first" : { after: position.slice("after:".length) },
-      });
+      }, withFiles);
       if (message) setError(message);
       else onOpenChange(false);
     } finally {
@@ -133,8 +135,13 @@ export function BomBulkMoveDialog({
             <input data-bom-bulk-mode="move" type="radio" checked={mode === "move"} onChange={() => { setMode("move"); setParentId(""); setPosition("last"); }} /> 移動
           </label>
           <label className="flex items-center gap-1.5">
-            <input data-bom-bulk-mode="copy" type="radio" checked={mode === "copy"} onChange={() => { setMode("copy"); setParentId(""); setPosition("last"); }} /> 複製(不帶檔案附件)
+            <input data-bom-bulk-mode="copy" type="radio" checked={mode === "copy"} onChange={() => { setMode("copy"); setParentId(""); setPosition("last"); }} /> 複製
           </label>
+          {mode === "copy" && (
+            <label className="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-300">
+              <input data-bom-bulk-files type="checkbox" checked={withFiles} onChange={(e) => setWithFiles(e.target.checked)} /> 連同檔案附件一起複製
+            </label>
+          )}
         </div>
 
         <div className="flex gap-2">
