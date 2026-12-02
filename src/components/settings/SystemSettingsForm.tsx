@@ -49,7 +49,7 @@ import { BomDefaultColumnsCard } from "./BomDefaultColumnsCard";
 import type { BomColumnDef } from "@/lib/bomColumns";
 import type { DefaultColumn } from "@/lib/defaultColumns";
 
-const MAX_LEVELS = 6;
+const MAX_LEVELS = 10;
 
 export function EmailNotificationsCard({ initial }: { initial: boolean }) {
   const [enabled, setEnabled] = useState(initial);

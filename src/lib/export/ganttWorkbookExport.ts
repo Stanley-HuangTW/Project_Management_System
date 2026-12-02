@@ -869,12 +869,16 @@ function applyConditionalFormatting(
   const detailRef = `A7:${colLetter(detailColCount)}${lastDataRow}`;
   sheet.addConditionalFormatting({
     ref: detailRef,
-    rules: levelColors.slice(0, 6).map((color, i) => ({
-      type: "expression" as const,
-      priority: 10 + i,
-      formulae: [`$A7=${i + 1}`],
-      style: { fill: { type: "pattern" as const, pattern: "solid" as const, fgColor: { argb: `FF${color.replace("#", "").toUpperCase()}` } } },
-    })),
+    // 最多 10 層;沒設顏色的層(空字串)不產生規則——空的顏色會寫出壞掉的 FF。
+    rules: levelColors
+      .slice(0, 10)
+      .flatMap((color, i) => (color.trim() ? [{ color, i }] : []))
+      .map(({ color, i }) => ({
+        type: "expression" as const,
+        priority: 10 + i,
+        formulae: [`$A7=${i + 1}`],
+        style: { fill: { type: "pattern" as const, pattern: "solid" as const, fgColor: { argb: `FF${color.replace("#", "").toUpperCase()}` } } },
+      })),
   });
 }
 
