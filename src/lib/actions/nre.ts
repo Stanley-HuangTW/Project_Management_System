@@ -50,7 +50,7 @@ export type NreLineRow = {
   appliedAmount: number | null;
 };
 
-export type NrePhase = { id: string; name: string };
+export type NrePhase = { id: string; name: string; /** 階段的起始日(人力表上排的),整個專案表按它排階段先後。 */ startDate?: string };
 
 export type NreSheet = {
   boardId: string;
@@ -121,7 +121,7 @@ export async function getNreProject(boardId: string): Promise<NreProject | null>
   await requireBoardAccess(boardId, session);
   if (await hideBudgetOn(boardId, session)) return null;
   const [phases, groups, lines] = await Promise.all([
-    prisma.budgetPhase.findMany({ where: { boardId }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
+    prisma.budgetPhase.findMany({ where: { boardId }, orderBy: { order: "asc" }, select: { id: true, name: true, startDate: true } }),
     prisma.nreLine.groupBy({ by: ["phaseId", "category"], where: { boardId }, _sum: { amount: true } }),
     prisma.nreLine.findMany({ where: { boardId }, orderBy: LINE_ORDER }),
   ]);

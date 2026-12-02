@@ -11,8 +11,52 @@ import { NRE_CATEGORIES, NRE_CATEGORY_GUIDE, NRE_LABELS, WHOLE_PROJECT_LABEL, fo
  * 再來是「各類別」(每一類一列:筆數、金額、占比),最下面是每一類每一筆的明細
  * (範圍、細項、廠商、估算基礎、數量、單價、金額、有沒有進核准預算)。唯讀——要編輯、匯入、匯出請在上面選單一階段。
  */
+/** 階段 × 類別那張表可以調整順序、排序的欄位(階段在最前面,固定不動)。 */
+type MatrixCol = (typeof NRE_CATEGORIES)[number] | "total" | "share";
+const MATRIX_COLS: MatrixCol[] = [...NRE_CATEGORIES, "total", "share"];
+type MatrixSortKey = MatrixCol | "phase";
+type MatrixPrefs = { order: MatrixCol[]; sort: { key: MatrixSortKey; dir: "asc" | "desc" } | null };
+const MATRIX_PREFS_KEY = "nreProjectColumns";
+
+/** 記在這台瀏覽器的欄位順序與排序(每個人自己的);壞掉或舊版的資料就回到預設。 */
+function loadMatrixPrefs(): MatrixPrefs {
+  const fallback: MatrixPrefs = { order: MATRIX_COLS, sort: null };
+  try {
+    const raw = JSON.parse(localStorage.getItem(MATRIX_PREFS_KEY) ?? "null") as { order?: unknown; sort?: { key?: unknown; dir?: unknown } | null } | null;
+    if (!raw) return fallback;
+    const saved = Array.isArray(raw.order) ? (raw.order as unknown[]).filter((k): k is MatrixCol => MATRIX_COLS.includes(k as MatrixCol)) : [];
+    const order = [...new Set([...saved, ...MATRIX_COLS])];
+    const key = raw.sort?.key;
+    const sort: MatrixPrefs["sort"] =
+      (key === "phase" || MATRIX_COLS.includes(key as MatrixCol)) && (raw.sort?.dir === "asc" || raw.sort?.dir === "desc") ? { key: key as MatrixSortKey, dir: raw.sort.dir } : null;
+    return { order, sort };
+  } catch {
+    return fallback;
+  }
+}
+
 export function NreProjectTable({ boardId }: { boardId: string }) {
   const [project, setProject] = useState<NreProject | null | undefined>(undefined);
+  const [prefs, setPrefs] = useState<MatrixPrefs>(loadMatrixPrefs);
+  const [dragCol, setDragCol] = useState<MatrixCol | null>(null);
+  const savePrefs = (next: MatrixPrefs) => {
+    setPrefs(next);
+    try {
+      localStorage.setItem(MATRIX_PREFS_KEY, JSON.stringify(next));
+    } catch {
+      // 瀏覽器不讓寫(私密模式等):這次照常動,只是不會記住。
+    }
+  };
+  const placeNear = (key: MatrixCol, neighbor: MatrixCol, after: boolean) => {
+    const rest = prefs.order.filter((k) => k !== key);
+    rest.splice(rest.indexOf(neighbor) + (after ? 1 : 0), 0, key);
+    savePrefs({ ...prefs, order: rest });
+  };
+  /** 點欄名:由小到大 → 由大到小 → 取消排序。 */
+  const toggleSort = (key: MatrixSortKey) => {
+    const cur = prefs.sort;
+    savePrefs({ ...prefs, sort: !cur || cur.key !== key ? { key, dir: "asc" } : cur.dir === "asc" ? { key, dir: "desc" } : null });
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -36,50 +80,127 @@ export function NreProjectTable({ boardId }: { boardId: string }) {
   const pct = (n: number) => (summary.total > 0 ? `${((n / summary.total) * 100).toFixed(1)}%` : "—");
   const cell = "px-3 py-1.5 text-right tabular-nums";
   const money = (n: number) => (n === 0 ? "—" : formatMoney(n));
+  const pctOfAll = (n: number) => (summary.total > 0 && n > 0 ? `${((n / summary.total) * 100).toFixed(1)}%` : "—");
+  /** 一格:類別與合計是金額,「占全部報價」是這一列合計占整個專案的百分比。 */
+  const cellOf = (key: MatrixCol, byCategory: Record<(typeof NRE_CATEGORIES)[number], number>, total: number, footer = false) => {
+    const strong = footer ? "text-neutral-900 dark:text-neutral-50" : key === "total" ? "font-medium text-neutral-800 dark:text-neutral-100" : key === "share" ? "text-neutral-500 dark:text-neutral-400" : "text-neutral-700 dark:text-neutral-200";
+    const text = key === "total" ? (footer ? formatMoney(total) : money(total)) : key === "share" ? (footer ? (summary.total > 0 ? "100%" : "—") : pctOfAll(total)) : money(byCategory[key]);
+    return (
+      <td key={key} className={`${cell} ${strong}`}>
+        {text}
+      </td>
+    );
+  };
+  // 階段:依人力表上的起始日先後(沒有起始日的放最後);費用的欄位:數字大小,空的「—」不管怎麼排都放最後面。
+  const startOf = (phaseId: string) => phases.find((p) => p.id === phaseId)?.startDate ?? "";
+  const valueOfRow = (row: (typeof summary.rows)[number], key: MatrixSortKey): number | string | null => {
+    if (key === "phase") return startOf(row.phaseId) || null;
+    if (key === "total" || key === "share") return row.total > 0 ? row.total : null;
+    return row.byCategory[key] > 0 ? row.byCategory[key] : null;
+  };
+  const sortedRows = prefs.sort
+    ? [...summary.rows].sort((x, y) => {
+        const a = valueOfRow(x, prefs.sort!.key);
+        const b = valueOfRow(y, prefs.sort!.key);
+        if (a === null && b === null) return 0;
+        if (a === null) return 1;
+        if (b === null) return -1;
+        const c = typeof a === "string" || typeof b === "string" ? String(a).localeCompare(String(b)) : (a as number) - (b as number);
+        return prefs.sort!.dir === "asc" ? c : -c;
+      })
+    : summary.rows;
   return (
     <div className="space-y-3">
       <p className="rounded-md border border-dashed border-neutral-300 p-2 text-xs text-neutral-500 dark:border-neutral-600 dark:text-neutral-400">
         這是整個專案(全部階段)的 NRE 合計,唯讀。要編輯、匯入或匯出報價單,請在上面選單一階段。
       </p>
       <HScrollPane className="rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
-        <table className="w-full min-w-[720px] text-sm">
+        <table data-nre-matrix className="w-full min-w-[720px] text-sm">
           <thead className="border-b border-neutral-200 text-xs text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
             <tr>
-              <th className="px-3 py-2 text-left font-medium">階段</th>
-              {NRE_CATEGORIES.map((c) => (
-                <th key={c} className="px-3 py-2 text-right font-medium">
-                  {NRE_LABELS[c]}
-                </th>
-              ))}
-              <th className="px-3 py-2 text-right font-medium">合計(元)</th>
+              <th className="px-3 py-2 text-left font-medium" title="階段依人力表上排的起始日先後排;點一下由早到晚、再點一下由晚到早、第三次回到原本的順序">
+                <button type="button" data-nre-sort="phase" onClick={() => toggleSort("phase")} className="flex items-center gap-0.5 hover:text-neutral-800 dark:hover:text-neutral-100">
+                  階段
+                  <span data-sort-mark={prefs.sort?.key === "phase" ? prefs.sort.dir : undefined} className={prefs.sort?.key === "phase" ? "text-blue-600 dark:text-blue-400" : "text-neutral-300 dark:text-neutral-600"}>
+                    {prefs.sort?.key === "phase" ? (prefs.sort.dir === "asc" ? "▲" : "▼") : "↕"}
+                  </span>
+                </button>
+              </th>
+              {prefs.order.map((key, index) => {
+                const sorted = prefs.sort?.key === key ? prefs.sort.dir : null;
+                const label = key === "total" ? "合計(元)" : key === "share" ? "占全部報價" : NRE_LABELS[key];
+                return (
+                  <th
+                    key={key}
+                    data-nre-col={key}
+                    draggable
+                    onDragStart={() => setDragCol(key)}
+                    onDragEnd={() => setDragCol(null)}
+                    onDragOver={(e) => dragCol && dragCol !== key && e.preventDefault()}
+                    onDrop={() => {
+                      if (dragCol && dragCol !== key) placeNear(dragCol, key, prefs.order.indexOf(dragCol) < prefs.order.indexOf(key));
+                      setDragCol(null);
+                    }}
+                    title={key === "share" ? "這一列的合計占整個專案所有報價的百分比" : "拖曳(或按兩側的箭頭)調整順序;點欄名排序"}
+                    className={`group px-3 py-2 text-right font-medium ${dragCol === key ? "opacity-40" : ""}`}
+                  >
+                    <span className="inline-flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        data-col-move="left"
+                        disabled={index === 0}
+                        onClick={() => placeNear(key, prefs.order[index - 1], false)}
+                        aria-label={`${label}往左移`}
+                        title="往左移"
+                        className="px-0.5 text-neutral-300 opacity-0 hover:text-neutral-700 group-hover:opacity-100 disabled:invisible dark:text-neutral-600 dark:hover:text-neutral-200"
+                      >
+                        ‹
+                      </button>
+                      <button
+                        type="button"
+                        data-col-sort={key}
+                        onClick={() => toggleSort(key)}
+                        title="點一下由小到大、再點一下由大到小、第三次取消排序"
+                        className="flex items-center gap-0.5 hover:text-neutral-800 dark:hover:text-neutral-100"
+                      >
+                        {label}
+                        <span data-sort-mark={sorted ?? undefined} className={sorted ? "text-blue-600 dark:text-blue-400" : "text-neutral-300 opacity-0 group-hover:opacity-100 dark:text-neutral-600"}>
+                          {sorted === "asc" ? "▲" : sorted === "desc" ? "▼" : "↕"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        data-col-move="right"
+                        disabled={index === prefs.order.length - 1}
+                        onClick={() => placeNear(key, prefs.order[index + 1], true)}
+                        aria-label={`${label}往右移`}
+                        title="往右移"
+                        className="px-0.5 text-neutral-300 opacity-0 hover:text-neutral-700 group-hover:opacity-100 disabled:invisible dark:text-neutral-600 dark:hover:text-neutral-200"
+                      >
+                        ›
+                      </button>
+                    </span>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-            {summary.rows.map((row) => (
-              <tr key={row.phaseId}>
+            {sortedRows.map((row) => (
+              <tr key={row.phaseId} data-nre-phase-row={row.phaseName}>
                 <td className="px-3 py-1.5 text-neutral-800 dark:text-neutral-100">{row.phaseName}</td>
-                {NRE_CATEGORIES.map((c) => (
-                  <td key={c} className={`${cell} text-neutral-700 dark:text-neutral-200`}>
-                    {money(row.byCategory[c])}
-                  </td>
-                ))}
-                <td className={`${cell} font-medium text-neutral-800 dark:text-neutral-100`}>{money(row.total)}</td>
+                {prefs.order.map((key) => cellOf(key, row.byCategory, row.total))}
               </tr>
             ))}
             {hasProjectWide && (
               <tr>
                 <td className="px-3 py-1.5 text-neutral-800 dark:text-neutral-100">涵蓋整個專案</td>
-                {NRE_CATEGORIES.map((c) => (
-                  <td key={c} className={`${cell} text-neutral-700 dark:text-neutral-200`}>
-                    {money(summary.projectWide.byCategory[c])}
-                  </td>
-                ))}
-                <td className={`${cell} font-medium text-neutral-800 dark:text-neutral-100`}>{money(summary.projectWide.total)}</td>
+                {prefs.order.map((key) => cellOf(key, summary.projectWide.byCategory, summary.projectWide.total))}
               </tr>
             )}
             {summary.rows.length === 0 && !hasProjectWide && (
               <tr>
-                <td colSpan={NRE_CATEGORIES.length + 2} className="px-3 py-6 text-center text-neutral-400 dark:text-neutral-500">
+                <td colSpan={MATRIX_COLS.length + 1} className="px-3 py-6 text-center text-neutral-400 dark:text-neutral-500">
                   這個看板還沒有預算階段。
                 </td>
               </tr>
@@ -88,12 +209,7 @@ export function NreProjectTable({ boardId }: { boardId: string }) {
           <tfoot className="border-t-2 border-neutral-300 font-semibold dark:border-neutral-600">
             <tr>
               <td className="px-3 py-2 text-neutral-900 dark:text-neutral-50">整個專案</td>
-              {NRE_CATEGORIES.map((c) => (
-                <td key={c} className={`${cell} text-neutral-900 dark:text-neutral-50`}>
-                  {money(summary.byCategory[c])}
-                </td>
-              ))}
-              <td className={`${cell} text-neutral-900 dark:text-neutral-50`}>{formatMoney(summary.total)}</td>
+              {prefs.order.map((key) => cellOf(key, summary.byCategory, summary.total, true))}
             </tr>
           </tfoot>
         </table>
