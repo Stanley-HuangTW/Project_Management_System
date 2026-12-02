@@ -9,6 +9,7 @@ import { logAudit } from "@/lib/activityLog";
 import { getItemDateRange } from "@/lib/gantt";
 import { listHolidays, toHolidaySet } from "@/lib/holidays";
 import { UserError } from "@/lib/userError";
+import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
 
 /**
  * Saves every item's current Start/Finish/Days as the plan this board is
@@ -265,4 +266,20 @@ export async function clearBaseline(boardId: string): Promise<void> {
 
   revalidatePath(`/boards/${boardId}`);
   revalidatePath("/settings");
+}
+
+/**
+ * 某一版基準線裡每個項目的起訖(時程比較用)。只回看得到的項目——私人項目的日期不能經由這支動作漏出去。
+ * 已經刪掉的項目也在基準線裡;呼叫端只會拿目前還在的項目去對,不會顯示它們。
+ */
+export async function getBaselineSchedule(baselineId: string): Promise<{ itemId: string; start: string | null; end: string | null }[]> {
+  const session = await requireSession();
+  const baseline = await prisma.baseline.findUnique({
+    where: { id: baselineId },
+    select: { boardId: true, entries: { select: { itemId: true, start: true, end: true } } },
+  });
+  if (!baseline) throw new UserError("找不到這個基準線");
+  await requireBoardAccess(baseline.boardId, session);
+  const visible = await visibleItemIdsForBoard(baseline.boardId, session);
+  return baseline.entries.filter((e) => visible.has(e.itemId));
 }

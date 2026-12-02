@@ -28,6 +28,7 @@ import {
   Zap,
   Share2,
   Link2,
+  GitCompareArrows,
   Maximize2,
   Minimize2,
   Search,
@@ -38,6 +39,9 @@ import {
 } from "lucide-react";
 import { useItemProtoUnits } from "./ItemProtoUnitsContext";
 import NextLink from "next/link";
+import { useRouter } from "next/navigation";
+import { ScheduleCompareDialog } from "./ScheduleCompareDialog";
+import { compareWbs, currentSnapshots } from "@/lib/scheduleCompare";
 import type { BoardWithData, ItemData, UserOption, ExternalPredecessor, PredOption } from "@/types/board";
 import type { GanttDurationMode, Holiday, UserRole } from "@prisma/client";
 import {
@@ -1166,6 +1170,8 @@ export function BoardGantt({
   const canLink = canManageStructure(userRole) && !!predColumnId;
   const history = useEditHistory();
   const [linkMode, setLinkMode] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const router = useRouter();
   const [linkSourceId, setLinkSourceId] = useState<string | null>(null);
   const [linkDrag, setLinkDrag] = useState<LinkDragState | null>(null);
   const [arrowMenu, setArrowMenu] = useState<ArrowMenuState | null>(null);
@@ -1974,6 +1980,15 @@ export function BoardGantt({
             <Link2 size={13} /> 建立連結
           </button>
         )}
+        <button
+          type="button"
+          data-schedule-compare-button
+          onClick={() => setCompareOpen(true)}
+          title="新舊時程比較:選兩個時間點(基準線的各版,或目前時程),列出日期有變動的工作項"
+          className="flex items-center gap-1.5 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2.5 py-1 text-xs text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+        >
+          <GitCompareArrows size={13} /> 時程比較
+        </button>
         {linkMode && (
           <span className="text-xs text-blue-700 dark:text-blue-300">
             {linkSourceId
@@ -2358,6 +2373,30 @@ export function BoardGantt({
             : undefined
         }
         crossGroupPredOptions={crossGroupPredOptions}
+      />
+
+      <ScheduleCompareDialog
+        open={compareOpen}
+        onOpenChange={setCompareOpen}
+        boards={[{ id: board.id, name: board.name }]}
+        itemsOf={() =>
+          board.groups.flatMap((g) =>
+            board.items
+              .filter((i) => i.groupId === g.id)
+              .map((i) => ({ id: i.id, name: i.name, wbs: wbsCodes.get(i.id) ?? "", group: g.name }))
+              .sort((a, b) => compareWbs(a.wbs, b.wbs))
+          )
+        }
+        currentOf={() =>
+          startColumnId && durationColumnId
+            ? currentSnapshots(board.items, startColumnId, durationColumnId, durationMode, holidaySet)
+            : new Map()
+        }
+        onJump={(boardId, itemId) => {
+          setCompareOpen(false);
+          // highlightAt 每次不同:連點同一個也會再捲一次、再閃一次。
+          router.push(`/boards/${boardId}?view=gantt&highlight=${itemId}&highlightAt=${Date.now()}`);
+        }}
       />
 
       <ItemDetailModal

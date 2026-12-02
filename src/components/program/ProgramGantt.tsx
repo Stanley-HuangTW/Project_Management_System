@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildHeaderSegmentsUtc } from "@/lib/ganttHeaderUtc";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  GitCompareArrows,
   Zap,
   Star,
   ArrowRightLeft,
@@ -29,6 +31,8 @@ import {
   type ProgramFilter,
 } from "@/lib/programFilter";
 import { ProgramFilterMenu } from "./ProgramFilterMenu";
+import { ScheduleCompareDialog } from "@/components/board/ScheduleCompareDialog";
+import type { ScheduleSnap } from "@/lib/scheduleCompare";
 
 type Zoom = "day" | "week" | "month";
 const ZOOM_DAY_WIDTH: Record<Zoom, number> = { day: 28, week: 9, month: 3 };
@@ -113,6 +117,8 @@ export function ProgramGantt({
     }
   }
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const router = useRouter();
   const { notify } = useDialogs();
   const [itemDetail, setItemDetail] = useState<ItemDetailContext | null>(null);
   const [openingItemId, setOpeningItemId] = useState<string | null>(null);
@@ -536,6 +542,15 @@ export function ProgramGantt({
         </span>
         <button
           type="button"
+          data-schedule-compare-button
+          onClick={() => setCompareOpen(true)}
+          title="新舊時程比較:選一個看板的兩個時間點(基準線的各版,或目前時程),列出日期有變動的工作項"
+          className="flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-400 dark:hover:bg-neutral-800"
+        >
+          <GitCompareArrows size={13} /> 時程比較
+        </button>
+        <button
+          type="button"
           onClick={() => setIsFullscreen((v) => !v)}
           className="flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-400 dark:hover:bg-neutral-800"
         >
@@ -703,6 +718,25 @@ export function ProgramGantt({
           </div>
         </div>
       </div>
+
+      <ScheduleCompareDialog
+        open={compareOpen}
+        onOpenChange={setCompareOpen}
+        boards={view.boards.map((b) => ({ id: b.id, name: b.name }))}
+        itemsOf={(boardId) =>
+          // 有子項目的摘要項目,日期是子項目推出來的、基準線裡也沒有它自己的日期,不單獨比。
+          view.tasks
+            .filter((t) => t.boardId === boardId && !t.isSummary)
+            .map((t) => ({ id: t.id, name: t.name, wbs: t.wbsCode, group: t.groupName }))
+        }
+        currentOf={(boardId) =>
+          new Map<string, ScheduleSnap>(view.tasks.filter((t) => t.boardId === boardId).map((t) => [t.id, { start: t.start, end: t.end }]))
+        }
+        onJump={(boardId, itemId) => {
+          setCompareOpen(false);
+          router.push(`/boards/${boardId}?view=gantt&highlight=${itemId}&highlightAt=${Date.now()}`);
+        }}
+      />
 
       <ItemDetailModal
         boardId={itemDetail?.boardId ?? ""}
