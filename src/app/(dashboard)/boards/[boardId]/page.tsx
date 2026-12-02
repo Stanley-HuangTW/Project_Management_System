@@ -26,6 +26,9 @@ export default async function BoardPage({
   const { boardId } = await params;
   const { highlight, highlightAt, highlightTab, openAction, view, risk } = await searchParams;
 
+  // 能同時問的一次問完:以前這一頁有十幾個一個接一個的 await(存取權、外部前置、Mantis、DM 範圍、預算可見、
+  // 事件欄、樣機欄、代理人、系統設定、個人設定),每個都是一趟資料庫來回,加起來比最慢的那一個多出好幾倍。
+  // 沒有存取權的人這些查詢白做了,但結果在檢查存取權之後才用,不會漏出去。
   const [session, board, users, resources, holidays] = await Promise.all([
     requireSession(),
     prisma.board.findUnique({
@@ -41,13 +44,21 @@ export default async function BoardPage({
   ]);
 
   if (!board) notFound();
-  if (!(await canAccessBoard(session, boardId))) notFound();
 
-  // 已經被指到的那幾個外部前置,連日期一起 —— 甘特圖要為它們畫一列,
-  // 藍色虛線才有地方接。
-  const externalPreds = await externalPredecessors(boardId);
-  // 連了 MantisBT 的看板多一個「問題」分頁。
-  const hasMantis = !!(await prisma.mantisConnection.findUnique({ where: { boardId }, select: { id: true } }));
+  const [canAccess, externalPreds, mantis, dmScope, hidesBudget, deputyTeam, settings, uiPrefs] = await Promise.all([
+    canAccessBoard(session, boardId),
+    // 已經被指到的那幾個外部前置,連日期一起 —— 甘特圖要為它們畫一列,藍色虛線才有地方接。
+    externalPredecessors(boardId),
+    // 連了 MantisBT 的看板多一個「問題」分頁。
+    prisma.mantisConnection.findUnique({ where: { boardId }, select: { id: true } }),
+    loadDmScopeSettings(),
+    hideBudgetOn(boardId, session),
+    deputyTeamIdsOf(session.userId),
+    getSystemSettings(),
+    session.impersonatorId ? Promise.resolve(null) : loadUiPrefs(session.userId),
+  ]);
+  if (!canAccess) notFound();
+  const hasMantis = !!mantis;
 
   // Resources (tools, external vendors) can be set as an item's 負責人
   // alongside real Users, so they're merged into the same assignee list —
@@ -64,19 +75,16 @@ export default async function BoardPage({
   ];
 
   // Private groups and items the caller is not on never reach the client.
-  const visibleBoard = applyVisibility(board, session, await loadDmScopeSettings());
+  const visibleBoard = applyVisibility(board, session, dmScope);
   // 看不到預算的人,項目上填的直接費用(預算、實際)也不送到瀏覽器。
-  const shownBoard = (await hideBudgetOn(boardId, session))
-    ? { ...visibleBoard, items: visibleBoard.items.map(withoutItemCosts) }
-    : visibleBoard;
-  // 表格最右邊三欄(進行中時間、完成時間、更新記錄)的資料——只給看得到的項目。
-  const eventSummaries = await loadItemEventSummaries(
-    [boardId],
-    new Set(visibleBoard.items.map((i) => i.id))
-  );
-
-  // 「使用樣機」欄:這個看板可選的樣機,以及每個工作項用到哪幾台(只給看得到的項目)。
-  const protoUnits = await loadProtoUnitsData(boardId, new Set(visibleBoard.items.map((i) => i.id)));
+  const shownBoard = hidesBudget ? { ...visibleBoard, items: visibleBoard.items.map(withoutItemCosts) } : visibleBoard;
+  const visibleIds = new Set(visibleBoard.items.map((i) => i.id));
+  const [eventSummaries, protoUnits] = await Promise.all([
+    // 表格最右邊三欄(進行中時間、完成時間、更新記錄)的資料——只給看得到的項目。
+    loadItemEventSummaries([boardId], visibleIds),
+    // 「使用樣機」欄:這個看板可選的樣機,以及每個工作項用到哪幾台(只給看得到的項目)。
+    loadProtoUnitsData(boardId, visibleIds),
+  ]);
 
   return (
     <BoardView
@@ -95,9 +103,9 @@ export default async function BoardPage({
       hasMantis={hasMantis}
       eventSummaries={eventSummaries}
       protoUnits={protoUnits}
-      deputyTeam={await deputyTeamIdsOf(session.userId)}
-      ownerDefaultPct={(await getSystemSettings()).ownerDefaultAllocationPct}
-      memory={session.impersonatorId ? null : ((await loadUiPrefs(session.userId)).boards?.[boardId] ?? null)}
+      deputyTeam={deputyTeam}
+      ownerDefaultPct={settings.ownerDefaultAllocationPct}
+      memory={uiPrefs?.boards?.[boardId] ?? null}
     />
   );
 }

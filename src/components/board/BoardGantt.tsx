@@ -820,6 +820,34 @@ export function BoardGantt({
   }, [ranges, today, isBusinessMode, holidaySet, externalPreds, overlay]);
 
   const dayIndexByIso = useMemo(() => new Map(days.map((d, i) => [toIsoDate(d), i])), [days]);
+
+  /**
+   * 每一列時間軸的週末 / 假日底色。以前每一列都畫「每一天一個 div」(300 列 × 幾百天 = 十幾萬個節點,
+   * 而且「工作天」模式下週末與假日根本不在軸上,每一格都是透明的),光是畫這些格子就吃掉大半的渲染時間。
+   * 現在只算一次、做成一條硬邊界的 linear-gradient,每一列用同一條 background-image;沒有任何底色就不畫。
+   */
+  const dayShadeBackground = useMemo(() => {
+    const runs: { color: string; from: number; to: number }[] = [];
+    days.forEach((d, i) => {
+      const color = dayShade(d);
+      if (!color) return;
+      const last = runs[runs.length - 1];
+      if (last && last.color === color && last.to === i) last.to = i + 1;
+      else runs.push({ color, from: i, to: i + 1 });
+    });
+    if (runs.length === 0) return undefined;
+    const stops: string[] = [];
+    let cursor = 0;
+    for (const run of runs) {
+      if (run.from > cursor) stops.push(`transparent ${cursor * dayWidth}px ${run.from * dayWidth}px`);
+      stops.push(`${run.color} ${run.from * dayWidth}px ${run.to * dayWidth}px`);
+      cursor = run.to;
+    }
+    if (cursor < days.length) stops.push(`transparent ${cursor * dayWidth}px ${days.length * dayWidth}px`);
+    return `linear-gradient(to right, ${stops.join(", ")})`;
+    // dayShade 只看 holidaySet 與計算方式,這兩個變了 days 或 dayWidth 也會跟著變或這裡要重算。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [days, dayWidth, holidaySet, isBusinessMode]);
   const externalById = useMemo(
     () => new Map(externalPreds.map((pred) => [pred.id, pred])),
     [externalPreds]
@@ -1805,17 +1833,8 @@ export function BoardGantt({
           <div
             className="relative shrink-0"
             data-gantt-row={item.id}
-            style={{ width: days.length * dayWidth, height: 34 }}
+            style={{ width: days.length * dayWidth, height: 34, backgroundImage: dayShadeBackground }}
           >
-            <div className="absolute inset-0 flex">
-              {days.map((d) => (
-                <div
-                  key={toIsoDate(d)}
-                  className="shrink-0"
-                  style={{ width: dayWidth, backgroundColor: dayShade(d) ?? "transparent" }}
-                />
-              ))}
-            </div>
             {showBaseline && <BaselineBar item={item} dayIndexByIso={dayIndexByIso} dayWidth={dayWidth} />}
             {overlay && (
               <GhostBar snap={overlay.snaps.get(item.id)} current={ownCurrent.get(item.id)} days={days} dayIndexByIso={dayIndexByIso} dayWidth={dayWidth} label={overlay.label} />

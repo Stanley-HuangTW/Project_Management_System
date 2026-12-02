@@ -42,6 +42,9 @@ export default async function ProjectDashboardPage({ params }: { params: Promise
   if (!scope) notFound();
 
   // 看得到哪些工作項照畫面一樣(私人項目、DM 的可見範圍都會擋)。
+  // 風險、設定、門檻這幾個查詢跟看得到哪些項目無關,先發出去,跟後面的計算同時在資料庫那邊跑。
+  const riskRowsP = loadOpenRiskRows([{ id: found.id, name: found.name }]);
+  const thresholdP = getWorkloadThreshold();
   const [board] = applyVisibilityToBoards([found], session, await loadDmScopeSettings());
   const eventSummaries = await loadItemEventSummaries([board.id], new Set(board.items.map((i) => i.id)));
   const completedAtByItem = Object.fromEntries(
@@ -53,14 +56,14 @@ export default async function ProjectDashboardPage({ params }: { params: Promise
   const coversAll = board.groups.every((g) => scope.groups.get(g.id) === "all");
   // 風險登記冊本來就是看板成員都看得到:有專案角色的人看這個專案所有未結案的風險與議題。
   // 「與我有關」= 我與我範圍裡的組員負責的(DM 的組員);Team Leader / PMD 就是自己。
-  const riskRows = await loadOpenRiskRows([{ id: board.id, name: board.name }]);
+  const riskRows = await riskRowsP;
   const relatedIds = new Set([session.userId]);
   for (const groupScope of scope.groups.values()) if (groupScope !== "all") for (const id of groupScope) relatedIds.add(id);
 
   // 這個專案每一台有工作項在用的樣機,以及用它的工作項(樣機計畫 → 表格「使用樣機」欄選的)。
   const holidays = toHolidaySet(holidayRows);
   const weeks = computeWeekColumns([board], holidays);
-  const [protoUsage, threshold] = await Promise.all([loadProtoUsage([board], weeks, holidays), getWorkloadThreshold()]);
+  const [protoUsage, threshold] = await Promise.all([loadProtoUsage([board], weeks, holidays), thresholdP]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-6">

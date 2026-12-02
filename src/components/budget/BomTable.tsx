@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useStableCallback } from "@/lib/useStableCallback";
 import { AlertTriangle, ArrowLeftRight, ChartPie, ChevronDown, ChevronRight, ClipboardPaste, Copy, ListFilter, Maximize2, Minimize2, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { isStaleBuildError } from "@/lib/staleBuild";
@@ -151,34 +152,15 @@ function blankRow(columns: BomColumnDef[]): Omit<BomRowInitial, "parentId"> {
  * 用另外按按鈕。還沒有子項目的列,按旁邊的「+」才會冒出這一列,免得每個
  * 零件底下都掛一列沒人會用到的空白子項目輸入框。
  */
-function BomNodeRows({
-  node,
-  canEdit,
-  columns,
-  showFx,
-  users,
-  blank,
-  collapsedIds,
-  childEntryIds,
-  toggleCollapse,
-  revealChildEntry,
-  onCommit,
-  onDelete,
-  onUploadFile,
-  onDeleteFile,
-  maxLevelOf,
-  onSetLevel,
-  selectedIds,
-  onToggleSelect,
-  visibleIds,
-  shareById,
-  orderNodes,
-  levelLocked,
-}: {
+type NodeRowsProps = {
   /** 每一列占整份 BOM 單台成本的百分比(0–100)。 */
   shareById: Map<string, number>;
   /** 同一層的列排好序(沒有排序就原樣)。 */
   orderNodes: (nodes: BomLineRow[]) => BomLineRow[];
+  /** orderNodes 的身分每次渲染都是新的:排序條件變了才需要重畫,用這個字串判斷。 */
+  sortKey: string;
+  /** 同上:blank 每次都是新物件,內容變了(欄位設定改了)才需要重畫。 */
+  blankKey: string;
   /** 排序中:階層(BOM LEVEL)是照資料原本的順序算的,畫面順序變了就不能改。 */
   levelLocked: boolean;
   /** 篩選中:只畫在這個集合裡的列(符合的列加上它們的上層);null = 沒有篩選,全部畫。 */
@@ -203,7 +185,77 @@ function BomNodeRows({
   onSetLevel: (lineId: string, level: number) => Promise<boolean>;
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
-}) {
+};
+
+/**
+ * 這棵子樹有沒有任何要畫的東西變了。BomTable 每次渲染都會重算 shareById / maxLevelOf / selectedIds 這些
+ * Map 和 Set(身分永遠是新的),所以不能比身分,要比這棵子樹每一列的值;函式 props 由 useStableCallback 保證身分不變。
+ * 1600 列的 BOM,以前勾一個框、開占比圖、打篩選字都要把全部的列重畫(每次 1–2 秒),現在只重畫變了的那幾列。
+ */
+function sameNodeRowsProps(p: NodeRowsProps, n: NodeRowsProps): boolean {
+  if (
+    p.node !== n.node ||
+    p.canEdit !== n.canEdit ||
+    p.showFx !== n.showFx ||
+    p.users !== n.users ||
+    p.levelLocked !== n.levelLocked ||
+    p.sortKey !== n.sortKey ||
+    p.blankKey !== n.blankKey ||
+    p.toggleCollapse !== n.toggleCollapse ||
+    p.revealChildEntry !== n.revealChildEntry ||
+    p.onCommit !== n.onCommit ||
+    p.onDelete !== n.onDelete ||
+    p.onUploadFile !== n.onUploadFile ||
+    p.onDeleteFile !== n.onDeleteFile ||
+    p.onSetLevel !== n.onSetLevel ||
+    p.onToggleSelect !== n.onToggleSelect ||
+    !!p.visibleIds !== !!n.visibleIds ||
+    p.columns.length !== n.columns.length ||
+    p.columns.some((c, i) => c !== n.columns[i])
+  ) {
+    return false;
+  }
+  const same = (node: BomLineRow): boolean => {
+    const id = node.id;
+    if (p.selectedIds.has(id) !== n.selectedIds.has(id)) return false;
+    if (p.collapsedIds.has(id) !== n.collapsedIds.has(id)) return false;
+    if (p.childEntryIds.has(id) !== n.childEntryIds.has(id)) return false;
+    if (p.shareById.get(id) !== n.shareById.get(id)) return false;
+    if (p.maxLevelOf.get(id) !== n.maxLevelOf.get(id)) return false;
+    if (p.visibleIds && n.visibleIds && p.visibleIds.has(id) !== n.visibleIds.has(id)) return false;
+    return node.children.every(same);
+  };
+  return same(n.node);
+}
+
+const BomNodeRows = memo(BomNodeRowsImpl, sameNodeRowsProps);
+
+function BomNodeRowsImpl({
+  node,
+  canEdit,
+  columns,
+  showFx,
+  users,
+  blank,
+  collapsedIds,
+  childEntryIds,
+  toggleCollapse,
+  revealChildEntry,
+  onCommit,
+  onDelete,
+  onUploadFile,
+  onDeleteFile,
+  maxLevelOf,
+  onSetLevel,
+  selectedIds,
+  onToggleSelect,
+  visibleIds,
+  shareById,
+  orderNodes,
+  sortKey,
+  blankKey,
+  levelLocked,
+}: NodeRowsProps) {
   if (visibleIds && !visibleIds.has(node.id)) return null;
   // 篩選中:符合的列可能藏在收起來的子集底下,所以篩選時一律展開,而且不顯示「新增子項目」那一列。
   const collapsed = visibleIds ? false : collapsedIds.has(node.id);
@@ -320,6 +372,8 @@ function BomNodeRows({
             visibleIds={visibleIds}
             shareById={shareById}
             orderNodes={orderNodes}
+            sortKey={sortKey}
+            blankKey={blankKey}
             levelLocked={levelLocked}
           />
         ))}
@@ -770,6 +824,16 @@ export function BomTable({ boardId }: { boardId: string }) {
     await run(() => copyBomLines(boardId, product, copyFrom, phaseId), "無法複製");
     setCopyFrom("");
   }
+
+  // 傳給(memo 過的)列元件的函式:身分每次渲染都不變,呼叫時用最新的內容。要放在下面的 early return 之前。
+  const stableToggleCollapse = useStableCallback(toggleCollapse);
+  const stableRevealChildEntry = useStableCallback(revealChildEntry);
+  const stableCommit = useStableCallback(commit);
+  const stableRemoveLine = useStableCallback(removeLine);
+  const stableUploadFile = useStableCallback(uploadFile);
+  const stableRemoveFile = useStableCallback(removeFile);
+  const stableSetLevel = useStableCallback(setLevel);
+  const stableToggleSelect = useStableCallback(toggleSelect);
 
   if (loading) return <p className="text-sm text-neutral-400 dark:text-neutral-500">載入中...</p>;
   if (!ctx) return null;
@@ -1330,19 +1394,21 @@ export function BomTable({ boardId }: { boardId: string }) {
                     blank={blank}
                     collapsedIds={collapsedIds}
                     childEntryIds={childEntryIds}
-                    toggleCollapse={toggleCollapse}
-                    revealChildEntry={revealChildEntry}
-                    onCommit={commit}
-                    onDelete={removeLine}
-                    onUploadFile={uploadFile}
-                    onDeleteFile={removeFile}
+                    toggleCollapse={stableToggleCollapse}
+                    revealChildEntry={stableRevealChildEntry}
+                    onCommit={stableCommit}
+                    onDelete={stableRemoveLine}
+                    onUploadFile={stableUploadFile}
+                    onDeleteFile={stableRemoveFile}
                     maxLevelOf={maxLevelOf}
-                    onSetLevel={setLevel}
+                    onSetLevel={stableSetLevel}
                     selectedIds={liveSelected}
-                    onToggleSelect={toggleSelect}
+                    onToggleSelect={stableToggleSelect}
                     visibleIds={visibleIds}
                     shareById={shareById}
                     orderNodes={orderNodes}
+                    sortKey={sort ? `${sort.key}:${sort.dir}` : ""}
+                    blankKey={JSON.stringify(blank)}
                     levelLocked={!!sort}
                   />
                 ))}

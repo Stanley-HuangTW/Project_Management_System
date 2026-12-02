@@ -9,6 +9,7 @@ import { loadGroupRoleContext } from "@/lib/groupRoleContext";
 import { subordinateIdsOf } from "@/lib/orgChartServer";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
 import { withoutItemCosts } from "@/lib/budgetAccess";
+import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
 import type { ColumnData, ItemData } from "@/types/board";
 
 export type ItemScheduleContext = {
@@ -154,12 +155,14 @@ export async function loadItemDetailContext(itemId: string): Promise<ItemDetailC
     include: itemInclude,
   });
 
-  const hideCosts = await hideBudgetOn(boardId, session);
+  const [hideCosts, visible] = await Promise.all([hideBudgetOn(boardId, session), visibleItemIdsForBoard(boardId, session)]);
+  // 私人項目:不是這個人看得到的,不放進前置選單 / 相關項目的清單。
+  const shownGroupItems = groupItems.filter((i) => visible.has(i.id));
   return {
     boardId,
     item: hideCosts ? withoutItemCosts(item) : item,
     columns: board.columns,
-    groupItems: hideCosts ? groupItems.map(withoutItemCosts) : groupItems,
+    groupItems: hideCosts ? shownGroupItems.map(withoutItemCosts) : shownGroupItems,
     progressColumnId: board.progressColumnId,
     predColumnId: board.predColumnId,
     linkColumnId: board.linkColumnId,

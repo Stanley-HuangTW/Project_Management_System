@@ -14,7 +14,12 @@ import { useHelpHint } from "@/components/help/helpHint";
 import { BoardTable } from "./BoardTable";
 import type { ItemEventSummary } from "@/lib/itemEvents";
 import { BoardKanban } from "./BoardKanban";
-import { BoardGantt } from "./BoardGantt";
+import dynamic from "next/dynamic";
+// 甘特圖只在瀏覽器畫:伺服器先把幾百列的 HTML 畫出來(?view=gantt 直接開時約 3.8MB)再 hydrate,比瀏覽器直接畫還慢。
+const BoardGantt = dynamic(() => import("./BoardGantt").then((m) => m.BoardGantt), {
+  ssr: false,
+  loading: () => <p className="p-4 text-sm text-neutral-400 dark:text-neutral-500">載入甘特圖...</p>,
+});
 import { BoardReport } from "./BoardReport";
 import { AddColumnDialog } from "./AddColumnDialog";
 import { ImportWizard } from "./ImportWizard";

@@ -85,9 +85,20 @@ export default async function DashboardPage({
   ]);
   const holidays = toHolidaySet(holidayRows);
 
+  // 下面這些查詢彼此不相干:先全部發出去(各自在資料庫那邊同時跑),要用的時候再 await 拿結果。
+  // 以前是用到才一個接一個等,十幾趟資料庫來回排成一條,儀表板大部分的時間是在等這個。
+  const dmScopeP = loadDmScopeSettings();
+  const teamP = teamViewIdsOf(session, users);
+  const settingsP = getSystemSettings();
+  const thresholdP = getWorkloadThreshold();
+  const meP = prisma.user.findUnique({ where: { id: session.userId }, select: { dashboardOrder: true, dashboardTabs: true } });
+  const diskP = session.role === "ADMIN" ? readDiskLevel() : Promise.resolve(null);
+  const budgetAlertsP = budgetAlerts(session);
+  const leaveDaysP = leaveDaysByUser();
+
   // Everything below counts, colours and lists items; none of it may count
   // an item this person is not allowed to see.
-  const visibleBoards = applyVisibilityToBoards(allBoards, session, await loadDmScopeSettings());
+  const visibleBoards = applyVisibilityToBoards(allBoards, session, await dmScopeP);
   // 看板篩選可以複選,而且記住上次選的(網址有 ?board= 時以網址為準)。沒選 = 全部看板。
   const filterBoardIds = resolveBoardFilter({
     urlIds: parseBoardParam(boardParam),
@@ -95,6 +106,32 @@ export default async function DashboardPage({
     accessibleIds: allBoards.map((b) => b.id),
   });
   const boards = filterBoardIds.length ? visibleBoards.filter((b) => filterBoardIds.includes(b.id)) : visibleBoards;
+
+  // 跟看板項目有關的查詢也先發出去,接下來的幾個大計算(CPU)跑的時候它們在資料庫那邊同時進行。
+  const visibleItemIds = boards.flatMap((b) => b.items.map((i) => i.id));
+  const eventSummariesP = loadItemEventSummaries(boards.map((b) => b.id), new Set(visibleItemIds));
+  const todoRowsP = visibleItemIds.length
+    ? prisma.todoItem.findMany({
+        where: { done: false, dueDate: { not: null }, itemId: { in: visibleItemIds } },
+        select: { id: true, itemId: true, text: true, dueDate: true, done: true, createdById: true, assigneeId: true },
+      })
+    : Promise.resolve([]);
+  const riskTodoRowsP = boards.length
+    ? prisma.riskTodo.findMany({
+        where: { done: false, dueDate: { not: null }, risk: { boardId: { in: boards.map((b) => b.id) } } },
+        select: {
+          id: true,
+          riskId: true,
+          text: true,
+          dueDate: true,
+          done: true,
+          createdById: true,
+          assigneeId: true,
+          risk: { select: { title: true, kind: true, ownerId: true, boardId: true } },
+        },
+      })
+    : Promise.resolve([]);
+  const openRisksP = loadOpenRiskRows(boards);
 
   // A resource (tool/vendor) can be an item's 負責人 like a real user, but has
   // no login of its own — its 負責窗口 is the real user who tracks its work,
@@ -114,7 +151,7 @@ export default async function DashboardPage({
   const isSupervisor = session.role === "SUPERVISOR";
   const isAdmin = session.role === "ADMIN";
   // 看團隊的資格:主管,或副主管(可代主管簽核的人)。副主管只多了「看」,指派權限(下面的 assignableUsers)不變。
-  const team = await teamViewIdsOf(session, users);
+  const team = await teamP;
   const hasTeam = team !== null;
   const teamMembers = team ? users.filter((u) => team.has(u.id) && u.id !== session.userId) : [];
   // Admins see the whole org's workload; supervisors see their own plus
@@ -132,16 +169,13 @@ export default async function DashboardPage({
   // their own team only, not the whole org.
   const assignableUsers = isSupervisor ? teamMembers : isAdmin ? users : [];
 
-  const { ownerDefaultAllocationPct } = await getSystemSettings();
+  const { ownerDefaultAllocationPct } = await settingsP;
   const teamWorkloadDay = computeTeamWorkload(boards, workloadScope, "day", holidays, ownerDefaultAllocationPct);
   const teamWorkloadWeek = computeTeamWorkload(boards, workloadScope, "week", holidays, ownerDefaultAllocationPct);
   const teamWorkloadMonth = computeTeamWorkload(boards, workloadScope, "month", holidays, ownerDefaultAllocationPct);
   const boardProgress = computeBoardProgressOverview(boards);
   // 本週完成:以實際切成完成的時間為準(只問看得到的項目)。
-  const eventSummaries = await loadItemEventSummaries(
-    boards.map((b) => b.id),
-    new Set(boards.flatMap((b) => b.items.map((i) => i.id)))
-  );
+  const eventSummaries = await eventSummariesP;
   const completedAtByItem = Object.fromEntries(
     Object.entries(eventSummaries).flatMap(([id, s]) => (s.completedAt ? [[id, s.completedAt]] : []))
   );
@@ -156,34 +190,14 @@ export default async function DashboardPage({
     completedAtByItem
   );
   // 工作項目底下、有設期限而且還沒完成的待辦事項。範圍跟上面的到期清單一樣:自己、(主管)加團隊、(管理者)全部。
-  const visibleItemIds = boards.flatMap((b) => b.items.map((i) => i.id));
-  const todoRows = visibleItemIds.length
-    ? await prisma.todoItem.findMany({
-        where: { done: false, dueDate: { not: null }, itemId: { in: visibleItemIds } },
-        select: { id: true, itemId: true, text: true, dueDate: true, done: true, createdById: true, assigneeId: true },
-      })
-    : [];
+  const todoRows = await todoRowsP;
   const todoScope = hasTeam
     ? withManagedResourceIds([session.userId, ...teamMembers.map((m) => m.id)])
     : isAdmin
       ? undefined
       : withManagedResourceIds([session.userId]);
   // 風險 / 議題底下的待辦事項也要列(指定他處理、他是那一筆的負責人、或他自己寫的),不然指給他的待辦在儀表板上看不到。
-  const riskTodoRows = boards.length
-    ? await prisma.riskTodo.findMany({
-        where: { done: false, dueDate: { not: null }, risk: { boardId: { in: boards.map((b) => b.id) } } },
-        select: {
-          id: true,
-          riskId: true,
-          text: true,
-          dueDate: true,
-          done: true,
-          createdById: true,
-          assigneeId: true,
-          risk: { select: { title: true, kind: true, ownerId: true, boardId: true } },
-        },
-      })
-    : [];
+  const riskTodoRows = await riskTodoRowsP;
   const todoDeadlines = mergeTodoDeadlines(
     todoDeadlineEntries(boards, todoRows, todoScope),
     riskTodoDeadlineEntries(boards, riskTodoRows, todoScope)
@@ -195,7 +209,7 @@ export default async function DashboardPage({
     ? computePersonalItems(boards, withManagedResourceIds(teamMembers.map((m) => m.id)), userById, holidays)
     : [];
 
-  const workloadThreshold = await getWorkloadThreshold();
+  const workloadThreshold = await thresholdP;
   const workloadScopeIds = workloadScope.map((u) => u.id);
   const memberTasksMap = computeMemberTaskBreakdown(boards, workloadScopeIds, holidays, ownerDefaultAllocationPct);
   // Admins aren't limited to delegating their own work — they can split a
@@ -248,7 +262,7 @@ export default async function DashboardPage({
   );
 
   // 區塊的先後順序是每個人自己排的(存在帳號上);沒排過的照預設。只列這個人真的看得到的區塊。
-  const me = await prisma.user.findUnique({ where: { id: session.userId }, select: { dashboardOrder: true, dashboardTabs: true } });
+  const me = await meP;
   const dashboardOrder = me?.dashboardOrder ?? [];
   // 子類(分頁):每個人自己建、自己把區塊歸類;「全部」看到所有區塊。
   const dashboardTabs = sanitizeDashboardTabs(me?.dashboardTabs);
@@ -262,7 +276,7 @@ export default async function DashboardPage({
   const orderedSectionRows = orderDashboardSections(defaultSections, dashboardOrder);
 
   // 伺服器磁碟快滿了:只給管理者看,放在可排序的區塊外面、最上面。
-  const disk = isAdmin ? await readDiskLevel() : null;
+  const disk = await diskP;
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 p-6">
@@ -291,12 +305,12 @@ export default async function DashboardPage({
 
       {/* Above the workload cards on purpose: money that has already been
           committed is the one thing on this page nobody can undo later. */}
-      <BudgetAlertCard key="budgetAlerts" alerts={await budgetAlerts(session)} />
+      <BudgetAlertCard key="budgetAlerts" alerts={await budgetAlertsP} />
 
       {/* 風險、議題(含 Mantis 同步來的)還沒結案的,讓使用者一眼看到還有哪些事沒做完。 */}
       <OpenRisksCard
         key="openRisks"
-        rows={await loadOpenRiskRows(boards)}
+        rows={await openRisksP}
         relatedUserIds={hasTeam ? [session.userId, ...teamMembers.map((m) => m.id)] : [session.userId]}
         defaultAll={isAdmin}
       />
@@ -315,7 +329,7 @@ export default async function DashboardPage({
         users={workloadScope.map((u) => ({ id: u.id, name: u.name }))}
         tasksByUser={tasksByUser}
         floatByItemId={floatByItemId}
-        leaveDays={await leaveDaysByUser()}
+        leaveDays={await leaveDaysP}
         allUsers={users}
         currentUserId={session.userId}
         userRole={session.role}

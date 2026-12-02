@@ -10,7 +10,8 @@ import { ItemDetailModal } from "@/components/board/ItemDetailModal";
 import { AssignmentModal } from "@/components/board/AssignmentModal";
 import { AddSubtaskModal } from "./AddSubtaskModal";
 import type { PersonalItemEntry } from "@/lib/dashboard";
-import type { UserOption } from "@/types/board";
+import type { ItemData, UserOption } from "@/types/board";
+import { loadItemDetailContext } from "@/lib/actions/itemSchedule";
 
 function formatDate(date: Date) {
   return `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
@@ -37,6 +38,17 @@ export function PersonalItemRow({
   const canDelete = canModifyItemSchedule(userRole, item.createdById, currentUserId);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailTab, setDetailTab] = useState<"updates" | "card">("card");
+  // 前置下拉選單要的「同一分組的所有工作項」:第一次開卡片時才讀(以前每一筆都隨頁面送來一份)。
+  const [groupItems, setGroupItems] = useState<ItemData[] | undefined>(undefined);
+  async function ensureGroupItems() {
+    if (groupItems) return;
+    try {
+      const context = await loadItemDetailContext(item.itemId);
+      if (context) setGroupItems(context.groupItems.filter((i) => i.groupId === item.groupId));
+    } catch {
+      // 讀不到就先沒有前置選項,卡片其他部分照常。
+    }
+  }
   const requestDelete = useDeleteItem();
   const [assignOpen, setAssignOpen] = useState(false);
   const [addSubtaskOpen, setAddSubtaskOpen] = useState(false);
@@ -59,6 +71,7 @@ export function PersonalItemRow({
           onClick={() => {
             setDetailTab("card");
             setDetailOpen(true);
+            void ensureGroupItems();
           }}
           title={item.itemName}
           className="min-w-0 flex-1 truncate text-left text-sm text-neutral-800 dark:text-neutral-100 hover:text-blue-600 hover:underline"
@@ -76,6 +89,7 @@ export function PersonalItemRow({
           onClick={() => {
             setDetailTab("updates");
             setDetailOpen(true);
+            void ensureGroupItems();
           }}
           className={`flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-600 dark:hover:text-neutral-400 ${
             commentCount > 0 ? "text-blue-600" : "text-neutral-300 dark:text-neutral-600"
@@ -166,7 +180,7 @@ export function PersonalItemRow({
         ganttEndColumnId={item.ganttEndColumnId}
         predColumnId={item.predColumnId}
         linkColumnId={item.linkColumnId}
-        groupItems={item.groupItems}
+        groupItems={groupItems}
         lockedScheduleFields={
           item.scheduleLock ? new Map([[item.itemId, item.scheduleLock]]) : undefined
         }

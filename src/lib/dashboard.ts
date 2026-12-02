@@ -606,9 +606,8 @@ export type PersonalItemEntry = {
   predColumnId: string | null;
   /** For the item card's 相關項目 list — see listDependentItems. */
   linkColumnId: string | null;
-  /** Every item in the same group — for the Pred dropdown, same as the
-   *  board table/gantt views. */
-  groupItems: ItemData[];
+  // groupItems(同一分組的所有工作項,前置下拉選單用)不在這裡:每一筆個人項目都帶整個分組,
+  // 分組大的時候儀表板的資料量大半是它。開項目卡片時才用 loadItemDetailContext 讀。
   /** Whether this item's Start/Days/Finish are computed (Pred/Link chain,
    *  a Summary rollup, or the board's manual-schedule mode) and therefore
    *  not freely editable here — same rule the board table/gantt enforce. */
@@ -733,7 +732,6 @@ export function computePersonalItems(
         ganttEndColumnId: board.ganttEndColumnId,
         predColumnId: board.predColumnId,
         linkColumnId: board.linkColumnId,
-        groupItems: itemsByGroup.get(item.groupId) ?? [],
         scheduleLock: scheduleLocks.get(item.id) ?? null,
         nameColor,
         scheduleHint,
