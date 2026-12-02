@@ -739,6 +739,7 @@ export function ProgramGantt({
                     onOpenDetail={openItemDetail}
                     ghost={overlay && row.task.boardId === overlay.boardId ? overlay.snaps.get(row.task.id) : undefined}
                     ghostLabel={overlay?.label}
+                    overlayOn={!!overlay && row.task.boardId === overlay.boardId}
                   />
                 )
               )}
@@ -808,6 +809,7 @@ function TaskRow({
   onOpenDetail,
   ghost,
   ghostLabel,
+  overlayOn,
 }: {
   task: ProgramTask;
   color: string;
@@ -826,7 +828,13 @@ function TaskRow({
   /** 時程比較疊圖:這一項舊的起訖(虛線半透明)。跟目前一樣的不畫。 */
   ghost?: ScheduleSnap;
   ghostLabel?: string;
+  /** 疊圖中而且這一項在被比的看板上。 */
+  overlayOn?: boolean;
 }) {
+  // 新舊時程有差異(延後 / 提前 / 開始日變動 / 新排入 / 不再有日期):名稱那一格加紅外框。摘要項目不比。
+  const oldDated = !!ghost?.start && !!ghost.end;
+  const nowDated = !!task.start && !!task.end;
+  const changed = !!overlayOn && !task.isSummary && (oldDated || nowDated) && !(oldDated && nowDated && ghost!.start === task.start && ghost!.end === task.end);
   // 摘要項目的日期是子項目推出來的,基準線 / 快照裡沒有它自己的日期,不畫虛線(畫了只會是假的差異)。
   const ghostStart = ghost?.start && ghost.end && !task.isSummary && !(ghost.start === task.start && ghost.end === task.end) ? dayIndexByIso.get(ghost.start) : undefined;
   const ghostEnd = ghost?.end && ghostStart !== undefined ? dayIndexByIso.get(ghost.end) : undefined;
@@ -840,7 +848,8 @@ function TaskRow({
       style={{ height: ROW_H }}
     >
       <div
-        className="sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3"
+        data-gantt-changed={changed ? "" : undefined}
+        className={`sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3 ${changed ? "ring-2 ring-inset ring-red-500" : ""}`}
         style={{ width: LABEL_WIDTH }}
       >
         <span style={{ width: task.depth * 12 }} className="shrink-0" />

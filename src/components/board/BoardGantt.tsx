@@ -41,7 +41,7 @@ import { useItemProtoUnits } from "./ItemProtoUnitsContext";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { ScheduleCompareDialog } from "./ScheduleCompareDialog";
-import { compareWbs, currentSnapshots, type ScheduleSnap } from "@/lib/scheduleCompare";
+import { compareSchedules, compareWbs, currentSnapshots, type ScheduleSnap } from "@/lib/scheduleCompare";
 import type { BoardWithData, ItemData, UserOption, ExternalPredecessor, PredOption } from "@/types/board";
 import type { GanttDurationMode, Holiday, UserRole } from "@prisma/client";
 import {
@@ -729,6 +729,16 @@ export function BoardGantt({
     () => (overlay && startColumnId && durationColumnId ? currentSnapshots(board.items, startColumnId, durationColumnId, durationMode, holidaySet) : new Map<string, ScheduleSnap>()),
     [overlay, board.items, startColumnId, durationColumnId, durationMode, holidaySet]
   );
+  // 疊圖時,新舊時程有差異的項目(延後 / 提前 / 開始日變動 / 新排入 / 不再有日期):名稱那一格加紅外框。
+  const changedIds = useMemo(() => {
+    if (!overlay) return new Set<string>();
+    const { rows } = compareSchedules(
+      board.items.map((i) => ({ id: i.id, name: i.name, wbs: "", group: "" })),
+      overlay.snaps,
+      ownCurrent
+    );
+    return new Set(rows.map((r) => r.item.id));
+  }, [overlay, ownCurrent, board.items]);
 
   const ranges = useMemo(() => {
     const map = new Map<string, DateRange>();
@@ -1609,6 +1619,7 @@ export function BoardGantt({
             selected={selectedIds.has(item.id)}
             onToggleSelected={(selected) => toggleSelected(item.id, selected)}
             itemName={item.name}
+            changed={changedIds.has(item.id)}
           >
             {hasChildren ? (
               <button
@@ -2484,6 +2495,7 @@ function GanttDraggableLabel({
   selected,
   onToggleSelected,
   itemName,
+  changed = false,
   children,
 }: {
   itemId: string;
@@ -2495,6 +2507,8 @@ function GanttDraggableLabel({
   selected: boolean;
   onToggleSelected: (selected: boolean) => void;
   itemName: string;
+  /** 時程比較疊圖中,這個項目的新舊時程有差異:名稱加紅外框。 */
+  changed?: boolean;
   children: ReactNode;
 }) {
   const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({
@@ -2521,9 +2535,10 @@ function GanttDraggableLabel({
         e.stopPropagation();
         listeners?.onPointerDown?.(e);
       }}
+      data-gantt-changed={changed ? "" : undefined}
       className={`group sticky left-0 z-10 flex shrink-0 items-center gap-1 bg-white dark:bg-neutral-900 px-2 py-1.5 text-sm relative ${
         disabled ? "" : isDragging ? "cursor-grabbing" : "cursor-grab"
-      }`}
+      } ${changed ? "ring-2 ring-inset ring-red-500" : ""}`}
       style={{
         width: labelWidth,
         paddingLeft: 8 + CHECKBOX_GUTTER + depth * 16,
