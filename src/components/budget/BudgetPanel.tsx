@@ -13,6 +13,7 @@ import { isStaleBuildError } from "@/lib/staleBuild";
 import { SpendCurveChart } from "./SpendCurveChart";
 import {
   getBudgetView,
+  getBudgetBreakdown,
   setBudget,
   applyNreToBudget,
   addCommitment,
@@ -26,8 +27,11 @@ import {
   drawFromReserve,
   type BudgetScope,
   type BudgetView,
+  type BudgetBreakdown,
+  type BreakdownRow,
   type AttachmentRow,
 } from "@/lib/actions/budget";
+import { BreakdownList, HoverDetail } from "./BudgetBreakdownHover";
 import { HScrollPane } from "@/components/ui/HScrollPane";
 import { actionErrorMessage } from "@/lib/userError";
 
@@ -727,6 +731,112 @@ function CategoryTable({
   const applicable = new Map(nrePlan.apply.map((a) => [a.category, a]));
   const notApplicable = new Map(nrePlan.skipped.map((k) => [k.category, k.reason]));
 
+  // 滑鼠移到數字上列出的細項:表格畫出來之後另外讀(人力表、樣機 BOM、NRE 報價單的明細),改了預算再重讀。
+  const breakdownKey = `${scope.kind}:${scope.id}|${view.summary.total.budget}|${view.nre.total}`;
+  const [breakdownState, setBreakdownState] = useState<{ key: string; data: BudgetBreakdown | null } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let data: BudgetBreakdown | null = null;
+      try {
+        data = await getBudgetBreakdown(scope);
+      } catch {
+        data = null;
+      }
+      if (!cancelled) setBreakdownState({ key: breakdownKey, data });
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // scope 的內容已經在 breakdownKey 裡。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [breakdownKey]);
+  const detail = breakdownState?.key === breakdownKey ? breakdownState.data : null;
+
+  /** 這一類核准預算的來源:人力規劃表、樣機 BOM,或各階段填的(備註寫「由 NRE 報價單帶入」之類)。 */
+  const budgetSource = (category: CostCategory, rows: BreakdownRow[]): string => {
+    if (category === "LABOUR" && view.labourFromPlan) return "人力規劃表";
+    if (category === "MATERIAL" && view.materialFromBom) return "樣機 BOM";
+    const notes = [...new Set(rows.map((r) => (scope.kind === "phase" ? r.label : r.detail)).filter((n): n is string => !!n))];
+    return notes.join("、") || "手動設定";
+  };
+  const budgetCellDetail = (category: CostCategory) => {
+    const rows = detail?.budget[category];
+    if (!rows || rows.length === 0) return null;
+    const note =
+      category === "LABOUR" && view.labourFromPlan
+        ? "來自人力規劃表:各單位的人月 × 月薪"
+        : category === "MATERIAL" && view.materialFromBom
+          ? "來自樣機 BOM:各產品的單台成本 × 樣機計畫排的台數"
+          : undefined;
+    return <BreakdownList title={`${CATEGORY_LABELS[category]}的核准預算`} note={note} rows={rows} />;
+  };
+  const budgetTotalDetail = () => {
+    if (!detail) return null;
+    const rows: BreakdownRow[] = COST_CATEGORIES.flatMap((category) => {
+      const items = detail.budget[category];
+      if (!items || items.length === 0) return [];
+      return [{ group: null, label: CATEGORY_LABELS[category], detail: budgetSource(category, items), amount: items.reduce((t, r) => t + r.amount, 0) }];
+    });
+    return rows.length === 0 ? null : <BreakdownList title="核准預算:各類別與來源" rows={rows} />;
+  };
+
+  /** 這一類的 NRE 報價有沒有進核准預算:帶入之後核准預算 = 報價;人力、材料若是人力規劃表 / 樣機 BOM 算的,報價只供對照、不會進去。 */
+  const nreStatus = (category: CostCategory): { inBudget: boolean; reason: string | null } | null => {
+    const nre = Math.round(view.nre.byCategory[category] ?? 0);
+    if (nre <= 0) return null;
+    const budget = byCategory.get(category)?.budget ?? 0;
+    const skipped = notApplicable.get(category);
+    if (skipped) return { inBudget: false, reason: `${skipped},報價只供對照` };
+    if (budget === nre) return { inBudget: true, reason: null };
+    return { inBudget: false, reason: budget > 0 ? `核准預算 ${formatMoney(budget)} 跟報價 ${formatMoney(nre)} 不同` : "核准預算還沒編列" };
+  };
+  const nreCellDetail = (category: CostCategory) => {
+    const rows = detail?.nre[category];
+    const status = nreStatus(category);
+    if (!rows || rows.length === 0 || !status) return null;
+    return (
+      <BreakdownList
+        title={`${CATEGORY_LABELS[category]}的 NRE 報價:${status.inBudget ? "已進核准預算" : "還沒進核准預算"}`}
+        note={status.inBudget ? "核准預算已經帶入這一類的報價。" : (status.reason ?? undefined)}
+        rows={rows}
+      />
+    );
+  };
+  const nreTotalDetail = () => {
+    if (!detail) return null;
+    const inList: CostCategory[] = [];
+    const outList: CostCategory[] = [];
+    for (const category of COST_CATEGORIES) {
+      const status = nreStatus(category);
+      if (!status || !detail.nre[category]?.length) continue;
+      (status.inBudget ? inList : outList).push(category);
+    }
+    if (inList.length === 0 && outList.length === 0) return null;
+    const section = (heading: string, categories: CostCategory[]) => {
+      const sum = categories.reduce((t, c) => t + (detail.nre[c] ?? []).reduce((a, r) => a + r.amount, 0), 0);
+      return (
+        <div data-nre-section={heading} className="space-y-2">
+          <div className="flex justify-between rounded bg-neutral-100 px-2 py-1 font-medium text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100">
+            <span>{heading}</span>
+            <span className="tabular-nums">{categories.length > 0 ? formatMoney(sum) : "—"}</span>
+          </div>
+          {categories.length === 0 ? (
+            <p className="px-2 text-[11px] text-neutral-400 dark:text-neutral-500">沒有</p>
+          ) : (
+            categories.map((c) => <BreakdownList key={c} title={CATEGORY_LABELS[c]} note={nreStatus(c)?.reason ?? undefined} rows={detail.nre[c]!} />)
+          )}
+        </div>
+      );
+    };
+    return (
+      <div className="space-y-3">
+        {section("已進核准預算", inList)}
+        {section("還沒進核准預算", outList)}
+      </div>
+    );
+  };
+
   /** 把 NRE 報價帶入核准預算:先列出每一類改之前與改之後,確認了才寫。 */
   async function applyNre(categories: CostCategory[]) {
     const targets = nrePlan.apply.filter((a) => categories.includes(a.category));
@@ -785,6 +895,9 @@ function CategoryTable({
           <tr>
             <th className="px-3 py-2 text-left font-medium">類別</th>
             <th className="px-3 py-2 text-right font-medium">核准預算</th>
+            <th className="px-3 py-2 text-right font-medium" title="這一類的核准預算占整個專案核准預算合計的百分比">
+              占專案預算
+            </th>
             {hasNre && (
               <th
                 className="px-3 py-2 text-right font-medium"
@@ -825,7 +938,10 @@ function CategoryTable({
                   )}
                 </td>
                 <td className="px-3 py-1.5 text-right tabular-nums text-neutral-700 dark:text-neutral-200">
-                  {budget ? formatMoney(budget) : "—"}
+                  {budget ? <HoverDetail content={budgetCellDetail(category)} testId={`budget-${category}`}>{formatMoney(budget)}</HoverDetail> : "—"}
+                </td>
+                <td data-budget-share={category} className="px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400">
+                  {budget > 0 && view.summary.total.budget > 0 ? `${((budget / view.summary.total.budget) * 100).toFixed(1)}%` : "—"}
                 </td>
                 {hasNre && (
                   <td
@@ -843,7 +959,23 @@ function CategoryTable({
                         帶入
                       </button>
                     )}
-                    {view.nre.byCategory[category] ? formatMoney(view.nre.byCategory[category]!) : "—"}
+                    {view.nre.byCategory[category] ? (
+                      <>
+                        {nreStatus(category) && (
+                          <span
+                            data-nre-status={nreStatus(category)!.inBudget ? "in" : "out"}
+                            className={`mr-1.5 text-[10px] ${nreStatus(category)!.inBudget ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400"}`}
+                          >
+                            {nreStatus(category)!.inBudget ? "已進預算" : "未進預算"}
+                          </span>
+                        )}
+                        <HoverDetail content={nreCellDetail(category)} testId={`nre-${category}`}>
+                          {formatMoney(view.nre.byCategory[category]!)}
+                        </HoverDetail>
+                      </>
+                    ) : (
+                      "—"
+                    )}
                   </td>
                 )}
                 <td className="px-3 py-1.5 text-right tabular-nums text-neutral-700 dark:text-neutral-200">
@@ -901,9 +1033,18 @@ function CategoryTable({
         <tfoot className="border-t border-neutral-200 dark:border-neutral-700 font-medium">
           <tr>
             <td className="px-3 py-2 text-neutral-800 dark:text-neutral-100">合計</td>
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(view.summary.total.budget)}</td>
+            <td className="px-3 py-2 text-right tabular-nums">
+              <HoverDetail content={budgetTotalDetail()} testId="budget-total">
+                {formatMoney(view.summary.total.budget)}
+              </HoverDetail>
+            </td>
+            <td className="px-3 py-2 text-right tabular-nums text-neutral-500 dark:text-neutral-400">{view.summary.total.budget > 0 ? "100%" : "—"}</td>
             {hasNre && (
-              <td className="px-3 py-2 text-right tabular-nums text-neutral-500 dark:text-neutral-400">{formatMoney(view.nre.total)}</td>
+              <td className="px-3 py-2 text-right tabular-nums text-neutral-500 dark:text-neutral-400">
+                <HoverDetail content={nreTotalDetail()} testId="nre-total">
+                  {formatMoney(view.nre.total)}
+                </HoverDetail>
+              </td>
             )}
             <td className="px-3 py-2 text-right tabular-nums">{formatMoney(view.summary.total.actual)}</td>
             <td className="px-3 py-2 text-right tabular-nums">

@@ -26,9 +26,12 @@ import { countDaysInRange } from "@/lib/workday";
 import { listHolidays, toHolidaySet } from "@/lib/holidays";
 import { logAudit } from "@/lib/activityLog";
 import { toMoney, fxExposure, isBaseCurrency } from "@/lib/currency";
-import { effectiveRateMap } from "@/lib/labourRate";
+import { effectiveRateMap, loadSlotRates } from "@/lib/labourRate";
 import { refreshBomMaterial } from "@/lib/bomMaterial";
-import { nreByCostCategory, planNreApply, type NreApplyPlan } from "@/lib/nre";
+import { nreByCostCategory, planNreApply, NRE_COST_CATEGORY, WHOLE_PROJECT_LABEL, type NreApplyPlan } from "@/lib/nre";
+import { buildLabourSheet } from "@/lib/labourSheet";
+import { loadOrgUnits } from "@/lib/orgUnitsServer";
+import { summariseBom, type BomLineInput } from "@/lib/bom";
 import { UserError } from "@/lib/userError";
 
 /**
@@ -1148,4 +1151,186 @@ export async function drawFromReserve(
   );
   revalidateBudget(scope);
   return {};
+}
+
+/** 「各類別」表上滑鼠移到數字時列出的一列:哪個項目、多少錢。 */
+export type BreakdownRow = {
+  /** 階段名稱(多個階段加總時用來分組);單一階段是 null。 */
+  group: string | null;
+  label: string;
+  detail: string | null;
+  amount: number;
+};
+
+export type BudgetBreakdown = {
+  /** 核准預算每一類由哪些項目組成:人力是人力表各單位的人月、材料是樣機 BOM 各產品的單台成本 × 台數,其餘是各階段填的金額。 */
+  budget: Partial<Record<CostCategory, BreakdownRow[]>>;
+  /** NRE 報價單的細項,依對到的預算費用類別分(研發人力 → 人力、打樣與樣品 → 材料)。 */
+  nre: Partial<Record<CostCategory, BreakdownRow[]>>;
+};
+
+/**
+ * 「各類別」那張表每一格的細項:人力規劃、樣機 BOM、NRE 報價單各列了哪些項目與費用。
+ * 跟 getBudgetView 同一個可見範圍(看不到預算的人拿到 null);表格畫出來之後才另外讀,不拖慢預算頁。
+ */
+export async function getBudgetBreakdown(scope: BudgetScope): Promise<BudgetBreakdown | null> {
+  const session = await requireSession();
+  const resolved = await resolveScope(scope, session);
+  if (!resolved) return null;
+
+  const phases =
+    scope.kind === "program"
+      ? []
+      : await prisma.budgetPhase.findMany({
+          where: scope.kind === "phase" ? { id: scope.id } : scope.kind === "board" ? { boardId: scope.id } : { itemId: scope.id },
+          orderBy: { order: "asc" },
+          select: { id: true, name: true, boardId: true, startDate: true, endDate: true, itemId: true },
+        });
+  const phaseName = new Map(phases.map((p) => [p.id, p.name]));
+  // 單一階段的細項不用再標階段名;多個階段加總時才分組。
+  const groupOf = (phaseId: string | null) => (scope.kind === "phase" ? null : phaseId ? (phaseName.get(phaseId) ?? null) : null);
+
+  const budgets = await prisma.budget.findMany({
+    where: scopeReadWhere(scope),
+    select: { category: true, amount: true, note: true, phaseId: true },
+  });
+  const out: BudgetBreakdown = { budget: {}, nre: {} };
+  const push = (target: BudgetBreakdown["budget"], category: CostCategory, row: BreakdownRow) => {
+    (target[category] ??= []).push(row);
+  };
+
+  const labourPhaseIds = new Set(budgets.filter((b) => b.category === "LABOUR" && b.phaseId && b.note === "由人力表計算").map((b) => b.phaseId!));
+  const materialPhaseIds = new Set(budgets.filter((b) => b.category === "MATERIAL" && b.phaseId && b.note === "由 BOM 表計算").map((b) => b.phaseId!));
+
+  // ---- 人力:人力表算出來的階段,列各單位的人月與金額 ----
+  if (labourPhaseIds.size > 0) {
+    const boardIds = [...new Set(phases.map((p) => p.boardId))];
+    const [allPhases, slotRows, rateRows, units] = await Promise.all([
+      prisma.budgetPhase.findMany({ where: { boardId: { in: boardIds } }, orderBy: { order: "asc" } }),
+      prisma.labourSlot.findMany({ where: { boardId: { in: boardIds } }, include: { months: true } }),
+      prisma.disciplineRate.findMany(),
+      loadOrgUnits(),
+    ]);
+    const rates = Object.fromEntries(rateRows.map((r) => [r.discipline, r.monthlySalary]));
+    const unitLabel = new Map(units.map((u) => [u.code, u.label]));
+    for (const boardId of boardIds) {
+      const sheetPhases = allPhases
+        .filter((p) => p.boardId === boardId)
+        .map((p) => ({ id: p.id, name: p.name, startDate: p.startDate, endDate: p.endDate, itemId: p.itemId }));
+      const slots = slotRows
+        .filter((s) => s.boardId === boardId)
+        .map((s) => ({
+          id: s.id,
+          discipline: s.discipline,
+          label: s.label,
+          func: s.func,
+          userId: s.userId,
+          ownerName: "",
+          description: "",
+          months: Object.fromEntries(s.months.map((m) => [m.month, Number(m.fte)])),
+        }));
+      const sheet = buildLabourSheet(sheetPhases, slots, rates, units, await loadSlotRates(slots));
+      for (const ph of sheet.byPhase) {
+        if (!labourPhaseIds.has(ph.phaseId)) continue;
+        for (const d of ph.byDiscipline) {
+          if (d.personMonths <= 0 && d.amount <= 0) continue;
+          push(out.budget, "LABOUR", {
+            group: groupOf(ph.phaseId),
+            label: unitLabel.get(d.discipline) ?? d.discipline,
+            detail: `${d.personMonths.toLocaleString("zh-TW", { maximumFractionDigits: 2 })} 人月`,
+            amount: d.amount,
+          });
+        }
+      }
+    }
+  }
+
+  // ---- 材料:樣機 BOM 每個產品的單台成本 × 樣機計畫排的台數 ----
+  if (materialPhaseIds.size > 0) {
+    const ids = [...materialPhaseIds];
+    const [bomLines, qtyRows] = await Promise.all([
+      prisma.bomLine.findMany({
+        where: { phaseId: { in: ids } },
+        select: { phaseId: true, product: true, id: true, parentId: true, name: true, vendor: true, partNumber: true, qty: true, unitPrice: true, currency: true, fxRate: true, note: true, deliveryDate: true, order: true },
+      }),
+      prisma.protoPlan.groupBy({ by: ["phaseId", "product"], where: { phaseId: { in: ids } }, _sum: { qty: true } }),
+    ]);
+    const qtyOf = new Map(qtyRows.map((r) => [`${r.phaseId}|${r.product}`, r._sum.qty ?? 0]));
+    const byKey = new Map<string, { phaseId: string; product: string; lines: BomLineInput[] }>();
+    for (const l of bomLines) {
+      const key = `${l.phaseId}|${l.product}`;
+      const entry = byKey.get(key) ?? { phaseId: l.phaseId!, product: l.product, lines: [] };
+      entry.lines.push({
+        id: l.id,
+        parentId: l.parentId,
+        name: l.name,
+        vendor: l.vendor,
+        partNumber: l.partNumber,
+        qty: Number(l.qty),
+        unitPrice: Number(l.unitPrice),
+        currency: l.currency,
+        fxRate: Number(l.fxRate),
+        note: l.note,
+        deliveryDate: l.deliveryDate,
+        order: l.order,
+      });
+      byKey.set(key, entry);
+    }
+    const fmt = (n: number) => n.toLocaleString("zh-TW", { maximumFractionDigits: 3 });
+    for (const { phaseId, product, lines } of byKey.values()) {
+      const unit = summariseBom(lines).unitCostTwd;
+      const qty = qtyOf.get(`${phaseId}|${product}`) ?? 0;
+      push(out.budget, "MATERIAL", {
+        group: groupOf(phaseId),
+        label: product,
+        detail: qty > 0 ? `單台 ${fmt(unit)} × ${qty} 台` : `單台 ${fmt(unit)}・樣機計畫沒排台數`,
+        amount: Math.round(unit * qty),
+      });
+    }
+  }
+
+  // ---- 其餘:各階段(或這一列)填的金額,備註寫來源(例如「由 NRE 報價單帶入」) ----
+  for (const b of budgets) {
+    if (b.category === "LABOUR" && b.phaseId && labourPhaseIds.has(b.phaseId)) continue;
+    if (b.category === "MATERIAL" && b.phaseId && materialPhaseIds.has(b.phaseId)) continue;
+    const source = b.note?.trim() || "手動設定";
+    push(out.budget, b.category, {
+      group: null,
+      label: scope.kind === "phase" ? source : b.phaseId ? (phaseName.get(b.phaseId) ?? "核准預算") : "核准預算",
+      detail: scope.kind === "phase" ? null : source,
+      amount: b.amount,
+    });
+  }
+
+  // ---- NRE 報價單細項 ----
+  const boardIdsOfScope = [...new Set(resolved.items.map((i) => i.boardId))];
+  const nreLines = await prisma.nreLine.findMany({
+    where:
+      scope.kind === "phase"
+        ? { phaseId: scope.id }
+        : scope.kind === "board"
+          ? { boardId: scope.id }
+          : scope.kind === "item"
+            ? { phase: { itemId: scope.id } }
+            : { boardId: { in: boardIdsOfScope } },
+    orderBy: [{ category: "asc" }, { order: "asc" }],
+    select: { category: true, phaseId: true, description: true, vendor: true, basis: true, amount: true },
+  });
+  const nrePhaseIds = [...new Set(nreLines.map((l) => l.phaseId).filter((id): id is string => !!id && !phaseName.has(id)))];
+  const nrePhaseNames =
+    nrePhaseIds.length > 0
+      ? new Map([
+          ...phaseName,
+          ...(await prisma.budgetPhase.findMany({ where: { id: { in: nrePhaseIds } }, select: { id: true, name: true } })).map((p) => [p.id, p.name] as const),
+        ])
+      : phaseName;
+  for (const l of nreLines) {
+    push(out.nre, NRE_COST_CATEGORY[l.category], {
+      group: scope.kind === "phase" ? null : l.phaseId ? (nrePhaseNames.get(l.phaseId) ?? null) : WHOLE_PROJECT_LABEL,
+      label: l.description,
+      detail: [l.vendor, l.basis].filter((s): s is string => !!s?.trim()).join("・") || null,
+      amount: l.amount,
+    });
+  }
+  return out;
 }
