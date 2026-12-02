@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMentionedUserIds, splitMentions, activeMentionQuery } from "./mentions";
+import { findMentionedUserIds, splitMentions, activeMentionQuery, activeTrigger, splitRefs } from "./mentions";
 
 const users = [
   { id: "u1", name: "Stanley Huang" },
@@ -75,5 +75,38 @@ describe("activeMentionQuery", () => {
   it("gives up at a newline or a long run", () => {
     expect(activeMentionQuery("@Alex\n下一行", 9)).toBeNull();
     expect(activeMentionQuery("@" + "x".repeat(31), 32)).toBeNull();
+  });
+});
+
+describe("activeTrigger(@ 與 #)", () => {
+  it("停在 @ 後面:提到人;停在 # 後面:引用", () => {
+    expect(activeTrigger("請 @St", 6)).toEqual({ trigger: "@", query: "St", at: 2 });
+    expect(activeTrigger("參考 #機構", 7)).toEqual({ trigger: "#", query: "機構", at: 3 });
+  });
+  it("兩個都有:取離游標最近的那一個", () => {
+    expect(activeTrigger("@Alex 看 #T1.1", 13)).toMatchObject({ trigger: "#", query: "T1.1" });
+  });
+  it("字中間的符號(email、abc#1)不算;換行或太長就放棄;沒有符號是 null", () => {
+    expect(activeTrigger("a@b.com", 7)).toBeNull();
+    expect(activeTrigger("abc#1", 5)).toBeNull();
+    expect(activeTrigger("#abc\n下一行", 7)).toBeNull();
+    expect(activeTrigger("#" + "x".repeat(31), 32)).toBeNull();
+    expect(activeTrigger("沒有符號", 4)).toBeNull();
+  });
+});
+
+describe("splitRefs(# 引用)", () => {
+  const refs = [
+    { kind: "item" as const, id: "i1", label: "機構" },
+    { kind: "item" as const, id: "i2", label: "機構設計" },
+    { kind: "risk" as const, id: "r1", label: "供貨延遲(風險)" },
+  ];
+  it("只認 refs 裡有的、而且內文裡還寫著的;名字長的先比", () => {
+    const parts = splitRefs("先看 #機構設計 再看 #機構,另外 #沒選過 與 #供貨延遲(風險)。", refs);
+    expect(parts.filter((p) => p.kind === "ref").map((p) => (p.kind === "ref" ? p.ref.id : ""))).toEqual(["i2", "i1", "r1"]);
+    expect(parts.map((p) => p.text).join("")).toBe("先看 #機構設計 再看 #機構,另外 #沒選過 與 #供貨延遲(風險)。");
+  });
+  it("沒有引用:整段就是一般文字", () => {
+    expect(splitRefs("沒有 # 引用", [])).toEqual([{ kind: "text", text: "沒有 # 引用" }]);
   });
 });

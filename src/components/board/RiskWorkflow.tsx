@@ -18,6 +18,9 @@ import {
 } from "@/lib/actions/risk";
 import type { UserOption } from "@/types/board";
 import { knownErrorMessage } from "@/lib/userError";
+import type { BodyRef } from "@/lib/mentions";
+import { RefTextarea, type RefCandidate } from "./RefTextarea";
+import { RefText } from "./RefText";
 
 export const STATUS_CHIP_CLASS: Record<RiskStatus, string> = {
   OPEN: "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300",
@@ -271,28 +274,39 @@ export function ClosureBar({ risk, onChanged }: { risk: RiskRow; onChanged: () =
 /** 負責人的進度更新:新的在上面,寫了不能改。 */
 export function UpdatesPanel({
   riskId,
+  boardId,
   canPost,
   updates,
+  users,
+  candidates,
   onChanged,
 }: {
   riskId: string;
+  boardId: string;
   canPost: boolean;
   updates: RiskUpdateRow[];
+  /** 「@」可以提到的人,以及顯示更新時認得名字用。 */
+  users: UserOption[];
+  /** 「#」可以引用的工作項與風險 / 議題。 */
+  candidates: RefCandidate[];
   onChanged: () => Promise<void> | void;
 }) {
   const { notify } = useDialogs();
   const [text, setText] = useState("");
+  const [refs, setRefs] = useState<BodyRef[]>([]);
   const [busy, setBusy] = useState(false);
+  const mentionable = users.filter((u) => !u.isResource);
 
   async function handlePost() {
     setBusy(true);
     try {
-      const result = await addRiskUpdate(riskId, text);
+      const result = await addRiskUpdate(riskId, text, refs);
       if (result.error) {
         await notify(result.error, { title: "無法送出" });
         return;
       }
       setText("");
+      setRefs([]);
       await onChanged();
     } catch (err) {
       await notify(knownErrorMessage(err, "操作失敗,請重新整理後再試一次。"), { title: "無法送出" });
@@ -305,11 +319,15 @@ export function UpdatesPanel({
     <div className="space-y-3">
       {canPost ? (
         <div className="space-y-2">
-          <textarea
+          <RefTextarea
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={setText}
+            refs={refs}
+            onRefsChange={setRefs}
+            users={users}
+            candidates={candidates}
             rows={3}
-            placeholder="這一輪做了什麼、目前卡在哪、預計什麼時候完成"
+            placeholder="這一輪做了什麼、目前卡在哪、預計什麼時候完成(輸入 @ 提到人、# 引用工作項或風險 / 議題)"
             className="w-full rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-2 py-1 text-sm outline-none focus:border-blue-500"
           />
           <div className="flex justify-end">
@@ -331,7 +349,7 @@ export function UpdatesPanel({
               <p className="mb-0.5 text-xs text-neutral-400 dark:text-neutral-500">
                 {u.authorName ?? "(已刪除的使用者)"}・{formatTime(u.createdAt)}
               </p>
-              <p className="whitespace-pre-wrap text-sm text-neutral-800 dark:text-neutral-100">{u.body}</p>
+              <RefText body={u.body} users={mentionable} refs={u.refs ?? []} boardId={boardId} />
             </li>
           ))}
         </ul>

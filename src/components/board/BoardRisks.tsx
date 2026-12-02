@@ -42,6 +42,7 @@ import {
 import { WORKING_STATUSES } from "@/lib/riskWorkflow";
 import { ClosureBar, HistoryPanel, ReviewerEditor, STATUS_CHIP_CLASS, UpdatesPanel } from "./RiskWorkflow";
 import { RiskTodosPanel } from "./RiskTodosPanel";
+import type { RefCandidate } from "./RefTextarea";
 import { DiscussInChatButton } from "@/components/chat/DiscussInChatButton";
 import { riskKindOf } from "@/lib/chatRefs";
 import { HScrollPane } from "@/components/ui/HScrollPane";
@@ -102,6 +103,30 @@ export function BoardRisks({
     history: [],
   });
   const editingId = editing?.id ?? null;
+  // 進度更新裡「#」可以引用的:這個看板的工作項(同名的加 WBS 代號分得開),以及這個看板的風險 / 議題。
+  const refCandidates = useMemo<RefCandidate[]>(() => {
+    const wbs = new Map<string, string>();
+    for (const group of board.groups) {
+      for (const [id, code] of computeWbsCodes(board.items.filter((i) => i.groupId === group.id))) wbs.set(id, code);
+    }
+    const nameCount = new Map<string, number>();
+    for (const i of board.items) nameCount.set(i.name, (nameCount.get(i.name) ?? 0) + 1);
+    const items: RefCandidate[] = board.items.map((i) => ({
+      kind: "item",
+      id: i.id,
+      label: (nameCount.get(i.name) ?? 0) > 1 ? `${wbs.get(i.id) ?? ""} ${i.name}`.trim() : i.name,
+      sub: wbs.get(i.id) ? `工作項 ${wbs.get(i.id)}` : "工作項",
+    }));
+    const titleCount = new Map<string, number>();
+    for (const r of risks) titleCount.set(r.title, (titleCount.get(r.title) ?? 0) + 1);
+    const riskRefs: RefCandidate[] = risks.map((r) => ({
+      kind: "risk",
+      id: r.id,
+      label: (titleCount.get(r.title) ?? 0) > 1 || board.items.some((i) => i.name === r.title) ? `${r.title}(${r.kind === "ISSUE" ? "議題" : "風險"})` : r.title,
+      sub: r.kind === "ISSUE" ? "議題" : "風險",
+    }));
+    return [...riskRefs, ...items];
+  }, [board.groups, board.items, risks]);
   const pendingOpenId = useRef(openRiskId);
 
   useEffect(() => {
@@ -530,8 +555,11 @@ export function BoardRisks({
             {liveRow && tab === "updates" && (
               <UpdatesPanel
                 riskId={liveRow.id}
+                boardId={board.id}
                 canPost={liveRow.permissions.canPostUpdate}
                 updates={detail.updates}
+                users={users}
+                candidates={refCandidates.filter((c) => !(c.kind === "risk" && c.id === liveRow.id))}
                 onChanged={refreshAfterAction}
               />
             )}

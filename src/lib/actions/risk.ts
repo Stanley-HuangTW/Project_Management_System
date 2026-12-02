@@ -17,7 +17,9 @@ import {
 } from "@/lib/riskRegister";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
 import { logAudit } from "@/lib/activityLog";
-import { notifyRiskAssigned, notifyRiskReviewRequested, notifyRiskReviewResult } from "@/lib/notify";
+import { notifyRiskAssigned, notifyRiskReviewRequested, notifyRiskReviewResult, filterInAppRecipients, notifyEmailIfNeeded } from "@/lib/notify";
+import { riskLink } from "@/lib/notificationLink";
+import { findMentionedUserIds, type BodyRef } from "@/lib/mentions";
 import { attributeAudit } from "@/lib/impersonation";
 import { descriptionWasTruncated, splitMantisDescription } from "@/lib/mantis";
 import { parseMapping, type WriteField } from "@/lib/mantisMapping";
@@ -98,7 +100,7 @@ export type RiskRow = RiskInput & {
   permissions: RiskPermissions;
 };
 
-export type RiskUpdateRow = { id: string; authorName: string | null; body: string; createdAt: string };
+export type RiskUpdateRow = { id: string; authorName: string | null; body: string; createdAt: string; refs: BodyRef[] };
 export type RiskHistoryRow = { id: string; actorName: string | null; message: string; createdAt: string };
 
 type Result = { error?: string };
@@ -256,6 +258,7 @@ export async function getRiskDetail(
       authorName: u.author?.name ?? null,
       body: u.body,
       createdAt: u.createdAt.toISOString(),
+      refs: Array.isArray(u.refs) ? (u.refs as BodyRef[]) : [],
     })),
     history: history.map((h) => ({
       id: h.id,
@@ -623,8 +626,11 @@ export async function setRiskStatus(riskId: string, status: RiskStatus): Promise
   return {};
 }
 
-/** 負責人的進度更新:一筆一筆往下累積,寫了不能改。 */
-export async function addRiskUpdate(riskId: string, body: string): Promise<Result> {
+/**
+ * 負責人的進度更新:一筆一筆往下累積,寫了不能改。內文可以用「@」提到人(被提到的人會收到通知)、
+ * 用「#」引用同一個看板的工作項或風險 / 議題(refs:輸入時選的那幾個;只留看得到、屬於這個看板、內文裡還寫著的)。
+ */
+export async function addRiskUpdate(riskId: string, body: string, refs: BodyRef[] = []): Promise<Result> {
   const session = await requireSession();
   const existing = await prisma.riskEntry.findUnique({ where: { id: riskId }, include: { reviewers: true } });
   if (!existing) return { error: "找不到這筆紀錄" };
@@ -635,9 +641,10 @@ export async function addRiskUpdate(riskId: string, body: string): Promise<Resul
   const text = body.trim();
   if (!text) return { error: "請輸入更新內容" };
   if (text.length > 4000) return { error: "內容太長了(上限 4000 字)" };
+  const kept = await validRefs(existing.boardId, riskId, text, refs, session);
 
   await prisma.$transaction([
-    prisma.riskUpdate.create({ data: { riskId, authorId: session.userId, body: text } }),
+    prisma.riskUpdate.create({ data: { riskId, authorId: session.userId, body: text, refs: kept.length > 0 ? kept : undefined } }),
     prisma.activityLogEntry.create({
       data: {
         riskId,
@@ -647,8 +654,46 @@ export async function addRiskUpdate(riskId: string, body: string): Promise<Resul
       },
     }),
   ]);
+  await notifyUpdateMentions(existing.boardId, riskId, text, session.userId, session.name, existing.title, existing.kind === "ISSUE" ? "議題" : "風險");
   revalidatePath(`/boards/${existing.boardId}`);
   return {};
+}
+
+/** 引用只收:屬於這個看板、這個人看得到的工作項,或同一個看板的風險 / 議題,而且內文裡還寫著「#名字」;最多 20 個。 */
+async function validRefs(boardId: string, riskId: string, text: string, refs: BodyRef[], session: Awaited<ReturnType<typeof requireSession>>): Promise<BodyRef[]> {
+  const wanted = refs.filter((r) => (r.kind === "item" || r.kind === "risk") && typeof r.id === "string" && typeof r.label === "string" && text.includes(`#${r.label}`)).slice(0, 20);
+  if (wanted.length === 0) return [];
+  const [items, risks, visible] = await Promise.all([
+    prisma.item.findMany({ where: { id: { in: wanted.filter((r) => r.kind === "item").map((r) => r.id) }, boardId, deletedAt: null }, select: { id: true } }),
+    prisma.riskEntry.findMany({ where: { id: { in: wanted.filter((r) => r.kind === "risk").map((r) => r.id) }, boardId }, select: { id: true } }),
+    visibleItemIdsForBoard(boardId, session),
+  ]);
+  const itemIds = new Set(items.map((i) => i.id).filter((id) => visible.has(id)));
+  const riskIds = new Set(risks.map((r) => r.id));
+  void riskId;
+  return wanted
+    .filter((r) => (r.kind === "item" ? itemIds.has(r.id) : riskIds.has(r.id)))
+    .map((r) => ({ kind: r.kind, id: r.id, label: r.label.slice(0, 120) }));
+}
+
+/** 進度更新裡被「@」提到的人收到站內通知(跟留言被提到同一個類型),也依個人設定寄信。 */
+async function notifyUpdateMentions(boardId: string, riskId: string, body: string, actorId: string, actorName: string, title: string, kindLabel: string) {
+  try {
+    const users = await prisma.user.findMany({ select: { id: true, name: true } });
+    const mentioned = findMentionedUserIds(body, users).filter((id) => id !== actorId);
+    if (mentioned.length === 0) return;
+    const message = `${actorName} 在${kindLabel}「${title}」的進度更新中提到你`;
+    const inApp = new Set(await filterInAppRecipients(prisma, "COMMENTED", mentioned));
+    for (const userId of mentioned) {
+      if (inApp.has(userId)) {
+        await prisma.notification.create({ data: { userId, actorId, type: "COMMENTED", riskId, message } });
+      }
+      await notifyEmailIfNeeded(userId, "COMMENTED", message, riskLink(boardId, riskId));
+    }
+  } catch (err) {
+    // 通知失敗不影響進度更新本身。
+    console.error("risk update mention notify failed:", err);
+  }
 }
 
 /**
