@@ -37,6 +37,8 @@ import type { ProtoUnitsData } from "./ItemProtoUnitsContext";
 import type { BoardMemory } from "@/lib/uiPrefs";
 import { useBoardMemorySaver } from "./useBoardMemory";
 
+type ViewTab = "table" | "kanban" | "gantt" | "report" | "risks" | "issues" | "gates" | "changes" | "budget";
+
 export function BoardView({
   board,
   users,
@@ -90,17 +92,22 @@ export function BoardView({
   /** 表格「使用樣機」欄的資料:看板可選的樣機,與每個工作項用到哪幾台。 */
   protoUnits?: ProtoUnitsData;
 }) {
-  const [view, setView] = useState<"table" | "kanban" | "gantt" | "report" | "risks" | "issues" | "gates" | "changes" | "budget">(
-    () => {
+  // 分頁與「已處理過的 highlight」放在同一個 state:兩個分開的 state 在同一次渲染裡更新,
+  // 切換頁面(startTransition)時 React 可能只留下其中一個——實測 highlightKey 留下了、view 退回表格,
+  // 從項目卡片的「相關項目」點名稱就停在表格、還把那個項目的卡片開出來。放在一起就不會只更新一半。
+  const [viewState, setViewState] = useState<{ view: ViewTab; key: string | null }>(
+    () => ({ key: highlightItemId ? `${highlightItemId}#${highlightNonce ?? ""}` : null, view: ((): ViewTab => {
       if (initialView === "risks" || initialView === "gates" || initialView === "changes" || initialView === "gantt" || (initialView === "issues" && hasMantis)) return initialView;
       // 網址沒指定分頁(也沒有 highlight 連結)就回到這個人上次停的分頁。
       const last = memory?.view;
       if (!highlightItemId && !openRiskId && !openAction && last && last !== "issues" && ["table", "kanban", "gantt", "report", "risks", "gates", "changes", "budget"].includes(last)) {
-        return last as "table" | "kanban" | "gantt" | "report" | "risks" | "gates" | "changes" | "budget";
+        return last as ViewTab;
       }
       return "table";
-    }
+    })() })
   );
+  const view = viewState.view;
+  const setView = (next: ViewTab) => setViewState((prev) => ({ ...prev, view: next }));
   // 記住這個人在這塊看板上的畫面(分頁、捲動位置、甘特圖的刻度……),下次打開回到那裡。
   const { save: remember, getLive: getMemory } = useBoardMemorySaver(board.id, memory);
   // 表格與甘特圖各自記捲動位置;其他分頁(看板、報表、風險、閘門、變更、預算……)共用外面這個捲動區,
@@ -148,11 +155,9 @@ export function BoardView({
   // mounts and opens the item's card, instead of silently updating the URL
   // behind whichever tab (e.g. 報表) happens to be showing.
   const highlightKey = highlightItemId ? `${highlightItemId}#${highlightNonce ?? ""}` : null;
-  const [prevHighlightKey, setPrevHighlightKey] = useState(highlightKey);
-  if (highlightKey !== prevHighlightKey) {
-    setPrevHighlightKey(highlightKey);
+  if (highlightKey !== viewState.key) {
     // 網址帶 view=gantt(例如儀表板的樣機使用時程點工作項)就留在甘特圖,由甘特圖捲到那一列標出來。
-    if (highlightItemId) setView(initialView === "gantt" ? "gantt" : "table");
+    setViewState({ key: highlightKey, view: highlightItemId ? (initialView === "gantt" ? "gantt" : "table") : viewState.view });
   }
   // Once the Gantt has been opened it stays mounted, so switching to the table
   // and back keeps its zoom, display scale, filters, collapsed rows, column

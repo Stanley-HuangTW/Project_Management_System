@@ -58,6 +58,7 @@ export function ItemCardTab({
   groupItems,
   crossGroupPredOptions: providedCrossGroupPredOptions,
   onAssignmentChanged,
+  onClose,
   lockedScheduleFields,
   manualScheduleHint,
   userRole,
@@ -84,6 +85,8 @@ export function ItemCardTab({
   crossGroupPredOptions?: PredOption[];
   /** 人員分配改了之後,呼叫端可能要重畫甘特圖的長條或工作量。 */
   onAssignmentChanged?: () => void;
+  /** 給了,「相關項目」的名稱就能點(關掉卡片再跳到甘特圖)。 */
+  onClose?: () => void;
   lockedScheduleFields?: Map<string, ScheduleLock>;
   /** What to tell the user to edit instead when a Start/Days/Finish field
    *  is locked — see manualScheduleHint in @/lib/gantt. */
@@ -407,6 +410,7 @@ export function ItemCardTab({
                 dependents={dependents}
                 predecessors={predecessors}
                 adjust={{ boardId, itemId: item.id, itemName: item.name }}
+                jump={onClose ? { boardId, onClose } : undefined}
               />
             )}
             {col.name === "Lvl" && (

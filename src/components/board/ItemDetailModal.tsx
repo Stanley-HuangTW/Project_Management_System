@@ -159,6 +159,7 @@ export function ItemDetailModal({
           userRole={userRole}
           currentUserId={currentUserId}
           highlightField={highlightField}
+          onClose={() => onOpenChange(false)}
         />
       )}
       {tab === "checklist" && <ChecklistTab boardId={boardId} itemId={item.id} />}

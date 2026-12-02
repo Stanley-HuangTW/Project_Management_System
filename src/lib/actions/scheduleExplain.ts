@@ -35,6 +35,7 @@ export async function explainItemSchedule(boardId: string, itemId: string): Prom
           drives: driver?.drives ?? null,
           note: driver?.note ?? null,
           boardName: pred.boardId && pred.boardId !== loaded.homeBoardId ? (loaded.boardNames.get(pred.boardId) ?? "") : null,
+          boardId: pred.boardId && pred.boardId !== loaded.homeBoardId ? pred.boardId : null,
         };
       })
       .sort((a, b) => a.wbsCode.localeCompare(b.wbsCode, undefined, { numeric: true })),

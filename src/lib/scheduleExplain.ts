@@ -67,6 +67,8 @@ export type RelatedPredecessor = DependentSummary & {
   note: string | null;
   /** 前置在別的看板時是那個看板的名稱;同一個看板是 null。 */
   boardName: string | null;
+  /** 前置在別的看板時是那個看板的編號(點名稱跳到它的甘特圖用);同一個看板是 null。 */
+  boardId: string | null;
 };
 
 /** 給畫面的結果(可以直接傳給瀏覽器)。 */
