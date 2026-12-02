@@ -13,7 +13,7 @@ import { syncProtoUnits } from "@/lib/protoUnitsServer";
 import { MAX_PASTED_BOM_ROWS, leadTimeOf, type PastedBomRow } from "@/lib/bomPaste";
 import { getSystemSettings } from "@/lib/actions/systemSettings";
 import { asExtra, compactExtra, customDefaults, loadBomColumns } from "@/lib/bomColumnsServer";
-import { removeBomFiles } from "@/lib/bomFilesServer";
+import { copyBomAttachments, removeBomFiles } from "@/lib/bomFilesServer";
 import {
   importCellValue,
   isCustomColumn,
@@ -634,7 +634,7 @@ async function copyBomTree(
   from: { product: string; phaseId: string },
   to: { product: string; phaseId: string },
   userId: string
-): Promise<number> {
+): Promise<{ count: number; files: number; missingFiles: number }> {
   const source = await prisma.bomLine.findMany({
     where: { boardId, product: from.product, phaseId: from.phaseId },
     orderBy: { order: "asc" },
@@ -672,7 +672,9 @@ async function copyBomTree(
       remaining = remaining.filter((r) => !idMap.has(r.id));
     }
   });
-  return idMap.size;
+  // 欄位附件(PICTURE 之類的檔案欄位)也一併複製:檔案另存一份,新舊兩份各管各的。
+  const files = await copyBomAttachments(boardId, idMap);
+  return { count: idMap.size, files: files.copied, missingFiles: files.missing };
 }
 
 /**
@@ -684,7 +686,7 @@ export async function copyBomLines(
   product: string,
   fromPhaseId: string,
   toPhaseId: string
-): Promise<{ error?: string }> {
+): Promise<{ error?: string; notice?: string }> {
   const session = await requireBomAdmin(boardId);
   if (fromPhaseId === toPhaseId) return { error: "來源與目標是同一個階段" };
 
@@ -696,10 +698,10 @@ export async function copyBomLines(
   if (targetCount > 0) return { error: "目標階段已經有這個產品的 BOM,請先清空,或個別編輯差異" };
 
   const copied = await copyBomTree(boardId, { product, phaseId: fromPhaseId }, { product, phaseId: toPhaseId }, session.userId);
-  await logAudit("COST", session.userId, `複製「${product}」的 BOM(${copied} 列),從一個階段到另一個階段`, boardId);
+  await logAudit("COST", session.userId, `複製「${product}」的 BOM(${copied.count} 列、檔案附件 ${copied.files} 個),從一個階段到另一個階段`, boardId);
   await resyncBomMaterial(boardId, toPhaseId);
   revalidatePath(`/boards/${boardId}`);
-  return {};
+  return copied.missingFiles > 0 ? { notice: `有 ${copied.missingFiles} 個檔案附件在磁碟上找不到,沒有複製。` } : {};
 }
 
 /**
@@ -711,7 +713,7 @@ export async function createBom(
   product: string,
   phaseId: string,
   source: { product: string; phaseId: string } | null
-): Promise<{ error?: string }> {
+): Promise<{ error?: string; notice?: string }> {
   const guard = await productAdmin(boardId);
   if ("error" in guard) return { error: guard.error };
   const name = product.trim();
@@ -737,7 +739,7 @@ export async function createBom(
   ]);
   if (!own && !proto && !bom) await prisma.budgetProduct.create({ data: { boardId, name, createdById: guard.session.userId } });
 
-  let copied = 0;
+  let copied = { count: 0, files: 0, missingFiles: 0 };
   if (source) {
     copied = await copyBomTree(boardId, source, { product: name, phaseId }, guard.session.userId);
     await resyncBomMaterial(boardId, phaseId);
@@ -745,11 +747,13 @@ export async function createBom(
   await logAudit(
     "COST",
     guard.session.userId,
-    source ? `新增 BOM「${name} / ${phase.name}」,複製自「${source.product}」的一份(${copied} 列)` : `新增 BOM「${name} / ${phase.name}」`,
+    source
+      ? `新增 BOM「${name} / ${phase.name}」,複製自「${source.product}」的一份(${copied.count} 列、檔案附件 ${copied.files} 個)`
+      : `新增 BOM「${name} / ${phase.name}」`,
     boardId
   );
   revalidatePath(`/boards/${boardId}`);
-  return {};
+  return copied.missingFiles > 0 ? { notice: `有 ${copied.missingFiles} 個檔案附件在磁碟上找不到,沒有複製。` } : {};
 }
 
 /**

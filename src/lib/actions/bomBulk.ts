@@ -10,7 +10,7 @@ import { canEditBoardBudget } from "@/lib/boardBudgetRights";
 import { resyncBomMaterial } from "@/lib/bomMaterial";
 import { UserError } from "@/lib/userError";
 import { asExtra, compactExtra, loadBomColumns } from "@/lib/bomColumnsServer";
-import { readBomFile, removeBomFiles, writeBomBytes } from "@/lib/bomFilesServer";
+import { copyBomAttachments, removeBomFiles } from "@/lib/bomFilesServer";
 import { isCustomColumn, normalizeCellValue } from "@/lib/bomColumns";
 import { validateProductName } from "@/lib/bom";
 import { leadTimeOf } from "@/lib/bomPaste";
@@ -396,25 +396,9 @@ export async function bulkCopyBomLines(
   // 檔案在交易外複製:磁碟寫入沒辦法跟著資料庫一起回復,寫到一半失敗最多是少幾個附件,列本身已經複製好了。
   let filesCopied = 0;
   if (withFiles) {
-    const attachments = await prisma.bomAttachment.findMany({
-      where: { boardId, bomLineId: { in: [...newIdOf.keys()] } },
-      orderBy: { createdAt: "asc" },
-    });
-    let missing = 0;
-    for (const a of attachments) {
-      const bytes = await readBomFile(a.url);
-      const lineId = newIdOf.get(a.bomLineId);
-      if (!bytes || !lineId) {
-        missing++;
-        continue;
-      }
-      const saved = await writeBomBytes(boardId, a.fileName, bytes);
-      await prisma.bomAttachment.create({
-        data: { boardId, bomLineId: lineId, columnId: a.columnId, fileName: a.fileName, url: saved.url, size: saved.size, uploaderId: a.uploaderId },
-      });
-      filesCopied++;
-    }
-    if (missing > 0) notes.push(`有 ${missing} 個檔案附件在磁碟上找不到,沒有複製。`);
+    const result = await copyBomAttachments(boardId, newIdOf);
+    filesCopied = result.copied;
+    if (result.missing > 0) notes.push(`有 ${result.missing} 個檔案附件在磁碟上找不到,沒有複製。`);
   }
   await logAudit(
     "COST",

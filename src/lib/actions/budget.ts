@@ -28,7 +28,7 @@ import { logAudit } from "@/lib/activityLog";
 import { toMoney, fxExposure, isBaseCurrency } from "@/lib/currency";
 import { effectiveRateMap, loadSlotRates } from "@/lib/labourRate";
 import { refreshBomMaterial } from "@/lib/bomMaterial";
-import { nreByCostCategory, planNreApply, NRE_COST_CATEGORY, WHOLE_PROJECT_LABEL, type NreApplyPlan } from "@/lib/nre";
+import { nreByCostCategory, planNreApply, planNreUnapply, NRE_COST_CATEGORY, WHOLE_PROJECT_LABEL, type NreApplyPlan } from "@/lib/nre";
 import { buildLabourSheet } from "@/lib/labourSheet";
 import { loadOrgUnits } from "@/lib/orgUnitsServer";
 import { summariseBom, type BomLineInput } from "@/lib/bom";
@@ -140,7 +140,15 @@ export type BudgetView = {
    * 單一階段:那個階段的報價單;整個專案:全部(含涵蓋整個專案的委託開發);projectWide 是單一階段看不到、
    * 但屬於這個專案的涵蓋整個專案的委託開發金額。
    */
-  nre: { byCategory: Partial<Record<CostCategory, number>>; total: number; projectWide: number };
+  nre: {
+    byCategory: Partial<Record<CostCategory, number>>;
+    total: number;
+    projectWide: number;
+    /** 各類已經帶入核准預算的金額(帶入當下存下來的)。 */
+    appliedByCategory: Partial<Record<CostCategory, number>>;
+    /** 各類還沒帶入的報價合計。 */
+    unappliedByCategory: Partial<Record<CostCategory, number>>;
+  };
   /** 照這樣下去會花多少 — see budgetForecast.ts. */
   forecast: BudgetForecast;
   /** 目前可選的幣別與匯率,用來預填輸入框。 */
@@ -418,8 +426,12 @@ async function nreFor(scope: BudgetScope, boardIds: string[]): Promise<BudgetVie
         : scope.kind === "item"
           ? { phase: { itemId: scope.id } }
           : { boardId: { in: boardIds } };
-  const groups = await prisma.nreLine.groupBy({ by: ["category"], where, _sum: { amount: true } });
-  const { byCategory, total } = nreByCostCategory(groups.map((g) => ({ category: g.category, amount: g._sum.amount ?? 0 })));
+  const lines = await prisma.nreLine.findMany({ where, select: { category: true, amount: true, appliedAmount: true } });
+  const sumOf = (pick: (l: (typeof lines)[number]) => number) =>
+    nreByCostCategory(lines.map((l) => ({ category: l.category, amount: pick(l) }))).byCategory;
+  const { byCategory, total } = nreByCostCategory(lines.map((l) => ({ category: l.category, amount: l.amount })));
+  const appliedByCategory = sumOf((l) => l.appliedAmount ?? 0);
+  const unappliedByCategory = sumOf((l) => (l.appliedAmount === null ? l.amount : 0));
 
   // 單一階段看不到「涵蓋整個專案」的列(它不屬於任何階段),另外說一聲,免得以為漏了。
   let projectWide = 0;
@@ -430,7 +442,7 @@ async function nreFor(scope: BudgetScope, boardIds: string[]): Promise<BudgetVie
       projectWide = wide._sum.amount ?? 0;
     }
   }
-  return { byCategory, total, projectWide };
+  return { byCategory, total, projectWide, appliedByCategory, unappliedByCategory };
 }
 
 export async function getBudgetView(scope: BudgetScope): Promise<BudgetView | null> {
@@ -727,54 +739,125 @@ export async function setBudget(
   return {};
 }
 
+const NRE_NOTE = "由 NRE 報價單帶入";
+
 /**
- * 把這個階段的 NRE 報價帶入核准預算(「各類別」表的「帶入」與「全部帶入」)。
- *
- * 只有單一階段能帶入(整個專案是各階段的合計)。報價金額與哪些類別不能帶入(人力有人力規劃表、
- * 材料有樣機 BOM 算的那一格)都由伺服器照資料庫重算,不信畫面送來的數字;只處理 categories 裡指定的。
- * 帶入的核准預算備註寫「由 NRE 報價單帶入」,稽核軌跡留下每一類改之前與改之後。之後報價單再改,
- * 核准預算不會自己跟著動——要再帶入一次(那一格的報價跟核准預算不同時,「帶入」會再出現)。
+ * 帶入的共同部分:從這個階段「還沒帶入」的報價列裡,挑出要帶入的(指定哪幾筆,或指定哪幾類的全部),
+ * 每一筆的金額**加進**那一類的核准預算,並記下這一筆帶入了多少(appliedAmount)。
+ * 報價金額與哪些類別不能帶入(人力有人力規劃表、材料有樣機 BOM 算的那一格)都由伺服器照資料庫重算,不信畫面送來的數字。
  */
-export async function applyNreToBudget(
+async function applyNre(
   scope: BudgetScope,
-  categories: CostCategory[]
-): Promise<{ error?: string } & Partial<NreApplyPlan>> {
+  pick: { categories?: CostCategory[]; lineIds?: string[] }
+): Promise<{ error?: string; applied?: number } & Partial<NreApplyPlan>> {
   if (scope.kind !== "phase") return { error: "請選單一階段:整個專案是各階段的合計,沒有自己的預算可以設定" };
   const { session, resolved } = await requireBudgetAdmin(scope);
 
-  const [groups, budgets, labourCount, bomCount] = await Promise.all([
-    prisma.nreLine.groupBy({ by: ["category"], where: { phaseId: scope.id }, _sum: { amount: true } }),
-    prisma.budget.findMany({ where: { phaseId: scope.id }, select: { category: true, amount: true } }),
+  const [lines, budgets, labourCount, bomCount] = await Promise.all([
+    prisma.nreLine.findMany({ where: { phaseId: scope.id, appliedAmount: null, amount: { gt: 0 } }, select: { id: true, category: true, amount: true, description: true } }),
+    prisma.budget.findMany({ where: { phaseId: scope.id }, select: { category: true, amount: true, note: true } }),
     prisma.labourPlan.count({ where: { phaseId: scope.id } }),
     prisma.bomLine.count({ where: { phaseId: scope.id } }),
   ]);
+  const ids = pick.lineIds ? new Set(pick.lineIds) : null;
+  const cats = pick.categories ? new Set(pick.categories) : null;
+  const wanted = lines.filter((l) => (ids ? ids.has(l.id) : cats ? cats.has(NRE_COST_CATEGORY[l.category]) : false));
+  const unappliedByCategory: Partial<Record<CostCategory, number>> = {};
+  for (const l of wanted) {
+    const c = NRE_COST_CATEGORY[l.category];
+    unappliedByCategory[c] = (unappliedByCategory[c] ?? 0) + l.amount;
+  }
   const plan = planNreApply({
-    nreByCategory: nreByCostCategory(groups.map((g) => ({ category: g.category, amount: g._sum.amount ?? 0 }))).byCategory,
+    unappliedByCategory,
     budgetByCategory: Object.fromEntries(budgets.map((b) => [b.category, b.amount])),
     labourFromPlan: labourCount > 0,
     materialFromBom: bomCount > 0,
   });
-  const wanted = new Set(categories);
-  const apply = plan.apply.filter((a) => wanted.has(a.category));
-  const skipped = plan.skipped.filter((s) => wanted.has(s.category));
-  if (apply.length === 0) return { apply, skipped };
+  if (plan.apply.length === 0) return { apply: plan.apply, skipped: plan.skipped, applied: 0 };
 
-  await prisma.$transaction(
-    apply.map((a) =>
-      prisma.budget.upsert({
+  const okCategories = new Set(plan.apply.map((a) => a.category));
+  const marked = wanted.filter((l) => okCategories.has(NRE_COST_CATEGORY[l.category]));
+  const noteOf = new Map(budgets.map((b) => [b.category, b.note]));
+  await prisma.$transaction([
+    ...plan.apply.map((a) => {
+      const previousNote = noteOf.get(a.category);
+      const note = previousNote && previousNote !== NRE_NOTE ? previousNote : NRE_NOTE;
+      return prisma.budget.upsert({
         where: { phaseId_category: { phaseId: scope.id, category: a.category } },
-        create: { phaseId: scope.id, category: a.category, amount: a.after, note: "由 NRE 報價單帶入", createdById: session.userId },
-        update: { amount: a.after, note: "由 NRE 報價單帶入" },
-      })
-    )
-  );
+        create: { phaseId: scope.id, category: a.category, amount: a.after, note, createdById: session.userId },
+        update: { amount: a.after, note },
+      });
+    }),
+    ...marked.map((l) => prisma.nreLine.update({ where: { id: l.id }, data: { appliedAmount: l.amount } })),
+  ]);
   await logAudit(
     "COST",
     session.userId,
-    `${resolved.name} 把 NRE 報價帶入核准預算:${apply.map((a) => `${a.category} ${a.before} → ${a.after}`).join("、")} 元`
+    `${resolved.name} 把 ${marked.length} 筆 NRE 報價帶入核准預算:${plan.apply.map((a) => `${a.category} ${a.before} → ${a.after}`).join("、")} 元`
   );
   revalidateBudget(scope);
-  return { apply, skipped };
+  return { apply: plan.apply, skipped: plan.skipped, applied: marked.length };
+}
+
+/**
+ * 把這個階段某幾類「還沒帶入」的 NRE 報價全部帶入核准預算(「各類別」表的「帶入」與「全部帶入」)。
+ * 每一筆的金額加進那一類的核准預算(手填的、已經帶入的都留著);要一筆一筆帶入用 applyNreLines。
+ */
+export async function applyNreToBudget(
+  scope: BudgetScope,
+  categories: CostCategory[]
+): Promise<{ error?: string; applied?: number } & Partial<NreApplyPlan>> {
+  return applyNre(scope, { categories });
+}
+
+/** 把指定的幾筆 NRE 報價各自帶入核准預算(只處理這個階段、還沒帶入的)。 */
+export async function applyNreLines(
+  scope: BudgetScope,
+  lineIds: string[]
+): Promise<{ error?: string; applied?: number } & Partial<NreApplyPlan>> {
+  if (lineIds.length === 0) return { applied: 0 };
+  return applyNre(scope, { lineIds });
+}
+
+/**
+ * 取消帶入:指定的幾筆(已帶入的)從核准預算減掉當初帶入的金額,恢復成「還沒帶入」。
+ * 減到 0 就把那一類的核准預算拿掉;人力 / 材料若現在是人力規劃表 / 樣機 BOM 算的,核准預算不動(它自己會重算),只清掉標記。
+ */
+export async function unapplyNreLines(scope: BudgetScope, lineIds: string[]): Promise<{ error?: string; unapplied?: number }> {
+  if (scope.kind !== "phase") return { error: "請選單一階段:整個專案是各階段的合計,沒有自己的預算可以設定" };
+  if (lineIds.length === 0) return { unapplied: 0 };
+  const { session, resolved } = await requireBudgetAdmin(scope);
+
+  const [lines, budgets, labourCount, bomCount] = await Promise.all([
+    prisma.nreLine.findMany({ where: { phaseId: scope.id, id: { in: lineIds }, appliedAmount: { not: null } }, select: { id: true, category: true, appliedAmount: true } }),
+    prisma.budget.findMany({ where: { phaseId: scope.id }, select: { category: true, amount: true } }),
+    prisma.labourPlan.count({ where: { phaseId: scope.id } }),
+    prisma.bomLine.count({ where: { phaseId: scope.id } }),
+  ]);
+  if (lines.length === 0) return { unapplied: 0 };
+  const appliedByCategory: Partial<Record<CostCategory, number>> = {};
+  for (const l of lines) {
+    const c = NRE_COST_CATEGORY[l.category];
+    appliedByCategory[c] = (appliedByCategory[c] ?? 0) + (l.appliedAmount ?? 0);
+  }
+  const plan = planNreUnapply({ appliedByCategory, budgetByCategory: Object.fromEntries(budgets.map((b) => [b.category, b.amount])) }).filter(
+    (p) => !(p.category === "LABOUR" && labourCount > 0) && !(p.category === "MATERIAL" && bomCount > 0)
+  );
+  await prisma.$transaction([
+    ...plan.map((p) =>
+      p.after > 0
+        ? prisma.budget.update({ where: { phaseId_category: { phaseId: scope.id, category: p.category } }, data: { amount: p.after } })
+        : prisma.budget.deleteMany({ where: { phaseId: scope.id, category: p.category } })
+    ),
+    ...lines.map((l) => prisma.nreLine.update({ where: { id: l.id }, data: { appliedAmount: null } })),
+  ]);
+  await logAudit(
+    "COST",
+    session.userId,
+    `${resolved.name} 取消帶入 ${lines.length} 筆 NRE 報價:${plan.map((p) => `${p.category} ${p.before} → ${p.after}`).join("、") || "核准預算不動"} 元`
+  );
+  revalidateBudget(scope);
+  return { unapplied: lines.length };
 }
 
 export async function addCommitment(
@@ -1160,6 +1243,11 @@ export type BreakdownRow = {
   label: string;
   detail: string | null;
   amount: number;
+  /** NRE 報價單的一筆:列的編號、已帶入核准預算的金額(null = 還沒帶入;amount 是報價現在的金額)。 */
+  lineId?: string;
+  appliedAmount?: number | null;
+  /** 這一筆掛在哪個階段(涵蓋整個專案的是 null):只有單一階段的列可以帶入。 */
+  phaseId?: string | null;
 };
 
 export type BudgetBreakdown = {
@@ -1289,20 +1377,7 @@ export async function getBudgetBreakdown(scope: BudgetScope): Promise<BudgetBrea
     }
   }
 
-  // ---- 其餘:各階段(或這一列)填的金額,備註寫來源(例如「由 NRE 報價單帶入」) ----
-  for (const b of budgets) {
-    if (b.category === "LABOUR" && b.phaseId && labourPhaseIds.has(b.phaseId)) continue;
-    if (b.category === "MATERIAL" && b.phaseId && materialPhaseIds.has(b.phaseId)) continue;
-    const source = b.note?.trim() || "手動設定";
-    push(out.budget, b.category, {
-      group: null,
-      label: scope.kind === "phase" ? source : b.phaseId ? (phaseName.get(b.phaseId) ?? "核准預算") : "核准預算",
-      detail: scope.kind === "phase" ? null : source,
-      amount: b.amount,
-    });
-  }
-
-  // ---- NRE 報價單細項 ----
+  // ---- NRE 報價單細項(先讀,下面核准預算的組成要用:已帶入的每一筆各列一行) ----
   const boardIdsOfScope = [...new Set(resolved.items.map((i) => i.boardId))];
   const nreLines = await prisma.nreLine.findMany({
     where:
@@ -1314,7 +1389,7 @@ export async function getBudgetBreakdown(scope: BudgetScope): Promise<BudgetBrea
             ? { phase: { itemId: scope.id } }
             : { boardId: { in: boardIdsOfScope } },
     orderBy: [{ category: "asc" }, { order: "asc" }],
-    select: { category: true, phaseId: true, description: true, vendor: true, basis: true, amount: true },
+    select: { id: true, category: true, phaseId: true, description: true, vendor: true, basis: true, amount: true, appliedAmount: true },
   });
   const nrePhaseIds = [...new Set(nreLines.map((l) => l.phaseId).filter((id): id is string => !!id && !phaseName.has(id)))];
   const nrePhaseNames =
@@ -1330,7 +1405,37 @@ export async function getBudgetBreakdown(scope: BudgetScope): Promise<BudgetBrea
       label: l.description,
       detail: [l.vendor, l.basis].filter((s): s is string => !!s?.trim()).join("・") || null,
       amount: l.amount,
+      lineId: l.id,
+      appliedAmount: l.appliedAmount,
+      phaseId: l.phaseId,
     });
+  }
+
+  // ---- 其餘:各階段(或這一列)的核准預算。帶入的每一筆報價各列一行,剩下的(手填的)寫備註當來源 ----
+  for (const b of budgets) {
+    if (b.category === "LABOUR" && b.phaseId && labourPhaseIds.has(b.phaseId)) continue;
+    if (b.category === "MATERIAL" && b.phaseId && materialPhaseIds.has(b.phaseId)) continue;
+    const phaseGroup = scope.kind === "phase" ? null : b.phaseId ? (phaseName.get(b.phaseId) ?? null) : null;
+    const applied = b.phaseId ? nreLines.filter((l) => l.phaseId === b.phaseId && NRE_COST_CATEGORY[l.category] === b.category && l.appliedAmount !== null) : [];
+    const appliedSum = applied.reduce((t, l) => t + (l.appliedAmount ?? 0), 0);
+    for (const l of applied) {
+      push(out.budget, b.category, {
+        group: phaseGroup,
+        label: l.description,
+        detail: ["由 NRE 報價單帶入", l.vendor].filter((x): x is string => !!x?.trim()).join("・"),
+        amount: l.appliedAmount ?? 0,
+      });
+    }
+    const rest = b.amount - appliedSum;
+    if (applied.length === 0 || rest > 0) {
+      const source = applied.length > 0 ? "手動設定" : b.note?.trim() || "手動設定";
+      push(out.budget, b.category, {
+        group: applied.length > 0 ? phaseGroup : null,
+        label: applied.length > 0 ? source : scope.kind === "phase" ? source : b.phaseId ? (phaseName.get(b.phaseId) ?? "核准預算") : "核准預算",
+        detail: applied.length > 0 || scope.kind === "phase" ? null : source,
+        amount: applied.length > 0 ? rest : b.amount,
+      });
+    }
   }
   return out;
 }

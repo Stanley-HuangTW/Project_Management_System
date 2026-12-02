@@ -2,6 +2,7 @@ import { mkdir, readFile, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { randomBytes } from "crypto";
 import { isBomFileUrl, safeFileName } from "@/lib/bomFiles";
+import { prisma } from "@/lib/prisma";
 
 /**
  * BOM 檔案附件在磁碟上的存取。檔案寫在 public/uploads/bom/<看板>/ 底下——跟其他附件同一個磁碟區(docker 掛載、
@@ -47,4 +48,34 @@ export async function removeBomFiles(urls: string[]): Promise<void> {
       /* 檔案已經不在了,資料庫那邊的列才是重點 */
     }
   }
+}
+
+/**
+ * 列被複製之後,把它們的檔案附件也複製過去:每個檔案在磁碟上另存一份(兩邊各管各的,刪掉一邊不會影響另一邊),
+ * 再建新列的附件紀錄(欄位、檔名、上傳者照舊)。idMap:舊列編號 → 新列編號。
+ * 檔案在資料庫交易外複製——磁碟寫入沒辦法跟著交易一起回復,寫到一半失敗最多是少幾個附件,列本身已經複製好了。
+ * 磁碟上找不到的檔案略過並計入 missing。
+ */
+export async function copyBomAttachments(boardId: string, idMap: Map<string, string>): Promise<{ copied: number; missing: number }> {
+  if (idMap.size === 0) return { copied: 0, missing: 0 };
+  const attachments = await prisma.bomAttachment.findMany({
+    where: { boardId, bomLineId: { in: [...idMap.keys()] } },
+    orderBy: { createdAt: "asc" },
+  });
+  let copied = 0;
+  let missing = 0;
+  for (const a of attachments) {
+    const lineId = idMap.get(a.bomLineId);
+    const bytes = await readBomFile(a.url);
+    if (!bytes || !lineId) {
+      missing++;
+      continue;
+    }
+    const saved = await writeBomBytes(boardId, a.fileName, bytes);
+    await prisma.bomAttachment.create({
+      data: { boardId, bomLineId: lineId, columnId: a.columnId, fileName: a.fileName, url: saved.url, size: saved.size, uploaderId: a.uploaderId },
+    });
+    copied++;
+  }
+  return { copied, missing };
 }

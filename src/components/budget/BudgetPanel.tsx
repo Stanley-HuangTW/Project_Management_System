@@ -16,6 +16,8 @@ import {
   getBudgetBreakdown,
   setBudget,
   applyNreToBudget,
+  applyNreLines,
+  unapplyNreLines,
   addCommitment,
   settleCommitment,
   deleteCommitment,
@@ -703,6 +705,42 @@ function Attachments({
   );
 }
 
+/** 「各類別」表可以調整順序、排序的欄位(類別在最前面、操作在最後面,固定不動)。 */
+type CatCol = "budget" | "share" | "nre" | "actual" | "committed" | "remaining" | "used";
+const CAT_COLS: CatCol[] = ["budget", "share", "nre", "actual", "committed", "remaining", "used"];
+const CAT_COL_LABEL: Record<CatCol, string> = {
+  budget: "核准預算",
+  share: "占專案預算",
+  nre: "NRE 報價",
+  actual: "已花費",
+  committed: "已下單",
+  remaining: "剩餘",
+  used: "用掉",
+};
+const CAT_COL_TITLE: Partial<Record<CatCol, string>> = {
+  share: "這一類的核准預算占整個專案核准預算合計的百分比",
+  nre: "NRE 報價單的估算金額(研發人力 → 人力、打樣與樣品 → 材料、其餘同名)。按「帶入」才會把核准預算加上報價",
+};
+type CatColPrefs = { order: CatCol[]; sort: { key: CatCol; dir: "asc" | "desc" } | null };
+const CAT_COL_PREFS_KEY = "budgetCategoryColumns";
+
+/** 記在這台瀏覽器的欄位順序與排序(每個人自己的,不影響別人);壞掉或舊版的資料就回到預設。 */
+function loadCatColPrefs(): CatColPrefs {
+  const fallback: CatColPrefs = { order: CAT_COLS, sort: null };
+  try {
+    const raw = JSON.parse(localStorage.getItem(CAT_COL_PREFS_KEY) ?? "null") as { order?: unknown; sort?: { key?: unknown; dir?: unknown } | null } | null;
+    if (!raw) return fallback;
+    const saved = Array.isArray(raw.order) ? (raw.order as unknown[]).filter((k): k is CatCol => CAT_COLS.includes(k as CatCol)) : [];
+    // 存過之後才新增的欄位補在最後面。
+    const order = [...new Set([...saved, ...CAT_COLS])];
+    const sort: CatColPrefs["sort"] =
+      raw.sort && CAT_COLS.includes(raw.sort.key as CatCol) && (raw.sort.dir === "asc" || raw.sort.dir === "desc") ? { key: raw.sort.key as CatCol, dir: raw.sort.dir } : null;
+    return { order, sort };
+  } catch {
+    return fallback;
+  }
+}
+
 function CategoryTable({
   view,
   scope,
@@ -720,9 +758,33 @@ function CategoryTable({
 }) {
   const byCategory = new Map(view.summary.lines.map((l) => [l.category, l]));
   const hasNre = view.nre.total > 0;
+  // 欄位順序與排序:表格是資料讀回來之後才在瀏覽器畫的,可以直接讀這台瀏覽器記的設定。
+  const [colPrefs, setColPrefs] = useState<CatColPrefs>(loadCatColPrefs);
+  const [dragCol, setDragCol] = useState<CatCol | null>(null);
+  const savePrefs = (next: CatColPrefs) => {
+    setColPrefs(next);
+    try {
+      localStorage.setItem(CAT_COL_PREFS_KEY, JSON.stringify(next));
+    } catch {
+      // 瀏覽器不讓寫(私密模式等):這次照常動,只是不會記住。
+    }
+  };
+  const shownCols = colPrefs.order.filter((k) => k !== "nre" || hasNre);
+  /** 把 key 放到 neighbor 的前面(after = false)或後面——看得到的欄位之間移,藏起來的欄位(沒有 NRE 報價時的「NRE 報價」)不算。 */
+  const placeNear = (key: CatCol, neighbor: CatCol, after: boolean) => {
+    const rest = colPrefs.order.filter((k) => k !== key);
+    rest.splice(rest.indexOf(neighbor) + (after ? 1 : 0), 0, key);
+    savePrefs({ ...colPrefs, order: rest });
+  };
+  /** 點欄名:由小到大 → 由大到小 → 取消排序。 */
+  const toggleSort = (key: CatCol) => {
+    const cur = colPrefs.sort;
+    const next = !cur || cur.key !== key ? { key, dir: "asc" as const } : cur.dir === "asc" ? { key, dir: "desc" as const } : null;
+    savePrefs({ ...colPrefs, sort: next });
+  };
   // NRE 報價可以帶入核准預算(只有單一階段、而且能編預算的人);人力、材料若是算出來的就不帶入,伺服器同一套規則。
   const nrePlan = planNreApply({
-    nreByCategory: view.nre.byCategory,
+    unappliedByCategory: view.nre.unappliedByCategory,
     budgetByCategory: Object.fromEntries(view.summary.lines.map((l) => [l.category, l.budget])),
     labourFromPlan: view.labourFromPlan,
     materialFromBom: view.materialFromBom,
@@ -751,13 +813,21 @@ function CategoryTable({
     // scope 的內容已經在 breakdownKey 裡。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [breakdownKey]);
-  const detail = breakdownState?.key === breakdownKey ? breakdownState.data : null;
+  // 帶入 / 取消帶入之後核准預算變了、細項會重讀:重讀的這一下沿用上一份(同一個範圍),浮窗才不會一閃就收起來。
+  const scopeKey = `${scope.kind}:${scope.id}`;
+  const detail = breakdownState && breakdownState.key.startsWith(`${scopeKey}|`) ? breakdownState.data : null;
 
   /** 這一類核准預算的來源:人力規劃表、樣機 BOM,或各階段填的(備註寫「由 NRE 報價單帶入」之類)。 */
   const budgetSource = (category: CostCategory, rows: BreakdownRow[]): string => {
     if (category === "LABOUR" && view.labourFromPlan) return "人力規劃表";
     if (category === "MATERIAL" && view.materialFromBom) return "樣機 BOM";
-    const notes = [...new Set(rows.map((r) => (scope.kind === "phase" ? r.label : r.detail)).filter((n): n is string => !!n))];
+    const notes = [
+      ...new Set(
+        rows
+          .map((r) => (r.detail?.startsWith("由 NRE 報價單帶入") ? "NRE 報價單帶入" : scope.kind === "phase" ? r.label : r.detail))
+          .filter((n): n is string => !!n)
+      ),
+    ];
     return notes.join("、") || "手動設定";
   };
   const budgetCellDetail = (category: CostCategory) => {
@@ -769,7 +839,7 @@ function CategoryTable({
         : category === "MATERIAL" && view.materialFromBom
           ? "來自樣機 BOM:各產品的單台成本 × 樣機計畫排的台數"
           : undefined;
-    return <BreakdownList title={`${CATEGORY_LABELS[category]}的核准預算`} note={note} rows={rows} />;
+    return <BreakdownList title={`${CATEGORY_LABELS[category]}的核准預算`} note={note} rows={rows} showShare />;
   };
   const budgetTotalDetail = () => {
     if (!detail) return null;
@@ -778,64 +848,112 @@ function CategoryTable({
       if (!items || items.length === 0) return [];
       return [{ group: null, label: CATEGORY_LABELS[category], detail: budgetSource(category, items), amount: items.reduce((t, r) => t + r.amount, 0) }];
     });
-    return rows.length === 0 ? null : <BreakdownList title="核准預算:各類別與來源" rows={rows} />;
+    return rows.length === 0 ? null : <BreakdownList title="核准預算:各類別與來源" rows={rows} showShare />;
   };
 
-  /** 這一類的 NRE 報價有沒有進核准預算:帶入之後核准預算 = 報價;人力、材料若是人力規劃表 / 樣機 BOM 算的,報價只供對照、不會進去。 */
-  const nreStatus = (category: CostCategory): { inBudget: boolean; reason: string | null } | null => {
+  /**
+   * 這一類的 NRE 報價進了核准預算沒有:每一筆各自帶入(帶入的金額加進核准預算),所以有「都進了」「部分進了」「都沒進」三種。
+   * 人力、材料若是人力規劃表 / 樣機 BOM 算的,報價只供對照、不會帶入。
+   */
+  const nreStatus = (category: CostCategory): { state: "in" | "partial" | "out"; reason: string | null } | null => {
     const nre = Math.round(view.nre.byCategory[category] ?? 0);
     if (nre <= 0) return null;
-    const budget = byCategory.get(category)?.budget ?? 0;
+    const applied = Math.round(view.nre.appliedByCategory[category] ?? 0);
+    const unapplied = Math.round(view.nre.unappliedByCategory[category] ?? 0);
+    if (unapplied <= 0 && applied > 0) return { state: "in", reason: null };
     const skipped = notApplicable.get(category);
-    if (skipped) return { inBudget: false, reason: `${skipped},報價只供對照` };
-    if (budget === nre) return { inBudget: true, reason: null };
-    return { inBudget: false, reason: budget > 0 ? `核准預算 ${formatMoney(budget)} 跟報價 ${formatMoney(nre)} 不同` : "核准預算還沒編列" };
+    const reason = skipped ? `${skipped},報價只供對照` : null;
+    return { state: applied > 0 ? "partial" : "out", reason };
   };
-  const nreCellDetail = (category: CostCategory) => {
-    const rows = detail?.nre[category];
-    const status = nreStatus(category);
-    if (!rows || rows.length === 0 || !status) return null;
+
+  /** 單筆帶入 / 取消帶入(只有單一階段、能編預算的人;人力、材料算出來的那一類不能帶入)。 */
+  const nreLineAction = (category: CostCategory, row: BreakdownRow) => {
+    if (!canApplyNre || !row.lineId || row.phaseId !== scope.id) return null;
+    const id = row.lineId;
+    if (row.appliedAmount != null) {
+      return (
+        <button
+          type="button"
+          data-nre-unapply={id}
+          disabled={busy}
+          onClick={() => void run(() => unapplyNreLines(scope, [id]), "無法取消帶入")}
+          className="rounded border border-neutral-300 px-1.5 py-0.5 text-[11px] text-neutral-600 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-800"
+          title="從核准預算減掉當初帶入的金額"
+        >
+          取消帶入
+        </button>
+      );
+    }
+    if (notApplicable.has(category) || row.amount <= 0) return null;
     return (
-      <BreakdownList
-        title={`${CATEGORY_LABELS[category]}的 NRE 報價:${status.inBudget ? "已進核准預算" : "還沒進核准預算"}`}
-        note={status.inBudget ? "核准預算已經帶入這一類的報價。" : (status.reason ?? undefined)}
-        rows={rows}
-      />
+      <button
+        type="button"
+        data-nre-apply={id}
+        disabled={busy}
+        onClick={() => void run(() => applyNreLines(scope, [id]), "無法帶入")}
+        className="rounded border border-blue-300 px-1.5 py-0.5 text-[11px] text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/40"
+        title={`把這一筆 ${formatMoney(row.amount)} 元加進核准預算`}
+      >
+        帶入
+      </button>
     );
   };
-  const nreTotalDetail = () => {
+
+  /** NRE 報價的細項分成「已進核准預算」「還沒進核准預算」兩段;已進的顯示帶入的金額(報價後來改了會註明)。 */
+  const nreSections = (categories: CostCategory[], byCategoryHeading: boolean) => {
     if (!detail) return null;
-    const inList: CostCategory[] = [];
-    const outList: CostCategory[] = [];
-    for (const category of COST_CATEGORIES) {
-      const status = nreStatus(category);
-      if (!status || !detail.nre[category]?.length) continue;
-      (status.inBudget ? inList : outList).push(category);
-    }
-    if (inList.length === 0 && outList.length === 0) return null;
-    const section = (heading: string, categories: CostCategory[]) => {
-      const sum = categories.reduce((t, c) => t + (detail.nre[c] ?? []).reduce((a, r) => a + r.amount, 0), 0);
+    const rows = categories.flatMap((c) =>
+      (detail.nre[c] ?? []).map((r) => ({
+        category: c,
+        row: {
+          ...r,
+          group: byCategoryHeading ? CATEGORY_LABELS[c] : r.group,
+          label: byCategoryHeading && r.group ? `${r.group}・${r.label}` : r.label,
+          amount: r.appliedAmount != null ? r.appliedAmount : r.amount,
+          detail: [r.detail, r.appliedAmount != null && r.appliedAmount !== r.amount ? `報價現在是 ${formatMoney(r.amount)},跟帶入時不同` : null].filter(Boolean).join("・") || null,
+        } as BreakdownRow,
+      }))
+    );
+    if (rows.length === 0) return null;
+    const section = (heading: string, picked: typeof rows, reasonCategories: boolean) => {
+      const reasons = reasonCategories
+        ? [...new Set(picked.map((p) => notApplicable.get(p.category)).filter((x): x is string => !!x))].map((r) => `${r},報價只供對照`)
+        : [];
       return (
-        <div data-nre-section={heading} className="space-y-2">
+        <div data-nre-section={heading} className="space-y-1.5">
           <div className="flex justify-between rounded bg-neutral-100 px-2 py-1 font-medium text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100">
             <span>{heading}</span>
-            <span className="tabular-nums">{categories.length > 0 ? formatMoney(sum) : "—"}</span>
+            <span className="tabular-nums">{picked.length > 0 ? formatMoney(picked.reduce((t, p) => t + p.row.amount, 0)) : "—"}</span>
           </div>
-          {categories.length === 0 ? (
+          {reasons.map((r) => (
+            <p key={r} className="px-2 text-[11px] text-amber-700 dark:text-amber-300">
+              {r}
+            </p>
+          ))}
+          {picked.length === 0 ? (
             <p className="px-2 text-[11px] text-neutral-400 dark:text-neutral-500">沒有</p>
           ) : (
-            categories.map((c) => <BreakdownList key={c} title={CATEGORY_LABELS[c]} note={nreStatus(c)?.reason ?? undefined} rows={detail.nre[c]!} />)
+            <BreakdownList
+              title=""
+              rows={picked.map((p) => p.row)}
+              action={(row) => {
+                const owner = picked.find((p) => p.row.lineId === row.lineId);
+                return owner ? nreLineAction(owner.category, row) : null;
+              }}
+            />
           )}
         </div>
       );
     };
     return (
       <div className="space-y-3">
-        {section("已進核准預算", inList)}
-        {section("還沒進核准預算", outList)}
+        {section("已進核准預算", rows.filter((r) => r.row.appliedAmount != null), false)}
+        {section("還沒進核准預算", rows.filter((r) => r.row.appliedAmount == null), true)}
       </div>
     );
   };
+  const nreCellDetail = (category: CostCategory) => (nreStatus(category) ? nreSections([category], false) : null);
+  const nreTotalDetail = () => nreSections(COST_CATEGORIES.filter((c) => nreStatus(c)), true);
 
   /** 把 NRE 報價帶入核准預算:先列出每一類改之前與改之後,確認了才寫。 */
   async function applyNre(categories: CostCategory[]) {
@@ -844,12 +962,12 @@ function CategoryTable({
     const lines = [
       `把 NRE 報價帶入核准預算?`,
       "",
-      ...targets.map((a) => `• ${CATEGORY_LABELS[a.category]}:${a.before > 0 ? formatMoney(a.before) : "(未編列)"} → ${formatMoney(a.after)} 元`),
+      ...targets.map((a) => `• ${CATEGORY_LABELS[a.category]}:${a.before > 0 ? formatMoney(a.before) : "(未編列)"} → ${formatMoney(a.after)} 元(加進 ${formatMoney(a.added)})`),
       ...(categories.length > 1 && nrePlan.skipped.length > 0
         ? ["", "不會帶入:", ...nrePlan.skipped.map((k) => `• ${CATEGORY_LABELS[k.category]}(${k.reason})`)]
         : []),
       "",
-      "核准預算會改成報價的金額;之後報價單再改,核准預算不會自己跟著動。",
+      "還沒帶入的報價,金額會加進核准預算(已經有的金額留著);之後報價單再改,核准預算不會自己跟著動。也可以到「NRE 報價」那一格,一筆一筆各自帶入。",
     ];
     if (!(await confirm(lines.join("\n"), { title: "帶入 NRE 報價", confirmLabel: "帶入" }))) return;
     await run(() => applyNreToBudget(scope, categories), "無法帶入");
@@ -874,11 +992,48 @@ function CategoryTable({
     await run(() => setBudget(scope, category, amount, ""), "無法儲存預算");
   }
 
+  /** 每一類一列;有排序就照那一欄的數字排(空的「—」不管由小到大或由大到小都放最後面)。 */
+  const catRows = COST_CATEGORIES.flatMap((category) => {
+    const row = byCategory.get(category);
+    if (!row && !view.canEdit && !view.nre.byCategory[category]) return [];
+    const budget = row?.budget ?? 0;
+    const actual = row?.actual ?? 0;
+    const committed = row?.committed ?? 0;
+    return [{ category, row, budget, actual, committed, remaining: budget - actual - committed, used: budget > 0 ? ((actual + committed) / budget) * 100 : null }];
+  });
+  const sortValue = (r: (typeof catRows)[number], key: CatCol): number | null => {
+    switch (key) {
+      case "budget":
+      case "share":
+        return r.budget > 0 ? r.budget : null;
+      case "nre":
+        return view.nre.byCategory[r.category] ? view.nre.byCategory[r.category]! : null;
+      case "actual":
+        return r.actual || null;
+      case "committed":
+        return r.committed || null;
+      case "remaining":
+        return r.budget === 0 && r.actual + r.committed === 0 ? null : r.remaining;
+      case "used":
+        return r.used;
+    }
+  };
+  const sortedRows = colPrefs.sort
+    ? [...catRows].sort((x, y) => {
+        const a = sortValue(x, colPrefs.sort!.key);
+        const b = sortValue(y, colPrefs.sort!.key);
+        if (a === null && b === null) return 0;
+        if (a === null) return 1;
+        if (b === null) return -1;
+        return colPrefs.sort!.dir === "asc" ? a - b : b - a;
+      })
+    : catRows;
+
   return (
     <>
     {canApplyNre && nrePlan.apply.length > 0 && (
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md bg-blue-50 px-3 py-2 text-xs text-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-        <span>NRE 報價跟核准預算不同的有 {nrePlan.apply.length} 類。</span>
+        <span>還有 {nrePlan.apply.length} 類的 NRE 報價沒有(完全)進核准預算。</span>
         <button
           type="button"
           disabled={busy}
@@ -894,172 +1049,241 @@ function CategoryTable({
         <thead className="border-b border-neutral-200 dark:border-neutral-700 text-neutral-500 dark:text-neutral-400">
           <tr>
             <th className="px-3 py-2 text-left font-medium">類別</th>
-            <th className="px-3 py-2 text-right font-medium">核准預算</th>
-            <th className="px-3 py-2 text-right font-medium" title="這一類的核准預算占整個專案核准預算合計的百分比">
-              占專案預算
-            </th>
-            {hasNre && (
-              <th
-                className="px-3 py-2 text-right font-medium"
-                title="NRE 報價單的估算金額(研發人力 → 人力、打樣與樣品 → 材料、其餘同名)。按「帶入」才會把核准預算改成報價"
-              >
-                NRE 報價
-              </th>
-            )}
-            <th className="px-3 py-2 text-right font-medium">已花費</th>
-            <th className="px-3 py-2 text-right font-medium">已下單</th>
-            <th className="px-3 py-2 text-right font-medium">剩餘</th>
-            <th className="px-3 py-2 text-right font-medium">用掉</th>
+            {shownCols.map((key, index) => {
+              const sorted = colPrefs.sort?.key === key ? colPrefs.sort.dir : null;
+              return (
+                <th
+                  key={key}
+                  data-budget-col={key}
+                  draggable
+                  onDragStart={() => setDragCol(key)}
+                  onDragEnd={() => setDragCol(null)}
+                  onDragOver={(e) => dragCol && dragCol !== key && e.preventDefault()}
+                  onDrop={() => {
+                    if (dragCol && dragCol !== key) placeNear(dragCol, key, shownCols.indexOf(dragCol) < shownCols.indexOf(key));
+                    setDragCol(null);
+                  }}
+                  title={CAT_COL_TITLE[key] ?? "拖曳(或按兩側的箭頭)調整順序;點欄名排序"}
+                  className={`group px-3 py-2 text-right font-medium ${dragCol === key ? "opacity-40" : ""}`}
+                >
+                  <span className="inline-flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      data-col-move="left"
+                      disabled={index === 0}
+                      onClick={() => placeNear(key, shownCols[index - 1], false)}
+                      aria-label={`${CAT_COL_LABEL[key]}往左移`}
+                      title="往左移"
+                      className="px-0.5 text-neutral-300 opacity-0 hover:text-neutral-700 group-hover:opacity-100 disabled:invisible dark:text-neutral-600 dark:hover:text-neutral-200"
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      data-col-sort={key}
+                      onClick={() => toggleSort(key)}
+                      title="點一下由小到大、再點一下由大到小、第三次取消排序"
+                      className="flex items-center gap-0.5 hover:text-neutral-800 dark:hover:text-neutral-100"
+                    >
+                      {CAT_COL_LABEL[key]}
+                      <span data-sort-mark={sorted ?? undefined} className={sorted ? "text-blue-600 dark:text-blue-400" : "text-neutral-300 opacity-0 group-hover:opacity-100 dark:text-neutral-600"}>
+                        {sorted === "asc" ? "▲" : sorted === "desc" ? "▼" : "↕"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      data-col-move="right"
+                      disabled={index === shownCols.length - 1}
+                      onClick={() => placeNear(key, shownCols[index + 1], true)}
+                      aria-label={`${CAT_COL_LABEL[key]}往右移`}
+                      title="往右移"
+                      className="px-0.5 text-neutral-300 opacity-0 hover:text-neutral-700 group-hover:opacity-100 disabled:invisible dark:text-neutral-600 dark:hover:text-neutral-200"
+                    >
+                      ›
+                    </button>
+                  </span>
+                </th>
+              );
+            })}
             {view.canEdit && <th className="px-3 py-2" />}
           </tr>
         </thead>
         <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-          {COST_CATEGORIES.map((category) => {
-            const row = byCategory.get(category);
-            if (!row && !view.canEdit && !view.nre.byCategory[category]) return null;
-            const budget = row?.budget ?? 0;
-            const actual = row?.actual ?? 0;
-            const committed = row?.committed ?? 0;
-            const remaining = budget - actual - committed;
-            const used = budget > 0 ? ((actual + committed) / budget) * 100 : null;
-            return (
-              <tr key={category} className={row?.isOver ? "bg-red-50/60 dark:bg-red-950/20" : ""}>
-                <td className="px-3 py-1.5 text-neutral-800 dark:text-neutral-100">
-                  {CATEGORY_LABELS[category]}
-                  {category === "LABOUR" && (
-                    <span className="ml-1 text-[10px] text-neutral-400 dark:text-neutral-500">
-                      {view.labourFromPlan ? "(由人力規劃表計算)" : "(由工時自動計算)"}
-                    </span>
-                  )}
-                  {category === "MATERIAL" && view.materialFromBom && (
-                    <span className="ml-1 text-[10px] text-neutral-400 dark:text-neutral-500">
-                      (由樣機 BOM 計算)
-                    </span>
-                  )}
-                </td>
-                <td className="px-3 py-1.5 text-right tabular-nums text-neutral-700 dark:text-neutral-200">
-                  {budget ? <HoverDetail content={budgetCellDetail(category)} testId={`budget-${category}`}>{formatMoney(budget)}</HoverDetail> : "—"}
-                </td>
-                <td data-budget-share={category} className="px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400">
-                  {budget > 0 && view.summary.total.budget > 0 ? `${((budget / view.summary.total.budget) * 100).toFixed(1)}%` : "—"}
-                </td>
-                {hasNre && (
-                  <td
-                    className="px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400"
-                    title={notApplicable.has(category) ? `${notApplicable.get(category)},報價只供對照` : undefined}
-                  >
-                    {canApplyNre && applicable.has(category) && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void applyNre([category])}
-                        className="mr-2 rounded border border-blue-300 px-1.5 py-0.5 text-[11px] text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/40"
-                        title={`把核准預算設成 NRE 報價 ${formatMoney(applicable.get(category)!.after)} 元`}
+          {sortedRows.map(({ category, row, budget, actual, committed, remaining, used }) => (
+            <tr key={category} className={row?.isOver ? "bg-red-50/60 dark:bg-red-950/20" : ""}>
+              <td className="px-3 py-1.5 text-neutral-800 dark:text-neutral-100">
+                {CATEGORY_LABELS[category]}
+                {category === "LABOUR" && (
+                  <span className="ml-1 text-[10px] text-neutral-400 dark:text-neutral-500">
+                    {view.labourFromPlan ? "(由人力規劃表計算)" : "(由工時自動計算)"}
+                  </span>
+                )}
+                {category === "MATERIAL" && view.materialFromBom && (
+                  <span className="ml-1 text-[10px] text-neutral-400 dark:text-neutral-500">
+                    (由樣機 BOM 計算)
+                  </span>
+                )}
+              </td>
+              {shownCols.map((key) => {
+                switch (key) {
+                  case "budget":
+                    return (
+                      <td key={key} className="px-3 py-1.5 text-right tabular-nums text-neutral-700 dark:text-neutral-200">
+                        {budget ? <HoverDetail content={budgetCellDetail(category)} testId={`budget-${category}`}>{formatMoney(budget)}</HoverDetail> : "—"}
+                      </td>
+                    );
+                  case "share":
+                    return (
+                      <td key={key} data-budget-share={category} className="px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400">
+                        {budget > 0 && view.summary.total.budget > 0 ? `${((budget / view.summary.total.budget) * 100).toFixed(1)}%` : "—"}
+                      </td>
+                    );
+                  case "nre":
+                    return (
+                      <td
+                        key={key}
+                        className="px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400"
+                        title={notApplicable.has(category) ? `${notApplicable.get(category)},報價只供對照` : undefined}
                       >
-                        帶入
-                      </button>
-                    )}
-                    {view.nre.byCategory[category] ? (
-                      <>
-                        {nreStatus(category) && (
-                          <span
-                            data-nre-status={nreStatus(category)!.inBudget ? "in" : "out"}
-                            className={`mr-1.5 text-[10px] ${nreStatus(category)!.inBudget ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400"}`}
+                        {canApplyNre && applicable.has(category) && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void applyNre([category])}
+                            className="mr-2 rounded border border-blue-300 px-1.5 py-0.5 text-[11px] text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/40"
+                            title={`把這一類還沒帶入的 NRE 報價 ${formatMoney(applicable.get(category)!.added)} 元加進核准預算(也可以移到數字上,一筆一筆帶入)`}
                           >
-                            {nreStatus(category)!.inBudget ? "已進預算" : "未進預算"}
-                          </span>
+                            帶入
+                          </button>
                         )}
-                        <HoverDetail content={nreCellDetail(category)} testId={`nre-${category}`}>
-                          {formatMoney(view.nre.byCategory[category]!)}
-                        </HoverDetail>
-                      </>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                )}
-                <td className="px-3 py-1.5 text-right tabular-nums text-neutral-700 dark:text-neutral-200">
-                  {actual ? formatMoney(actual) : "—"}
-                </td>
-                <td className="px-3 py-1.5 text-right tabular-nums text-neutral-700 dark:text-neutral-200">
-                  {committed ? formatMoney(committed) : "—"}
-                </td>
-                <td
-                  className={`px-3 py-1.5 text-right tabular-nums font-medium ${
-                    budget === 0 && actual + committed === 0
-                      ? "text-neutral-400 dark:text-neutral-500"
-                      : remaining < 0
-                        ? "text-red-600"
-                        : "text-green-600"
-                  }`}
-                >
-                  {budget === 0 && actual + committed === 0 ? "—" : formatMoney(remaining)}
-                </td>
-                <td className="px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400">
-                  {used === null ? "—" : `${used.toFixed(0)}%`}
-                </td>
-                {view.canEdit && (
-                  <td className="px-3 py-1.5 text-right">
-                    {category === "LABOUR" && view.labourFromPlan ? (
-                      <span
-                        className="text-[11px] text-neutral-400 dark:text-neutral-500"
-                        title="到「人力規劃」那張表改人月,或到系統設定改單位標準月薪"
+                        {view.nre.byCategory[category] ? (
+                          <>
+                            {nreStatus(category) && (
+                              <span
+                                data-nre-status={nreStatus(category)!.state}
+                                className={`mr-1.5 text-[10px] ${nreStatus(category)!.state === "in" ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400"}`}
+                              >
+                                {nreStatus(category)!.state === "in" ? "已進預算" : nreStatus(category)!.state === "partial" ? "部分已進" : "未進預算"}
+                              </span>
+                            )}
+                            <HoverDetail content={nreCellDetail(category)} testId={`nre-${category}`}>
+                              {formatMoney(view.nre.byCategory[category]!)}
+                            </HoverDetail>
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    );
+                  case "actual":
+                    return (
+                      <td key={key} className="px-3 py-1.5 text-right tabular-nums text-neutral-700 dark:text-neutral-200">
+                        {actual ? formatMoney(actual) : "—"}
+                      </td>
+                    );
+                  case "committed":
+                    return (
+                      <td key={key} className="px-3 py-1.5 text-right tabular-nums text-neutral-700 dark:text-neutral-200">
+                        {committed ? formatMoney(committed) : "—"}
+                      </td>
+                    );
+                  case "remaining":
+                    return (
+                      <td
+                        key={key}
+                        className={`px-3 py-1.5 text-right tabular-nums font-medium ${
+                          budget === 0 && actual + committed === 0 ? "text-neutral-400 dark:text-neutral-500" : remaining < 0 ? "text-red-600" : "text-green-600"
+                        }`}
                       >
-                        見人力規劃
-                      </span>
-                    ) : category === "MATERIAL" && view.materialFromBom ? (
-                      <span
-                        className="text-[11px] text-neutral-400 dark:text-neutral-500"
-                        title="到「樣機 BOM」那張表改單價、廠商或台數"
-                      >
-                        見 BOM
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => edit(category)}
-                        className="rounded border border-neutral-200 dark:border-neutral-700 px-1.5 py-0.5 text-[11px] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40"
-                      >
-                        設定
-                      </button>
-                    )}
-                  </td>
-                )}
-              </tr>
-            );
-          })}
+                        {budget === 0 && actual + committed === 0 ? "—" : formatMoney(remaining)}
+                      </td>
+                    );
+                  case "used":
+                    return (
+                      <td key={key} className="px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400">
+                        {used === null ? "—" : `${used.toFixed(0)}%`}
+                      </td>
+                    );
+                }
+              })}
+              {view.canEdit && (
+                <td className="px-3 py-1.5 text-right">
+                  {category === "LABOUR" && view.labourFromPlan ? (
+                    <span className="text-[11px] text-neutral-400 dark:text-neutral-500" title="到「人力規劃」那張表改人月,或到系統設定改單位標準月薪">
+                      見人力規劃
+                    </span>
+                  ) : category === "MATERIAL" && view.materialFromBom ? (
+                    <span className="text-[11px] text-neutral-400 dark:text-neutral-500" title="到「樣機 BOM」那張表改單價、廠商或台數">
+                      見 BOM
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => edit(category)}
+                      className="rounded border border-neutral-200 dark:border-neutral-700 px-1.5 py-0.5 text-[11px] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40"
+                    >
+                      設定
+                    </button>
+                  )}
+                </td>
+              )}
+            </tr>
+          ))}
         </tbody>
         <tfoot className="border-t border-neutral-200 dark:border-neutral-700 font-medium">
           <tr>
             <td className="px-3 py-2 text-neutral-800 dark:text-neutral-100">合計</td>
-            <td className="px-3 py-2 text-right tabular-nums">
-              <HoverDetail content={budgetTotalDetail()} testId="budget-total">
-                {formatMoney(view.summary.total.budget)}
-              </HoverDetail>
-            </td>
-            <td className="px-3 py-2 text-right tabular-nums text-neutral-500 dark:text-neutral-400">{view.summary.total.budget > 0 ? "100%" : "—"}</td>
-            {hasNre && (
-              <td className="px-3 py-2 text-right tabular-nums text-neutral-500 dark:text-neutral-400">
-                <HoverDetail content={nreTotalDetail()} testId="nre-total">
-                  {formatMoney(view.nre.total)}
-                </HoverDetail>
-              </td>
-            )}
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(view.summary.total.actual)}</td>
-            <td className="px-3 py-2 text-right tabular-nums">
-              {formatMoney(view.summary.total.committed)}
-            </td>
-            <td
-              className={`px-3 py-2 text-right tabular-nums ${
-                view.summary.total.remaining < 0 ? "text-red-600" : "text-green-600"
-              }`}
-            >
-              {formatMoney(view.summary.total.remaining)}
-            </td>
-            <td className="px-3 py-2 text-right tabular-nums text-neutral-500 dark:text-neutral-400">
-              {view.summary.total.usedPct === null ? "—" : `${view.summary.total.usedPct.toFixed(0)}%`}
-            </td>
+            {shownCols.map((key) => {
+              switch (key) {
+                case "budget":
+                  return (
+                    <td key={key} className="px-3 py-2 text-right tabular-nums">
+                      <HoverDetail content={budgetTotalDetail()} testId="budget-total">
+                        {formatMoney(view.summary.total.budget)}
+                      </HoverDetail>
+                    </td>
+                  );
+                case "share":
+                  return (
+                    <td key={key} className="px-3 py-2 text-right tabular-nums text-neutral-500 dark:text-neutral-400">
+                      {view.summary.total.budget > 0 ? "100%" : "—"}
+                    </td>
+                  );
+                case "nre":
+                  return (
+                    <td key={key} className="px-3 py-2 text-right tabular-nums text-neutral-500 dark:text-neutral-400">
+                      <HoverDetail content={nreTotalDetail()} testId="nre-total">
+                        {formatMoney(view.nre.total)}
+                      </HoverDetail>
+                    </td>
+                  );
+                case "actual":
+                  return (
+                    <td key={key} className="px-3 py-2 text-right tabular-nums">
+                      {formatMoney(view.summary.total.actual)}
+                    </td>
+                  );
+                case "committed":
+                  return (
+                    <td key={key} className="px-3 py-2 text-right tabular-nums">
+                      {formatMoney(view.summary.total.committed)}
+                    </td>
+                  );
+                case "remaining":
+                  return (
+                    <td key={key} className={`px-3 py-2 text-right tabular-nums ${view.summary.total.remaining < 0 ? "text-red-600" : "text-green-600"}`}>
+                      {formatMoney(view.summary.total.remaining)}
+                    </td>
+                  );
+                case "used":
+                  return (
+                    <td key={key} className="px-3 py-2 text-right tabular-nums text-neutral-500 dark:text-neutral-400">
+                      {view.summary.total.usedPct === null ? "—" : `${view.summary.total.usedPct.toFixed(0)}%`}
+                    </td>
+                  );
+              }
+            })}
             {view.canEdit && <td />}
           </tr>
         </tfoot>

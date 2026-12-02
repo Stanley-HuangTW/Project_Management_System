@@ -562,7 +562,7 @@ export function BomTable({ boardId }: { boardId: string }) {
     };
   }, [boardId, product, phaseId]);
 
-  async function run(work: () => Promise<{ error?: string }>, failTitle: string): Promise<boolean> {
+  async function run(work: () => Promise<{ error?: string; notice?: string }>, failTitle: string): Promise<boolean> {
     setBusy(true);
     try {
       const result = await work();
@@ -573,6 +573,7 @@ export function BomTable({ boardId }: { boardId: string }) {
       await reload();
       // 產品/階段的候選清單可能因為這次操作多了一個新名字,一併重讀。
       setCtx(await getBomContext(boardId));
+      if (result.notice) await notify(result.notice, { title: "提醒" });
       return true;
     } catch (err) {
       await notify(
@@ -724,6 +725,7 @@ export function BomTable({ boardId }: { boardId: string }) {
       setProduct(newProduct);
       setPhaseId(newPhaseId);
       setCtx(await getBomContext(boardId));
+      if (result.notice) void notify(result.notice, { title: "提醒" });
       return null;
     } catch (err) {
       return actionErrorMessage(err, "操作失敗");
@@ -761,7 +763,7 @@ export function BomTable({ boardId }: { boardId: string }) {
   async function doCopy() {
     if (!copyFrom) return;
     const ok = await confirm(
-      `把「${product}」在「${ctx?.phases.find((p) => p.id === copyFrom)?.name}」的 BOM,複製一份到目前這個階段?`,
+      `把「${product}」在「${ctx?.phases.find((p) => p.id === copyFrom)?.name}」的 BOM,連同欄位的檔案附件(照片等),複製一份到目前這個階段?`,
       { title: "複製 BOM" }
     );
     if (!ok) return;
@@ -997,6 +999,7 @@ export function BomTable({ boardId }: { boardId: string }) {
             </span>
             <div className="flex gap-1">
               <select
+                data-bom-copy-from
                 value={copyFrom}
                 onChange={(e) => setCopyFrom(e.target.value)}
                 className="rounded-md border border-neutral-300 px-2 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900"
@@ -1010,6 +1013,7 @@ export function BomTable({ boardId }: { boardId: string }) {
               </select>
               <button
                 type="button"
+                data-bom-copy-button
                 disabled={!copyFrom || busy}
                 onClick={doCopy}
                 className="flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1.5 text-xs text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-100 dark:hover:bg-neutral-800"

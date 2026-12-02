@@ -50,7 +50,23 @@ export function HoverDetail({ content, children, testId }: { content: ReactNode 
 }
 
 /** 一段細項:標題、(有階段就分組的)項目與費用、合計。 */
-export function BreakdownList({ title, note, rows, emptyText }: { title: string; note?: string; rows: BreakdownRow[]; emptyText?: string }) {
+export function BreakdownList({
+  title,
+  note,
+  rows,
+  emptyText,
+  action,
+  showShare,
+}: {
+  title: string;
+  note?: string;
+  rows: BreakdownRow[];
+  emptyText?: string;
+  /** 每一列最後面的按鈕(例如 NRE 報價的「帶入」)。 */
+  action?: (row: BreakdownRow) => ReactNode;
+  /** 每個階段(分組)與每一列各占這一段合計的百分比,例如「EVT1 480,000(31.1%)」。 */
+  showShare?: boolean;
+}) {
   const groups: { name: string | null; rows: BreakdownRow[] }[] = [];
   for (const r of rows) {
     const last = groups[groups.length - 1];
@@ -58,12 +74,15 @@ export function BreakdownList({ title, note, rows, emptyText }: { title: string;
     else groups.push({ name: r.group, rows: [r] });
   }
   const total = rows.reduce((t, r) => t + r.amount, 0);
+  const pct = (n: number) => (showShare && total > 0 ? `${((n / total) * 100).toFixed(1)}%` : null);
   return (
     <div data-breakdown-list className="space-y-1">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-medium text-neutral-800 dark:text-neutral-100">{title}</span>
-        {rows.length > 0 && <span className="tabular-nums font-medium">{formatMoney(total)}</span>}
-      </div>
+      {title && (
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="font-medium text-neutral-800 dark:text-neutral-100">{title}</span>
+          {rows.length > 0 && <span className="tabular-nums font-medium">{formatMoney(total)}</span>}
+        </div>
+      )}
       {note && <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{note}</p>}
       {rows.length === 0 ? (
         <p className="text-[11px] text-neutral-400 dark:text-neutral-500">{emptyText ?? "沒有細項"}</p>
@@ -73,7 +92,14 @@ export function BreakdownList({ title, note, rows, emptyText }: { title: string;
             {g.name && (
               <div className="mt-1 flex justify-between border-b border-neutral-100 pb-0.5 text-[11px] font-medium text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
                 <span>{g.name}</span>
-                <span className="tabular-nums">{formatMoney(g.rows.reduce((t, r) => t + r.amount, 0))}</span>
+                <span className="tabular-nums">
+                  {formatMoney(g.rows.reduce((t, r) => t + r.amount, 0))}
+                  {pct(g.rows.reduce((t, r) => t + r.amount, 0)) && (
+                    <span data-share-group className="ml-1.5 text-blue-600 dark:text-blue-400">
+                      {pct(g.rows.reduce((t, r) => t + r.amount, 0))}
+                    </span>
+                  )}
+                </span>
               </div>
             )}
             {g.rows.map((r, i) => (
@@ -82,7 +108,15 @@ export function BreakdownList({ title, note, rows, emptyText }: { title: string;
                   <span className="break-words">{r.label}</span>
                   {r.detail && <span className="block text-[11px] text-neutral-400 dark:text-neutral-500">{r.detail}</span>}
                 </span>
-                <span className="shrink-0 tabular-nums">{formatMoney(r.amount)}</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="tabular-nums">{formatMoney(r.amount)}</span>
+                  {pct(r.amount) && (
+                    <span data-share-row className="w-12 text-right text-[11px] tabular-nums text-neutral-400 dark:text-neutral-500">
+                      {pct(r.amount)}
+                    </span>
+                  )}
+                  {action?.(r)}
+                </span>
               </div>
             ))}
           </div>

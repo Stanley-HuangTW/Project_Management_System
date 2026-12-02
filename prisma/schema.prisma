@@ -1481,6 +1481,8 @@ model RiskUpdate {
   authorId  String?
   author    User?     @relation("RiskUpdateAuthor", fields: [authorId], references: [id], onDelete: SetNull)
   body      String
+  /// 內文裡「#」引用的工作項 / 風險 / 議題:[{ kind: "item" | "risk", id, label }](內文裡寫的是「#label」)。沒有引用是 null。
+  refs      Json?
   createdAt DateTime  @default(now())
 
   @@index([riskId, createdAt])
@@ -2078,6 +2080,9 @@ model NreLine {
   unitPrice   Int?
   /// 元,存的是算好的金額。
   amount      Int
+  /// 這一筆已經帶入核准預算的金額(帶入當下的 amount);null = 還沒帶入。報價之後改了,核准預算不會自己跟著動,
+  /// 所以另外存當時帶入多少——取消帶入就從核准預算減掉這個數字,畫面也能看出「報價現在跟當初帶入的不一樣」。
+  appliedAmount Int?
   /// 時間範圍,"YYYY-MM-DD"(委託開發用;起訖要一起填或一起空白)。
   startDate   String?
   endDate     String?

@@ -326,19 +326,20 @@ export function parseNumberField(text: string): number | null {
 }
 
 export type NreApplyPlan = {
-  /** 會把核准預算改成報價的類別,與改之前、改之後的金額。 */
-  apply: { category: CostCategory; before: number; after: number }[];
+  /** 會加進核准預算的類別:改之前、改之後的金額,以及這次帶入的金額(= 還沒帶入的那幾筆報價的合計)。 */
+  apply: { category: CostCategory; before: number; after: number; added: number }[];
   /** 報價有金額、但不能帶入的類別與原因(這一格是別的來源算出來的)。 */
   skipped: { category: CostCategory; reason: string }[];
 };
 
 /**
- * 把 NRE 報價帶入階段預算的核准預算:每個有報價金額的費用類別,核准預算改成報價。
+ * 把 NRE 報價單「還沒帶入」的列帶入階段預算的核准預算:每一筆各自帶入,金額**加進**那一類的核准預算
+ * (不是整類改成報價,所以手填的、或已經帶入的其他筆都留著);取消帶入再減回來(planNreUnapply)。
  * 人力有人力規劃表算、材料有樣機 BOM 算的階段,那一格是算出來的,帶入會被下一次重算蓋掉,所以略過並說明原因,
- * 報價仍留在「NRE 報價」欄供對照。報價跟核准預算已經一樣的不用動;報價是 0 的不會把核准預算清掉。
+ * 報價仍留在「NRE 報價」欄供對照。unappliedByCategory 是各類「還沒帶入」的報價合計;0 以下的不處理。
  */
 export function planNreApply(input: {
-  nreByCategory: Partial<Record<CostCategory, number>>;
+  unappliedByCategory: Partial<Record<CostCategory, number>>;
   budgetByCategory: Partial<Record<CostCategory, number>>;
   labourFromPlan: boolean;
   materialFromBom: boolean;
@@ -349,16 +350,35 @@ export function planNreApply(input: {
     const category = NRE_COST_CATEGORY[key];
     if (seen.has(category)) continue;
     seen.add(category);
-    const after = Math.round(input.nreByCategory[category] ?? 0);
-    if (after <= 0) continue;
+    const added = Math.round(input.unappliedByCategory[category] ?? 0);
+    if (added <= 0) continue;
     const before = input.budgetByCategory[category] ?? 0;
     if (category === "LABOUR" && input.labourFromPlan) {
       plan.skipped.push({ category, reason: "人力預算由人力規劃表計算" });
     } else if (category === "MATERIAL" && input.materialFromBom) {
       plan.skipped.push({ category, reason: "材料預算由樣機 BOM 計算" });
-    } else if (before !== after) {
-      plan.apply.push({ category, before, after });
+    } else {
+      plan.apply.push({ category, before, after: before + added, added });
     }
   }
   return plan;
+}
+
+/** 取消帶入:把當初帶入的金額從核准預算減回來(不會減到負的)。appliedByCategory 是各類「已帶入」的金額(帶入當下存下來的)。 */
+export function planNreUnapply(input: {
+  appliedByCategory: Partial<Record<CostCategory, number>>;
+  budgetByCategory: Partial<Record<CostCategory, number>>;
+}): { category: CostCategory; before: number; after: number; removed: number }[] {
+  const out: { category: CostCategory; before: number; after: number; removed: number }[] = [];
+  const seen = new Set<CostCategory>();
+  for (const key of NRE_CATEGORIES) {
+    const category = NRE_COST_CATEGORY[key];
+    if (seen.has(category)) continue;
+    seen.add(category);
+    const removed = Math.round(input.appliedByCategory[category] ?? 0);
+    if (removed <= 0) continue;
+    const before = input.budgetByCategory[category] ?? 0;
+    out.push({ category, before, after: Math.max(0, before - removed), removed });
+  }
+  return out;
 }

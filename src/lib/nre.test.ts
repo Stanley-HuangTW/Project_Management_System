@@ -8,6 +8,7 @@ import {
   nreByCostCategory,
   NRE_COST_CATEGORY,
   planNreApply,
+  planNreUnapply,
   parseNumberField,
   planNreImport,
   sameNreContent,
@@ -335,19 +336,19 @@ describe("nreByCostCategory(NRE 報價 → 預算的費用類別)", () => {
   });
 });
 
-describe("planNreApply(把 NRE 報價帶入核准預算)", () => {
+describe("planNreApply(把 NRE 報價帶入核准預算:每一筆各自帶入,加進核准預算)", () => {
   const base = { labourFromPlan: false, materialFromBom: false };
 
-  it("有報價的類別:核准預算改成報價,列出改之前與改之後", () => {
+  it("還沒帶入的報價:加進那一類的核准預算,列出改之前、改之後與這次帶入多少(手填的留著)", () => {
     const plan = planNreApply({
       ...base,
-      nreByCategory: { TOOLING: 610000, CERTIFICATION: 140000, OUTSOURCING: 300000 },
+      unappliedByCategory: { TOOLING: 610000, CERTIFICATION: 140000, OUTSOURCING: 300000 },
       budgetByCategory: { TOOLING: 800000 },
     });
     expect(plan.apply).toEqual([
-      { category: "OUTSOURCING", before: 0, after: 300000 },
-      { category: "TOOLING", before: 800000, after: 610000 },
-      { category: "CERTIFICATION", before: 0, after: 140000 },
+      { category: "OUTSOURCING", before: 0, after: 300000, added: 300000 },
+      { category: "TOOLING", before: 800000, after: 1410000, added: 610000 },
+      { category: "CERTIFICATION", before: 0, after: 140000, added: 140000 },
     ]);
     expect(plan.skipped).toEqual([]);
   });
@@ -356,7 +357,7 @@ describe("planNreApply(把 NRE 報價帶入核准預算)", () => {
     const plan = planNreApply({
       labourFromPlan: true,
       materialFromBom: true,
-      nreByCategory: { LABOUR: 400000, MATERIAL: 50000, TOOLING: 610000 },
+      unappliedByCategory: { LABOUR: 400000, MATERIAL: 50000, TOOLING: 610000 },
       budgetByCategory: { LABOUR: 1000000, MATERIAL: 20000 },
     });
     expect(plan.apply.map((a) => a.category)).toEqual(["TOOLING"]);
@@ -367,20 +368,30 @@ describe("planNreApply(把 NRE 報價帶入核准預算)", () => {
   });
 
   it("沒被算出來的人力、材料可以帶入(研發人力 → 人力、打樣與樣品 → 材料)", () => {
-    const plan = planNreApply({ ...base, nreByCategory: { LABOUR: 400000, MATERIAL: 50000 }, budgetByCategory: {} });
+    const plan = planNreApply({ ...base, unappliedByCategory: { LABOUR: 400000, MATERIAL: 50000 }, budgetByCategory: {} });
     expect(plan.apply).toEqual([
-      { category: "LABOUR", before: 0, after: 400000 },
-      { category: "MATERIAL", before: 0, after: 50000 },
+      { category: "LABOUR", before: 0, after: 400000, added: 400000 },
+      { category: "MATERIAL", before: 0, after: 50000, added: 50000 },
     ]);
   });
 
-  it("報價跟核准預算一樣:不用動;報價是 0 或沒有:不會把核准預算清掉", () => {
-    const plan = planNreApply({
-      ...base,
-      nreByCategory: { TOOLING: 610000, CERTIFICATION: 0 },
-      budgetByCategory: { TOOLING: 610000, CERTIFICATION: 99000, TRAVEL: 5000 },
-    });
+  it("沒有還沒帶入的報價(0 或沒有):什麼都不動", () => {
+    const plan = planNreApply({ ...base, unappliedByCategory: { TOOLING: 0 }, budgetByCategory: { TOOLING: 610000, TRAVEL: 5000 } });
     expect(plan.apply).toEqual([]);
     expect(plan.skipped).toEqual([]);
+  });
+});
+
+describe("planNreUnapply(取消帶入)", () => {
+  it("把當初帶入的金額減回來;不會減到負的;沒帶入過的類別不出現", () => {
+    expect(
+      planNreUnapply({
+        appliedByCategory: { TOOLING: 610000, OUTSOURCING: 300000, TRAVEL: 0 },
+        budgetByCategory: { TOOLING: 800000, OUTSOURCING: 100000 },
+      })
+    ).toEqual([
+      { category: "OUTSOURCING", before: 100000, after: 0, removed: 300000 },
+      { category: "TOOLING", before: 800000, after: 190000, removed: 610000 },
+    ]);
   });
 });

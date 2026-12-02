@@ -46,6 +46,8 @@ export type NreLineRow = {
   unitPrice: number | null;
   amount: number;
   note: string;
+  /** 已經帶入核准預算的金額(帶入當下的報價);null = 還沒帶入。 */
+  appliedAmount: number | null;
 };
 
 export type NrePhase = { id: string; name: string };
@@ -64,8 +66,8 @@ export type NreProject = {
   boardId: string;
   phases: NrePhase[];
   summary: NreProjectSummary;
-  /** 整個專案的委託開發(各個階段的與涵蓋整個專案的),唯讀的明細。 */
-  commissioned: NreLineRow[];
+  /** 整個專案所有類別的每一筆(各個階段的與涵蓋整個專案的),唯讀的明細。 */
+  lines: NreLineRow[];
 };
 
 function toRow(l: {
@@ -81,6 +83,7 @@ function toRow(l: {
   unitPrice: number | null;
   amount: number;
   note: string | null;
+  appliedAmount?: number | null;
 }): NreLineRow {
   return {
     id: l.id,
@@ -95,6 +98,7 @@ function toRow(l: {
     unitPrice: l.unitPrice,
     amount: l.amount,
     note: l.note ?? "",
+    appliedAmount: l.appliedAmount ?? null,
   };
 }
 
@@ -107,7 +111,7 @@ async function boardEditRight(boardId: string, session: Awaited<ReturnType<typeo
 }
 
 /**
- * 整個專案的 NRE(唯讀的合計,加上委託開發的明細)。看得到這個看板的人都看得到。
+ * 整個專案的 NRE(唯讀的合計,加上每一類每一筆的明細)。看得到這個看板的人都看得到。
  * 一般的列要編輯、匯入、匯出請選單一階段。
  */
 export async function getNreProject(boardId: string): Promise<NreProject | null> {
@@ -116,10 +120,10 @@ export async function getNreProject(boardId: string): Promise<NreProject | null>
   if (!board) return null;
   await requireBoardAccess(boardId, session);
   if (await hideBudgetOn(boardId, session)) return null;
-  const [phases, groups, commissioned] = await Promise.all([
+  const [phases, groups, lines] = await Promise.all([
     prisma.budgetPhase.findMany({ where: { boardId }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
     prisma.nreLine.groupBy({ by: ["phaseId", "category"], where: { boardId }, _sum: { amount: true } }),
-    prisma.nreLine.findMany({ where: { boardId, category: "COMMISSIONED" }, orderBy: LINE_ORDER }),
+    prisma.nreLine.findMany({ where: { boardId }, orderBy: LINE_ORDER }),
   ]);
   return {
     boardId,
@@ -128,7 +132,7 @@ export async function getNreProject(boardId: string): Promise<NreProject | null>
       phases,
       groups.map((g) => ({ phaseId: g.phaseId, category: g.category, amount: g._sum.amount ?? 0 }))
     ),
-    commissioned: commissioned.map(toRow),
+    lines: lines.map(toRow),
   };
 }
 
