@@ -56,6 +56,7 @@ export function OwnerAllocationInput({
       工作量
       <PercentInput
         value={current}
+        min={0}
         delayMs={500}
         disabled={!canEdit}
         placeholder={defaultPct === null ? "預設" : String(defaultPct)}

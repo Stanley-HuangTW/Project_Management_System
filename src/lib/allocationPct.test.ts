@@ -14,9 +14,10 @@ describe("normalizeAllocationPct", () => {
     expect(normalizeAllocationPct(12.6)).toBe(13);
   });
 
-  it("夾在 1–100 之間", () => {
-    expect(normalizeAllocationPct(0)).toBe(1);
-    expect(normalizeAllocationPct(-5)).toBe(1);
+  it("夾在 0–100 之間;0% 是有意義的(摘要項目掛名的負責人)", () => {
+    expect(normalizeAllocationPct(0)).toBe(0);
+    expect(normalizeAllocationPct(-5)).toBe(0);
+    expect(normalizeAllocationPct(0.4)).toBe(0);
     expect(normalizeAllocationPct(100)).toBe(100);
     expect(normalizeAllocationPct(250)).toBe(100);
   });

@@ -156,6 +156,7 @@ export function BulkAssignDialog({
               <PercentInput
                 value={pct}
                 onChange={setPct}
+                min={0}
                 disabled={busy}
                 className="w-16 rounded-md border border-neutral-300 px-1.5 py-1 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900"
               />

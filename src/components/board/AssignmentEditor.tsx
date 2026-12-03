@@ -127,6 +127,7 @@ export function AssignmentEditor({
           <div className="flex items-center gap-2">
             <PercentInput
               value={a.allocationPct}
+              min={0}
               delayMs={500}
               disabled={!canEdit}
               onChange={(pct) => run(() => upsertAssignment(boardId, itemId, a.userId, pct))}
@@ -160,6 +161,7 @@ export function AssignmentEditor({
           <PercentInput
             value={pct}
             onChange={setPct}
+            min={0}
             className="w-20 rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900"
           />
           <span className="text-sm text-neutral-500 dark:text-neutral-400">%</span>
