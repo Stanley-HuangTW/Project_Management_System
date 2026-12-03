@@ -8,7 +8,7 @@ const members = [
   { discipline: "SW" as const, userId: "sw2" },
   { discipline: "HW" as const, userId: "hw1" },
 ];
-const base = { userId: "dm", isAdmin: false, isBoardOwner: false, members, settings: swOn };
+const base = { userId: "dm", isAdmin: false, isBoardOwner: false, userRole: "MEMBER" as const, members, settings: swOn };
 const roles = (...rs: string[]) => rs.map((role) => ({ role: role as never }));
 
 describe("resolveDmRestriction", () => {
@@ -49,9 +49,23 @@ describe("resolveDmRestriction", () => {
     expect(resolveDmRestriction({ ...base, roles: roles("SW_DM", "PMD") })).toBeNull();
   });
 
-  it("不是 DM(沒有角色、只有 PMM)不受限", () => {
-    expect(resolveDmRestriction({ ...base, roles: [] })).toBeNull();
+  it("有角色但不是 DM(只有 PMM)不受限", () => {
     expect(resolveDmRestriction({ ...base, roles: roles("PMM") })).toBeNull();
+  });
+
+  it("在這塊看板沒有任何分組角色的一般成員:只看指派給自己的工作項,人力表與預算照舊", () => {
+    const r = resolveDmRestriction({ ...base, roles: [] });
+    expect(r?.itemAssigneeIds).toEqual(new Set(["dm"]));
+    expect(r?.labourUnits).toBeNull();
+    expect(r?.hideBudget).toBe(false);
+  });
+
+  it("一般成員的限制要有任何職能打開「工作項」才生效;主管、管理者、看板建立者不受限", () => {
+    expect(resolveDmRestriction({ ...base, roles: [], settings: {} })).toBeNull();
+    expect(resolveDmRestriction({ ...base, roles: [], settings: { SW: { limitItems: false, limitLabour: true, limitBudget: true } } })).toBeNull();
+    expect(resolveDmRestriction({ ...base, roles: [], userRole: "SUPERVISOR" })).toBeNull();
+    expect(resolveDmRestriction({ ...base, roles: [], isAdmin: true, userRole: "ADMIN" })).toBeNull();
+    expect(resolveDmRestriction({ ...base, roles: [], isBoardOwner: true })).toBeNull();
   });
 
   it("身兼兩個職能的 DM:兩個都打開才限制,看到的是聯集;只要有一個沒打開那一項就不限", () => {

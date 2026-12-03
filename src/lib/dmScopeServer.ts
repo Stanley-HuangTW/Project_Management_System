@@ -46,6 +46,7 @@ export async function loadDmRestrictions(
       userId: session.userId,
       isAdmin: false,
       isBoardOwner: board.ownerId === session.userId,
+      userRole: session.role,
       roles: board.groups.flatMap((g) => g.roleAssignments).filter((a) => a.userId === session.userId),
       members: board.groups.flatMap((g) => g.members),
       settings,

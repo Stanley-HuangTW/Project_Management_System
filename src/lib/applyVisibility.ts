@@ -48,6 +48,7 @@ export function applyVisibility(board: BoardWithData, session: SessionPayload, d
     userId: session.userId,
     isAdmin: viewer.isAdmin,
     isBoardOwner: board.ownerId === session.userId,
+    userRole: session.role,
     roles: board.groups.flatMap((g) => g.roleAssignments).filter((a) => a.userId === session.userId),
     members: board.groups.flatMap((g) => g.members),
     settings: dmSettings,
