@@ -1,5 +1,6 @@
 import type { ItemData } from "@/types/board";
 import { computeWbsCodes } from "@/lib/wbs";
+import { getPersonIds } from "@/types/column";
 
 export type FilterValue =
   | { kind: "text"; query: string }
@@ -15,6 +16,8 @@ export type ActiveFilter = { columnId: string; value: FilterValue };
 // duplicating that data into a cell value on every item.
 export const CREATED_BY_FILTER_COLUMN_ID = "__createdBy__";
 export const CREATED_AT_FILTER_COLUMN_ID = "__createdAt__";
+/** 處理人員:人員分配(指派)裡的人,加上任何「人員」欄位裡填的人——跟「指派給我」的判斷同一套。 */
+export const ASSIGNEE_FILTER_COLUMN_ID = "__assignee__";
 
 /**
  * A date filter bound to "today" rather than to a fixed day.
@@ -30,7 +33,14 @@ function resolveDateBound(bound: string | null): string | null {
   return bound === TODAY_FILTER_VALUE ? new Date().toISOString().slice(0, 10) : bound;
 }
 
-function itemMatchesFilter(item: ItemData, columnId: string, value: FilterValue): boolean {
+function itemMatchesFilter(item: ItemData, columnId: string, value: FilterValue, personColumnIds: Set<string>): boolean {
+  if (columnId === ASSIGNEE_FILTER_COLUMN_ID) {
+    if (value.kind !== "person" || value.selected.length === 0) return true;
+    return (
+      item.assignments.some((a) => value.selected.includes(a.userId)) ||
+      item.cellValues.some((c) => personColumnIds.has(c.columnId) && getPersonIds(c.value).some((id) => value.selected.includes(id)))
+    );
+  }
   if (columnId === CREATED_BY_FILTER_COLUMN_ID) {
     if (value.kind !== "person" || value.selected.length === 0) return true;
     return !!item.createdById && value.selected.includes(item.createdById);
@@ -54,7 +64,7 @@ function itemMatchesFilter(item: ItemData, columnId: string, value: FilterValue)
       return typeof cv === "string" && value.selected.includes(cv);
     case "person":
       if (value.selected.length === 0) return true;
-      return typeof cv === "string" && value.selected.includes(cv);
+      return getPersonIds(cv).some((id) => value.selected.includes(id));
     case "number":
       if (value.min === null && value.max === null) return true;
       if (typeof cv !== "number") return false;
@@ -108,19 +118,22 @@ export function wbsCodesByGroup(items: ItemData[]): Map<string, string> {
 export function computeVisibleItemIds(
   items: ItemData[],
   filters: ActiveFilter[],
-  searchQuery?: string
+  searchQuery?: string,
+  /** 看板上「人員」類型欄位的 id(處理人員篩選要看這些欄位);沒傳 = 只看人員分配。 */
+  personColumnIds: string[] = []
 ): Set<string> | null {
   const query = searchQuery?.trim().toLowerCase();
   if (filters.length === 0 && !query) return null;
 
   const itemById = new Map(items.map((i) => [i.id, i]));
   const visible = new Set<string>();
+  const personColumns = new Set(personColumnIds);
   // 關鍵字是數字與點(像 1.9.3)才需要算編號,一般的名稱搜尋不多做這一步。
   const codes = query && /^[\d.]+$/.test(query) ? wbsCodesByGroup(items) : null;
 
   for (const item of items) {
     const matchesSearch = !query || itemMatchesSearch(item.name, codes?.get(item.id), query);
-    if (matchesSearch && filters.every((f) => itemMatchesFilter(item, f.columnId, f.value))) {
+    if (matchesSearch && filters.every((f) => itemMatchesFilter(item, f.columnId, f.value, personColumns))) {
       visible.add(item.id);
       let cur = item;
       while (cur.parentId) {

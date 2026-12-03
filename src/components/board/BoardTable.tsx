@@ -296,8 +296,14 @@ export function BoardTable({
     onLeft?.(Math.round(left));
   }
   const visibleIds = useMemo(
-    () => computeVisibleItemIds(board.items, filters, searchQuery),
-    [board.items, filters, searchQuery]
+    () =>
+      computeVisibleItemIds(
+        board.items,
+        filters,
+        searchQuery,
+        board.columns.filter((c) => c.type === "PERSON").map((c) => c.id)
+      ),
+    [board.items, board.columns, filters, searchQuery]
   );
   const expandIds = useMemo(
     () => computeAncestorIds(board.items, highlightItemId),

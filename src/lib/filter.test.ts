@@ -84,3 +84,37 @@ describe("搜尋:項目名稱或項目編號(WBS)", () => {
     expect(itemMatchesSearch("名稱 2.1", "5", "2.1")).toBe(true);
   });
 });
+
+describe("處理人員篩選", () => {
+  const PERSON_COL = "personCol";
+  function withPeople(id: string, assigned: string[], person: unknown): ItemData {
+    const base = item(id, "2026-12-01") as unknown as { cellValues: unknown[]; assignments: unknown[] };
+    return {
+      ...base,
+      assignments: assigned.map((userId) => ({ userId })),
+      cellValues: [...base.cellValues, { id: `${id}-p`, itemId: id, columnId: PERSON_COL, value: person }],
+    } as unknown as ItemData;
+  }
+  const items = [
+    withPeople("viaAssign", ["u1"], null),
+    withPeople("viaColumn", [], "u1"),
+    withPeople("viaColumnList", [], ["u2", "u1"]),
+    withPeople("other", ["u2"], "u3"),
+    withPeople("nobody", [], null),
+  ];
+  const f = (selected: string[]) => [{ columnId: "__assignee__", value: { kind: "person" as const, selected } }];
+
+  it("人員分配裡的人、人員欄位裡的人(單人或多人)都算處理人員", () => {
+    expect([...computeVisibleItemIds(items, f(["u1"]), undefined, [PERSON_COL])!].sort()).toEqual(["viaAssign", "viaColumn", "viaColumnList"]);
+  });
+
+  it("沒選人就不篩;沒告訴它哪些是人員欄位時只看人員分配", () => {
+    expect(computeVisibleItemIds(items, f([]), undefined, [PERSON_COL])!.size).toBe(5);
+    expect([...computeVisibleItemIds(items, f(["u1"]))!]).toEqual(["viaAssign"]);
+  });
+
+  it("一般的人員欄位篩選也看得懂多人的值", () => {
+    const visible = computeVisibleItemIds(items, [{ columnId: PERSON_COL, value: { kind: "person", selected: ["u1"] } }]);
+    expect([...visible!].sort()).toEqual(["viaColumn", "viaColumnList"]);
+  });
+});

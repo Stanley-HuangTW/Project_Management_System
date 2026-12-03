@@ -959,7 +959,12 @@ export function BoardGantt({
   }, [highlightItemId, highlightNonce, active]);
 
   const visibleIds = useMemo(() => {
-    let ids = computeVisibleItemIds(board.items, filters, searchQuery);
+    let ids = computeVisibleItemIds(
+      board.items,
+      filters,
+      searchQuery,
+      board.columns.filter((c) => c.type === "PERSON").map((c) => c.id)
+    );
     if (groupFilterId) {
       const groupIds = new Set(board.items.filter((i) => i.groupId === groupFilterId).map((i) => i.id));
       ids = ids ? new Set([...ids].filter((id) => groupIds.has(id))) : groupIds;
@@ -976,7 +981,7 @@ export function BoardGantt({
       ids = ids ? new Set([...ids].filter((id) => subtree.has(id))) : subtree;
     }
     return ids;
-  }, [board.items, filters, searchQuery, groupFilterId, parentFilterId]);
+  }, [board.items, board.columns, filters, searchQuery, groupFilterId, parentFilterId]);
 
   const teamUserIds = useMemo(
     () => subordinateIds(users, currentUserId),

@@ -34,12 +34,34 @@ export async function deputyTeamIdsOf(userId: string): Promise<string[]> {
 }
 
 /**
- * 儀表板這類「我的團隊」畫面要看哪些人:主管看自己加下轄,副主管看自己加他負責的部門的人
- * (規則見 teamViewIds)。回 null = 這個人沒有團隊可看。只決定「看得到誰」,管理權限(指派、改時程)不變。
+ * 這個人擔任 Team Leader 或 PMD(專案負責人)的那些分組,「分組角色設定」裡列的組員(各職能都算)。
+ * 分組角色沒有任何一個 Team Leader / PMD 就是空的。看板層級的角色已經複製進各分組,所以這裡只看分組。
+ */
+export async function groupLeaderTeamIdsOf(userId: string): Promise<string[]> {
+  const led = await prisma.groupRoleAssignment.findMany({
+    where: { userId, role: { in: ["TEAM_LEADER", "PMD"] } },
+    select: { groupId: true },
+  });
+  if (led.length === 0) return [];
+  const members = await prisma.groupMember.findMany({
+    where: { groupId: { in: [...new Set(led.map((r) => r.groupId))] } },
+    select: { userId: true },
+  });
+  return [...new Set(members.map((m) => m.userId))];
+}
+
+/**
+ * 儀表板這類「我的團隊」畫面要看哪些人:主管看自己加下轄,副主管看自己加他負責的部門的人,
+ * Team Leader / PMD 看自己加他們分組的組員(規則見 teamViewIds)。回 null = 這個人沒有團隊可看。
+ * 只決定「看得到誰」,管理權限(指派、改時程)不變。
  */
 export async function teamViewIdsOf(
   session: { userId: string; role: "ADMIN" | "SUPERVISOR" | "MEMBER" },
   users: { id: string; supervisorId?: string | null }[]
 ): Promise<Set<string> | null> {
-  return teamViewIds(users, session.userId, { isSupervisor: session.role === "SUPERVISOR", deputyTeam: await deputyTeamIdsOf(session.userId) });
+  const [deputyTeam, leaderTeam] = await Promise.all([deputyTeamIdsOf(session.userId), groupLeaderTeamIdsOf(session.userId)]);
+  return teamViewIds(users, session.userId, {
+    isSupervisor: session.role === "SUPERVISOR",
+    deputyTeam: [...deputyTeam, ...leaderTeam.filter((id) => id !== session.userId)],
+  });
 }

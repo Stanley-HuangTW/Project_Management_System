@@ -7,6 +7,7 @@ import type { ColumnData, UserOption } from "@/types/board";
 import { getStatusOptions } from "@/types/column";
 import { orgUnitToGroupDiscipline } from "@/lib/groupRoles";
 import {
+  ASSIGNEE_FILTER_COLUMN_ID,
   CREATED_BY_FILTER_COLUMN_ID,
   CREATED_AT_FILTER_COLUMN_ID,
   TODAY_FILTER_VALUE,
@@ -57,6 +58,7 @@ function groupUsersByDiscipline(users: UserOption[]): PersonGroup[] {
 // "任務新增時間" (Item.createdById/createdAt) are filterable without being
 // real, visible table columns — see CREATED_BY_FILTER_COLUMN_ID.
 const VIRTUAL_COLUMNS: ColumnData[] = [
+  { id: ASSIGNEE_FILTER_COLUMN_ID, boardId: "", name: "處理人員", type: "PERSON", options: {}, order: 1e6 - 1 },
   { id: CREATED_BY_FILTER_COLUMN_ID, boardId: "", name: "任務分派者", type: "PERSON", options: {}, order: 1e6 },
   { id: CREATED_AT_FILTER_COLUMN_ID, boardId: "", name: "任務新增時間", type: "DATE", options: {}, order: 1e6 + 1 },
 ];
