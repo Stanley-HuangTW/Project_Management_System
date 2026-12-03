@@ -165,6 +165,8 @@ type NodeRowsProps = {
   levelLocked: boolean;
   /** 篩選中:只畫在這個集合裡的列(符合的列加上它們的上層);null = 沒有篩選,全部畫。 */
   visibleIds: Set<string> | null;
+  /** 分批畫列:只畫在這個集合裡的列(畫面順序最前面的幾列);null = 全部畫。大表一次掛上去要好幾秒,先畫前面的、其餘的分批補上。 */
+  allowedIds: Set<string> | null;
   node: BomLineRow;
   canEdit: boolean;
   columns: BomColumnDef[];
@@ -210,6 +212,7 @@ function sameNodeRowsProps(p: NodeRowsProps, n: NodeRowsProps): boolean {
     p.onSetLevel !== n.onSetLevel ||
     p.onToggleSelect !== n.onToggleSelect ||
     !!p.visibleIds !== !!n.visibleIds ||
+    !!p.allowedIds !== !!n.allowedIds ||
     p.columns.length !== n.columns.length ||
     p.columns.some((c, i) => c !== n.columns[i])
   ) {
@@ -223,9 +226,38 @@ function sameNodeRowsProps(p: NodeRowsProps, n: NodeRowsProps): boolean {
     if (p.shareById.get(id) !== n.shareById.get(id)) return false;
     if (p.maxLevelOf.get(id) !== n.maxLevelOf.get(id)) return false;
     if (p.visibleIds && n.visibleIds && p.visibleIds.has(id) !== n.visibleIds.has(id)) return false;
+    if (p.allowedIds && n.allowedIds && p.allowedIds.has(id) !== n.allowedIds.has(id)) return false;
     return node.children.every(same);
   };
   return same(n.node);
+}
+
+/** 一次先畫幾列、之後每批再多畫幾列。 */
+const ROW_BATCH = 120;
+
+/**
+ * 畫面順序(收起的子集不算、篩選中全展開、套用排序)最前面 limit 列的 id;全部都排得進去就回 null(= 不必限制)。
+ * 這份順序要跟 BomNodeRows 畫出來的一模一樣。
+ */
+function firstRowIds(
+  roots: BomLineRow[],
+  orderNodes: (nodes: BomLineRow[]) => BomLineRow[],
+  collapsedIds: Set<string>,
+  visibleIds: Set<string> | null,
+  limit: number
+): Set<string> | null {
+  const out = new Set<string>();
+  const walk = (n: BomLineRow): boolean => {
+    if (visibleIds && !visibleIds.has(n.id)) return true;
+    if (out.size >= limit) return false;
+    out.add(n.id);
+    if (visibleIds || !collapsedIds.has(n.id)) {
+      for (const c of orderNodes(n.children)) if (!walk(c)) return false;
+    }
+    return true;
+  };
+  for (const r of roots) if (!walk(r)) return out;
+  return null;
 }
 
 const BomNodeRows = memo(BomNodeRowsImpl, sameNodeRowsProps);
@@ -250,6 +282,7 @@ function BomNodeRowsImpl({
   selectedIds,
   onToggleSelect,
   visibleIds,
+  allowedIds,
   shareById,
   orderNodes,
   sortKey,
@@ -257,9 +290,10 @@ function BomNodeRowsImpl({
   levelLocked,
 }: NodeRowsProps) {
   if (visibleIds && !visibleIds.has(node.id)) return null;
+  if (allowedIds && !allowedIds.has(node.id)) return null;
   // 篩選中:符合的列可能藏在收起來的子集底下,所以篩選時一律展開,而且不顯示「新增子項目」那一列。
   const collapsed = visibleIds ? false : collapsedIds.has(node.id);
-  const showNewChildRow = canEdit && !visibleIds && !collapsed && (node.isAssembly || childEntryIds.has(node.id));
+  const showNewChildRow = canEdit && !visibleIds && !allowedIds && !collapsed && (node.isAssembly || childEntryIds.has(node.id));
 
   return (
     <>
@@ -370,6 +404,7 @@ function BomNodeRowsImpl({
             selectedIds={selectedIds}
             onToggleSelect={onToggleSelect}
             visibleIds={visibleIds}
+            allowedIds={allowedIds}
             shareById={shareById}
             orderNodes={orderNodes}
             sortKey={sortKey}
@@ -825,6 +860,18 @@ export function BomTable({ boardId }: { boardId: string }) {
     setCopyFrom("");
   }
 
+  // 分批畫列:換了產品 / 階段 / 欄位設定就從頭,之後每隔一下多畫一批,直到全部畫完。
+  const rowTotal = view?.lines.length ?? 0;
+  const mountKey = `${product}|${phaseId}|${tableVersion}`;
+  const [mount, setMount] = useState({ key: mountKey, n: ROW_BATCH });
+  if (mount.key !== mountKey) setMount({ key: mountKey, n: ROW_BATCH });
+  const mountN = mount.key === mountKey ? mount.n : ROW_BATCH;
+  useEffect(() => {
+    if (mountN >= rowTotal) return;
+    const t = setTimeout(() => setMount((s) => (s.key === mountKey ? { key: mountKey, n: s.n * 3 } : s)), 16);
+    return () => clearTimeout(t);
+  }, [mountN, rowTotal, mountKey]);
+
   // 傳給(memo 過的)列元件的函式:身分每次渲染都不變,呼叫時用最新的內容。要放在下面的 early return 之前。
   const stableToggleCollapse = useStableCallback(toggleCollapse);
   const stableRevealChildEntry = useStableCallback(revealChildEntry);
@@ -938,6 +985,7 @@ export function BomTable({ boardId }: { boardId: string }) {
     />
   );
   const roots = orderNodes(lines.filter((l) => l.depth === 0));
+  const allowedIds = mountN >= lines.length ? null : firstRowIds(roots, orderNodes, collapsedIds, visibleIds, mountN);
   // 每一列最深可以放到第幾層:前一列(畫面上的順序)的階層 + 1;第一列只能是 1。
   const maxLevelOf = new Map(lines.map((l, i) => [l.id, i === 0 ? 1 : lines[i - 1].depth + 2]));
   const lineIds = new Set(lines.map((l) => l.id));
@@ -1405,6 +1453,7 @@ export function BomTable({ boardId }: { boardId: string }) {
                     selectedIds={liveSelected}
                     onToggleSelect={stableToggleSelect}
                     visibleIds={visibleIds}
+                    allowedIds={allowedIds}
                     shareById={shareById}
                     orderNodes={orderNodes}
                     sortKey={sort ? `${sort.key}:${sort.dir}` : ""}

@@ -5,7 +5,7 @@ import { requireSession } from "@/lib/session";
 import { UserError } from "@/lib/userError";
 import { accessibleBoardWhere } from "@/lib/boardAccess";
 import { canManageStructure } from "@/lib/permissions";
-import { listApprovalQueue } from "@/lib/actions/approval";
+import { countApprovalQueue } from "@/lib/actions/approval";
 
 /**
  * 「待我審核」除了工時與請假,還有:出口條件要我確認、閘門要我簽核、風險 / 議題要我審核結案、變更單等我核准。
@@ -151,16 +151,25 @@ export async function listApprovalExtras(): Promise<ApprovalExtras> {
  * 跟待我審核頁列的是同一份,所以兩邊數字一致。
  */
 export async function getPendingApprovalCount(): Promise<number> {
-  const [queue, extras] = await Promise.all([listApprovalQueue(), listApprovalExtras()]);
-  return (
-    queue.timeEntries.length +
-    queue.activityEntries.length +
-    queue.leaves.length +
-    extras.criteria.length +
-    extras.gates.length +
-    extras.risks.length +
-    extras.changes.length
-  );
+  const session = await requireSession();
+  const boardScope = { board: accessibleBoardWhere(session) };
+  // 只數筆數,條件跟 listApprovalExtras / listApprovalQueue 一模一樣,不把整份清單撈出來。
+  const counts = await Promise.all([
+    countApprovalQueue(),
+    prisma.gateCriterionApprover.count({
+      where: {
+        userId: session.userId,
+        decision: null,
+        criterion: { gate: { status: { notIn: ["PASSED", "WAIVED"] }, ...boardScope } },
+      },
+    }),
+    prisma.gateApprover.count({ where: { userId: session.userId, decision: null, gate: { status: "PENDING", ...boardScope } } }),
+    prisma.riskReviewer.count({
+      where: { userId: session.userId, approvedAt: null, risk: { status: "PENDING_REVIEW", ...boardScope } },
+    }),
+    canManageStructure(session.role) ? prisma.changeRequest.count({ where: { status: "SUBMITTED", ...boardScope } }) : Promise.resolve(0),
+  ]);
+  return counts.reduce((a, b) => a + b, 0);
 }
 
 export type ApprovalHistoryKind = "leave" | "time" | "activity" | "criterion" | "gate" | "risk" | "change";

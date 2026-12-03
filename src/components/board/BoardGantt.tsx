@@ -1,7 +1,8 @@
 "use client";
 
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useStableCallback } from "@/lib/useStableCallback";
 import {
   DndContext,
   PointerSensor,
@@ -1608,6 +1609,14 @@ export function BoardGantt({
     return null;
   }
 
+  // 傳給(memo 過的)列按鈕元件的函式:身分每次渲染都不變,呼叫時用最新的內容。
+  const stableRunLevel = useStableCallback(runLevel);
+  const stableAddSubitem = useStableCallback(handleAddSubitem);
+  const stableInsert = useStableCallback(handleInsert);
+  const stableOpenDetail = useStableCallback((item: ItemData) => setDetailItem(item));
+  const stableOpenAssign = useStableCallback((item: ItemData) => setAssignmentItem(item));
+  const stableDelete = useStableCallback((item: ItemData) => requestDelete(board.id, item.id));
+
   /** flat:相依檢視用,只畫這幾列本身(不展開子項目),順序照給的。 */
   function renderRows(parentId: string | null, depth: number, siblings?: ItemData[], flat = false): ReactNode[] {
     const children = siblings ?? itemsByParent.get(parentId) ?? [];
@@ -1720,115 +1729,21 @@ export function BoardGantt({
                 {protoUnits!.byItem[item.id].length}
               </span>
             )}
-            <LevelButtons
+            <GanttRowActions
+              item={item}
+              canStructure={canEditItemStructure(item)}
+              canSchedule={canEditItemSchedule(item)}
               canIndent={!!indent}
               canOutdent={!!outdent}
-              onIndent={() => void runLevel(item, "indent")}
-              onOutdent={() => void runLevel(item, "outdent")}
               canMoveUp={!!moveUp}
               canMoveDown={!!moveDown}
-              onMoveUp={() => void runLevel(item, "up")}
-              onMoveDown={() => void runLevel(item, "down")}
-              size={12}
+              onLevel={stableRunLevel}
+              onAddSubitem={stableAddSubitem}
+              onInsert={stableInsert}
+              onOpenDetail={stableOpenDetail}
+              onOpenAssign={stableOpenAssign}
+              onDelete={stableDelete}
             />
-            <button
-              type="button"
-              onClick={() => setDetailItem(item)}
-              className={`flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-600 dark:hover:text-neutral-400 ${
-                item._count.comments > 0 ? "text-blue-600" : "text-neutral-300 dark:text-neutral-600"
-              }`}
-              aria-label="留言"
-            >
-              <MessageSquare size={12} />
-              {item._count.comments > 0 && <span>{item._count.comments}</span>}
-            </button>
-            {canEditItemStructure(item) && (
-              <button
-                type="button"
-                onClick={() => setAssignmentItem(item)}
-                title={item.assignments.map((a) => `${a.user.name} ${a.allocationPct}%`).join(", ")}
-                className={`flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-600 dark:hover:text-neutral-400 ${
-                  item.assignments.length > 0 ? "text-blue-600" : "text-neutral-300 dark:text-neutral-600"
-                }`}
-                aria-label="指派"
-              >
-                <UserPlus size={12} />
-                {item.assignments.length > 0 && <span>{item.assignments.length}</span>}
-              </button>
-            )}
-            {canEditItemStructure(item) && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void handleAddSubitem(item)}
-                  title="新增子項目"
-                  aria-label="新增子項目"
-                  className="flex shrink-0 items-center rounded px-1 py-0.5 text-xs text-neutral-300 dark:text-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-600 dark:hover:text-neutral-400"
-                >
-                  <CornerDownRight size={12} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleInsert(item, "after")}
-                  title="下方插入項目(同一層)"
-                  aria-label="下方插入項目"
-                  className="flex shrink-0 items-center rounded px-1 py-0.5 text-xs text-neutral-300 dark:text-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-600 dark:hover:text-neutral-400"
-                >
-                  <ArrowDownToLine size={12} />
-                </button>
-              </>
-            )}
-            {(canEditItemStructure(item) || canEditItemSchedule(item)) && (
-              // Same actions as the table row's "…", hung off the "+" the row
-              // already had — a new item opens straight into its card, so the
-              // fields the parent implies are there to check before typing.
-              <RowMenu
-                label="新增或刪除項目"
-                icon={<Plus size={12} />}
-                triggerClassName="flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-xs text-neutral-300 dark:text-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-600 dark:hover:text-neutral-400"
-              >
-                {canEditItemStructure(item) && (
-                  <>
-                    <RowMenuItem onSelect={() => handleAddSubitem(item)}>
-                      <span className="flex items-center gap-2">
-                        <Plus size={14} /> 新增子項目
-                      </span>
-                    </RowMenuItem>
-                    <RowMenuItem onSelect={() => handleInsert(item, "before")}>
-                      <span className="flex items-center gap-2">
-                        <ArrowUpToLine size={14} /> 上方插入項目
-                      </span>
-                    </RowMenuItem>
-                    <RowMenuItem onSelect={() => handleInsert(item, "after")}>
-                      <span className="flex items-center gap-2">
-                        <ArrowDownToLine size={14} /> 下方插入項目
-                      </span>
-                    </RowMenuItem>
-                    {outdent && (
-                      <RowMenuItem onSelect={() => void runLevel(item, "outdent")}>
-                        <span className="flex items-center gap-2">
-                          <IndentDecrease size={14} /> 升階
-                        </span>
-                      </RowMenuItem>
-                    )}
-                    {indent && (
-                      <RowMenuItem onSelect={() => void runLevel(item, "indent")}>
-                        <span className="flex items-center gap-2">
-                          <IndentIncrease size={14} /> 降階
-                        </span>
-                      </RowMenuItem>
-                    )}
-                  </>
-                )}
-                {canEditItemSchedule(item) && (
-                  <RowMenuItem danger onSelect={() => requestDelete(board.id, item.id)}>
-                    <span className="flex items-center gap-2">
-                      <Trash2 size={14} /> 刪除
-                    </span>
-                  </RowMenuItem>
-                )}
-              </RowMenu>
-            )}
           </GanttDraggableLabel>
           <div
             className="relative shrink-0"
@@ -2587,6 +2502,157 @@ function GanttDraggableLabel({
     </div>
   );
 }
+
+type GanttRowActionsProps = {
+  item: ItemData;
+  canStructure: boolean;
+  canSchedule: boolean;
+  canIndent: boolean;
+  canOutdent: boolean;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onLevel: (item: ItemData, direction: LevelDirection) => unknown;
+  onAddSubitem: (item: ItemData) => unknown;
+  onInsert: (item: ItemData, position: "before" | "after") => unknown;
+  onOpenDetail: (item: ItemData) => void;
+  onOpenAssign: (item: ItemData) => void;
+  onDelete: (item: ItemData) => unknown;
+};
+
+/**
+ * 每一列名稱欄右邊那一排按鈕(升降階、留言、指派、新增子項目、插入、「+」選單)。
+ * 一排有十個左右的圖示和一個下拉選單,300 列的甘特圖任何一個狀態變動(勾選、開關視窗、拖曳)
+ * 都會把全部的列重畫一次;這排按鈕只跟項目本身有關,用 memo 擋掉,函式 props 的身分是固定的(useStableCallback)。
+ */
+const GanttRowActions = memo(function GanttRowActions({
+  item,
+  canStructure,
+  canSchedule,
+  canIndent,
+  canOutdent,
+  canMoveUp,
+  canMoveDown,
+  onLevel,
+  onAddSubitem,
+  onInsert,
+  onOpenDetail,
+  onOpenAssign,
+  onDelete,
+}: GanttRowActionsProps) {
+  return (
+    <>
+    <LevelButtons
+      canIndent={canIndent}
+      canOutdent={canOutdent}
+      onIndent={() => void onLevel(item, "indent")}
+      onOutdent={() => void onLevel(item, "outdent")}
+      canMoveUp={canMoveUp}
+      canMoveDown={canMoveDown}
+      onMoveUp={() => void onLevel(item, "up")}
+      onMoveDown={() => void onLevel(item, "down")}
+      size={12}
+    />
+    <button
+      type="button"
+      onClick={() => onOpenDetail(item)}
+      className={`flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-600 dark:hover:text-neutral-400 ${
+        item._count.comments > 0 ? "text-blue-600" : "text-neutral-300 dark:text-neutral-600"
+      }`}
+      aria-label="留言"
+    >
+      <MessageSquare size={12} />
+      {item._count.comments > 0 && <span>{item._count.comments}</span>}
+    </button>
+    {canStructure && (
+      <button
+        type="button"
+        onClick={() => onOpenAssign(item)}
+        title={item.assignments.map((a) => `${a.user.name} ${a.allocationPct}%`).join(", ")}
+        className={`flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-600 dark:hover:text-neutral-400 ${
+          item.assignments.length > 0 ? "text-blue-600" : "text-neutral-300 dark:text-neutral-600"
+        }`}
+        aria-label="指派"
+      >
+        <UserPlus size={12} />
+        {item.assignments.length > 0 && <span>{item.assignments.length}</span>}
+      </button>
+    )}
+    {canStructure && (
+      <>
+        <button
+          type="button"
+          onClick={() => void onAddSubitem(item)}
+          title="新增子項目"
+          aria-label="新增子項目"
+          className="flex shrink-0 items-center rounded px-1 py-0.5 text-xs text-neutral-300 dark:text-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-600 dark:hover:text-neutral-400"
+        >
+          <CornerDownRight size={12} />
+        </button>
+        <button
+          type="button"
+          onClick={() => void onInsert(item, "after")}
+          title="下方插入項目(同一層)"
+          aria-label="下方插入項目"
+          className="flex shrink-0 items-center rounded px-1 py-0.5 text-xs text-neutral-300 dark:text-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-600 dark:hover:text-neutral-400"
+        >
+          <ArrowDownToLine size={12} />
+        </button>
+      </>
+    )}
+    {(canStructure || canSchedule) && (
+      // Same actions as the table row's "…", hung off the "+" the row
+      // already had — a new item opens straight into its card, so the
+      // fields the parent implies are there to check before typing.
+      <RowMenu
+        label="新增或刪除項目"
+        icon={<Plus size={12} />}
+        triggerClassName="flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-xs text-neutral-300 dark:text-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-600 dark:hover:text-neutral-400"
+      >
+        {canStructure && (
+          <>
+            <RowMenuItem onSelect={() => onAddSubitem(item)}>
+              <span className="flex items-center gap-2">
+                <Plus size={14} /> 新增子項目
+              </span>
+            </RowMenuItem>
+            <RowMenuItem onSelect={() => onInsert(item, "before")}>
+              <span className="flex items-center gap-2">
+                <ArrowUpToLine size={14} /> 上方插入項目
+              </span>
+            </RowMenuItem>
+            <RowMenuItem onSelect={() => onInsert(item, "after")}>
+              <span className="flex items-center gap-2">
+                <ArrowDownToLine size={14} /> 下方插入項目
+              </span>
+            </RowMenuItem>
+            {canOutdent && (
+              <RowMenuItem onSelect={() => void onLevel(item, "outdent")}>
+                <span className="flex items-center gap-2">
+                  <IndentDecrease size={14} /> 升階
+                </span>
+              </RowMenuItem>
+            )}
+            {canIndent && (
+              <RowMenuItem onSelect={() => void onLevel(item, "indent")}>
+                <span className="flex items-center gap-2">
+                  <IndentIncrease size={14} /> 降階
+                </span>
+              </RowMenuItem>
+            )}
+          </>
+        )}
+        {canSchedule && (
+          <RowMenuItem danger onSelect={() => onDelete(item)}>
+            <span className="flex items-center gap-2">
+              <Trash2 size={14} /> 刪除
+            </span>
+          </RowMenuItem>
+        )}
+      </RowMenu>
+    )}
+    </>
+  );
+});
 
 /** Builds the confirm-dialog text for a Gantt drag: the day range before and
  *  after, and the resulting change in Days — shown before any drag (resize

@@ -107,8 +107,12 @@ async function myApproverGroupIds(userId: string): Promise<string[]> {
   return [...new Set(rows.map((r) => r.groupId))];
 }
 
-export async function listApprovalQueue(): Promise<ApprovalQueue> {
-  const session = await requireSession();
+/**
+ * 這個人的待審候選範圍:管理者看全部;其他人看「直屬部屬」或「自己有核准角色的分組」裡的待審工時,
+ * 之後再用同一套規則(含 DM 只能核准同部門)逐筆確認。完整清單與只數筆數的版本共用,範圍才不會對不起來。
+ * 一個能核准的對象都沒有就回 null。
+ */
+async function loadQueueScope(session: SessionPayload) {
   const isAdmin = session.role === "ADMIN";
   const [levelSettings, delegations] = await Promise.all([getApprovalLevelSettings(), loadDelegations()]);
   const [reportIds, leaveReportIds, groupIds] = await Promise.all([
@@ -116,18 +120,74 @@ export async function listApprovalQueue(): Promise<ApprovalQueue> {
     approvableUserIds(session, levelSettings.leave, delegations),
     isAdmin ? Promise.resolve([] as string[]) : myApproverGroupIds(session.userId),
   ]);
-  if (reportIds.length === 0 && leaveReportIds.length === 0 && groupIds.length === 0) {
-    return { timeEntries: [], activityEntries: [], leaves: [], isApprover: false };
-  }
-
-  // 候選:管理者看全部;其他人看「直屬部屬」或「自己有核准角色的分組」裡的待審工時,
-  // 再用同一套規則(含 DM 只能核准同部門)逐筆確認。
+  if (reportIds.length === 0 && leaveReportIds.length === 0 && groupIds.length === 0) return null;
   const entryScope = isAdmin
     ? {}
     : { OR: [{ userId: { in: reportIds } }, { item: { groupId: { in: groupIds } } }] };
   const activityScope = isAdmin
     ? {}
     : { OR: [{ userId: { in: reportIds } }, { board: { is: { groups: { some: { id: { in: groupIds } } } } } }] };
+  return { isAdmin, levelSettings, delegations, leaveReportIds, entryScope, activityScope };
+}
+
+/**
+ * 等這個人核准的工時、請假一共幾筆(側邊欄與鈴鐺的提示用)。規則跟 listApprovalQueue 一樣,
+ * 只是不撈使用者名字、看板名字、備註那些列表才要顯示的東西。
+ */
+export async function countApprovalQueue(): Promise<number> {
+  const session = await requireSession();
+  const scope = await loadQueueScope(session);
+  if (!scope) return 0;
+  const { isAdmin, levelSettings, delegations, leaveReportIds, entryScope, activityScope } = scope;
+
+  const [entries, activity, leaves] = await Promise.all([
+    prisma.timeEntry.findMany({
+      where: { status: "PENDING", userId: { not: session.userId }, item: { deletedAt: null }, ...entryScope },
+      select: { id: true, userId: true, item: { select: { groupId: true } } },
+    }),
+    prisma.activityTimeEntry.findMany({
+      where: { status: "PENDING", userId: { not: session.userId }, boardId: { not: null }, board: { is: { deletedAt: null } }, ...activityScope },
+      select: { id: true, userId: true, boardId: true },
+    }),
+    leaveReportIds.length > 0
+      ? prisma.leave.findMany({ where: { status: "PENDING", userId: { in: leaveReportIds } }, select: { id: true, userId: true } })
+      : Promise.resolve([]),
+  ]);
+
+  const boardGroups = await groupIdsOfBoards([...new Set(activity.map((a) => a.boardId!))]);
+  const approvers = await resolveApprovers([
+    ...entries.map((e) => ({ key: `t:${e.id}`, userId: e.userId, groupIds: [e.item.groupId] })),
+    ...activity.map((e) => ({ key: `a:${e.id}`, userId: e.userId, groupIds: boardGroups.get(e.boardId!) ?? [] })),
+  ]);
+  const [timeSteps, activitySteps, leaveSteps, graph] = await Promise.all([
+    loadApprovalSteps("TIME", entries.map((e) => e.id)),
+    loadApprovalSteps("ACTIVITY", activity.map((e) => e.id)),
+    isAdmin ? Promise.resolve(new Map<string, { level: number }[]>()) : loadApprovalSteps("LEAVE", leaves.map((l) => l.id)),
+    isAdmin ? Promise.resolve([]) : loadSupervisorGraph(),
+  ]);
+  const mayDecide = (key: string, steps: { level: number }[] | undefined) => {
+    const me = approvers.get(key)?.find((a) => a.userId === session.userId);
+    if (!me) return false;
+    return !(me.reason === "SUPERVISOR" && me.level && steps?.some((step) => step.level === me.level));
+  };
+  const leaveCount = isAdmin
+    ? leaves.length
+    : leaves.filter(
+        (leave) =>
+          levelToSign(managerChain(graph, leave.userId), levelSettings.leave, leaveSteps.get(leave.id) ?? [], session.userId, delegations) !== null
+      ).length;
+  return (
+    entries.filter((e) => mayDecide(`t:${e.id}`, timeSteps.get(e.id))).length +
+    activity.filter((e) => mayDecide(`a:${e.id}`, activitySteps.get(e.id))).length +
+    leaveCount
+  );
+}
+
+export async function listApprovalQueue(): Promise<ApprovalQueue> {
+  const session = await requireSession();
+  const scope = await loadQueueScope(session);
+  if (!scope) return { timeEntries: [], activityEntries: [], leaves: [], isApprover: false };
+  const { isAdmin, levelSettings, delegations, leaveReportIds, entryScope, activityScope } = scope;
 
   const [entries, activity, leaves] = await Promise.all([
     prisma.timeEntry.findMany({
