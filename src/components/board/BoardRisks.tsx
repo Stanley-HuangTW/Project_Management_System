@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RiskKind, RiskStatus } from "@prisma/client";
-import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
+import { CircleCheck, Clock, ExternalLink, Pencil, Plus, Trash2, UserRound } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { PersonPicker } from "@/components/ui/PersonPicker";
 import { useDialogs } from "@/components/ui/DialogProvider";
@@ -361,7 +361,7 @@ export function BoardRisks({
         </p>
       ) : (
 <HScrollPane className="rounded-md border border-neutral-200 dark:border-neutral-700">
-          <table className="w-full min-w-[880px] text-sm">
+          <table className="w-full min-w-[980px] text-sm">
             <thead className="bg-neutral-50 dark:bg-neutral-800 text-xs text-neutral-500 dark:text-neutral-400">
               <tr>
                 <th className="px-3 py-2 text-left font-medium">類型</th>
@@ -373,6 +373,7 @@ export function BoardRisks({
                 <th className="px-2 py-2 text-right font-medium">EMV</th>
                 <th className="px-3 py-2 text-left font-medium">對策與驗收標準</th>
                 <th className="px-3 py-2 text-left font-medium">負責人</th>
+                <th className="px-3 py-2 text-left font-medium" title="結案或轉 Pending / NAI 要審查人全部同意:綠色打勾 = 已簽核,時鐘 = 還沒簽">審查人</th>
                 <th className="px-3 py-2 text-left font-medium">到期日</th>
                 <th className="px-3 py-2 text-left font-medium">狀態</th>
                 <th className="px-2 py-2" />
@@ -452,6 +453,41 @@ export function BoardRisks({
                       {risk.mitigation || <span className="text-neutral-300 dark:text-neutral-600">—</span>}
                     </td>
                     <td className="px-3 py-2 text-neutral-600 dark:text-neutral-300">{risk.ownerName ?? "—"}</td>
+                    <td className="px-3 py-2" data-risk-reviewers={risk.id}>
+                      {risk.reviewers.length === 0 ? (
+                        <span className="text-neutral-400 dark:text-neutral-500">—</span>
+                      ) : (
+                        <span className="flex flex-col gap-0.5">
+                          {risk.reviewers.map((r) => {
+                            const reviewing = risk.status === "PENDING_REVIEW";
+                            const signed = r.approvedAt !== null;
+                            return (
+                              <span
+                                key={r.userId}
+                                data-reviewer-state={signed ? "approved" : reviewing ? "waiting" : "idle"}
+                                title={
+                                  signed
+                                    ? `${r.name} 已簽核(${withWeekday(r.approvedAt!.slice(0, 10))})`
+                                    : reviewing
+                                      ? `${r.name} 還沒簽核`
+                                      : `${r.name}(審查人;申請結案後才需要簽核)`
+                                }
+                                className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-neutral-600 dark:text-neutral-300"
+                              >
+                                {signed ? (
+                                  <CircleCheck size={13} className="shrink-0 text-green-600 dark:text-green-400" />
+                                ) : reviewing ? (
+                                  <Clock size={13} className="shrink-0 text-amber-500 dark:text-amber-400" />
+                                ) : (
+                                  <UserRound size={13} className="shrink-0 text-neutral-400 dark:text-neutral-500" />
+                                )}
+                                {r.name}
+                              </span>
+                            );
+                          })}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-3 py-2 text-neutral-600 dark:text-neutral-300">{risk.dueDate ?? "—"}</td>
                     <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                       {risk.permissions.canSetWorkingStatus ? (
