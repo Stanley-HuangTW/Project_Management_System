@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareSchedules, compareWbs, currentSnapshots, describeDelta, type ScheduleSnap } from "./scheduleCompare";
+import { compareSchedules, compareWbs, currentSnapshots, describeDelta, describeOverlayShift, type ScheduleSnap } from "./scheduleCompare";
 
 const items = [
   { id: "a", name: "規格", wbs: "1.1", group: "G" },
@@ -79,5 +79,17 @@ describe("輔助", () => {
   });
   it("compareWbs:1.10 在 1.9 後面", () => {
     expect(["1.10", "1.9", "1.2"].sort(compareWbs)).toEqual(["1.2", "1.9", "1.10"]);
+  });
+});
+
+describe("describeOverlayShift", () => {
+  it("寫出舊的起訖,以及目前的開始 / 結束各延後或提前幾天", () => {
+    const text = describeOverlayShift("舊", { start: "2026-12-01", end: "2026-12-10" }, { start: "2026-12-04", end: "2026-12-08" });
+    expect(text).toContain("開始 延後 3 天");
+    expect(text).toContain("結束 提前 2 天");
+  });
+  it("沒變的寫「不變」;目前沒有日期就說沒有", () => {
+    expect(describeOverlayShift("舊", { start: "2026-12-01", end: "2026-12-10" }, { start: "2026-12-01", end: "2026-12-12" })).toContain("開始 不變、結束 延後 2 天");
+    expect(describeOverlayShift("舊", { start: "2026-12-01", end: "2026-12-10" }, undefined)).toContain("目前沒有日期");
   });
 });

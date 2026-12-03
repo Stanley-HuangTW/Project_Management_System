@@ -294,7 +294,7 @@ export function ScheduleCompareDialog({
                   在甘特圖上疊圖
                 </button>
                 <span className="text-neutral-500 dark:text-neutral-400">
-                  {canOverlay ? "舊的畫成虛線半透明、目前的維持實線,直接在甘特圖上對照。" : "疊圖是「舊的」對「目前時程」:把「新的」選成目前時程才能用。"}
+                  {canOverlay ? "舊的畫成虛線外框(蓋在目前的長條上,新舊起訖的差距看得到)、目前的維持實線,直接在甘特圖上對照;還可以只列出有差異的項目。" : "疊圖是「舊的」對「目前時程」:把「新的」選成目前時程才能用。"}
                 </span>
               </div>
             )}

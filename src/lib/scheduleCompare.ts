@@ -123,3 +123,18 @@ export function currentSnapshots(
   }
   return map;
 }
+
+function isoDayDiff(fromIso: string, toIso: string): number {
+  return Math.round((new Date(`${toIso}T00:00:00Z`).getTime() - new Date(`${fromIso}T00:00:00Z`).getTime()) / 86_400_000);
+}
+
+function shiftLabel(n: number): string {
+  return n === 0 ? "不變" : n > 0 ? `延後 ${n} 天` : `提前 ${-n} 天`;
+}
+
+/** 疊圖上虛線(舊)的提示文字:舊的起訖,以及目前的開始 / 結束跟舊的差幾天。 */
+export function describeOverlayShift(label: string, old: { start: string; end: string }, now: ScheduleSnap | undefined): string {
+  const head = `${label}:${old.start} ~ ${old.end}`;
+  if (!now?.start || !now.end) return `${head}(目前沒有日期)`;
+  return `${head}\n目前:${now.start} ~ ${now.end}\n開始 ${shiftLabel(isoDayDiff(old.start, now.start))}、結束 ${shiftLabel(isoDayDiff(old.end, now.end))}`;
+}

@@ -33,7 +33,7 @@ import {
 } from "@/lib/programFilter";
 import { ProgramFilterMenu } from "./ProgramFilterMenu";
 import { ScheduleCompareDialog } from "@/components/board/ScheduleCompareDialog";
-import type { ScheduleSnap } from "@/lib/scheduleCompare";
+import { describeOverlayShift, type ScheduleSnap } from "@/lib/scheduleCompare";
 
 type Zoom = "day" | "week" | "month";
 const ZOOM_DAY_WIDTH: Record<Zoom, number> = { day: 28, week: 9, month: 3 };
@@ -119,8 +119,10 @@ export function ProgramGantt({
   }
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
-  /** 時程比較的疊圖:舊的一版畫成虛線半透明的長條,疊在目前的長條底下(一次一個看板)。 */
+  /** 時程比較的疊圖:舊的一版畫成虛線外框,蓋在目前的長條上(一次一個看板)。 */
   const [overlay, setOverlay] = useState<{ label: string; boardId: string; snaps: Map<string, ScheduleSnap> } | null>(null);
+  // 疊圖時只列出新舊時程有差異的項目(連同它們的上層);只影響被比的那塊看板。
+  const [onlyChanged, setOnlyChanged] = useState(false);
   const router = useRouter();
   const { notify } = useDialogs();
   const [itemDetail, setItemDetail] = useState<ItemDetailContext | null>(null);
@@ -242,6 +244,23 @@ export function ProgramGantt({
   );
   const taskFilterActive = isProgramFilterActive(taskFilter);
 
+  // 疊圖中,被比的那塊看板上新舊時程有差異的工作項,加上它們的上層(摘要項目不比)。
+  const changedTaskIds = useMemo(() => {
+    const out = new Set<string>();
+    if (!overlay) return out;
+    const parentOf = new Map(view.tasks.map((t) => [t.id, t.parentId]));
+    for (const t of view.tasks) {
+      if (t.boardId !== overlay.boardId || t.isSummary) continue;
+      const old = overlay.snaps.get(t.id);
+      const oldDated = !!old?.start && !!old.end;
+      const nowDated = !!t.start && !!t.end;
+      if (!(oldDated || nowDated) || (oldDated && nowDated && old!.start === t.start && old!.end === t.end)) continue;
+      for (let cur: string | null | undefined = t.id; cur && !out.has(cur); cur = parentOf.get(cur)) out.add(cur);
+    }
+    return out;
+  }, [overlay, view.tasks]);
+  const changedOnly = !!overlay && onlyChanged;
+
   const rows = useMemo(() => {
     const out: Row[] = [];
     for (const board of view.boards) {
@@ -253,6 +272,7 @@ export function ProgramGantt({
           (!groupFilterId || t.groupId === groupFilterId) &&
           !hidden.has(t.id) &&
           (!filteredIds || filteredIds.has(t.id)) &&
+          (!changedOnly || t.boardId !== overlay!.boardId || changedTaskIds.has(t.id)) &&
           (!onlyCritical || t.isCritical || t.isSummary)
       );
       // 篩掉之後整塊看板都空了就連標題一起收掉,不留一排只有名字的殼。
@@ -294,6 +314,9 @@ export function ProgramGantt({
     groupFilterId,
     filteredIds,
     taskFilterActive,
+    changedOnly,
+    changedTaskIds,
+    overlay,
   ]);
 
   /** 分組下拉的選項。選了看板就只列那塊看板的分組 —— 別塊的分組選了也篩不
@@ -555,13 +578,17 @@ export function ProgramGantt({
           <span
             data-compare-overlay-chip
             className="flex items-center gap-1.5 rounded-md border border-neutral-300 bg-neutral-50 px-2 py-1 text-xs text-neutral-700 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-200"
-            title="疊圖中:虛線半透明 = 舊的,實線 = 目前"
+            title="疊圖中:虛線外框 = 舊的(蓋在目前的長條上,起訖有差就看得出來),實線 = 目前"
           >
             <span className="inline-block h-3 w-6 rounded-sm border-2 border-dashed border-neutral-600 bg-neutral-400/25 dark:border-neutral-300" />
             舊:{overlay.label}
             <span className="inline-block h-3 w-6 rounded-sm bg-blue-500" />
             目前
-            <button type="button" data-compare-overlay-close onClick={() => setOverlay(null)} className="ml-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-100" aria-label="關閉疊圖" title="關閉疊圖">
+            <label className="ml-1 flex cursor-pointer items-center gap-1 border-l border-neutral-300 pl-2 dark:border-neutral-600" title="只列出新舊時程有差異的項目(連同它們的上層項目)">
+              <input type="checkbox" data-compare-only-changed checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} className="h-3 w-3" />
+              只列出有差異的({changedTaskIds.size})
+            </label>
+            <button type="button" data-compare-overlay-close onClick={() => { setOverlay(null); setOnlyChanged(false); }} className="ml-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-100" aria-label="關閉疊圖" title="關閉疊圖">
               <X size={12} />
             </button>
           </span>
@@ -908,9 +935,9 @@ function TaskRow({
         {ghostStart !== undefined && ghostEnd !== undefined && (
           <div
             data-gantt-ghost
-            className="pointer-events-none absolute top-1/2 -translate-y-1/2 rounded border-2 border-dashed border-neutral-600 bg-neutral-400/25 dark:border-neutral-300 dark:bg-neutral-300/20"
-            style={{ left: ghostStart * dayWidth, width: Math.max((ghostEnd - ghostStart + 1) * dayWidth, 4), height: 14 }}
-            title={`${ghostLabel ?? "舊的"}:${ghost!.start} ~ ${ghost!.end}`}
+            className="pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 rounded border-2 border-dashed border-neutral-900 bg-neutral-400/10 shadow-[0_0_0_1px_rgba(255,255,255,0.85)] dark:border-white dark:bg-neutral-300/10 dark:shadow-[0_0_0_1px_rgba(0,0,0,0.6)]"
+            style={{ left: ghostStart * dayWidth, width: Math.max((ghostEnd - ghostStart + 1) * dayWidth, 4), height: 20 }}
+            title={describeOverlayShift(ghostLabel ?? "舊的", { start: ghost!.start!, end: ghost!.end! }, { start: task.start, end: task.end })}
           />
         )}
         {startIndex !== undefined && endIndex !== undefined && (
