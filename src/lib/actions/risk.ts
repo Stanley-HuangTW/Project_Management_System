@@ -893,6 +893,59 @@ export async function reviewRiskClosure(
   return { error: result.error };
 }
 
+/**
+ * 在「待我審核 → 已處理」撤銷自己的同意:不管這一筆還在待審核、還是已經因為全部同意而結案 / Pending / NAI,
+ * 都等於這位審核人退回——回到處理中、所有人的同意清掉(下一次申請全部重新同意)、原因記進進度更新並通知負責人。
+ * 只有自己同意過、而且那一票還有效(沒被重新開啟或撤回清掉)的審核人可以做。
+ */
+export async function revokeRiskApproval(riskId: string, reason: string): Promise<Result> {
+  const session = await requireSession();
+  const why = reason.trim();
+  if (!why) return { error: "撤銷要寫原因,負責人才知道為什麼" };
+  if (why.length > 4000) return { error: "內容太長了(上限 4000 字)" };
+  const peek = await prisma.riskEntry.findUnique({ where: { id: riskId }, select: { boardId: true, mantisId: true } });
+  if (!peek) return { error: "找不到這筆紀錄" };
+  await requireBoardAccess(peek.boardId, session);
+  // Mantis 同步來的,結案時已經寫回 Mantis:先改回處理中,Mantis 拒絕就不動(跟退回一樣的做法)。
+  if (peek.mantisId !== null) {
+    const pushed = await pushMantisChanges(riskId, { status: "MITIGATING" });
+    if ("error" in pushed) return { error: pushed.error };
+  }
+
+  const result = await prisma.$transaction(
+    async (tx): Promise<Result & { target?: ReviewTarget }> => {
+      await tx.$queryRaw`SELECT id FROM "RiskEntry" WHERE id = ${riskId} FOR UPDATE`;
+      const risk = await tx.riskEntry.findUnique({ where: { id: riskId }, include: { reviewers: true } });
+      if (!risk) return { error: "找不到這筆紀錄" };
+      const mine = risk.reviewers.find((r) => r.userId === session.userId);
+      if (!mine?.approvedAt) return { error: "你在這一筆沒有有效的同意可以撤銷(可能已經被重新開啟或撤回了)" };
+      const target: ReviewTarget = isReviewTarget(risk.status)
+        ? risk.status
+        : risk.requestedStatus && isReviewTarget(risk.requestedStatus)
+          ? risk.requestedStatus
+          : "CLOSED";
+      const what = REVIEW_TARGET_LABELS[target];
+      await tx.riskUpdate.create({ data: { riskId, authorId: session.userId, body: `【撤銷${what}同意】${why}` } });
+      await tx.riskEntry.update({ where: { id: riskId }, data: { status: "MITIGATING", requestedStatus: null } });
+      await tx.riskReviewer.updateMany({ where: { riskId }, data: { approvedAt: null } });
+      await tx.activityLogEntry.create({
+        data: {
+          riskId,
+          boardId: risk.boardId,
+          ...attributeAudit(session, session.userId, `撤銷「${risk.title}」的${what}同意,回到處理中:${why}`),
+          category: "RISK",
+        },
+      });
+      return { target };
+    },
+    { timeout: 15_000 }
+  );
+  if (result.error) return { error: result.error };
+  await notifyRiskReviewResult(riskId, session.userId, { kind: "rejected", reason: why }, result.target);
+  revalidatePath(`/boards/${peek.boardId}`);
+  return {};
+}
+
 export async function deleteRisk(riskId: string): Promise<Result> {
   const session = await requireSession();
   const existing = await prisma.riskEntry.findUnique({ where: { id: riskId }, include: { reviewers: true } });

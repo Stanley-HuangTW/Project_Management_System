@@ -382,7 +382,8 @@ async function loadDecisions(scope: DecisionScope, viewerId: string): Promise<Ap
       decision: "APPROVED",
       decidedAt: (r.approvedAt ?? new Date(0)).toISOString(),
       note: null,
-      canRevise: false,
+      // 自己的同意才能撤銷(已結案也可以:回到處理中,所有人重新審核)。
+      canRevise: r.userId === viewerId,
       boardId: r.risk.boardId,
       deciderId: r.userId,
       deciderName: r.user.name,

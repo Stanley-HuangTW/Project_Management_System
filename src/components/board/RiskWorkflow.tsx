@@ -234,6 +234,7 @@ export function ClosureBar({ risk, onChanged }: { risk: RiskRow; onChanged: () =
               )}
               {r.name}
               {r.approvedAt ? "已同意" : "未同意"}
+              {r.approvedAt && <span className="tabular-nums text-neutral-400 dark:text-neutral-500">{formatTime(r.approvedAt)}</span>}
             </li>
           ))}
         </ul>

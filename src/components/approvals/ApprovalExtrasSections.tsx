@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Check, DoorOpen, FilePenLine, ShieldAlert, X } from "lucide-react";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { signCriterion, signGate } from "@/lib/actions/gate";
-import { reviewRiskClosure } from "@/lib/actions/risk";
+import { reviewRiskClosure, revokeRiskApproval } from "@/lib/actions/risk";
 import { decideChangeRequest } from "@/lib/actions/changeRequest";
 import { decideActivityTime, decideLeave, decideTimeEntry } from "@/lib/actions/approval";
 import type { ApprovalExtras, ApprovalHistoryRow } from "@/lib/actions/approvalExtras";
@@ -222,7 +222,7 @@ const KIND_LABEL: Record<ApprovalHistoryRow["kind"], string> = {
 };
 
 /**
- * 「已處理」:我核准、退回、同意、不同意過的,最近的在前面,可以回溯;還能改判的(工時、請假、
+ * 「已處理」:我核准、退回、同意、不同意過的,最近的在前面,可以回溯;還能改判的(工時、請假、風險 / 議題的同意、
  * 還沒放行的閘門與條件)可以按「改成退回 / 改成核准」——改判一定要寫原因,會留下稽核紀錄、並通知對方。
  */
 export function ApprovalHistory({
@@ -258,7 +258,9 @@ export function ApprovalHistory({
             ? () => decideActivityTime(row.id, status, note)
             : row.kind === "criterion"
               ? () => signCriterion(row.id, status, note)
-              : () => signGate(row.id, status, note);
+              : row.kind === "risk"
+                ? () => revokeRiskApproval(row.id, note)
+                : () => signGate(row.id, status, note);
     await run(work, "無法改判");
   }
 
@@ -274,8 +276,8 @@ export function ApprovalHistory({
     <div data-approval-history>
       <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">
         {showDecider
-          ? `所有人處理過的簽核,最近 ${rows.length} 筆。工時與請假不管誰處理的,都能按「改成…」改判;閘門與出口條件只有簽核人本人能改,別人的只能看;已經放行的閘門、已結案的風險、已核准的變更單不能改判。`
-          : `你處理過的簽核,最近 ${rows.length} 筆。還能改判的會有「改成…」按鈕;已經放行的閘門、已結案的風險、已核准的變更單不能改判。`}
+          ? `所有人處理過的簽核,最近 ${rows.length} 筆。工時與請假不管誰處理的,都能按「改成…」改判;閘門、出口條件與風險 / 議題的審核只有簽核人本人能改,別人的只能看;已經放行的閘門、已核准的變更單不能改判。`
+          : `你處理過的簽核,最近 ${rows.length} 筆。還能改判的會有「改成…」按鈕(風險 / 議題已經結案也能撤銷自己的同意,等於退回,回到處理中);已經放行的閘門、已核准的變更單不能改判。`}
       </p>
       <ul className={listClass}>
         {rows.map((row) => (
