@@ -26,7 +26,7 @@ export function ExpenseTable({ rows, showApplicant = false, empty }: { rows: Exp
   }
   return (
     <div className="overflow-x-auto rounded-md border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
-      <table className="w-full min-w-[860px] text-sm" data-expense-table>
+      <table className="w-full min-w-[940px] text-sm" data-expense-table>
         <thead className="bg-neutral-50 text-xs text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
           <tr>
             <th className="px-3 py-2 text-left font-medium">單號</th>
@@ -35,6 +35,7 @@ export function ExpenseTable({ rows, showApplicant = false, empty }: { rows: Exp
             <th className="px-3 py-2 text-left font-medium">專案 / 階段</th>
             {showApplicant && <th className="px-3 py-2 text-left font-medium">申請人</th>}
             <th className="px-3 py-2 text-right font-medium">金額</th>
+            <th className="px-3 py-2 text-right font-medium">實際</th>
             <th className="px-3 py-2 text-left font-medium">狀態</th>
             <th className="px-3 py-2 text-left font-medium">簽核進度</th>
           </tr>
@@ -59,6 +60,7 @@ export function ExpenseTable({ rows, showApplicant = false, empty }: { rows: Exp
               </td>
               {showApplicant && <td className="whitespace-nowrap px-3 py-2 text-neutral-600 dark:text-neutral-300">{r.applicantName ?? "—"}</td>}
               <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-neutral-900 dark:text-neutral-100">{money(r.amount)}</td>
+              <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-300">{r.actualAmount === null ? "—" : money(r.actualAmount)}</td>
               <td className="px-3 py-2">
                 <StatusBadge status={r.status} />
               </td>
@@ -129,6 +131,10 @@ export function ExpenseFacts({ request: r }: { request: ExpenseRequestDto }) {
       {row("廠商", r.vendor)}
       {row("費用產生日", r.costDate)}
       {row("事由", r.purpose)}
+      {r.actualAmount !== null && row("實際金額", `${money(r.actualAmount)}${r.actualAmount === r.amount ? "" : `(比核准的${r.actualAmount > r.amount ? "多" : "少"} ${Math.abs(r.actualAmount - r.amount).toLocaleString("zh-TW")} 元)`}`)}
+      {r.actualAmount !== null && row("實際發生日", r.actualDate)}
+      {r.actualAmount !== null && row("核銷說明", r.settlementNote)}
+      {r.settledAt && row("核銷時間", r.settledAt.slice(0, 16).replace("T", " "))}
     </dl>
   );
 }

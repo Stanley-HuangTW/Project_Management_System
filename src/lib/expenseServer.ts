@@ -110,3 +110,39 @@ export async function pendingExpenseIdsFor(userId: string): Promise<string[]> {
 export async function countPendingExpense(userId: string): Promise<number> {
   return (await pendingExpenseIdsFor(userId)).length;
 }
+
+/**
+ * 這張申請在預算裡記帳的工作項(Commitment / Expense 都掛在工作項上):
+ * 選了工作項就用它;沒選就是所選階段的第一個頂層項目,沒選階段就是整個專案的第一個。找不到回 null。
+ */
+export async function resolveLedgerItemId(
+  req: { boardId: string; groupId: string | null; itemId: string | null },
+  db: Pick<typeof prisma, "item"> = prisma
+): Promise<string | null> {
+  if (req.itemId) {
+    const chosen = await db.item.findFirst({ where: { id: req.itemId, boardId: req.boardId, deletedAt: null }, select: { id: true } });
+    if (chosen) return chosen.id;
+  }
+  const first = await db.item.findFirst({
+    where: { boardId: req.boardId, deletedAt: null, parentId: null, ...(req.groupId ? { groupId: req.groupId } : {}) },
+    orderBy: [{ group: { order: "asc" } }, { order: "asc" }],
+    select: { id: true },
+  });
+  return first?.id ?? null;
+}
+
+/** 我看得到的申請:自己申請的、有我在簽核名單上的、管理者看全部。 */
+export function expenseVisibleWhere(viewer: { userId: string; role: string }) {
+  if (viewer.role === "ADMIN") return {};
+  return { OR: [{ applicantId: viewer.userId }, { steps: { some: { approverIds: { has: viewer.userId } } } }] };
+}
+
+/**
+ * 核銷憑證(掛在「實際支出」上的附件)除了看得到那個看板的人,申請人、簽核的人、管理者也能看——
+ * 簽核的人(直屬主管、總經理)不一定是專案成員,但要看得到憑證。給下載路由用。
+ */
+export async function canViewExpenseReceipt(expenseId: string | null, viewer: { userId: string; role: string }): Promise<boolean> {
+  if (!expenseId) return false;
+  const found = await prisma.expenseRequest.findFirst({ where: { expenseId, ...expenseVisibleWhere(viewer) }, select: { id: true } });
+  return !!found;
+}

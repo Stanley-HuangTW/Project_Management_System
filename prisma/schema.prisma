@@ -2144,6 +2144,8 @@ model Budget {
 /// 欄,「還剩多少可用」會一路高估到發票到齊那天,而那天通常已經來不及。
 model Commitment {
   id     String @id @default(cuid())
+  /// 費用申請核准時記下的這一筆(費用申請系統)。
+  expenseRequest ExpenseRequest?
   /// 這筆訂單掛在哪一列工作項上(可以是階段那一列,也可以是底下某個任務)。
   itemId String
   item   Item   @relation(fields: [itemId], references: [id], onDelete: Cascade)
@@ -2183,6 +2185,8 @@ model Commitment {
 /// 人力不走這裡:它由核准過的工時算出來,手動再記一次就會重複計算。
 model Expense {
   id     String @id @default(cuid())
+  /// 費用申請核銷時記下的這一筆(費用申請系統)。
+  expenseRequest ExpenseRequest?
   /// 這筆錢花在哪一列工作項上。階段層的支出(例如整個 EVT 的差旅)就掛在
   /// 階段那一列。
   itemId String
@@ -3027,6 +3031,17 @@ model ExpenseRequest {
   decidedAt   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+
+  /// 核准時在預算裡記成「已承諾」的那一筆;核銷時結清。
+  commitmentId String?     @unique
+  commitment   Commitment? @relation(fields: [commitmentId], references: [id], onDelete: SetNull)
+  /// 核銷:申請人填的實際金額與日期,以及記進預算的「實際支出」那一筆。
+  actualAmount   Int?
+  actualDate     String?
+  settlementNote String    @default("")
+  settledAt      DateTime?
+  expenseId      String?   @unique
+  expense        Expense?  @relation(fields: [expenseId], references: [id], onDelete: SetNull)
 
   steps ExpenseApprovalStep[]
 

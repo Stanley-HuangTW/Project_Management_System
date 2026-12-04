@@ -202,3 +202,20 @@ export function validateExpenseInput(input: ExpenseDraftInput): string | null {
   if (input.type === "TRAVEL" && (!input.startDate || !input.endDate)) return "出差申請要填寫出差的開始與結束日期";
   return null;
 }
+
+export type SettlementInput = { actualAmount: number; actualDate: string; note: string };
+
+/**
+ * 核銷內容的檢查:實際金額是大於 0 的整數、日期對、實際比核准的多就要說明原因
+ * (核准的是那個數字,超過的部分沒有人簽過,至少要有個交代)。沒問題回 null。
+ */
+export function validateSettlement(approvedAmount: number, input: SettlementInput): string | null {
+  if (!Number.isInteger(input.actualAmount) || input.actualAmount <= 0) return "實際金額要是大於 0 的整數(台幣,元)";
+  if (input.actualAmount > 1_000_000_000) return "實際金額太大了";
+  if (!ISO_DATE.test(input.actualDate)) return "請填寫實際發生的日期";
+  if (input.note.length > 4000) return "說明太長了(上限 4000 字)";
+  if (input.actualAmount > approvedAmount && !input.note.trim()) {
+    return `實際金額(${input.actualAmount.toLocaleString("zh-TW")} 元)比核准的(${approvedAmount.toLocaleString("zh-TW")} 元)多,請在說明寫明原因`;
+  }
+  return null;
+}

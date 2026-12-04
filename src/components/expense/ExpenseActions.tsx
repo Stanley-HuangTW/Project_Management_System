@@ -94,7 +94,9 @@ export function ExpenseActions({ request, compact = false, redirectAfterDelete =
           data-expense-cancel
           className={plain}
           onClick={async () => {
-            const ok = await confirm(`確定撤回 ${request.numberLabel}「${request.title}」嗎?撤回後簽核就停止,可以刪除或重新申請。`, { title: "撤回申請", confirmLabel: "撤回", danger: true });
+            const ok = await confirm(request.status === "APPROVED"
+                ? `確定撤回已核准的 ${request.numberLabel}「${request.title}」嗎?預算裡已承諾的 ${request.amount.toLocaleString("zh-TW")} 元會一併拿掉。`
+                : `確定撤回 ${request.numberLabel}「${request.title}」嗎?撤回後簽核就停止,可以刪除或重新申請。`, { title: "撤回申請", confirmLabel: "撤回", danger: true });
             if (ok) await run(() => cancelExpenseRequest(request.id), "無法撤回");
           }}
         >

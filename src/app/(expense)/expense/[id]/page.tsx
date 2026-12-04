@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getExpenseFormContext, getExpenseRequest } from "@/lib/actions/expense";
 import { ExpenseForm } from "@/components/expense/ExpenseForm";
 import { ExpenseActions } from "@/components/expense/ExpenseActions";
+import { ExpenseSettleForm } from "@/components/expense/ExpenseSettleForm";
+import { ExpenseReceipts } from "@/components/expense/ExpenseReceipts";
 import { ExpenseFacts, ExpenseSteps, StatusBadge, money } from "@/components/expense/expenseUi";
 
 /** 一張申請單:內容、簽核紀錄、動作。申請人修改草稿 / 被退回的申請時顯示表單。 */
@@ -47,10 +49,14 @@ export default async function ExpenseDetailPage({
 
       <ExpenseActions request={request} />
 
+      {request.canSettle && <ExpenseSettleForm request={request} />}
+
       <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
         <h2 className="mb-2 text-sm font-semibold text-neutral-800 dark:text-neutral-100">申請內容</h2>
         <ExpenseFacts request={request} />
       </section>
+
+      {request.status === "SETTLED" && <ExpenseReceipts request={request} />}
 
       <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
         <h2 className="mb-2 text-sm font-semibold text-neutral-800 dark:text-neutral-100">簽核</h2>

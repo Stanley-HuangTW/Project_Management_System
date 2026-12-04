@@ -1,7 +1,9 @@
 "use server";
 
+import { mkdir, unlink, writeFile } from "fs/promises";
+import path from "path";
 import { revalidatePath } from "next/cache";
-import type { CostCategory } from "@prisma/client";
+import type { CostCategory, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { accessibleBoardWhere, requireBoardAccess } from "@/lib/boardAccess";
 import { logAudit } from "@/lib/activityLog";
@@ -19,22 +21,53 @@ import {
   planSteps,
   progressText,
   validateExpenseInput,
+  validateSettlement,
   type ExpenseDraftInput,
+  type SettlementInput,
   type ExpenseRequestStatus,
   type ExpenseRequestType,
   type ExpenseStepKind,
   type ExpenseTypeSetting,
 } from "@/lib/expense";
 import {
+  expenseVisibleWhere,
   loadGmUserId,
   loadStepHolders,
   loadTypeSettings,
   pendingExpenseIdsFor,
+  resolveLedgerItemId,
   requireExpenseActor,
   requireExpenseAdmin,
 } from "@/lib/expenseServer";
 
 type Result = { error?: string };
+
+const NO_LEDGER_ITEM = "這個專案(階段)底下還沒有任何工作項,費用沒有地方記帳:請先在專案管理系統建一個工作項,或在申請上選一個工作項";
+
+/** 核准時在專案管理系統的預算裡記一筆「已承諾」(核准的金額先算進去,預算頁的「還剩多少可用」才準)。 */
+async function bookCommitment(
+  tx: Prisma.TransactionClient,
+  req: { id: string; number: number; title: string; boardId: string; groupId: string | null; itemId: string | null; category: CostCategory; amount: number; vendor: string | null; costDate: string; applicantId: string | null }
+): Promise<boolean> {
+  const itemId = await resolveLedgerItemId(req, tx);
+  if (!itemId) return false;
+  const commitment = await tx.commitment.create({
+    data: {
+      itemId,
+      category: req.category,
+      amount: req.amount,
+      currency: "TWD",
+      originalAmount: req.amount,
+      fxRate: 1,
+      vendor: req.vendor,
+      expectedDate: req.costDate,
+      note: `費用申請 ${formatExpenseNumber(req.number)}「${req.title}」`,
+      createdById: req.applicantId,
+    },
+  });
+  await tx.expenseRequest.update({ where: { id: req.id }, data: { commitmentId: commitment.id } });
+  return true;
+}
 
 export type ExpenseStepDto = {
   order: number;
@@ -75,6 +108,17 @@ export type ExpenseRequestDto = {
   createdAt: string;
   submittedAt: string | null;
   decidedAt: string | null;
+  /** 核銷:實際金額、日期、說明、核銷時間(還沒核銷是 null)。 */
+  actualAmount: number | null;
+  actualDate: string | null;
+  settlementNote: string;
+  settledAt: string | null;
+  /** 預算裡有沒有這張申請的「已承諾」(核准後、核銷前)。 */
+  committed: boolean;
+  /** 核銷的憑證(附件)。 */
+  attachments: { id: string; fileName: string; size: number }[];
+  /** 申請人(或管理者)可以補上傳 / 刪除憑證(已核銷的)。 */
+  canAttach: boolean;
   steps: ExpenseStepDto[];
   /** 「PM 已簽 → PL 簽核中 → …」。 */
   progress: string;
@@ -82,7 +126,9 @@ export type ExpenseRequestDto = {
   canSign: boolean;
   /** 申請人可以修改(草稿、被退回的)。 */
   canEdit: boolean;
-  /** 申請人(或管理者)可以撤回進行中的。 */
+  /** 申請人可以核銷(已核准、還沒核銷的)。 */
+  canSettle: boolean;
+  /** 申請人(或管理者)可以撤回進行中的、或已核准還沒核銷的(撤回時預算裡的已承諾一併拿掉)。 */
   canCancel: boolean;
   /** 申請人(或管理者)可以刪除(草稿、已退回、已撤回)。 */
   canDelete: boolean;
@@ -94,6 +140,7 @@ const requestInclude = {
   group: { select: { id: true, name: true } },
   item: { select: { id: true, name: true } },
   steps: { orderBy: { order: "asc" as const }, include: { decidedBy: { select: { name: true } } } },
+  expense: { select: { attachments: { orderBy: { createdAt: "asc" as const }, select: { id: true, fileName: true, size: true } } } },
 };
 
 async function toDtos(
@@ -145,20 +192,22 @@ async function toDtos(
       createdAt: r.createdAt.toISOString(),
       submittedAt: r.submittedAt?.toISOString() ?? null,
       decidedAt: r.decidedAt?.toISOString() ?? null,
+      actualAmount: r.actualAmount,
+      actualDate: r.actualDate,
+      settlementNote: r.settlementNote,
+      settledAt: r.settledAt?.toISOString() ?? null,
+      committed: !!r.commitmentId && status === "APPROVED",
+      attachments: r.expense?.attachments ?? [],
+      canAttach: (mine || isAdmin) && status === "SETTLED",
       steps,
       progress: progressText(steps, status),
       canSign: canSignNow(steps, status, viewer.userId),
       canEdit: mine && (status === "DRAFT" || status === "REJECTED"),
-      canCancel: (mine || isAdmin) && status === "PENDING",
+      canSettle: mine && status === "APPROVED",
+      canCancel: (mine || isAdmin) && (status === "PENDING" || status === "APPROVED"),
       canDelete: (mine || isAdmin) && (status === "DRAFT" || status === "REJECTED" || status === "CANCELED"),
     };
   });
-}
-
-/** 我看得到的:自己申請的、輪到或曾經輪到我簽的、管理者看全部。 */
-function visibleWhere(viewer: { userId: string; role: string }) {
-  if (viewer.role === "ADMIN") return {};
-  return { OR: [{ applicantId: viewer.userId }, { steps: { some: { approverIds: { has: viewer.userId } } } }] };
 }
 
 /** scope = "mine":我申請的;"all":所有人的(只有管理者)。 */
@@ -176,7 +225,7 @@ export async function listExpenseRequests(scope: "mine" | "all" = "mine"): Promi
 
 export async function getExpenseRequest(id: string): Promise<ExpenseRequestDto | null> {
   const session = await requireExpenseActor();
-  const row = await prisma.expenseRequest.findFirst({ where: { id, ...visibleWhere(session) }, include: requestInclude });
+  const row = await prisma.expenseRequest.findFirst({ where: { id, ...expenseVisibleWhere(session) }, include: requestInclude });
   if (!row) return null;
   return (await toDtos([row], session))[0];
 }
@@ -303,17 +352,24 @@ export async function submitExpenseRequest(id: string): Promise<Result & { statu
     loadStepHolders({ boardId: req.boardId, groupId: req.groupId, applicantId: session.userId }),
   ]);
   const plan = planSteps({ setting: settings[req.type], amount: req.amount, applicantId: session.userId, holders });
-  if (plan.problems.length > 0) return { error: plan.problems.join("\n") };
+  const problems = [...plan.problems];
+  // 核准後要在預算裡記帳,所以要有地方可以記:送出時就檢查,不要等到簽完才發現。
+  if (!(await resolveLedgerItemId(req))) problems.push(NO_LEDGER_ITEM);
+  if (problems.length > 0) return { error: problems.join("\n") };
 
   const status: ExpenseRequestStatus = plan.steps.length === 0 ? "APPROVED" : "PENDING";
-  await prisma.$transaction([
-    prisma.expenseApprovalStep.deleteMany({ where: { requestId: id } }),
-    prisma.expenseApprovalStep.createMany({ data: plan.steps.map((s) => ({ requestId: id, order: s.order, kind: s.kind, approverIds: s.approverIds })) }),
-    prisma.expenseRequest.update({
-      where: { id },
-      data: { status, submittedAt: new Date(), decidedAt: status === "APPROVED" ? new Date() : null },
-    }),
-  ]);
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.expenseApprovalStep.deleteMany({ where: { requestId: id } });
+      await tx.expenseApprovalStep.createMany({ data: plan.steps.map((s) => ({ requestId: id, order: s.order, kind: s.kind, approverIds: s.approverIds })) });
+      await tx.expenseRequest.update({
+        where: { id },
+        data: { status, submittedAt: new Date(), decidedAt: status === "APPROVED" ? new Date() : null },
+      });
+      if (status === "APPROVED" && !(await bookCommitment(tx, req))) throw new UserError(NO_LEDGER_ITEM);
+    },
+    { timeout: 15_000 }
+  );
   const label = `${formatExpenseNumber(req.number)}「${req.title}」`;
   await logAudit(
     "APPROVAL",
@@ -349,6 +405,9 @@ export async function decideExpenseRequest(id: string, decision: "APPROVED" | "R
       if (!req) return { error: "找不到這張申請單" };
       if (!canSignNow(req.steps, req.status, session.userId)) return { error: "現在還沒輪到你簽,或這張已經處理過了" };
       const step = currentStep(req.steps)!;
+      const isLast = decision === "APPROVED" && !req.steps.some((s) => s.order > step.order && s.decision === null);
+      // 最後一關簽完要在預算裡記「已承諾」:沒地方記就不能核准(先檢查,免得簽了又沒記到)。
+      if (isLast && !(await resolveLedgerItemId(req, tx))) return { error: NO_LEDGER_ITEM };
       await tx.expenseApprovalStep.update({
         where: { id: step.id },
         data: { decision, comment: reason, decidedById: session.userId, decidedAt: new Date() },
@@ -361,6 +420,7 @@ export async function decideExpenseRequest(id: string, decision: "APPROVED" | "R
       const next = req.steps.find((s) => s.order > step.order && s.decision === null);
       if (!next) {
         await tx.expenseRequest.update({ where: { id }, data: { status: "APPROVED", decidedAt: new Date() } });
+        await bookCommitment(tx, req);
         return { req: info, done: "APPROVED" };
       }
       return { req: info, next: next.approverIds };
@@ -389,18 +449,132 @@ export async function decideExpenseRequest(id: string, decision: "APPROVED" | "R
   return {};
 }
 
-/** 撤回進行中的申請(申請人或管理者)。 */
+/** 撤回進行中的、或已核准還沒核銷的申請(申請人或管理者);已核准的撤回時,預算裡那一筆「已承諾」一併拿掉。 */
 export async function cancelExpenseRequest(id: string): Promise<Result> {
   const session = await requireExpenseActor();
-  const req = await prisma.expenseRequest.findUnique({ where: { id }, select: { applicantId: true, status: true, number: true, title: true, boardId: true } });
+  const req = await prisma.expenseRequest.findUnique({ where: { id }, select: { applicantId: true, status: true, number: true, title: true, boardId: true, commitmentId: true } });
   if (!req) return { error: "找不到這張申請單" };
   if (req.applicantId !== session.userId && session.role !== "ADMIN") return { error: "權限不足:只有申請人或管理者可以撤回" };
-  if (req.status !== "PENDING") return { error: "只有簽核中的申請可以撤回" };
-  await prisma.expenseRequest.update({ where: { id }, data: { status: "CANCELED", decidedAt: new Date() } });
+  if (req.status !== "PENDING" && req.status !== "APPROVED") return { error: "只有簽核中、或已核准還沒核銷的申請可以撤回" };
+  await prisma.$transaction(async (tx) => {
+    if (req.commitmentId) await tx.commitment.deleteMany({ where: { id: req.commitmentId, settled: false } });
+    await tx.expenseRequest.update({ where: { id }, data: { status: "CANCELED", decidedAt: new Date(), commitmentId: null } });
+  });
   await logAudit("APPROVAL", session.userId, `撤回費用申請 ${formatExpenseNumber(req.number)}「${req.title}」`, req.boardId);
   revalidatePath("/expense");
   revalidatePath(`/expense/${id}`);
   revalidatePath("/expense/approvals");
+  return {};
+}
+
+/**
+ * 核銷:核准之後,申請人填實際發生的金額與日期(預先帶入申請的數字)。
+ * 同一步把預算裡那一筆「已承諾」結清、記一筆「實際支出」,所以錢不會同時出現兩次、也不會兩邊都沒有。
+ * 實際比核准的多,要寫原因。核銷後申請單變成「已核銷」。
+ */
+export async function settleExpenseRequest(id: string, input: SettlementInput): Promise<Result> {
+  const session = await requireExpenseActor();
+  const actualAmount = Math.round(Number(input.actualAmount));
+  const note = input.note.trim();
+
+  const result = await prisma.$transaction(
+    async (tx): Promise<Result & { req?: { number: number; title: string; boardId: string; amount: number } }> => {
+      await tx.$queryRaw`SELECT id FROM "ExpenseRequest" WHERE id = ${id} FOR UPDATE`;
+      const req = await tx.expenseRequest.findUnique({ where: { id } });
+      if (!req) return { error: "找不到這張申請單" };
+      if (req.applicantId !== session.userId) return { error: "權限不足:只有申請人可以核銷" };
+      if (req.status !== "APPROVED") return { error: "只有已核准、還沒核銷的申請可以核銷" };
+      const invalid = validateSettlement(req.amount, { actualAmount, actualDate: input.actualDate, note });
+      if (invalid) return { error: invalid };
+      const commitment = req.commitmentId ? await tx.commitment.findUnique({ where: { id: req.commitmentId } }) : null;
+      const itemId = commitment?.itemId ?? (await resolveLedgerItemId(req, tx));
+      if (!itemId) return { error: NO_LEDGER_ITEM };
+
+      const expense = await tx.expense.create({
+        data: {
+          itemId,
+          category: req.category,
+          amount: actualAmount,
+          currency: "TWD",
+          originalAmount: actualAmount,
+          fxRate: 1,
+          date: input.actualDate,
+          vendor: req.vendor,
+          note: `費用申請 ${formatExpenseNumber(req.number)}「${req.title}」核銷${note ? `:${note}` : ""}`,
+          commitmentId: commitment?.id ?? null,
+          createdById: session.userId,
+        },
+      });
+      if (commitment && !commitment.settled) {
+        await tx.commitment.update({ where: { id: commitment.id }, data: { settled: true, settledAt: new Date() } });
+      }
+      await tx.expenseRequest.update({
+        where: { id },
+        data: { status: "SETTLED", actualAmount, actualDate: input.actualDate, settlementNote: note, settledAt: new Date(), expenseId: expense.id },
+      });
+      return { req: { number: req.number, title: req.title, boardId: req.boardId, amount: req.amount } };
+    },
+    { timeout: 15_000 }
+  );
+  if (result.error || !result.req) return { error: result.error };
+  await logAudit(
+    "COST",
+    session.userId,
+    `核銷費用申請 ${formatExpenseNumber(result.req.number)}「${result.req.title}」:核准 ${result.req.amount} → 實際 ${actualAmount} 元`,
+    result.req.boardId
+  );
+  revalidatePath("/expense");
+  revalidatePath(`/expense/${id}`);
+  revalidatePath("/dashboard");
+  return {};
+}
+
+/** 20MB,跟工作項附件、預算憑證同一個上限。 */
+const MAX_RECEIPT_SIZE = 20 * 1024 * 1024;
+
+/**
+ * 核銷憑證(發票、收據、行程單…):掛在核銷時記的那筆「實際支出」上,所以專案管理系統預算頁的那一筆也看得到。
+ * 檔案跟預算憑證存在同一個地方(備份腳本本來就涵蓋)。申請人或管理者,已核銷的申請才能傳。
+ */
+export async function uploadExpenseAttachment(requestId: string, formData: FormData): Promise<Result> {
+  const session = await requireExpenseActor();
+  const req = await prisma.expenseRequest.findUnique({
+    where: { id: requestId },
+    select: { applicantId: true, status: true, expenseId: true, number: true, title: true, boardId: true, expense: { select: { itemId: true } } },
+  });
+  if (!req) return { error: "找不到這張申請單" };
+  if (req.applicantId !== session.userId && session.role !== "ADMIN") return { error: "權限不足:只有申請人或管理者可以上傳憑證" };
+  if (req.status !== "SETTLED" || !req.expenseId || !req.expense) return { error: "核銷之後才能上傳憑證" };
+  const file = formData.get("file");
+  if (!(file instanceof File) || !file.name) return { error: "請選擇檔案" };
+  if (file.size > MAX_RECEIPT_SIZE) return { error: `「${file.name}」太大了,請使用小於 20MB 的檔案` };
+
+  const itemId = req.expense.itemId;
+  const safeName = file.name.replace(/[/\\]/g, "_");
+  const storedName = `${Date.now()}-${safeName}`;
+  const dir = path.join(process.cwd(), "public", "uploads", itemId);
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, storedName), Buffer.from(await file.arrayBuffer()));
+  await prisma.attachment.create({
+    data: { itemId, expenseId: req.expenseId, fileName: file.name, url: `/uploads/${itemId}/${storedName}`, size: file.size, uploaderId: session.userId },
+  });
+  await logAudit("COST", session.userId, `費用申請 ${formatExpenseNumber(req.number)}「${req.title}」上傳核銷憑證「${file.name}」`, req.boardId);
+  revalidatePath(`/expense/${requestId}`);
+  return {};
+}
+
+export async function deleteExpenseAttachment(attachmentId: string): Promise<Result> {
+  const session = await requireExpenseActor();
+  const attachment = await prisma.attachment.findUnique({ where: { id: attachmentId } });
+  if (!attachment?.expenseId) return { error: "找不到這個檔案" };
+  const req = await prisma.expenseRequest.findFirst({ where: { expenseId: attachment.expenseId }, select: { id: true, applicantId: true, number: true, title: true, boardId: true } });
+  if (!req) return { error: "這個檔案不是費用申請的憑證" };
+  if (req.applicantId !== session.userId && session.role !== "ADMIN") return { error: "權限不足:只有申請人或管理者可以刪除憑證" };
+  await prisma.attachment.delete({ where: { id: attachmentId } });
+  // 紀錄已經刪掉了;檔案留在硬碟上比紀錄指向不存在的檔案好收拾。
+  await unlink(path.join(process.cwd(), "public", attachment.url)).catch(() => {});
+  await logAudit("COST", session.userId, `費用申請 ${formatExpenseNumber(req.number)}「${req.title}」刪除核銷憑證「${attachment.fileName}」`, req.boardId);
+  revalidatePath(`/expense/${req.id}`);
   return {};
 }
 

@@ -4,6 +4,7 @@ import path from "path";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { requireBoardAccess } from "@/lib/boardAccess";
+import { canViewExpenseReceipt } from "@/lib/expenseServer";
 
 const MIME_TYPES: Record<string, string> = {
   ".png": "image/png",
@@ -44,7 +45,10 @@ export async function GET(
   try {
     await requireBoardAccess(attachment.item.boardId, session);
   } catch {
-    return NextResponse.json({ error: "權限不足" }, { status: 403 });
+    // 費用申請的核銷憑證:簽核的人(直屬主管、總經理)不一定是專案成員,申請單上有他的名字就看得到。
+    if (!(await canViewExpenseReceipt(attachment.expenseId, session))) {
+      return NextResponse.json({ error: "權限不足" }, { status: 403 });
+    }
   }
 
   let bytes: Buffer;

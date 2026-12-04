@@ -8,6 +8,7 @@ import {
   planSteps,
   progressText,
   validateExpenseInput,
+  validateSettlement,
   type ExpenseDraftInput,
   type StepHolders,
   type StepState,
@@ -136,5 +137,22 @@ describe("validateExpenseInput", () => {
     expect(validateExpenseInput({ ...base, type: "TRAVEL" })).toContain("出差");
     expect(validateExpenseInput({ ...base, type: "TRAVEL", startDate: "2026-12-10", endDate: "2026-12-09" })).toContain("結束");
     expect(validateExpenseInput({ ...base, type: "TRAVEL", startDate: "2026-12-10", endDate: "2026-12-12" })).toBeNull();
+  });
+});
+
+describe("validateSettlement", () => {
+  const ok = { actualAmount: 4800, actualDate: "2026-12-12", note: "" };
+  it("實際金額不超過核准的,不用說明", () => {
+    expect(validateSettlement(5000, ok)).toBeNull();
+    expect(validateSettlement(5000, { ...ok, actualAmount: 5000 })).toBeNull();
+  });
+  it("超過核准的要寫原因", () => {
+    expect(validateSettlement(5000, { ...ok, actualAmount: 5200 })).toContain("說明");
+    expect(validateSettlement(5000, { ...ok, actualAmount: 5200, note: "匯率變動" })).toBeNull();
+  });
+  it("金額與日期要對", () => {
+    expect(validateSettlement(5000, { ...ok, actualAmount: 0 })).toContain("實際金額");
+    expect(validateSettlement(5000, { ...ok, actualAmount: 10.5 })).toContain("實際金額");
+    expect(validateSettlement(5000, { ...ok, actualDate: "12/12" })).toContain("日期");
   });
 });
