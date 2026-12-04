@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { FolderKanban, LifeBuoy } from "lucide-react";
+import { FolderKanban, LifeBuoy, Receipt } from "lucide-react";
 import { requireSession } from "@/lib/session";
 import { loadSystemAccess } from "@/lib/issueServer";
 import { postLoginPath } from "@/lib/issueAccess";
@@ -16,12 +16,12 @@ export default async function SelectSystemPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-neutral-50 dark:bg-neutral-800 p-6">
-      <div className="w-full max-w-2xl">
+      <div className="w-full max-w-4xl">
         <h1 className="mb-1 text-xl font-semibold text-neutral-900 dark:text-neutral-100">選擇要進入的系統</h1>
         <p className="mb-6 text-sm text-neutral-500 dark:text-neutral-400">
-          {session.name},你可以使用以下兩個系統。進去之後,隨時可以從左下角的使用者選單切換。
+          {session.name},你可以使用以下系統。進去之後,隨時可以從左下角的使用者選單切換。
         </p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <Link
             href="/boards"
             data-testid="enter-pm"
@@ -39,6 +39,15 @@ export default async function SelectSystemPage() {
             <LifeBuoy className="mb-3 text-emerald-600" size={28} />
             <div className="text-base font-semibold text-neutral-900 dark:text-neutral-100">ISSUE TRACKER</div>
             <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">客服維修與問題回報、歸屬、解決方案、進度與統整。</p>
+          </Link>
+          <Link
+            href="/expense"
+            data-testid="enter-expense"
+            className="group rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 p-6 shadow-sm hover:border-blue-500"
+          >
+            <Receipt className="mb-3 text-amber-600" size={28} />
+            <div className="text-base font-semibold text-neutral-900 dark:text-neutral-100">費用申請系統</div>
+            <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">出差、採購、模具、ID 設計的費用申請與簽核、核銷。</p>
           </Link>
         </div>
         <form action={logout} className="mt-6">

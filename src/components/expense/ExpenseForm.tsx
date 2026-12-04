@@ -1,0 +1,192 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useDialogs } from "@/components/ui/DialogProvider";
+import { saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type ExpenseRequestDto } from "@/lib/actions/expense";
+import {
+  EXPENSE_STEP_SHORT,
+  EXPENSE_TYPES,
+  EXPENSE_TYPE_LABELS,
+  type ExpenseDraftInput,
+  type ExpenseRequestType,
+} from "@/lib/expense";
+import { actionErrorMessage } from "@/lib/userError";
+
+const inputClass =
+  "w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
+
+function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">
+        {label}
+        {required && <span className="ml-0.5 text-red-500">*</span>}
+      </span>
+      {children}
+      {hint && <span className="mt-1 block text-[11px] text-neutral-400 dark:text-neutral-500">{hint}</span>}
+    </label>
+  );
+}
+
+/** 新增 / 修改費用申請。存草稿,或直接送出(依這一種申請的設定逐關簽核)。 */
+export function ExpenseForm({ context, initial }: { context: ExpenseFormContext; initial?: ExpenseRequestDto }) {
+  const router = useRouter();
+  const { notify, confirm } = useDialogs();
+  const today = new Date().toISOString().slice(0, 10);
+  const [busy, setBusy] = useState(false);
+  const [type, setType] = useState<ExpenseRequestType>(initial?.type ?? "TRAVEL");
+  const [boardId, setBoardId] = useState(initial?.boardId ?? context.boards[0]?.id ?? "");
+  const [groupId, setGroupId] = useState(initial?.groupId ?? "");
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [purpose, setPurpose] = useState(initial?.purpose ?? "");
+  const [amount, setAmount] = useState(initial ? String(initial.amount) : "");
+  const [costDate, setCostDate] = useState(initial?.costDate ?? today);
+  const [startDate, setStartDate] = useState(initial?.startDate ?? "");
+  const [endDate, setEndDate] = useState(initial?.endDate ?? "");
+  const [destination, setDestination] = useState(initial?.destination ?? "");
+  const [vendor, setVendor] = useState(initial?.vendor ?? "");
+
+  const board = context.boards.find((b) => b.id === boardId);
+  const setting = context.settings[type];
+  const amountNum = Number(amount);
+  const needsGm = Number.isFinite(amountNum) && amountNum > setting.gmThreshold;
+  const flow = setting.steps
+    .map((k) => (k === "GM" ? `${EXPENSE_STEP_SHORT[k]}(超過 ${setting.gmThreshold.toLocaleString("zh-TW")} 元才簽${needsGm ? ",這張要簽" : ""})` : EXPENSE_STEP_SHORT[k]))
+    .join(" → ");
+
+  function input(): ExpenseDraftInput {
+    return {
+      type,
+      boardId,
+      groupId: groupId || null,
+      itemId: initial?.itemId ?? null,
+      title,
+      purpose,
+      amount: Number(amount),
+      startDate: type === "TRAVEL" ? startDate || null : null,
+      endDate: type === "TRAVEL" ? endDate || null : null,
+      costDate,
+      destination: type === "TRAVEL" ? destination || null : null,
+      vendor: type === "TRAVEL" ? null : vendor || null,
+    };
+  }
+
+  async function save(thenSubmit: boolean) {
+    setBusy(true);
+    try {
+      const saved = await saveExpenseDraft(initial?.id ?? null, input());
+      if (saved.error || !saved.id) {
+        await notify(saved.error ?? "無法儲存", { title: "無法儲存" });
+        return;
+      }
+      if (thenSubmit) {
+        const ok = await confirm(`確定送出「${title.trim()}」(${amountNum.toLocaleString("zh-TW")} 元)嗎?簽核順序:${flow || "不需要簽核"}。`, { title: "送出申請", confirmLabel: "送出" });
+        if (ok) {
+          const sent = await submitExpenseRequest(saved.id);
+          if (sent.error) {
+            await notify(`${sent.error}\n\n申請已存成草稿,處理好之後可以再送出。`, { title: "無法送出" });
+          }
+        }
+      }
+      router.push(`/expense/${saved.id}`);
+      router.refresh();
+    } catch (err) {
+      await notify(actionErrorMessage(err, "儲存失敗,請稍後再試"), { title: "無法儲存" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      data-expense-form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save(false);
+      }}
+      className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900"
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="申請類型" required>
+          <select value={type} onChange={(e) => setType(e.target.value as ExpenseRequestType)} disabled={!!initial && initial.status !== "DRAFT"} className={inputClass} data-field="type">
+            {EXPENSE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {EXPENSE_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="申請名稱" required>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputClass} maxLength={200} data-field="title" placeholder="例如:EVT2 供應商拜訪" />
+        </Field>
+        <Field label="專案" required hint="費用算在這個專案的預算上;簽核的 PM、PL 也看這個專案的角色設定。">
+          <select
+            value={boardId}
+            onChange={(e) => {
+              setBoardId(e.target.value);
+              setGroupId("");
+            }}
+            className={inputClass}
+            data-field="board"
+          >
+            {context.boards.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="階段" hint="選了階段,就由那個階段的 PMD、Team Leader 簽核;不選就看整個專案。">
+          <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className={inputClass} data-field="group">
+            <option value="">(整個專案)</option>
+            {board?.groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="申請金額(台幣,元)" required>
+          <input type="number" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} data-field="amount" />
+        </Field>
+        <Field label="費用產生日期" required hint="費用預計發生的日子,核銷與預算依這一天入帳。">
+          <input type="date" value={costDate} onChange={(e) => setCostDate(e.target.value)} className={inputClass} data-field="costDate" />
+        </Field>
+        {type === "TRAVEL" ? (
+          <>
+            <Field label="出差開始日期" required>
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={inputClass} data-field="startDate" />
+            </Field>
+            <Field label="出差結束日期" required>
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={inputClass} data-field="endDate" />
+            </Field>
+            <Field label="出差地點">
+              <input value={destination} onChange={(e) => setDestination(e.target.value)} className={inputClass} data-field="destination" />
+            </Field>
+          </>
+        ) : (
+          <Field label={type === "ID_DESIGN" ? "設計公司 / 廠商" : "廠商"}>
+            <input value={vendor} onChange={(e) => setVendor(e.target.value)} className={inputClass} data-field="vendor" />
+          </Field>
+        )}
+      </div>
+      <Field label="事由 / 說明">
+        <textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={4} className={inputClass} data-field="purpose" />
+      </Field>
+
+      <p className="rounded-md bg-neutral-50 px-3 py-2 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300" data-expense-flow>
+        簽核順序(依序):{flow || "不需要簽核"}。核准後請依實際花費核銷。
+      </p>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="submit" disabled={busy} data-expense-save className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800">
+          存成草稿
+        </button>
+        <button type="button" disabled={busy} data-expense-save-submit onClick={() => void save(true)} className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40">
+          儲存並送出
+        </button>
+      </div>
+    </form>
+  );
+}

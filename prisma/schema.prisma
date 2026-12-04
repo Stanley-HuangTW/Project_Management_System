@@ -144,6 +144,9 @@ model User {
   issueApprovalsRequested IssueApproval[]     @relation("IssueApprovalRequester")
   issueApprovalSteps      IssueApprovalStep[] @relation("IssueApprovalStepApprover")
   issueApprovalsDecided   IssueApprovalStep[] @relation("IssueApprovalStepDecider")
+  expenseRequests         ExpenseRequest[]      @relation("ExpenseApplicant")
+  expenseStepsDecided     ExpenseApprovalStep[] @relation("ExpenseStepDecider")
+  expenseSettingsAsGm     ExpenseSetting[]
   issueAttachments IssueAttachment[]
 
   ownedBoards             Board[]
@@ -216,6 +219,7 @@ model Resource {
 
 model Board {
   id         String          @id @default(cuid())
+  expenseRequests ExpenseRequest[]
   name       String
   ownerId    String
   owner      User            @relation(fields: [ownerId], references: [id])
@@ -359,6 +363,7 @@ model BoardMember {
 
 model Group {
   id      String @id @default(cuid())
+  expenseRequests ExpenseRequest[]
   boardId String
   board   Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
   name    String
@@ -502,6 +507,7 @@ model Column {
 
 model Item {
   id        String   @id @default(cuid())
+  expenseRequests ExpenseRequest[]
   boardId   String
   board     Board    @relation(fields: [boardId], references: [id], onDelete: Cascade)
   groupId   String
@@ -2931,4 +2937,119 @@ model IssueMantisConnection {
   users       Json?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// ───────────────────────── 費用申請系統 ─────────────────────────
+// 第三個系統(專案管理系統、ISSUE TRACKER 之外):出差、採購、模具、ID 設計的費用申請,依序簽核,
+// 核准後申請人再核銷實際費用,寫進專案管理系統的 Commitment / Expense,預算頁就看得到。
+
+enum ExpenseRequestType {
+  TRAVEL
+  PURCHASE
+  TOOLING
+  ID_DESIGN
+}
+
+enum ExpenseRequestStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELED
+  /// 核銷中、已核銷:第二階段才用。
+  SETTLING
+  SETTLED
+}
+
+/// 簽核關卡:PM = 專案的 PMD、PL = 專案的 Team Leader(專案負責人)、SUPERVISOR = 申請人的直屬主管、GM = 總經理(超過門檻才簽)。
+enum ExpenseStepKind {
+  PM
+  PL
+  SUPERVISOR
+  GM
+}
+
+enum ExpenseDecision {
+  APPROVED
+  REJECTED
+}
+
+/// 每一種申請要簽哪些關、順序、總經理的金額門檻。沒有那一列就用預設(PM → PL → 直屬主管 → 總經理、門檻 3000)。
+model ExpenseTypeConfig {
+  type        ExpenseRequestType @id
+  steps       ExpenseStepKind[]
+  /// 申請金額(台幣)超過這個數字才需要總經理那一關。
+  gmThreshold Int                @default(3000)
+  updatedAt   DateTime           @updatedAt
+}
+
+/// 費用申請系統的全域設定(只有一列):總經理是誰。
+model ExpenseSetting {
+  id        String   @id @default("global")
+  gmUserId  String?
+  gmUser    User?    @relation(fields: [gmUserId], references: [id], onDelete: SetNull)
+  updatedAt DateTime @updatedAt
+}
+
+model ExpenseRequest {
+  id     String               @id @default(cuid())
+  /// 申請單號(畫面上寫 EX-0001)。
+  number Int                  @unique @default(autoincrement())
+  type   ExpenseRequestType
+  status ExpenseRequestStatus @default(DRAFT)
+
+  applicantId String?
+  applicant   User?   @relation("ExpenseApplicant", fields: [applicantId], references: [id], onDelete: SetNull)
+
+  /// 綁在哪個專案(看板)的哪個階段(分組);要掛到某個工作項的話再選 itemId。
+  boardId String
+  board   Board   @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  groupId String?
+  group   Group?  @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  itemId  String?
+  item    Item?   @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  title   String
+  purpose String       @default("")
+  /// 入帳的費用類別(出差 = 差旅、採購 = 材料、模具 = 治具/模具、ID 設計 = 委外)。
+  category CostCategory
+  /// 申請金額(台幣,元)。
+  amount  Int
+  /// "YYYY-MM-DD":出差 / 使用的期間。
+  startDate String?
+  endDate   String?
+  /// "YYYY-MM-DD":費用預計產生的日期。
+  costDate    String
+  destination String?
+  vendor      String?
+
+  submittedAt DateTime?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  steps ExpenseApprovalStep[]
+
+  @@index([applicantId, createdAt])
+  @@index([boardId, status])
+  @@index([status])
+}
+
+/// 一張申請單的一關簽核。approverIds 是這一關誰能簽(有幾位 PMD 就是幾位,任何一位簽了就算);
+/// 送出時就定下來,事後換角色不影響這一張。
+model ExpenseApprovalStep {
+  id          String           @id @default(cuid())
+  requestId   String
+  request     ExpenseRequest   @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  /// 第幾關(1 開始,依序)。
+  order       Int
+  kind        ExpenseStepKind
+  approverIds String[]
+  decision    ExpenseDecision?
+  comment     String           @default("")
+  decidedById String?
+  decidedBy   User?            @relation("ExpenseStepDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt   DateTime?
+
+  @@unique([requestId, order])
 }

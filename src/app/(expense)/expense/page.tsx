@@ -1,0 +1,22 @@
+import Link from "next/link";
+import { listExpenseRequests } from "@/lib/actions/expense";
+import { ExpenseTable } from "@/components/expense/expenseUi";
+
+/** 我的申請:自己送出的出差、採購、模具、ID 設計申請與目前的簽核進度。 */
+export default async function ExpenseHomePage() {
+  const rows = await listExpenseRequests("mine");
+  return (
+    <div className="mx-auto max-w-6xl p-4 md:p-6" data-expense-home>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">我的申請</h1>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">出差、採購、模具、ID 設計的費用申請,依序經 PM、PL、直屬主管(超過門檻再經總經理)簽核;核准後依實際花費核銷。</p>
+        </div>
+        <Link href="/expense/new" className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700">
+          新增申請
+        </Link>
+      </div>
+      <ExpenseTable rows={rows} empty="你還沒有申請。按「新增申請」開始。" />
+    </div>
+  );
+}
