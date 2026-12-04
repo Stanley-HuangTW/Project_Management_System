@@ -9,6 +9,9 @@ import { accessibleBoardWhere, requireBoardAccess } from "@/lib/boardAccess";
 import { logAudit } from "@/lib/activityLog";
 import { notifyApproval } from "@/lib/notify";
 import { UserError } from "@/lib/userError";
+import { crossCheck, describeParsed } from "@/lib/expenseExcel";
+import { buildProjectOverview, type ProjectOverviewRow } from "@/lib/expenseOverview";
+import { readExpenseExcel } from "@/lib/expenseExcelServer";
 import {
   EXPENSE_STEP_LABELS,
   EXPENSE_TYPES,
@@ -578,6 +581,53 @@ export async function deleteExpenseAttachment(attachmentId: string): Promise<Res
   return {};
 }
 
+export type ExpenseExcelImport = {
+  applicant: string | null;
+  destination: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  totalTwd: number;
+  lines: { date: string; item: string; description: string; amountTwd: number | null }[];
+  /** 讀的時候的疑點,加上跟這張申請對不上的地方。 */
+  warnings: string[];
+  /** 建議填進核銷的實際發生日期、說明。 */
+  suggestedDate: string | null;
+  suggestedNote: string;
+};
+
+/**
+ * 讀 ERP 報支單的 Excel,回傳讀到的實際費用給核銷表單預先填好(這裡不寫任何資料,申請人看過、改過再按「核銷」)。
+ * 只有申請人本人、已核准還沒核銷的申請能用。讀不出金額就回錯誤,請申請人手動填。
+ */
+export async function parseExpenseExcel(requestId: string, formData: FormData): Promise<Result & { result?: ExpenseExcelImport }> {
+  const session = await requireExpenseActor();
+  const req = await prisma.expenseRequest.findUnique({
+    where: { id: requestId },
+    select: { applicantId: true, status: true, type: true, startDate: true, endDate: true, destination: true },
+  });
+  if (!req) return { error: "找不到這張申請單" };
+  if (req.applicantId !== session.userId) return { error: "權限不足:只有申請人可以匯入" };
+  if (req.status !== "APPROVED") return { error: "只有已核准、還沒核銷的申請可以匯入" };
+  const file = formData.get("file");
+  if (!(file instanceof File) || !file.name) return { error: "請選擇檔案" };
+  if (!/\.xlsx$/i.test(file.name)) return { error: "請選擇 Excel 檔(.xlsx)" };
+  const parsed = await readExpenseExcel(new Uint8Array(await file.arrayBuffer()));
+  if ("error" in parsed) return { error: parsed.error };
+  return {
+    result: {
+      applicant: parsed.applicant,
+      destination: parsed.destination,
+      startDate: parsed.startDate,
+      endDate: parsed.endDate,
+      totalTwd: parsed.totalTwd,
+      lines: parsed.lines,
+      warnings: [...parsed.warnings, ...crossCheck(parsed, req)],
+      suggestedDate: parsed.endDate ?? parsed.appliedDate,
+      suggestedNote: describeParsed(parsed),
+    },
+  };
+}
+
 /** 刪除草稿、被退回或已撤回的申請。 */
 export async function deleteExpenseRequest(id: string): Promise<Result> {
   const session = await requireExpenseActor();
@@ -588,6 +638,34 @@ export async function deleteExpenseRequest(id: string): Promise<Result> {
   await prisma.expenseRequest.delete({ where: { id } });
   revalidatePath("/expense");
   return {};
+}
+
+/**
+ * 各專案目前花多少錢、還有多少預算(管理者)。數字跟專案管理系統預算頁同一份帳:
+ * 核准預算、已承諾(未結清的訂單 / 核准後還沒核銷的申請)、實際支出;只算費用類別,不含人力。
+ */
+export async function getExpenseProjectOverview(): Promise<ProjectOverviewRow[]> {
+  await requireExpenseAdmin();
+  const [boards, budgets, commitments, expenses, requests] = await Promise.all([
+    prisma.board.findMany({ where: { deletedAt: null }, select: { id: true, name: true } }),
+    prisma.budget.findMany({
+      where: { category: { not: "LABOUR" }, OR: [{ phaseId: { not: null } }, { itemId: { not: null } }] },
+      select: { amount: true, phase: { select: { boardId: true } }, item: { select: { boardId: true } } },
+    }),
+    prisma.commitment.findMany({ where: { settled: false, category: { not: "LABOUR" } }, select: { amount: true, item: { select: { boardId: true } } } }),
+    prisma.expense.findMany({ where: { category: { not: "LABOUR" } }, select: { amount: true, item: { select: { boardId: true } } } }),
+    prisma.expenseRequest.findMany({ where: { status: "PENDING" }, select: { boardId: true, status: true, amount: true } }),
+  ]);
+  return buildProjectOverview({
+    boards,
+    budgets: budgets.flatMap((b) => {
+      const boardId = b.phase?.boardId ?? b.item?.boardId;
+      return boardId ? [{ boardId, amount: b.amount }] : [];
+    }),
+    commitments: commitments.map((c) => ({ boardId: c.item.boardId, amount: c.amount })),
+    expenses: expenses.map((e) => ({ boardId: e.item.boardId, amount: e.amount })),
+    requests,
+  });
 }
 
 // ───────────────────────── 簽核設定(管理者) ─────────────────────────

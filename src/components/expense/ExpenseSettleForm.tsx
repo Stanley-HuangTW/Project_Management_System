@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDialogs } from "@/components/ui/DialogProvider";
-import { Paperclip } from "lucide-react";
-import { settleExpenseRequest, uploadExpenseAttachment, type ExpenseRequestDto } from "@/lib/actions/expense";
+import { FileSpreadsheet, Paperclip } from "lucide-react";
+import { parseExpenseExcel, settleExpenseRequest, uploadExpenseAttachment, type ExpenseExcelImport, type ExpenseRequestDto } from "@/lib/actions/expense";
 import { validateSettlement } from "@/lib/expense";
 import { actionErrorMessage } from "@/lib/userError";
 
@@ -21,8 +21,37 @@ export function ExpenseSettleForm({ request }: { request: ExpenseRequestDto }) {
   const [note, setNote] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const excelInput = useRef<HTMLInputElement>(null);
+  const [imported, setImported] = useState<{ fileName: string; data: ExpenseExcelImport } | null>(null);
   const actual = Number(amount);
   const diff = Number.isFinite(actual) ? actual - request.amount : 0;
+
+  /** 讀 ERP 報支單 Excel:實際金額、日期預先填好,檔案一併當憑證;不寫任何資料,看過再按核銷。 */
+  async function importExcel(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      const result = await parseExpenseExcel(request.id, form);
+      if (result.error || !result.result) {
+        await notify(result.error ?? "讀不到內容", { title: "無法匯入" });
+        return;
+      }
+      const data = result.result;
+      setAmount(String(data.totalTwd));
+      if (data.suggestedDate) setDate(data.suggestedDate);
+      // 實際比核准的多時,說明要寫「為什麼多」,不能拿匯入的明細頂替;沒多就直接帶入明細。
+      setNote(data.totalTwd > request.amount ? "" : data.suggestedNote);
+      setFiles((prev) => (prev.some((f) => f.name === file.name && f.size === file.size) ? prev : [...prev, file]));
+      setImported({ fileName: file.name, data });
+    } catch (err) {
+      await notify(actionErrorMessage(err, "匯入失敗,請稍後再試"), { title: "無法匯入" });
+    } finally {
+      setBusy(false);
+      if (excelInput.current) excelInput.current.value = "";
+    }
+  }
 
   async function submit() {
     const invalid = validateSettlement(request.amount, { actualAmount: actual, actualDate: date, note });
@@ -67,6 +96,33 @@ export function ExpenseSettleForm({ request }: { request: ExpenseRequestDto }) {
       <p className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
         申請已核准({request.amount.toLocaleString("zh-TW")} 元已先算進專案預算的「已承諾」)。事後花完,填實際金額與日期核銷;實際比核准的多,要寫原因。
       </p>
+      <div className="mb-3">
+        <button type="button" disabled={busy} onClick={() => excelInput.current?.click()} data-settle-import className="flex items-center gap-1.5 rounded-md border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:bg-neutral-900 dark:text-blue-300 dark:hover:bg-blue-950/40">
+          <FileSpreadsheet size={13} /> 從 ERP 報支單 Excel 匯入實際費用
+        </button>
+        <input ref={excelInput} type="file" accept=".xlsx" className="hidden" data-settle-import-input onChange={(e) => void importExcel(e.target.files?.[0])} />
+        {imported && (
+          <div className="mt-2 rounded-md border border-neutral-200 bg-white p-2.5 text-xs dark:border-neutral-700 dark:bg-neutral-900" data-settle-imported>
+            <p className="font-medium text-neutral-800 dark:text-neutral-100">
+              已讀取「{imported.fileName}」:總計 {imported.data.totalTwd.toLocaleString("zh-TW")} 元
+              {imported.data.applicant ? `(${imported.data.applicant}` : "("}{imported.data.destination ? ` ${imported.data.destination}` : ""}{imported.data.startDate && imported.data.endDate ? ` ${imported.data.startDate}~${imported.data.endDate}` : ""})
+            </p>
+            {imported.data.lines.length > 0 && (
+              <ul className="mt-1 space-y-0.5 text-neutral-600 dark:text-neutral-300">
+                {imported.data.lines.map((l, i) => (
+                  <li key={i}>
+                    {l.item || "(未填項目)"}{l.description ? `(${l.description})` : ""} {l.amountTwd === null ? "—" : `${l.amountTwd.toLocaleString("zh-TW")} 元`}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {imported.data.warnings.map((w, i) => (
+              <p key={i} className="mt-1 text-amber-700 dark:text-amber-400" data-settle-warning>⚠ {w}</p>
+            ))}
+            <p className="mt-1 text-neutral-400">金額、日期已填進下面,請確認或修改後再按「核銷」;這個檔案也會一併存成憑證。</p>
+          </div>
+        )}
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">實際金額(台幣,元)</span>
