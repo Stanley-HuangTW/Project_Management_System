@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Check, Circle, Clock, X } from "lucide-react";
+import { Check, Circle, Clock, Pencil, X } from "lucide-react";
 import { EXPENSE_STATUS_LABELS, type ExpenseRequestStatus } from "@/lib/expense";
 import type { ExpenseRequestDto } from "@/lib/actions/expense";
 
@@ -62,7 +62,15 @@ export function ExpenseTable({ rows, showApplicant = false, empty }: { rows: Exp
               <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-neutral-900 dark:text-neutral-100">{money(r.amount)}</td>
               <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-300">{r.actualAmount === null ? "—" : money(r.actualAmount)}</td>
               <td className="px-3 py-2">
-                <StatusBadge status={r.status} />
+                {r.canEdit ? (
+                  // 草稿 / 被退回的申請(自己的):點狀態直接進到修改畫面。
+                  <Link href={`/expense/${r.id}?edit=1`} title="點一下修改這張申請" data-expense-status-edit className="inline-flex items-center gap-1 rounded hover:ring-2 hover:ring-blue-400">
+                    <StatusBadge status={r.status} />
+                    <Pencil size={11} className="text-blue-600 dark:text-blue-400" aria-hidden />
+                  </Link>
+                ) : (
+                  <StatusBadge status={r.status} />
+                )}
               </td>
               <td className="px-3 py-2 text-xs text-neutral-500 dark:text-neutral-400">{r.progress || "—"}</td>
             </tr>
