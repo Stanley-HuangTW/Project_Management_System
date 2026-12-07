@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type ExpenseRequestDto } from "@/lib/actions/expense";
 import {
-  EXPENSE_STEP_SHORT,
   EXPENSE_TYPES,
   EXPENSE_TYPE_LABELS,
   type ExpenseDraftInput,
@@ -48,11 +47,10 @@ export function ExpenseForm({ context, initial }: { context: ExpenseFormContext;
   const [vendor, setVendor] = useState(initial?.vendor ?? "");
 
   const board = context.boards.find((b) => b.id === boardId);
-  const setting = context.settings[type];
   const amountNum = Number(amount);
-  const needsGm = Number.isFinite(amountNum) && amountNum > setting.gmThreshold;
-  const flow = setting.steps
-    .map((k) => (k === "GM" ? `${EXPENSE_STEP_SHORT[k]}(超過 ${setting.gmThreshold.toLocaleString("zh-TW")} 元才簽${needsGm ? ",這張要簽" : ""})` : EXPENSE_STEP_SHORT[k]))
+  // 簽核順序的預告:每一關的名稱;設了「超過多少元才簽」的標出這張要不要簽。
+  const flow = context.flows[type]
+    .map((s) => (s.amountOver === null ? s.label : `${s.label}(超過 ${s.amountOver.toLocaleString("zh-TW")} 元才簽${Number.isFinite(amountNum) && amountNum > s.amountOver ? ",這張要簽" : ""})`))
     .join(" → ");
 
   function input(): ExpenseDraftInput {

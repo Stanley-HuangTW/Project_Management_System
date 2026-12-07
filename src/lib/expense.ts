@@ -1,13 +1,20 @@
 /**
  * 費用申請系統的規則。純函式,不碰資料庫:申請類型、簽核關卡的組法、誰現在能簽。
  *
- * 簽核是「依序」的:一關簽完才輪到下一關,任何一關退回整張就退回。每一種申請要簽哪些關、順序,可以在
- * 費用申請系統的設定頁調整;總經理那一關只有申請金額超過門檻(預設 3000 元)才要簽,門檻也可以調。
+ * 簽核是「依序」的:一關簽完才輪到下一關,任何一關退回整張就退回。每一種申請要簽哪些關、順序,都可以在
+ * 費用申請系統的設定頁調整,而且每一關的「誰來簽」不是寫死的:
+ *   - 專案角色:這個專案(階段)上掛了某個角色的人(PMD、Team Leader、各職能 DM、PMM…);
+ *   - 組織單位:選一個組織單位,由它的主管(與可代簽的副主管)簽;
+ *   - 直屬主管:申請人往上第幾階主管;
+ *   - 指定人員:指定某一個人(例如總經理)。
+ * 每一關還可以設「金額超過 N 元才需要簽」(例如總經理超過 3000 元才簽),不設就是一律要簽。
  */
 import type { CostCategory } from "@prisma/client";
+import type { GroupRole } from "@prisma/client";
 
 export type ExpenseRequestType = "TRAVEL" | "PURCHASE" | "TOOLING" | "ID_DESIGN";
-export type ExpenseStepKind = "PM" | "PL" | "SUPERVISOR" | "GM";
+/** 關卡的種類。PM / PL / GM 是舊版固定關卡(以前送出的申請上還有),新的設定只用 ROLE / ORG_UNIT / SUPERVISOR / USER。 */
+export type ExpenseStepKind = "PM" | "PL" | "SUPERVISOR" | "GM" | "ROLE" | "ORG_UNIT" | "USER";
 export type ExpenseRequestStatus = "DRAFT" | "PENDING" | "APPROVED" | "REJECTED" | "CANCELED" | "SETTLING" | "SETTLED";
 
 export const EXPENSE_TYPES: ExpenseRequestType[] = ["TRAVEL", "PURCHASE", "TOOLING", "ID_DESIGN"];
@@ -26,15 +33,18 @@ export const EXPENSE_TYPE_CATEGORY: Record<ExpenseRequestType, CostCategory> = {
   ID_DESIGN: "OUTSOURCING",
 };
 
-export const EXPENSE_STEP_KINDS: ExpenseStepKind[] = ["PM", "PL", "SUPERVISOR", "GM"];
+/** 舊版固定關卡的稱呼:以前送出、沒有存關卡名稱的申請用這個顯示。 */
 export const EXPENSE_STEP_LABELS: Record<ExpenseStepKind, string> = {
   PM: "Project Manager(PMD)",
   PL: "Project Leader(Team Leader)",
   SUPERVISOR: "直屬主管",
   GM: "總經理",
+  ROLE: "專案角色",
+  ORG_UNIT: "組織單位主管",
+  USER: "指定人員",
 };
-/** 進度條與簽核紀錄上的短稱。 */
-export const EXPENSE_STEP_SHORT: Record<ExpenseStepKind, string> = { PM: "PM", PL: "PL", SUPERVISOR: "直屬主管", GM: "總經理" };
+/** 進度條上的短稱(舊的申請沒有存名稱時用)。 */
+export const EXPENSE_STEP_SHORT: Record<ExpenseStepKind, string> = { PM: "PM", PL: "PL", SUPERVISOR: "直屬主管", GM: "總經理", ROLE: "專案角色", ORG_UNIT: "單位主管", USER: "指定人員" };
 
 export const EXPENSE_STATUS_LABELS: Record<ExpenseRequestStatus, string> = {
   DRAFT: "草稿",
@@ -46,22 +56,88 @@ export const EXPENSE_STATUS_LABELS: Record<ExpenseRequestStatus, string> = {
   SETTLED: "已核銷",
 };
 
+/** 專案角色在簽核關卡上的稱呼(設定頁的下拉與預設名稱)。 */
+export const ROLE_STEP_LABELS: Record<GroupRole, string> = {
+  TEAM_LEADER: "Team Leader",
+  PMD: "PMD",
+  SW_DM: "SW DM",
+  HW_DM: "EE DM",
+  ME_DM: "ME DM",
+  QA: "QA DM",
+  PM_DM: "PM DM",
+  PMM: "PMM",
+};
+export const EXPENSE_ROLES: GroupRole[] = ["PMD", "TEAM_LEADER", "SW_DM", "HW_DM", "ME_DM", "QA", "PM_DM", "PMM"];
+
 export const DEFAULT_GM_THRESHOLD = 3000;
-export const DEFAULT_STEPS: ExpenseStepKind[] = ["PM", "PL", "SUPERVISOR", "GM"];
+export const MAX_SUPERVISOR_LEVEL = 5;
 
-export type ExpenseTypeSetting = { steps: ExpenseStepKind[]; gmThreshold: number };
+/**
+ * 一關的設定。label 是自己取的名稱(不填就依內容自動取名);amountOver 有值就是「申請金額超過這個數字才要簽」。
+ */
+export type StepDef =
+  | { kind: "ROLE"; role: GroupRole; label?: string; amountOver?: number | null }
+  | { kind: "ORG_UNIT"; orgNodeId: string; label?: string; amountOver?: number | null }
+  | { kind: "SUPERVISOR"; level?: number; label?: string; amountOver?: number | null }
+  | { kind: "USER"; userId: string; label?: string; amountOver?: number | null };
 
-/** 沒有設定的類型就用預設:PM → PL → 直屬主管 → 總經理、門檻 3000。 */
-export function defaultTypeSetting(): ExpenseTypeSetting {
-  return { steps: [...DEFAULT_STEPS], gmThreshold: DEFAULT_GM_THRESHOLD };
+const SUPERVISOR_LEVEL_LABELS = ["直屬主管", "二階主管", "三階主管", "四階主管", "五階主管"];
+
+/** 這一關的名稱:自己取的優先,沒有就依內容(角色、單位名稱、第幾階主管、人名)自動取。 */
+export function stepDefLabel(def: StepDef, names: { orgName?: string | null; userName?: string | null } = {}): string {
+  const own = def.label?.trim();
+  if (own) return own;
+  switch (def.kind) {
+    case "ROLE":
+      return ROLE_STEP_LABELS[def.role];
+    case "ORG_UNIT":
+      return `${names.orgName ?? "(已刪除的單位)"}主管`;
+    case "SUPERVISOR":
+      return SUPERVISOR_LEVEL_LABELS[(def.level ?? 1) - 1] ?? `${def.level} 階主管`;
+    case "USER":
+      return names.userName ?? "(未指定)";
+  }
 }
 
-/** 整理設定頁送來的關卡:只留認得的、不重複,保持順序。 */
-export function normalizeSteps(input: unknown): ExpenseStepKind[] {
+/** 沒有設定的類型就用預設:PMD → Team Leader → 直屬主管 → 總經理(超過 3000 元才簽)。gmUserId 是總經理(沒有就留空,送審時會提醒指定)。 */
+export function defaultStepDefs(gmUserId: string | null): StepDef[] {
+  return [
+    { kind: "ROLE", role: "PMD" },
+    { kind: "ROLE", role: "TEAM_LEADER" },
+    { kind: "SUPERVISOR", level: 1 },
+    { kind: "USER", userId: gmUserId ?? "", label: "總經理", amountOver: DEFAULT_GM_THRESHOLD },
+  ];
+}
+
+/** 舊版設定(固定四種關卡 + 一個總經理門檻)換成新的:資料庫裡還沒有新設定的類型用。 */
+export function legacyStepDefs(steps: string[], gmThreshold: number, gmUserId: string | null): StepDef[] {
+  const out: StepDef[] = [];
+  for (const k of steps) {
+    if (k === "PM") out.push({ kind: "ROLE", role: "PMD" });
+    else if (k === "PL") out.push({ kind: "ROLE", role: "TEAM_LEADER" });
+    else if (k === "SUPERVISOR") out.push({ kind: "SUPERVISOR", level: 1 });
+    else if (k === "GM") out.push({ kind: "USER", userId: gmUserId ?? "", label: "總經理", amountOver: gmThreshold });
+  }
+  return out;
+}
+
+const cleanLabel = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 40) : undefined);
+const cleanOver = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 1_000_000_000 ? v : null);
+
+/** 整理設定頁送來(或資料庫裡存的)的關卡:只留格式對的,欄位補齊。認不得的整關丟掉。 */
+export function normalizeStepDefs(input: unknown): StepDef[] {
   if (!Array.isArray(input)) return [];
-  const out: ExpenseStepKind[] = [];
-  for (const k of input) {
-    if (EXPENSE_STEP_KINDS.includes(k as ExpenseStepKind) && !out.includes(k as ExpenseStepKind)) out.push(k as ExpenseStepKind);
+  const out: StepDef[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== "object") continue;
+    const o = raw as Record<string, unknown>;
+    const common = { label: cleanLabel(o.label), amountOver: cleanOver(o.amountOver) };
+    if (o.kind === "ROLE" && EXPENSE_ROLES.includes(o.role as GroupRole)) out.push({ kind: "ROLE", role: o.role as GroupRole, ...common });
+    else if (o.kind === "ORG_UNIT" && typeof o.orgNodeId === "string" && o.orgNodeId) out.push({ kind: "ORG_UNIT", orgNodeId: o.orgNodeId, ...common });
+    else if (o.kind === "SUPERVISOR") {
+      const level = typeof o.level === "number" && Number.isInteger(o.level) && o.level >= 1 && o.level <= MAX_SUPERVISOR_LEVEL ? o.level : 1;
+      out.push({ kind: "SUPERVISOR", level, ...common });
+    } else if (o.kind === "USER" && typeof o.userId === "string") out.push({ kind: "USER", userId: o.userId, ...common });
   }
   return out;
 }
@@ -70,71 +146,80 @@ export function formatExpenseNumber(n: number): string {
   return `EX-${String(n).padStart(4, "0")}`;
 }
 
-/** 每一關誰能簽(用 userId)。PM / PL 是這個專案的角色持有人,SUPERVISOR 是申請人的直屬主管,GM 是設定的總經理。 */
-export type StepHolders = Record<ExpenseStepKind, string[]>;
+/** 解析好的一關:設定、顯示名稱、這一關誰能簽(userId;專案角色是這個專案上掛了角色的人,組織單位是主管與可代簽的副主管…)。 */
+export type ResolvedStep = { def: StepDef; label: string; holders: string[] };
 
-export type PlannedStep = { order: number; kind: ExpenseStepKind; approverIds: string[] };
+export type PlannedStep = { order: number; kind: ExpenseStepKind; label: string; approverIds: string[] };
 
 export type StepPlan = {
   steps: PlannedStep[];
-  /** 送不出去的原因(專案沒設 PMD、沒指定總經理…)。有就不能送審,不然會讓申請繞過那一關。 */
+  /** 送不出去的原因(專案沒設 PMD、單位沒有主管、沒指定總經理…)。有就不能送審,不然會讓申請繞過那一關。 */
   problems: string[];
   /** 略過的關卡與原因(申請人自己就是那一關、金額沒超過門檻…),給畫面說明用。 */
-  skipped: { kind: ExpenseStepKind; reason: string }[];
+  skipped: { label: string; reason: string }[];
 };
 
+function problemOf(step: ResolvedStep): string {
+  switch (step.def.kind) {
+    case "ROLE":
+      return `這個專案還沒有設定「${step.label}」,請到專案管理系統的「分組角色設定」指定`;
+    case "ORG_UNIT":
+      return `「${step.label}」:這個組織單位還沒有設定主管(或單位已被刪除),請到組織架構圖設定`;
+    case "USER":
+      return `還沒有指定「${step.label}」是誰,請管理者到「簽核設定」指定`;
+    case "SUPERVISOR":
+      return `申請人沒有「${step.label}」`;
+  }
+}
+
 /**
- * 依設定組出這張申請單要簽的關卡。
- * - 總經理:金額沒超過門檻就略過;超過了但沒指定總經理,送不出去。
- * - PM / PL:專案沒有人擔任這個角色,送不出去;只有申請人自己,略過(自己不簽自己)。
- * - 直屬主管:申請人沒有主管(例如最上層)就略過。
- * - 這一關的人已經是前面某一關唯一的簽核人,略過(同一個人又是 PM 又是 PL,不用簽兩次)。
+ * 依設定組出這張申請單要簽的關卡。每一關:
+ * - 設了「金額超過 N 元才簽」而這張沒超過,略過。
+ * - 沒有人能簽:直屬主管(申請人頭上沒有那一階)略過;專案角色 / 組織單位 / 指定人員沒有人,送不出去(不然會讓申請繞過那一關)。
+ * - 能簽的人只有申請人自己,略過(自己不簽自己);有別人在就留下別人。
+ * - 這一關的人已經是前面某一關唯一的簽核人,略過(同一個人又是 PMD 又是 Team Leader,不用簽兩次)。
  * 全部略過 = 不需要簽核,送出就核准。
  */
-export function planSteps(args: {
-  setting: ExpenseTypeSetting;
-  amount: number;
-  applicantId: string;
-  holders: StepHolders;
-}): StepPlan {
-  const { setting, amount, applicantId, holders } = args;
+export function planSteps(args: { steps: ResolvedStep[]; amount: number; applicantId: string }): StepPlan {
+  const { amount, applicantId } = args;
   const steps: PlannedStep[] = [];
   const problems: string[] = [];
   const skipped: StepPlan["skipped"] = [];
   const soloApprovers = new Set<string>();
 
-  for (const kind of setting.steps) {
-    if (kind === "GM" && amount <= setting.gmThreshold) {
-      skipped.push({ kind, reason: `金額 ${amount} 元沒有超過 ${setting.gmThreshold} 元,不用總經理簽核` });
+  for (const step of args.steps) {
+    const over = step.def.amountOver;
+    if (over !== null && over !== undefined && amount <= over) {
+      skipped.push({ label: step.label, reason: `金額 ${amount} 元沒有超過 ${over} 元,不用「${step.label}」簽核` });
       continue;
     }
-    const raw = [...new Set(holders[kind])];
+    const raw = [...new Set(step.holders)];
     if (raw.length === 0) {
-      if (kind === "SUPERVISOR") {
-        skipped.push({ kind, reason: "申請人沒有直屬主管" });
-      } else if (kind === "GM") {
-        problems.push("還沒有指定總經理,請管理者到「簽核設定」指定");
-      } else {
-        problems.push(`這個專案還沒有設定 ${kind === "PM" ? "Project Manager(PMD)" : "Project Leader(Team Leader)"},請到專案管理系統的「分組角色設定」指定`);
-      }
+      if (step.def.kind === "SUPERVISOR") skipped.push({ label: step.label, reason: `申請人沒有「${step.label}」` });
+      else problems.push(problemOf(step));
       continue;
     }
     const candidates = raw.filter((id) => id !== applicantId);
     if (candidates.length === 0) {
-      skipped.push({ kind, reason: "申請人自己就是這一關,不簽自己的申請" });
+      skipped.push({ label: step.label, reason: "申請人自己就是這一關,不簽自己的申請" });
       continue;
     }
     if (candidates.length === 1 && soloApprovers.has(candidates[0])) {
-      skipped.push({ kind, reason: "這一關的簽核人已經在前面簽過" });
+      skipped.push({ label: step.label, reason: "這一關的簽核人已經在前面簽過" });
       continue;
     }
     if (candidates.length === 1) soloApprovers.add(candidates[0]);
-    steps.push({ order: steps.length + 1, kind, approverIds: candidates });
+    steps.push({ order: steps.length + 1, kind: step.def.kind, label: step.label, approverIds: candidates });
   }
   return { steps, problems, skipped };
 }
 
-export type StepState = { order: number; kind: ExpenseStepKind; approverIds: string[]; decision: "APPROVED" | "REJECTED" | null };
+export type StepState = { order: number; kind: ExpenseStepKind; label?: string; approverIds: string[]; decision: "APPROVED" | "REJECTED" | null };
+
+/** 一關顯示的稱呼:存了名稱用名稱,舊的申請沒有就用舊版固定關卡的稱呼。 */
+export function stepDisplayLabel(s: { kind: ExpenseStepKind; label?: string | null }): string {
+  return s.label?.trim() || EXPENSE_STEP_LABELS[s.kind];
+}
 
 /** 現在輪到哪一關:第一個還沒有結果的。全部簽完或已有人退回就是 null。 */
 export function currentStep<T extends StepState>(steps: T[]): T | null {
@@ -160,7 +245,7 @@ export function progressText(steps: StepState[], status: ExpenseRequestStatus): 
   const cur = status === "PENDING" ? currentStep(ordered) : null;
   return ordered
     .map((s) => {
-      const name = EXPENSE_STEP_SHORT[s.kind];
+      const name = s.label?.trim() || EXPENSE_STEP_SHORT[s.kind];
       if (s.decision === "APPROVED") return `${name} 已簽`;
       if (s.decision === "REJECTED") return `${name} 退回`;
       return cur?.order === s.order ? `${name} 簽核中` : `${name} 待簽`;

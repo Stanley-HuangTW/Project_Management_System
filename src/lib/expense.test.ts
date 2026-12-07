@@ -2,76 +2,157 @@ import { describe, expect, it } from "vitest";
 import {
   canSignNow,
   currentStep,
-  defaultTypeSetting,
+  defaultStepDefs,
   formatExpenseNumber,
-  normalizeSteps,
+  legacyStepDefs,
+  normalizeStepDefs,
   planSteps,
   progressText,
+  stepDefLabel,
+  stepDisplayLabel,
   validateExpenseInput,
   validateSettlement,
   type ExpenseDraftInput,
-  type StepHolders,
+  type ResolvedStep,
+  type StepDef,
   type StepState,
 } from "./expense";
 
-const holders = (over: Partial<StepHolders> = {}): StepHolders => ({ PM: ["pm"], PL: ["pl"], SUPERVISOR: ["boss"], GM: ["gm"], ...over });
-const plan = (amount: number, h: StepHolders = holders(), applicantId = "me", setting = defaultTypeSetting()) =>
-  planSteps({ setting, amount, applicantId, holders: h });
+/** 解析好的一關:holders 是這一關誰能簽。 */
+const step = (def: StepDef, holders: string[], label?: string): ResolvedStep => ({ def, label: label ?? stepDefLabel(def, { orgName: "研發處", userName: "王總" }), holders });
+const PMD = (holders = ["pm"]) => step({ kind: "ROLE", role: "PMD" }, holders);
+const TL = (holders = ["pl"]) => step({ kind: "ROLE", role: "TEAM_LEADER" }, holders);
+const BOSS = (holders = ["boss"]) => step({ kind: "SUPERVISOR", level: 1 }, holders);
+const GM = (holders = ["gm"], over: number | null = 3000) => step({ kind: "USER", userId: "gm", label: "總經理", amountOver: over }, holders);
+const plan = (amount: number, steps: ResolvedStep[], applicantId = "me") => planSteps({ steps, amount, applicantId });
+const kinds = (p: ReturnType<typeof plan>) => p.steps.map((s) => s.label);
+const standard = () => [PMD(), TL(), BOSS(), GM()];
 
 describe("planSteps", () => {
-  it("預設依序 PM → PL → 直屬主管 → 總經理;超過 3000 才有總經理", () => {
-    expect(plan(5000).steps.map((s) => s.kind)).toEqual(["PM", "PL", "SUPERVISOR", "GM"]);
-    expect(plan(3001).steps.map((s) => s.kind)).toContain("GM");
-    const low = plan(3000);
-    expect(low.steps.map((s) => s.kind)).toEqual(["PM", "PL", "SUPERVISOR"]);
-    expect(low.skipped[0].kind).toBe("GM");
+  it("依序 PMD → Team Leader → 直屬主管 → 總經理;超過 3000 才有總經理", () => {
+    expect(kinds(plan(5000, standard()))).toEqual(["PMD", "Team Leader", "直屬主管", "總經理"]);
+    expect(kinds(plan(3001, standard()))).toContain("總經理");
+    const low = plan(3000, standard());
+    expect(kinds(low)).toEqual(["PMD", "Team Leader", "直屬主管"]);
+    expect(low.skipped[0].label).toBe("總經理");
   });
 
-  it("門檻可以調:設成 10000,5000 元就不用總經理", () => {
-    const setting = { ...defaultTypeSetting(), gmThreshold: 10000 };
-    expect(plan(5000, holders(), "me", setting).steps.map((s) => s.kind)).not.toContain("GM");
-    expect(plan(10001, holders(), "me", setting).steps.map((s) => s.kind)).toContain("GM");
+  it("門檻是每一關自己的設定:總經理設 10000,5000 元不用;別的關也能設「超過才簽」", () => {
+    expect(kinds(plan(5000, [PMD(), GM(["gm"], 10000)]))).toEqual(["PMD"]);
+    expect(kinds(plan(10001, [PMD(), GM(["gm"], 10000)]))).toEqual(["PMD", "總經理"]);
+    const dm = step({ kind: "ROLE", role: "SW_DM", amountOver: 1000 }, ["dm"]);
+    expect(kinds(plan(1000, [dm, PMD()]))).toEqual(["PMD"]);
+    expect(kinds(plan(1001, [dm, PMD()]))).toEqual(["SW DM", "PMD"]);
   });
 
-  it("每一種可以設不同的關卡與順序", () => {
-    const setting = { steps: ["SUPERVISOR" as const, "PM" as const], gmThreshold: 3000 };
-    expect(plan(99999, holders(), "me", setting).steps.map((s) => s.kind)).toEqual(["SUPERVISOR", "PM"]);
+  it("沒設門檻(amountOver 為 null)就是一律要簽", () => {
+    expect(kinds(plan(1, [GM(["gm"], null)]))).toEqual(["總經理"]);
+  });
+
+  it("每一種可以設不同的關卡與順序,也可以用任何專案角色", () => {
+    const steps = [BOSS(), step({ kind: "ROLE", role: "QA" }, ["qa"]), PMD()];
+    expect(kinds(plan(99999, steps))).toEqual(["直屬主管", "QA DM", "PMD"]);
+  });
+
+  it("組織單位:由那個單位的主管(與可代簽的副主管)簽,名稱自動叫「○○主管」", () => {
+    const org = step({ kind: "ORG_UNIT", orgNodeId: "n1" }, ["head", "deputy"]);
+    const p = plan(100, [org]);
+    expect(p.steps[0]).toMatchObject({ kind: "ORG_UNIT", label: "研發處主管", approverIds: ["head", "deputy"] });
   });
 
   it("關卡編號從 1 連續排,略過的不留空號", () => {
-    const r = plan(100, holders({ PM: ["me"] }));
-    expect(r.steps.map((s) => [s.order, s.kind])).toEqual([[1, "PL"], [2, "SUPERVISOR"]]);
+    const r = plan(100, [PMD(["me"]), TL(), BOSS()]);
+    expect(r.steps.map((s) => [s.order, s.label])).toEqual([[1, "Team Leader"], [2, "直屬主管"]]);
   });
 
-  it("專案沒設 PMD / Team Leader、金額超過門檻卻沒指定總經理:送不出去", () => {
-    expect(plan(100, holders({ PM: [] })).problems.join()).toContain("Project Manager");
-    expect(plan(100, holders({ PL: [] })).problems.join()).toContain("Project Leader");
-    expect(plan(5000, holders({ GM: [] })).problems.join()).toContain("總經理");
-    expect(plan(100, holders({ GM: [] })).problems).toEqual([]);
+  it("專案沒人擔任角色、單位沒有主管、沒指定人員:送不出去,並說明是哪一關", () => {
+    expect(plan(100, [PMD([])]).problems.join()).toContain("PMD");
+    expect(plan(100, [step({ kind: "ORG_UNIT", orgNodeId: "n1" }, [])]).problems.join()).toContain("研發處主管");
+    expect(plan(5000, [GM([])]).problems.join()).toContain("總經理");
+    // 但金額沒超過門檻、本來就不用簽的關,沒設定也沒關係
+    expect(plan(100, [PMD(), GM([])]).problems).toEqual([]);
   });
 
-  it("申請人沒有直屬主管:略過那一關,不是錯誤", () => {
-    const r = plan(100, holders({ SUPERVISOR: [] }));
+  it("申請人沒有那一階主管:略過,不是錯誤", () => {
+    const r = plan(100, [PMD(), BOSS([])]);
     expect(r.problems).toEqual([]);
-    expect(r.steps.map((s) => s.kind)).toEqual(["PM", "PL"]);
+    expect(kinds(r)).toEqual(["PMD"]);
   });
 
-  it("申請人自己就是 PMD / 主管 / 總經理:那一關略過,不簽自己;有別人在就留下別人", () => {
-    expect(plan(5000, holders({ GM: ["me"] })).steps.map((s) => s.kind)).not.toContain("GM");
-    const r = plan(100, holders({ PM: ["me", "pm2"] }));
+  it("申請人自己就是那一關:略過,不簽自己;有別人在就留下別人", () => {
+    expect(kinds(plan(5000, [PMD(), GM(["me"])]))).toEqual(["PMD"]);
+    const r = plan(100, [PMD(["me", "pm2"])]);
     expect(r.steps[0].approverIds).toEqual(["pm2"]);
   });
 
-  it("同一個人又是 PM 又是 PL:只簽一次", () => {
-    const r = plan(100, holders({ PM: ["x"], PL: ["x"] }));
-    expect(r.steps.map((s) => s.kind)).toEqual(["PM", "SUPERVISOR"]);
-    expect(r.skipped.some((s) => s.kind === "PL")).toBe(true);
+  it("同一個人又是 PMD 又是 Team Leader:只簽一次", () => {
+    const r = plan(100, [PMD(["x"]), TL(["x"]), BOSS()]);
+    expect(kinds(r)).toEqual(["PMD", "直屬主管"]);
+    expect(r.skipped.some((s) => s.label === "Team Leader")).toBe(true);
   });
 
   it("全部略過 = 不需要簽核", () => {
-    const r = plan(100, holders({ PM: ["me"], PL: ["me"], SUPERVISOR: [] }));
+    const r = plan(100, [PMD(["me"]), TL(["me"]), BOSS([])]);
     expect(r.steps).toEqual([]);
     expect(r.problems).toEqual([]);
+  });
+});
+
+describe("關卡設定", () => {
+  it("名稱:自己取的優先,沒有就依內容自動取", () => {
+    expect(stepDefLabel({ kind: "ROLE", role: "PMD" })).toBe("PMD");
+    expect(stepDefLabel({ kind: "ROLE", role: "PMD", label: "專案經理" })).toBe("專案經理");
+    expect(stepDefLabel({ kind: "ORG_UNIT", orgNodeId: "n" }, { orgName: "品保部" })).toBe("品保部主管");
+    expect(stepDefLabel({ kind: "ORG_UNIT", orgNodeId: "n" }, { orgName: null })).toBe("(已刪除的單位)主管");
+    expect(stepDefLabel({ kind: "SUPERVISOR", level: 1 })).toBe("直屬主管");
+    expect(stepDefLabel({ kind: "SUPERVISOR", level: 2 })).toBe("二階主管");
+    expect(stepDefLabel({ kind: "USER", userId: "u" }, { userName: "李四" })).toBe("李四");
+  });
+
+  it("預設是 PMD → Team Leader → 直屬主管 → 總經理(超過 3000)", () => {
+    const d = defaultStepDefs("g1");
+    expect(d.map((s) => s.kind)).toEqual(["ROLE", "ROLE", "SUPERVISOR", "USER"]);
+    expect(d[3]).toMatchObject({ userId: "g1", label: "總經理", amountOver: 3000 });
+    expect((defaultStepDefs(null)[3] as { userId: string }).userId).toBe("");
+  });
+
+  it("舊版固定關卡換成新設定:PM → PMD、PL → Team Leader、GM → 總經理(門檻照舊)", () => {
+    const d = legacyStepDefs(["PL", "PM", "SUPERVISOR", "GM"], 8000, "g1");
+    expect(d).toEqual([
+      { kind: "ROLE", role: "TEAM_LEADER" },
+      { kind: "ROLE", role: "PMD" },
+      { kind: "SUPERVISOR", level: 1 },
+      { kind: "USER", userId: "g1", label: "總經理", amountOver: 8000 },
+    ]);
+    expect(legacyStepDefs([], 3000, null)).toEqual([]);
+  });
+
+  it("整理設定:認不得的關丟掉、欄位補齊、門檻只收 0 以上的整數", () => {
+    const d = normalizeStepDefs([
+      { kind: "ROLE", role: "PMD", amountOver: 500 },
+      { kind: "ROLE", role: "BOSS" },
+      { kind: "ORG_UNIT", orgNodeId: "n1", label: "  品保  " },
+      { kind: "ORG_UNIT" },
+      { kind: "SUPERVISOR", level: 9 },
+      { kind: "SUPERVISOR", level: 2, amountOver: -5 },
+      { kind: "USER", userId: "u1", amountOver: 1.5 },
+      "garbage",
+      null,
+    ]);
+    expect(d).toEqual([
+      { kind: "ROLE", role: "PMD", label: undefined, amountOver: 500 },
+      { kind: "ORG_UNIT", orgNodeId: "n1", label: "品保", amountOver: null },
+      { kind: "SUPERVISOR", level: 1, label: undefined, amountOver: null },
+      { kind: "SUPERVISOR", level: 2, label: undefined, amountOver: null },
+      { kind: "USER", userId: "u1", label: undefined, amountOver: null },
+    ]);
+    expect(normalizeStepDefs("nope")).toEqual([]);
+  });
+
+  it("舊申請沒有存關卡名稱:用舊版固定關卡的稱呼;新的用存的名稱", () => {
+    expect(stepDisplayLabel({ kind: "PM", label: "" })).toBe("Project Manager(PMD)");
+    expect(stepDisplayLabel({ kind: "GM", label: null })).toBe("總經理");
+    expect(stepDisplayLabel({ kind: "ORG_UNIT", label: "研發處主管" })).toBe("研發處主管");
   });
 });
 
@@ -98,11 +179,7 @@ describe("簽核進度", () => {
   });
 });
 
-describe("normalizeSteps / 單號", () => {
-  it("只留認得的、去掉重複、保持順序", () => {
-    expect(normalizeSteps(["GM", "PM", "PM", "X", "SUPERVISOR"])).toEqual(["GM", "PM", "SUPERVISOR"]);
-    expect(normalizeSteps("nope")).toEqual([]);
-  });
+describe("單號", () => {
   it("單號補零", () => {
     expect(formatExpenseNumber(7)).toBe("EX-0007");
     expect(formatExpenseNumber(12345)).toBe("EX-12345");

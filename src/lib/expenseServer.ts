@@ -3,14 +3,18 @@ import { prisma } from "@/lib/prisma";
 import { getSession, requireSession } from "@/lib/session";
 import type { SessionPayload } from "@/lib/jwt";
 import { UserError } from "@/lib/userError";
+import { managerChain } from "@/lib/approvalLevels";
 import {
   EXPENSE_TYPES,
+  MAX_SUPERVISOR_LEVEL,
   currentStep,
-  defaultTypeSetting,
-  normalizeSteps,
+  defaultStepDefs,
+  legacyStepDefs,
+  normalizeStepDefs,
+  stepDefLabel,
   type ExpenseRequestType,
-  type ExpenseTypeSetting,
-  type StepHolders,
+  type ResolvedStep,
+  type StepDef,
 } from "@/lib/expense";
 
 /**
@@ -52,49 +56,85 @@ export async function getExpenseActor(): Promise<SessionPayload | null> {
   return session;
 }
 
-/** 每一種申請的設定(資料庫裡沒有的類型用預設)。 */
-export async function loadTypeSettings(): Promise<Record<ExpenseRequestType, ExpenseTypeSetting>> {
-  const rows = await prisma.expenseTypeConfig.findMany();
-  const out = {} as Record<ExpenseRequestType, ExpenseTypeSetting>;
-  for (const type of EXPENSE_TYPES) {
-    const row = rows.find((r) => r.type === type);
-    out[type] = row ? { steps: normalizeSteps(row.steps), gmThreshold: row.gmThreshold } : defaultTypeSetting();
-  }
-  return out;
-}
-
 export async function loadGmUserId(): Promise<string | null> {
   return (await prisma.expenseSetting.findUnique({ where: { id: "global" } }))?.gmUserId ?? null;
 }
 
 /**
- * 這張申請的各關誰能簽:
- * - PM / PL:這個專案(階段)上掛 PMD / Team Leader 角色的人。選了階段就看那個階段(分組)的角色,
- *   那裡沒有人再看這個專案其他分組(看板層級的角色已經複製進各分組)。
- * - SUPERVISOR:申請人的直屬主管。
- * - GM:設定頁指定的總經理。
+ * 每一種申請的關卡設定。優先讀新的設定(stepDefs);還沒存過新設定、只有舊版固定關卡的,換成新的格式
+ * (舊的「總經理」換成指定人員,用原本設定的總經理與門檻);什麼都沒有就用預設。
  */
-export async function loadStepHolders(args: { boardId: string; groupId: string | null; applicantId: string }): Promise<StepHolders> {
-  const { boardId, groupId, applicantId } = args;
-  const [applicant, gmUserId, roles] = await Promise.all([
-    prisma.user.findUnique({ where: { id: applicantId }, select: { supervisorId: true } }),
-    loadGmUserId(),
-    prisma.groupRoleAssignment.findMany({
-      where: { role: { in: ["PMD", "TEAM_LEADER"] }, group: { boardId } },
-      select: { groupId: true, role: true, userId: true },
-    }),
+export async function loadTypeDefs(): Promise<Record<ExpenseRequestType, StepDef[]>> {
+  const [rows, gmUserId] = await Promise.all([prisma.expenseTypeConfig.findMany(), loadGmUserId()]);
+  const out = {} as Record<ExpenseRequestType, StepDef[]>;
+  for (const type of EXPENSE_TYPES) {
+    const row = rows.find((r) => r.type === type);
+    if (row?.stepDefs !== null && row?.stepDefs !== undefined) out[type] = normalizeStepDefs(row.stepDefs);
+    else if (row) out[type] = legacyStepDefs(row.steps, row.gmThreshold, gmUserId);
+    else out[type] = defaultStepDefs(gmUserId);
+  }
+  return out;
+}
+
+/** 一批關卡設定用到的組織單位、人員名稱:給自動取名與設定頁用。 */
+export async function loadStepNames(defs: StepDef[]): Promise<{ orgName: Map<string, string>; userName: Map<string, string> }> {
+  const orgIds = [...new Set(defs.flatMap((d) => (d.kind === "ORG_UNIT" ? [d.orgNodeId] : [])))];
+  const userIds = [...new Set(defs.flatMap((d) => (d.kind === "USER" && d.userId ? [d.userId] : [])))];
+  const [orgs, users] = await Promise.all([
+    orgIds.length ? prisma.orgNode.findMany({ where: { id: { in: orgIds } }, select: { id: true, name: true } }) : [],
+    userIds.length ? prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } }) : [],
   ]);
-  const pick = (role: "PMD" | "TEAM_LEADER") => {
-    const mine = roles.filter((r) => r.role === role);
-    const inGroup = groupId ? mine.filter((r) => r.groupId === groupId) : [];
-    return [...new Set((inGroup.length > 0 ? inGroup : mine).map((r) => r.userId))];
-  };
-  return {
-    PM: pick("PMD"),
-    PL: pick("TEAM_LEADER"),
-    SUPERVISOR: applicant?.supervisorId ? [applicant.supervisorId] : [],
-    GM: gmUserId ? [gmUserId] : [],
-  };
+  return { orgName: new Map(orgs.map((o) => [o.id, o.name])), userName: new Map(users.map((u) => [u.id, u.name])) };
+}
+
+/** 表單上預告簽核流程用:每一關的名稱與「超過多少元才簽」。 */
+export async function describeDefs(defs: StepDef[]): Promise<{ label: string; amountOver: number | null }[]> {
+  const names = await loadStepNames(defs);
+  return defs.map((d) => ({
+    label: stepDefLabel(d, { orgName: d.kind === "ORG_UNIT" ? names.orgName.get(d.orgNodeId) : null, userName: d.kind === "USER" ? names.userName.get(d.userId) : null }),
+    amountOver: d.amountOver ?? null,
+  }));
+}
+
+/**
+ * 把每一關的「誰來簽」解析成人:
+ * - 專案角色:這個專案(階段)上掛了那個角色的人。選了階段就看那個階段(分組)的角色,那裡沒有人再看這個專案其他分組
+ *   (看板層級的角色已經複製進各分組)。
+ * - 組織單位:那個單位的主管,加上組織架構圖上勾了「可代簽」的副主管。
+ * - 直屬主管:申請人往上第 level 階主管(組織架構圖 / 使用者的主管欄位)。
+ * - 指定人員:那一個人(帳號還在才算)。
+ */
+export async function resolveSteps(defs: StepDef[], ctx: { boardId: string; groupId: string | null; applicantId: string }): Promise<ResolvedStep[]> {
+  const roles = [...new Set(defs.flatMap((d) => (d.kind === "ROLE" ? [d.role] : [])))];
+  const orgIds = [...new Set(defs.flatMap((d) => (d.kind === "ORG_UNIT" ? [d.orgNodeId] : [])))];
+  const needChain = defs.some((d) => d.kind === "SUPERVISOR");
+  const [roleRows, orgNodes, orgRoles, chainUsers, names] = await Promise.all([
+    roles.length ? prisma.groupRoleAssignment.findMany({ where: { role: { in: roles }, group: { boardId: ctx.boardId } }, select: { groupId: true, role: true, userId: true } }) : [],
+    orgIds.length ? prisma.orgNode.findMany({ where: { id: { in: orgIds } }, select: { id: true, headId: true } }) : [],
+    orgIds.length ? prisma.orgRole.findMany({ where: { nodeId: { in: orgIds }, canApprove: true }, select: { nodeId: true, userId: true } }) : [],
+    needChain ? prisma.user.findMany({ select: { id: true, supervisorId: true } }) : [],
+    loadStepNames(defs),
+  ]);
+  const chain = needChain ? managerChain(chainUsers, ctx.applicantId, MAX_SUPERVISOR_LEVEL) : [];
+
+  return defs.map((def): ResolvedStep => {
+    let holders: string[] = [];
+    if (def.kind === "ROLE") {
+      const mine = roleRows.filter((r) => r.role === def.role);
+      const inGroup = ctx.groupId ? mine.filter((r) => r.groupId === ctx.groupId) : [];
+      holders = [...new Set((inGroup.length > 0 ? inGroup : mine).map((r) => r.userId))];
+    } else if (def.kind === "ORG_UNIT") {
+      const node = orgNodes.find((n) => n.id === def.orgNodeId);
+      holders = node ? [...new Set([...(node.headId ? [node.headId] : []), ...orgRoles.filter((r) => r.nodeId === node.id).map((r) => r.userId)])] : [];
+    } else if (def.kind === "SUPERVISOR") {
+      const boss = chain[(def.level ?? 1) - 1];
+      holders = boss ? [boss] : [];
+    } else if (def.userId && names.userName.has(def.userId)) {
+      holders = [def.userId];
+    }
+    const label = stepDefLabel(def, { orgName: def.kind === "ORG_UNIT" ? names.orgName.get(def.orgNodeId) : null, userName: def.kind === "USER" ? names.userName.get(def.userId) : null });
+    return { def, label, holders };
+  });
 }
 
 /** 現在輪到這個人簽的申請單 id。 */

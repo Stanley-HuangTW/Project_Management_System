@@ -3,7 +3,7 @@
 import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { revalidatePath } from "next/cache";
-import type { CostCategory, Prisma } from "@prisma/client";
+import type { CostCategory, GroupRole, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { accessibleBoardWhere, requireBoardAccess } from "@/lib/boardAccess";
 import { logAudit } from "@/lib/activityLog";
@@ -13,14 +13,17 @@ import { crossCheck, describeParsed } from "@/lib/expenseExcel";
 import { buildProjectOverview, type ProjectOverviewRow } from "@/lib/expenseOverview";
 import { readExpenseExcel } from "@/lib/expenseExcelServer";
 import {
-  EXPENSE_STEP_LABELS,
   EXPENSE_TYPES,
   EXPENSE_TYPE_CATEGORY,
   EXPENSE_TYPE_LABELS,
   canSignNow,
   currentStep,
   formatExpenseNumber,
-  normalizeSteps,
+  normalizeStepDefs,
+  stepDefLabel,
+  stepDisplayLabel,
+  EXPENSE_ROLES,
+  ROLE_STEP_LABELS,
   planSteps,
   progressText,
   validateExpenseInput,
@@ -30,13 +33,14 @@ import {
   type ExpenseRequestStatus,
   type ExpenseRequestType,
   type ExpenseStepKind,
-  type ExpenseTypeSetting,
+  type StepDef,
 } from "@/lib/expense";
 import {
   expenseVisibleWhere,
-  loadGmUserId,
-  loadStepHolders,
-  loadTypeSettings,
+  describeDefs,
+  loadStepNames,
+  loadTypeDefs,
+  resolveSteps,
   pendingExpenseIdsFor,
   resolveLedgerItemId,
   requireExpenseActor,
@@ -76,6 +80,8 @@ export type ExpenseStepDto = {
   order: number;
   kind: ExpenseStepKind;
   kindLabel: string;
+  /** 送出當下存的關卡名稱;舊的申請是空的。 */
+  label: string;
   approverIds: string[];
   approverNames: string[];
   decision: "APPROVED" | "REJECTED" | null;
@@ -158,7 +164,8 @@ async function toDtos(
     const steps: ExpenseStepDto[] = r.steps.map((s) => ({
       order: s.order,
       kind: s.kind,
-      kindLabel: EXPENSE_STEP_LABELS[s.kind],
+      kindLabel: stepDisplayLabel(s),
+      label: s.label,
       approverIds: s.approverIds,
       approverNames: s.approverIds.map((id) => nameOf.get(id) ?? "(已刪除的帳號)"),
       decision: s.decision,
@@ -244,22 +251,23 @@ export async function listMyPendingExpenseSignatures(): Promise<ExpenseRequestDt
 
 export type ExpenseFormContext = {
   boards: { id: string; name: string; groups: { id: string; name: string }[] }[];
-  /** 每一種申請要簽哪些關、總經理門檻:表單上預告簽核流程用。 */
-  settings: Record<ExpenseRequestType, ExpenseTypeSetting>;
+  /** 每一種申請要簽哪些關(名稱與「超過多少元才簽」):表單上預告簽核流程用。 */
+  flows: Record<ExpenseRequestType, { label: string; amountOver: number | null }[]>;
 };
 
 /** 新增申請時能選的專案(自己看得到的看板)與它們的階段(分組)。 */
 export async function getExpenseFormContext(): Promise<ExpenseFormContext> {
   const session = await requireExpenseActor();
-  const [boards, settings] = await Promise.all([
+  const [boards, defs] = await Promise.all([
     prisma.board.findMany({
       where: accessibleBoardWhere(session),
       orderBy: { name: "asc" },
       select: { id: true, name: true, groups: { orderBy: { order: "asc" }, select: { id: true, name: true } } },
     }),
-    loadTypeSettings(),
+    loadTypeDefs(),
   ]);
-  return { boards, settings };
+  const flowEntries = await Promise.all(EXPENSE_TYPES.map(async (type) => [type, await describeDefs(defs[type])] as const));
+  return { boards, flows: Object.fromEntries(flowEntries) as ExpenseFormContext["flows"] };
 }
 
 function clean(input: ExpenseDraftInput): ExpenseDraftInput {
@@ -350,11 +358,9 @@ export async function submitExpenseRequest(id: string): Promise<Result & { statu
   });
   if (invalid) return { error: invalid };
 
-  const [settings, holders] = await Promise.all([
-    loadTypeSettings(),
-    loadStepHolders({ boardId: req.boardId, groupId: req.groupId, applicantId: session.userId }),
-  ]);
-  const plan = planSteps({ setting: settings[req.type], amount: req.amount, applicantId: session.userId, holders });
+  const defs = (await loadTypeDefs())[req.type];
+  const resolved = await resolveSteps(defs, { boardId: req.boardId, groupId: req.groupId, applicantId: session.userId });
+  const plan = planSteps({ steps: resolved, amount: req.amount, applicantId: session.userId });
   const problems = [...plan.problems];
   // 核准後要在預算裡記帳,所以要有地方可以記:送出時就檢查,不要等到簽完才發現。
   if (!(await resolveLedgerItemId(req))) problems.push(NO_LEDGER_ITEM);
@@ -364,7 +370,7 @@ export async function submitExpenseRequest(id: string): Promise<Result & { statu
   await prisma.$transaction(
     async (tx) => {
       await tx.expenseApprovalStep.deleteMany({ where: { requestId: id } });
-      await tx.expenseApprovalStep.createMany({ data: plan.steps.map((s) => ({ requestId: id, order: s.order, kind: s.kind, approverIds: s.approverIds })) });
+      await tx.expenseApprovalStep.createMany({ data: plan.steps.map((s) => ({ requestId: id, order: s.order, kind: s.kind, label: s.label, approverIds: s.approverIds })) });
       await tx.expenseRequest.update({
         where: { id },
         data: { status, submittedAt: new Date(), decidedAt: status === "APPROVED" ? new Date() : null },
@@ -671,63 +677,71 @@ export async function getExpenseProjectOverview(): Promise<ProjectOverviewRow[]>
 // ───────────────────────── 簽核設定(管理者) ─────────────────────────
 
 export type ExpenseSettingsDto = {
-  types: { type: ExpenseRequestType; label: string; steps: ExpenseStepKind[]; gmThreshold: number }[];
-  gmUserId: string | null;
+  /** 每一種申請的關卡(依序)。 */
+  types: { type: ExpenseRequestType; label: string; steps: StepDef[] }[];
+  /** 設定時可以選的:組織單位(含主管名字)、人員、專案角色。 */
+  orgUnits: { id: string; name: string; headName: string | null }[];
   users: { id: string; name: string }[];
+  roles: { role: GroupRole; label: string }[];
 };
 
 export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
   await requireExpenseAdmin();
-  const [settings, gmUserId, users] = await Promise.all([
-    loadTypeSettings(),
-    loadGmUserId(),
+  const [defs, users, orgs] = await Promise.all([
+    loadTypeDefs(),
     prisma.user.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.orgNode.findMany({ select: { id: true, name: true, head: { select: { name: true } } }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
   ]);
   return {
-    types: EXPENSE_TYPES.map((type) => ({ type, label: EXPENSE_TYPE_LABELS[type], ...settings[type] })),
-    gmUserId,
+    types: EXPENSE_TYPES.map((type) => ({ type, label: EXPENSE_TYPE_LABELS[type], steps: defs[type] })),
+    orgUnits: orgs.map((o) => ({ id: o.id, name: o.name, headName: o.head?.name ?? null })),
     users,
+    roles: EXPENSE_ROLES.map((role) => ({ role, label: ROLE_STEP_LABELS[role] })),
   };
 }
 
-export async function saveExpenseSettings(input: {
-  types: { type: ExpenseRequestType; steps: ExpenseStepKind[]; gmThreshold: number }[];
-  gmUserId: string | null;
-}): Promise<Result> {
+const MAX_STEPS_PER_TYPE = 10;
+
+export async function saveExpenseSettings(input: { types: { type: ExpenseRequestType; steps: StepDef[] }[] }): Promise<Result> {
   const session = await requireExpenseAdmin();
-  const rows: { type: ExpenseRequestType; setting: ExpenseTypeSetting }[] = [];
+  const rows: { type: ExpenseRequestType; steps: StepDef[] }[] = [];
   for (const t of input.types) {
     if (!EXPENSE_TYPES.includes(t.type)) return { error: "不認得的申請類型" };
-    const steps = normalizeSteps(t.steps);
-    if (!Number.isInteger(t.gmThreshold) || t.gmThreshold < 0 || t.gmThreshold > 1_000_000_000) {
-      return { error: `${EXPENSE_TYPE_LABELS[t.type]}的總經理金額門檻要是 0 以上的整數` };
-    }
-    rows.push({ type: t.type, setting: { steps, gmThreshold: t.gmThreshold } });
+    const name = EXPENSE_TYPE_LABELS[t.type];
+    const raw = Array.isArray(t.steps) ? t.steps : [];
+    const steps = normalizeStepDefs(raw);
+    if (steps.length !== raw.length) return { error: `${name}有幾關的設定看不懂,請重新選擇` };
+    if (steps.length > MAX_STEPS_PER_TYPE) return { error: `${name}最多 ${MAX_STEPS_PER_TYPE} 關` };
+    rows.push({ type: t.type, steps });
   }
-  if (input.gmUserId) {
-    const gm = await prisma.user.findUnique({ where: { id: input.gmUserId }, select: { id: true } });
-    if (!gm) return { error: "找不到指定的總經理帳號" };
-  }
-  await prisma.$transaction([
-    ...rows.map((r) =>
+  // 引用到的組織單位、人員要真的存在;指定人員一定要選人。
+  const allDefs = rows.flatMap((r) => r.steps);
+  const orgIds = [...new Set(allDefs.flatMap((d) => (d.kind === "ORG_UNIT" ? [d.orgNodeId] : [])))];
+  const userIds = [...new Set(allDefs.flatMap((d) => (d.kind === "USER" ? [d.userId] : [])))];
+  if (userIds.includes("")) return { error: "有「指定人員」的關卡還沒有選人" };
+  const [orgs, users] = await Promise.all([
+    orgIds.length ? prisma.orgNode.findMany({ where: { id: { in: orgIds } }, select: { id: true } }) : [],
+    userIds.length ? prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true } }) : [],
+  ]);
+  if (orgs.length !== orgIds.length) return { error: "有關卡選的組織單位已經不存在,請重新選擇" };
+  if (users.length !== userIds.length) return { error: "有關卡指定的人員已經不存在,請重新選擇" };
+
+  await prisma.$transaction(
+    rows.map((r) =>
       prisma.expenseTypeConfig.upsert({
         where: { type: r.type },
-        create: { type: r.type, steps: r.setting.steps, gmThreshold: r.setting.gmThreshold },
-        update: { steps: r.setting.steps, gmThreshold: r.setting.gmThreshold },
+        create: { type: r.type, steps: [], stepDefs: r.steps as unknown as Prisma.InputJsonValue },
+        update: { steps: [], stepDefs: r.steps as unknown as Prisma.InputJsonValue },
       })
-    ),
-    prisma.expenseSetting.upsert({
-      where: { id: "global" },
-      create: { id: "global", gmUserId: input.gmUserId },
-      update: { gmUserId: input.gmUserId },
-    }),
-  ]);
+    )
+  );
+  const names = await loadStepNames(allDefs);
+  const describe = (d: StepDef) =>
+    `${stepDefLabel(d, { orgName: d.kind === "ORG_UNIT" ? names.orgName.get(d.orgNodeId) : null, userName: d.kind === "USER" ? names.userName.get(d.userId) : null })}${d.amountOver !== null && d.amountOver !== undefined ? `(超過 ${d.amountOver} 元)` : ""}`;
   await logAudit(
     "SETTINGS",
     session.userId,
-    `更新費用申請系統的簽核設定:${rows
-      .map((r) => `${EXPENSE_TYPE_LABELS[r.type]}「${r.setting.steps.map((k) => EXPENSE_STEP_LABELS[k]).join(" → ") || "不需簽核"}」門檻 ${r.setting.gmThreshold} 元`)
-      .join(";")}`
+    `更新費用申請系統的簽核設定:${rows.map((r) => `${EXPENSE_TYPE_LABELS[r.type]}「${r.steps.map(describe).join(" → ") || "不需簽核"}」`).join(";")}`
   );
   revalidatePath("/expense/settings");
   return {};

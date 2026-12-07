@@ -2971,6 +2971,12 @@ enum ExpenseStepKind {
   PL
   SUPERVISOR
   GM
+  /// 專案上的某個角色(PMD、Team Leader、各職能 DM…)。
+  ROLE
+  /// 某個組織單位的主管(與可代簽的副主管)。
+  ORG_UNIT
+  /// 指定的某一個人(例如總經理)。
+  USER
 }
 
 enum ExpenseDecision {
@@ -2981,7 +2987,10 @@ enum ExpenseDecision {
 /// 每一種申請要簽哪些關、順序、總經理的金額門檻。沒有那一列就用預設(PM → PL → 直屬主管 → 總經理、門檻 3000)。
 model ExpenseTypeConfig {
   type        ExpenseRequestType @id
+  /// 舊的設定(固定四種關卡);新的存在 stepDefs。stepDefs 沒有時才讀這個。
   steps       ExpenseStepKind[]
+  /// 每一關:{ kind, role / orgNodeId / userId / level, label, amountOver }[],依序。
+  stepDefs    Json?
   /// 申請金額(台幣)超過這個數字才需要總經理那一關。
   gmThreshold Int                @default(3000)
   updatedAt   DateTime           @updatedAt
@@ -3059,6 +3068,8 @@ model ExpenseApprovalStep {
   /// 第幾關(1 開始,依序)。
   order       Int
   kind        ExpenseStepKind
+  /// 送出當下這一關的名稱(「PMD」「研發處主管」「總經理」…);舊的申請沒有,用 kind 的預設稱呼。
+  label       String           @default("")
   approverIds String[]
   decision    ExpenseDecision?
   comment     String           @default("")
