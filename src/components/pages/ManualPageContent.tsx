@@ -76,6 +76,19 @@ export async function ManualPageContent({ base, q = "", kind = "pm" }: { base: s
             <p className="mt-2">{loaded.manual.versionNotes}</p>
           </details>
         )}
+        {kind === "pm" && (
+          <Link
+            href={`${base}/manual/tour`}
+            data-manual-tour-link
+            className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm hover:border-blue-400 dark:border-blue-900 dark:bg-blue-950/40"
+          >
+            <span>
+              <span className="block font-medium text-blue-900 dark:text-blue-200">使用導覽(動畫)</span>
+              <span className="block text-xs text-blue-800/80 dark:text-blue-300/80">三分鐘跟著畫面走一遍:看板、項目、甘特圖、工時、風險、簽核</span>
+            </span>
+            <span className="shrink-0 text-blue-700 dark:text-blue-300">開始 →</span>
+          </Link>
+        )}
         <div className="manual-prose mt-3" dangerouslySetInnerHTML={{ __html: loaded.introHtml }} />
 
         {/* 窄螢幕沒有左邊的目錄:搜尋與目錄收在這裡。 */}

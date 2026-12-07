@@ -1,0 +1,27 @@
+import { NextResponse } from "next/server";
+import { readFile } from "fs/promises";
+import { requireSession } from "@/lib/session";
+import { MANUAL_TOUR_FILE } from "@/lib/manualServer";
+
+/**
+ * 使用導覽動畫(docs/manual-tour.html):一頁自給自足的 HTML,用示範資料演一遍最常用的操作,
+ * 嵌在 /manual/tour 的 iframe 裡。要登入才拿得到(跟手冊一樣);內容只有虛構的示範資料。
+ * 加上嚴格的內容安全政策:頁面只需要自己的行內樣式與指令碼,不連任何外部網址。
+ */
+export async function GET() {
+  await requireSession();
+  let html: string;
+  try {
+    html = await readFile(MANUAL_TOUR_FILE, "utf8");
+  } catch {
+    return NextResponse.json({ error: "找不到使用導覽" }, { status: 404 });
+  }
+  return new NextResponse(html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "private, max-age=300",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'",
+    },
+  });
+}

@@ -39,6 +39,10 @@ describe("helpTopicFor", () => {
     expect(helpTopicForElement((sel) => sel.includes("[data-org-node]"), false, "/issues")).toMatchObject({ anchor: "s-11-2" });
     expect(helpTopicForElement((sel) => sel.includes("[data-org-node]"), false)).toMatchObject({ anchor: "s-21-1b" });
   });
+  it("使用導覽頁對到手冊的畫面總覽,使用手冊頁本身回手冊首頁", () => {
+    expect(helpTopicFor("/manual/tour", null, false)).toMatchObject({ label: "使用導覽", anchor: "s-1-2" });
+    expect(helpTopicFor("/manual", null, false).anchor).toBe("");
+  });
   it("ISSUE TRACKER 的元素標記只在 ISSUE TRACKER 查得到", () => {
     expect(helpTopicForElement((sel) => sel.includes("[data-issue-flow]"), false)).toBeNull();
   });

@@ -298,3 +298,18 @@ describe("the ISSUE TRACKER manual (docs/ISSUE-TRACKER使用手冊.md)", () => {
     }
   });
 });
+
+describe("the manual tour (docs/manual-tour.html)", () => {
+  const html = readFileSync(path.join(process.cwd(), "docs", "manual-tour.html"), "utf8");
+
+  it("is one self-contained page: no external scripts, styles, fonts or images (it is served with a strict CSP)", () => {
+    expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
+    expect(html).not.toMatch(/<(script|link|img|iframe)[^>]+(src|href)=["']?https?:/i);
+    expect(html).not.toContain("fonts.googleapis.com");
+  });
+
+  it("has the player controls and one step per chapter of the tour", () => {
+    for (const id of ["prev", "play", "next", "replay", "sections", "count"]) expect(html).toContain(`id="${id}"`);
+    expect(html).toContain("html.embed header.top");
+  });
+});

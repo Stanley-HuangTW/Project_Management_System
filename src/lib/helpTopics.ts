@@ -135,6 +135,7 @@ const ROUTES: [prefix: string, topic: HelpTopic][] = [
   ["/audit", { label: "稽核軌跡", anchor: "s-21-2", adminOnly: true }],
   ["/feedback", { label: "使用者回報", anchor: "s-21-2b", adminOnly: true }],
   ["/settings", { label: "系統設定", anchor: "s-21-3", adminOnly: true }],
+  ["/manual/tour", { label: "使用導覽", anchor: "s-1-2" }],
   ["/manual", { label: "使用手冊", anchor: "" }],
 ];
 
