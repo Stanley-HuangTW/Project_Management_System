@@ -67,6 +67,7 @@ import {
   type DateRange,
 } from "@/lib/gantt";
 import { countDaysInRange, endFromStartAndDays } from "@/lib/workday";
+import { dragLabel } from "@/lib/ganttDragLabel";
 import { withWeekday } from "@/lib/weekdayLabel";
 import {
   resolveLockedScheduleFields,
@@ -2820,6 +2821,23 @@ function GanttBar({
   // preserve it exactly, even though a fixed calendar-day span can cover a
   // different number of business days once it crosses a weekend/holiday.
   const fixedDurationDays = countDaysInRange(range.start, range.end, durationMode, holidaySet) ?? 1;
+  // 拖曳中:長條旁邊即時顯示「延長 / 縮短 / 延後 / 提前 幾天」(跟放開時對齊的結果一樣)。被擋下的搬移不會動,也不顯示。
+  const dragDelta =
+    drag && (drag.edge !== "move" || canMove)
+      ? dragLabel({
+          edge: drag.edge,
+          offsetPx: drag.offsetPx,
+          dayWidth,
+          originStartIndex: drag.originStartIndex,
+          originEndIndex: drag.originEndIndex,
+          days,
+          rangeStart: range.start,
+          rangeEnd: range.end,
+          durationMode,
+          holidaySet,
+          durationDays: fixedDurationDays,
+        })
+      : null;
 
   /** Confirms a drag, spelling out both this item's change and every item the
    *  Pred/Link chain would carry along with it. A failed preview must not
@@ -3076,6 +3094,16 @@ function GanttBar({
         style={{ touchAction: "none", ...outsideHandle("right") }}
         title={canResizeEnd ? "拖曳調整結束日期" : (blockedReason("end") ?? undefined)}
       />
+      {dragDelta && (
+        <div
+          data-gantt-drag-delta=""
+          aria-live="polite"
+          className="pointer-events-none absolute top-1/2 z-30 -translate-y-1/2 whitespace-nowrap rounded bg-neutral-900 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-white shadow dark:bg-neutral-100 dark:text-neutral-900"
+          style={dragDelta.side === "left" ? { right: "100%", marginRight: 8 } : { left: "100%", marginLeft: 8 }}
+        >
+          {dragDelta.text}
+        </div>
+      )}
       {canLink && onLinkDragStart && (
         <>
           {(["start", "end"] as const).map((edge) => (

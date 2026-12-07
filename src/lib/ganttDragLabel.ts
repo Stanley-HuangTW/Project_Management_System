@@ -1,0 +1,57 @@
+import type { GanttDurationMode } from "@prisma/client";
+import { countDaysInRange, toIsoDate } from "@/lib/workday";
+
+/**
+ * 甘特圖上拖曳長條(拉長 / 縮短 / 整條搬移)時,長條旁邊即時顯示的調整天數。純函式。
+ *
+ * 長條跟著滑鼠平滑走,放開時才對齊到日期;這裡用跟放開時同一套的對齊方式算「現在放開會變成怎樣」:
+ * 拉長 / 縮短寫「延長 N 天」「縮短 N 天」(N 是天數 / 工作天數的變化,單位跟長條提示一致),整條搬移寫「延後 N 天」「提前 N 天」
+ * (N 是開始日移動的日曆天數)。後面接動到的那一端對齊後的日期(月/日)。沒有變動回 null。
+ */
+export type DragLabel = { text: string; /** 標籤放在長條的哪一側:拖開始端放左邊,其餘放右邊。 */ side: "left" | "right" };
+
+const md = (d: Date) => toIsoDate(d).slice(5).replace("-", "/");
+
+export function dragLabel(args: {
+  edge: "start" | "end" | "move";
+  offsetPx: number;
+  dayWidth: number;
+  originStartIndex: number;
+  originEndIndex: number;
+  days: Date[];
+  rangeStart: Date;
+  rangeEnd: Date;
+  durationMode: GanttDurationMode;
+  holidaySet: Set<string>;
+  /** 長條現在的天數(搬移時不變)。 */
+  durationDays: number;
+}): DragLabel | null {
+  const { edge, offsetPx, dayWidth, originStartIndex, originEndIndex, days, rangeStart, rangeEnd, durationMode, holidaySet, durationDays } = args;
+  if (Math.abs(offsetPx) <= 3) return null; // 只是點一下,不算拖曳
+  const delta = Math.round(offsetPx / dayWidth);
+
+  if (edge === "move") {
+    const span = originEndIndex - originStartIndex;
+    const newStartIndex = Math.max(0, Math.min(originStartIndex + delta, days.length - 1 - span));
+    const shift = newStartIndex - originStartIndex;
+    const start = days[newStartIndex];
+    if (shift === 0 || !start) return null;
+    return { text: `${shift > 0 ? "延後" : "提前"} ${Math.abs(shift)} 天 · 開始 ${md(start)}`, side: "right" };
+  }
+
+  const maxIndex = days.length - 1;
+  const newIndex =
+    edge === "start"
+      ? Math.max(0, Math.min(originStartIndex + delta, originEndIndex))
+      : Math.min(maxIndex, Math.max(originEndIndex + delta, originStartIndex));
+  const originalIndex = edge === "start" ? originStartIndex : originEndIndex;
+  const moved = days[newIndex];
+  if (newIndex === originalIndex || !moved) return null;
+  const newStart = edge === "start" ? moved : rangeStart;
+  const newEnd = edge === "end" ? moved : rangeEnd;
+  const newDays = countDaysInRange(newStart, newEnd, durationMode, holidaySet) ?? durationDays;
+  const diff = newDays - durationDays;
+  const unit = durationMode === "BUSINESS" ? "工作天數" : "天數";
+  const change = diff > 0 ? `延長 ${diff} 天` : diff < 0 ? `縮短 ${-diff} 天` : `${unit}不變`;
+  return { text: `${change} · ${edge === "start" ? "開始" : "結束"} ${md(moved)}`, side: edge === "start" ? "left" : "right" };
+}
