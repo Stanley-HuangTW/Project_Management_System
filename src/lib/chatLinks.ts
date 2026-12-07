@@ -5,6 +5,8 @@
  * 其他一律擋掉——尤其是 javascript:、data: 這類會在點下去時執行東西的。
  */
 
+import type { ItemDetailTab } from "@/lib/itemEvents";
+
 export const MAX_LINKS_PER_MESSAGE = 10;
 const MAX_LABEL_LENGTH = 80;
 const MAX_URL_LENGTH = 2000;
@@ -69,8 +71,39 @@ export function normalizeChatLinks(inputs: ChatLinkInput[]): { links: ChatLink[]
  */
 export type RefKind = "item" | "risk" | "issue" | "mantis";
 
-/** 引用本系統的一個項目:工作項指到那一列,風險、議題指到風險登記冊(風險 / 議題分頁)。 */
-export function internalRefUrl(ref: { kind: RefKind; boardId: string; id: string }): string {
+/** 工作項的視窗有七個分頁(待辦事項、更新記錄…);引用時可以指定開到哪一個。順序與名稱跟項目視窗一致。 */
+export const REF_ITEM_TABS: { id: ItemDetailTab; label: string }[] = [
+  { id: "updates", label: "更新" },
+  { id: "files", label: "檔案" },
+  { id: "links", label: "連結" },
+  { id: "activity", label: "活動紀錄" },
+  { id: "card", label: "項目卡片" },
+  { id: "checklist", label: "待辦事項" },
+  { id: "cost", label: "工時與費用" },
+];
+
+/** 沒指定分頁時項目視窗開哪一個(網址上不帶 highlightTab,看板自己的預設)。 */
+export const DEFAULT_REF_TAB: ItemDetailTab = "updates";
+
+/** 要帶在網址上的分頁:認得的、而且不是預設的才算;其他(沒指定、預設、亂填)都是 null。 */
+export function normalizeRefTab(tab: string | null | undefined): ItemDetailTab | null {
+  const hit = REF_ITEM_TABS.find((t) => t.id === tab);
+  return hit && hit.id !== DEFAULT_REF_TAB ? hit.id : null;
+}
+
+/** 連結卡片上的標籤:「工作項:名稱」;指定了分頁就寫成「工作項(待辦事項):名稱」(名稱永遠在第一個冒號之後,內文的 #名稱 靠它比對)。 */
+export function refLinkLabel(kindLabel: string, name: string, kind: RefKind, tab?: string | null): string {
+  const normalized = kind === "item" ? normalizeRefTab(tab) : null;
+  const tabLabel = normalized ? REF_ITEM_TABS.find((t) => t.id === normalized)?.label : null;
+  return `${kindLabel}${tabLabel ? `(${tabLabel})` : ""}:${name}`;
+}
+
+/** 引用本系統的一個項目:工作項指到那一列(可以指定項目視窗開哪個分頁),風險、議題指到風險登記冊(風險 / 議題分頁)。 */
+export function internalRefUrl(ref: { kind: RefKind; boardId: string; id: string; tab?: string | null }): string {
+  if (ref.kind === "item") {
+    const tab = normalizeRefTab(ref.tab);
+    return `/boards/${ref.boardId}?highlight=${ref.id}${tab ? `&highlightTab=${tab}` : ""}`;
+  }
   // 風險、議題帶上自己的 id(risk=…,頁面目前不用它):不然同一則訊息引用兩筆風險會是同一個網址,被當成重複的連結。
-  return ref.kind === "item" ? `/boards/${ref.boardId}?highlight=${ref.id}` : `/boards/${ref.boardId}?view=risks&risk=${ref.id}`;
+  return `/boards/${ref.boardId}?view=risks&risk=${ref.id}`;
 }

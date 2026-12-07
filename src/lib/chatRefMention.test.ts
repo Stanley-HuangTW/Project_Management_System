@@ -258,3 +258,33 @@ describe("inlineRefUrls", () => {
     expect(inlineRefUrls("沒有引用", links).size).toBe(0);
   });
 });
+
+describe("工作項引用帶分頁", () => {
+  it("ref 參數:工作項可以帶分頁,討論時人在哪個分頁就開哪個", () => {
+    expect(chatRefParam("item", "it1", "checklist")).toBe("item:it1:checklist");
+    expect(parseChatRefParam("item:it1:checklist")).toEqual({ kind: "item", id: "it1", tab: "checklist" });
+    expect(parseChatRefParam(chatRefParam("item", "it1", "cost"))).toEqual({ kind: "item", id: "it1", tab: "cost" });
+  });
+
+  it("預設的「更新」、沒帶、不認得的分頁:都當沒有分頁(網址的內容不信任)", () => {
+    expect(chatRefParam("item", "it1", "updates")).toBe("item:it1");
+    expect(chatRefParam("item", "it1")).toBe("item:it1");
+    expect(parseChatRefParam("item:it1:nope")).toEqual({ kind: "item", id: "it1" });
+    expect(parseChatRefParam("item:it1:updates")).toEqual({ kind: "item", id: "it1" });
+  });
+
+  it("風險、議題沒有分頁:帶了就不收", () => {
+    expect(chatRefParam("risk", "r1", "checklist")).toBe("risk:r1");
+    expect(parseChatRefParam("risk:r1:checklist")).toBeNull();
+    expect(parseChatRefParam("issue:r1:cost")).toBeNull();
+  });
+
+  it("內文的 #名稱 對得上標籤裡帶分頁的連結,點下去是那個分頁的網址", () => {
+    const links = [{ url: "/boards/b1?highlight=i1&highlightTab=checklist", label: "工作項(待辦事項):樣機組裝" }];
+    expect(splitRefs("看一下 #樣機組裝 的待辦", links)).toEqual([
+      { kind: "text", text: "看一下 " },
+      { kind: "ref", text: "#樣機組裝", url: "/boards/b1?highlight=i1&highlightTab=checklist" },
+      { kind: "text", text: " 的待辦" },
+    ]);
+  });
+});

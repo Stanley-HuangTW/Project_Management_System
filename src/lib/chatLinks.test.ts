@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { internalRefUrl, MAX_LINKS_PER_MESSAGE, normalizeChatLink, normalizeChatLinks } from "./chatLinks";
+import { internalRefUrl, MAX_LINKS_PER_MESSAGE, normalizeChatLink, normalizeChatLinks, normalizeRefTab, REF_ITEM_TABS, refLinkLabel } from "./chatLinks";
 
 describe("normalizeChatLink", () => {
   it("收 http / https 的網址,沒取名字就用網域加路徑", () => {
@@ -68,5 +68,49 @@ describe("internalRefUrl", () => {
     expect(normalizeChatLink({ url })).toHaveProperty("link");
     const riskUrl = internalRefUrl({ kind: "issue", boardId: "cmvq6ne6j0001ro2zrmgnhqxl", id: "cmuz354j5000dp224dp2kmdix" });
     expect(normalizeChatLink({ url: riskUrl })).toHaveProperty("link");
+  });
+});
+
+describe("引用工作項時指定項目視窗的分頁", () => {
+  const base = { kind: "item" as const, boardId: "b1", id: "i1" };
+
+  it("沒指定、或指定預設的「更新」:網址跟以前一樣,不帶分頁", () => {
+    expect(internalRefUrl(base)).toBe("/boards/b1?highlight=i1");
+    expect(internalRefUrl({ ...base, tab: "updates" })).toBe("/boards/b1?highlight=i1");
+    expect(internalRefUrl({ ...base, tab: null })).toBe("/boards/b1?highlight=i1");
+  });
+
+  it("指定其他分頁:帶 highlightTab,而且過得了內部路徑檢查", () => {
+    for (const tab of ["files", "links", "activity", "card", "checklist", "cost"]) {
+      const url = internalRefUrl({ ...base, tab });
+      expect(url).toBe(`/boards/b1?highlight=i1&highlightTab=${tab}`);
+      expect(normalizeChatLink({ url })).toMatchObject({ link: { url } });
+    }
+  });
+
+  it("不認得的分頁當沒指定;風險、議題沒有分頁", () => {
+    expect(internalRefUrl({ ...base, tab: "nope" })).toBe("/boards/b1?highlight=i1");
+    expect(internalRefUrl({ kind: "risk", boardId: "b1", id: "r1", tab: "checklist" })).toBe("/boards/b1?view=risks&risk=r1");
+  });
+
+  it("同一個項目的不同分頁是不同的連結(同一則訊息可以各引用一次)", () => {
+    const a = internalRefUrl({ ...base, tab: "checklist" });
+    const b = internalRefUrl({ ...base, tab: "activity" });
+    expect(a).not.toBe(b);
+    expect(normalizeChatLinks([{ url: a }, { url: b }])).toMatchObject({ links: [{ url: a }, { url: b }] });
+  });
+
+  it("連結標籤:指定分頁寫成「工作項(待辦事項):名稱」;預設與風險不加", () => {
+    expect(refLinkLabel("工作項", "樣機組裝", "item", "checklist")).toBe("工作項(待辦事項):樣機組裝");
+    expect(refLinkLabel("工作項", "樣機組裝", "item", "cost")).toBe("工作項(工時與費用):樣機組裝");
+    expect(refLinkLabel("工作項", "樣機組裝", "item", "updates")).toBe("工作項:樣機組裝");
+    expect(refLinkLabel("工作項", "樣機組裝", "item")).toBe("工作項:樣機組裝");
+    expect(refLinkLabel("風險", "模具延誤", "risk", "checklist")).toBe("風險:模具延誤");
+  });
+
+  it("七個分頁的名稱與順序跟項目視窗一致", () => {
+    expect(REF_ITEM_TABS.map((t) => t.label)).toEqual(["更新", "檔案", "連結", "活動紀錄", "項目卡片", "待辦事項", "工時與費用"]);
+    expect(normalizeRefTab("checklist")).toBe("checklist");
+    expect(normalizeRefTab("updates")).toBeNull();
   });
 });

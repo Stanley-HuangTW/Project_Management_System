@@ -14,7 +14,9 @@ import { ConvertMessageDialog } from "./ChatConvertDialog";
 import { BoardRefPicker, REF_KIND_LABELS } from "./BoardRefPicker";
 import { ChatMessageBody } from "./ChatMessageBody";
 import { RefMenu } from "./RefMenu";
-import { MAX_LINKS_PER_MESSAGE, internalRefUrl, normalizeChatLink, type ChatLink, type RefKind } from "@/lib/chatLinks";
+import { MAX_LINKS_PER_MESSAGE, internalRefUrl, normalizeChatLink, refLinkLabel, type ChatLink, type RefKind } from "@/lib/chatLinks";
+import type { ItemDetailTab } from "@/lib/itemEvents";
+import { RefTabChips } from "./RefTabChips";
 
 type ChatUser = { id: string; name: string; avatarUrl: string | null };
 
@@ -65,7 +67,7 @@ export function ChatThread({
   /** 從搜尋結果點進來:載到那一則、捲過去、標一下。 */
   jumpToMessageId?: string | null;
   /** 「在對話中討論」帶來的項目:輸入框先帶好 #名稱 與連結,打開就能直接留言(只帶一次)。 */
-  initialRef?: { kind: RefKind; id: string } | null;
+  initialRef?: { kind: RefKind; id: string; tab?: ItemDetailTab } | null;
   onInitialRefUsed?: () => void;
 }) {
   const { subscribe } = useChat();
@@ -108,6 +110,8 @@ export function ChatThread({
   // # 選單裡展開著的工作項、收起來的類別標題。
   const [expandedRefs, setExpandedRefs] = useState<Set<string>>(new Set());
   const [collapsedKinds, setCollapsedKinds] = useState<Set<RefKind>>(new Set());
+  // 引用工作項時,連結要開到項目視窗的哪個分頁(待辦事項、活動紀錄…);預設「更新」。選了之後一直沿用到再換。
+  const [refTab, setRefTab] = useState<ItemDetailTab>("updates");
 
   // 從項目視窗的「在對話中討論」進來:讀這個看板的清單,找到那一項就把 #名稱 與連結先放進輸入框。
   useEffect(() => {
@@ -123,7 +127,7 @@ export function ChatThread({
       setExpandedRefs(defaultExpandedItems(refs.items));
       const name = findRefName(refs, initialRef);
       if (!name) return;
-      setLinks([{ url: internalRefUrl({ kind: initialRef.kind, boardId, id: initialRef.id }), label: `${REF_KIND_LABELS[initialRef.kind]}:${name}` }]);
+      setLinks([{ url: internalRefUrl({ kind: initialRef.kind, boardId, id: initialRef.id, tab: initialRef.tab }), label: refLinkLabel(REF_KIND_LABELS[initialRef.kind], name, initialRef.kind, initialRef.tab) }]);
       const text = `#${name} `;
       setDraft(text);
       setCaret(text.length);
@@ -380,8 +384,8 @@ export function ChatThread({
   function pickRef(suggestion: { kind: RefKind; id: string; name: string }) {
     if (!refQuery || !conversation.boardId) return;
     addLink({
-      url: internalRefUrl({ kind: suggestion.kind, boardId: conversation.boardId, id: suggestion.id }),
-      label: `${REF_KIND_LABELS[suggestion.kind]}:${suggestion.name}`,
+      url: internalRefUrl({ kind: suggestion.kind, boardId: conversation.boardId, id: suggestion.id, tab: refTab }),
+      label: refLinkLabel(REF_KIND_LABELS[suggestion.kind], suggestion.name, suggestion.kind, refTab),
     });
     const next = `${draft.slice(0, refQuery.at)}#${suggestion.name} ${draft.slice(caret)}`;
     const position = refQuery.at + suggestion.name.length + 2;
@@ -686,6 +690,8 @@ export function ChatThread({
             activeKey={activeRef ? `${activeRef.kind}:${activeRef.id}` : null}
             searching={(refQuery?.query ?? "") !== ""}
             onPick={pickRef}
+            tab={refTab}
+            onTab={setRefTab}
             onToggleItem={toggleRefItem}
             onToggleKind={toggleRefKind}
           />
@@ -809,14 +815,17 @@ export function ChatThread({
                 </div>
               </div>
             ) : (
-              <BoardRefPicker
-                boardId={conversation.boardId}
-                kinds={["item", "risk", "issue", "mantis"]}
-                onPick={(ref) => {
-                  addLink({ url: internalRefUrl(ref), label: `${REF_KIND_LABELS[ref.kind]}:${ref.name}` });
-                  setAttachPanel(null);
-                }}
-              />
+              <>
+                <RefTabChips tab={refTab} onChange={setRefTab} className="mb-2" />
+                <BoardRefPicker
+                  boardId={conversation.boardId}
+                  kinds={["item", "risk", "issue", "mantis"]}
+                  onPick={(ref) => {
+                    addLink({ url: internalRefUrl({ ...ref, tab: refTab }), label: refLinkLabel(REF_KIND_LABELS[ref.kind], ref.name, ref.kind, refTab) });
+                    setAttachPanel(null);
+                  }}
+                />
+              </>
             )}
           </div>
         )}

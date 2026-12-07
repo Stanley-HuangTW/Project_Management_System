@@ -1,4 +1,5 @@
-import type { RefKind } from "@/lib/chatLinks";
+import { normalizeRefTab, type RefKind } from "@/lib/chatLinks";
+import type { ItemDetailTab } from "@/lib/itemEvents";
 import { filterItemsKeepingAncestors, parentIdsOf, riskKindOf, visibleTreeRows } from "@/lib/chatRefs";
 
 /**
@@ -134,15 +135,21 @@ export function navigableRefs(rows: RefMenuRow[]): Extract<RefMenuRow, { type: "
   return rows.filter((r): r is Extract<RefMenuRow, { type: "ref" }> => r.type === "ref" && !r.muted);
 }
 
-/** 「在對話中討論」帶去對話頁的 ref 參數:kind:id。 */
-export function chatRefParam(kind: RefKind, id: string): string {
-  return `${kind}:${id}`;
+/** 「在對話中討論」帶去對話頁的 ref 參數:kind:id;工作項可以再帶分頁(item:id:checklist),討論時人在哪個分頁,連結就開到那個分頁。 */
+export function chatRefParam(kind: RefKind, id: string, tab?: string | null): string {
+  const t = kind === "item" ? normalizeRefTab(tab) : null;
+  return `${kind}:${id}${t ? `:${t}` : ""}`;
 }
 
 /** 對話頁網址上的 ref 參數 → 哪一項;格式不對就是 null(網址的內容不信任)。 */
-export function parseChatRefParam(raw: string | null | undefined): { kind: RefKind; id: string } | null {
-  const m = /^(item|risk|issue|mantis):([A-Za-z0-9_-]{1,64})$/.exec(raw ?? "");
-  return m ? { kind: m[1] as RefKind, id: m[2] } : null;
+export function parseChatRefParam(raw: string | null | undefined): { kind: RefKind; id: string; tab?: ItemDetailTab } | null {
+  const m = /^(item|risk|issue|mantis):([A-Za-z0-9_-]{1,64})(?::([a-z]{1,12}))?$/.exec(raw ?? "");
+  if (!m) return null;
+  const kind = m[1] as RefKind;
+  const tab = kind === "item" ? normalizeRefTab(m[3]) : null;
+  // 風險、議題沒有分頁;工作項帶了不認得的分頁就當沒帶(網址的內容不信任)。
+  if (m[3] && kind !== "item") return null;
+  return { kind, id: m[2], ...(tab ? { tab } : {}) };
 }
 
 /** 在這個看板的清單裡找那一項的名稱;找不到(已刪除、這個人看不到)回 null。 */

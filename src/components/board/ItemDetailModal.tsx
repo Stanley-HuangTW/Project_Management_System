@@ -115,7 +115,7 @@ export function ItemDetailModal({
           </button>
         ))}
         <div className="ml-auto self-center pb-1">
-          <DiscussInChatButton boardId={boardId} kind="item" id={item.id} />
+          <DiscussInChatButton boardId={boardId} kind="item" id={item.id} tab={tab} />
         </div>
       </div>
 

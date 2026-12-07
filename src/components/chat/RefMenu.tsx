@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { RefKind } from "@/lib/chatLinks";
 import type { RefMenuRow } from "@/lib/chatRefMention";
+import type { ItemDetailTab } from "@/lib/itemEvents";
+import { RefTabChips } from "./RefTabChips";
 import { REF_KIND_LABELS } from "./BoardRefPicker";
 
 const stopFocusLoss = (e: React.MouseEvent) => e.preventDefault();
@@ -17,6 +19,8 @@ export function RefMenu({
   activeKey,
   searching,
   onPick,
+  tab,
+  onTab,
   onToggleItem,
   onToggleKind,
 }: {
@@ -26,6 +30,9 @@ export function RefMenu({
   /** 輸入框裡有打字:搜尋中,符合的項目連同上層一律展開,不能收放。 */
   searching: boolean;
   onPick: (ref: { kind: RefKind; id: string; name: string }) => void;
+  /** 引用工作項時項目視窗開哪個分頁,與換分頁。 */
+  tab: ItemDetailTab;
+  onTab: (tab: ItemDetailTab) => void;
   onToggleItem: (id: string) => void;
   onToggleKind: (kind: RefKind) => void;
 }) {
@@ -110,6 +117,7 @@ export function RefMenu({
           );
         })}
       </ul>
+      <RefTabChips tab={tab} onChange={onTab} className="border-t border-neutral-100 px-3 py-1.5 dark:border-neutral-800" />
       <div className="border-t border-neutral-100 px-3 py-1 text-[11px] text-neutral-400 dark:border-neutral-800">
         ↑ ↓ 選　→ 展開　← 收合　Enter 挑　Esc 關閉　(打字就是搜尋)
       </div>

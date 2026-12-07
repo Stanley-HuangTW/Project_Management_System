@@ -1,5 +1,6 @@
 "use client";
 
+import type { ItemDetailTab } from "@/lib/itemEvents";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Hash, MessageSquarePlus, Pencil, UserPlus, Users, LogOut } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
@@ -52,7 +53,7 @@ export function ChatApp({
   currentUserId: string;
   initialKey: string | null;
   /** 「在對話中討論」帶來的項目:打開那間對話時,輸入框先帶好它的引用(只帶一次)。 */
-  initialRef?: { kind: RefKind; id: string } | null;
+  initialRef?: { kind: RefKind; id: string; tab?: ItemDetailTab } | null;
 }) {
   const [refPending, setRefPending] = useState(initialRef !== null);
   const clearRefPending = useCallback(() => setRefPending(false), []);
