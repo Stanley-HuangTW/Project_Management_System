@@ -163,6 +163,8 @@ function writeNode(
   const row = rowRef.current++;
   rowNumberOf.set(node.id, row);
   const r = ws.getRow(row);
+  // Excel 群組:階層 0 的列不分組,階層 1 的列是 0 的子項目…,可以在左邊的 1 / 2 / 3 按鈕或 +/- 收合。
+  r.outlineLevel = Math.min(node.depth, MAX_OUTLINE_LEVEL);
   r.getCell(DEPTH_COL).value = node.depth;
   r.getCell(NAME_COL).value = node.name;
   r.getCell(VENDOR_COL).value = node.vendor;
@@ -224,24 +226,37 @@ function writeNode(
   r.getCell(10).value = { formula: `${priceLetter}${row}*${ws.getColumn(QTY_COL).letter}${row}` };
 }
 
+/** Excel 的群組最多 7 層;更深的列留在第 7 層。 */
+const MAX_OUTLINE_LEVEL = 7;
+
+/** 工作表上列的群組層數最深是幾。 */
+function maxOutlineLevel(ws: ExcelJS.Worksheet): number {
+  let max = 0;
+  ws.eachRow((row) => {
+    max = Math.max(max, row.outlineLevel ?? 0);
+  });
+  return max;
+}
+
+/**
+ * 階段名稱 → Excel 工作表名稱:不能有 \ / ? * [ ] :,最長 31 個字,不分大小寫不能重複,也不能是空的。
+ * 兩個階段清完之後同名(例如只差在被拿掉的符號),後來的加 (2)、(3)。
+ */
+function uniqueSheetName(phaseName: string, used: Set<string>): string {
+  const base = phaseName.replace(/[\\/?*[\]:]/g, "_").trim().replace(/^'+|'+$/g, "").slice(0, 31) || "BOM";
+  let name = base;
+  for (let n = 2; used.has(name.toLowerCase()); n++) {
+    const suffix = `(${n})`;
+    name = `${base.slice(0, 31 - suffix.length)}${suffix}`;
+  }
+  used.add(name.toLowerCase());
+  return name;
+}
+
 export async function buildBomWorkbook(input: BomWorkbookInput): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "工作管理平台";
   wb.created = new Date();
-  const ws = wb.addWorksheet(SHEET_NAME);
-
-  ws.getColumn(DEPTH_COL).width = 6;
-  ws.getColumn(NAME_COL).width = 24;
-  ws.getColumn(VENDOR_COL).width = 16;
-  ws.getColumn(PART_COL).width = 16;
-  ws.getColumn(5).width = 8;
-  ws.getColumn(6).width = 10;
-  ws.getColumn(7).width = 7;
-  ws.getColumn(8).width = 8;
-  ws.getColumn(9).width = 12;
-  ws.getColumn(10).width = 12;
-  ws.getColumn(NOTE_COL).width = 20;
-  ws.getColumn(DELIVERY_COL).width = 12;
   const custom = input.customColumns ?? [];
   const userNames = input.userNames ?? new Map<string, string>();
   const pic: PictureContext | null = input.pictures && input.pictures.size > 0 ? { wb, pictures: input.pictures } : null;
@@ -254,13 +269,57 @@ export async function buildBomWorkbook(input: BomWorkbookInput): Promise<Buffer>
     }
   };
   for (const block of input.blocks) scan(block.nodes);
-  custom.forEach((c, i) => {
-    const count = c.type === "FILE" ? (maxEmbedded.get(c.id) ?? 0) : 0;
-    ws.getColumn(FIXED_COLUMNS + 1 + i).width = count > 0 ? Math.max(16, Math.ceil((count * (PIC_BOX + PIC_GAP) + 4 - 5) / 7)) : 16;
-  });
 
-  let r = 1;
+  /** 一張工作表的欄寬:每個階段的工作表都一樣。 */
+  function setupSheet(ws: ExcelJS.Worksheet) {
+    ws.getColumn(DEPTH_COL).width = 6;
+    ws.getColumn(NAME_COL).width = 24;
+    ws.getColumn(VENDOR_COL).width = 16;
+    ws.getColumn(PART_COL).width = 16;
+    ws.getColumn(5).width = 8;
+    ws.getColumn(6).width = 10;
+    ws.getColumn(7).width = 7;
+    ws.getColumn(8).width = 8;
+    ws.getColumn(9).width = 12;
+    ws.getColumn(10).width = 12;
+    ws.getColumn(NOTE_COL).width = 20;
+    ws.getColumn(DELIVERY_COL).width = 12;
+    custom.forEach((c, i) => {
+      const count = c.type === "FILE" ? (maxEmbedded.get(c.id) ?? 0) : 0;
+      ws.getColumn(FIXED_COLUMNS + 1 + i).width = count > 0 ? Math.max(16, Math.ceil((count * (PIC_BOX + PIC_GAP) + 4 - 5) / 7)) : 16;
+    });
+    // 階層用 Excel 的「群組」分組:左邊的 1、2、3… 按鈕可以一次收合 / 展開某一層以下;摘要列(上層)在子項目的上面。
+    ws.properties.outlineProperties = { summaryBelow: false, summaryRight: true };
+  }
+
+  const footnote =
+    "改完存檔,回程式按「匯入 Excel」。匯入時,Excel 裡出現的每一個(產品,階段)區塊會整個" +
+    "換掉,不是逐列比對——樹狀結構變了沒辦法逐列比對,所以照 Excel 裡的內容重建整棵樹。" +
+    "每個階段一張工作表(名稱就是階段名稱),匯入時每一張都會讀。";
+
+  if (input.blocks.length === 0) {
+    const ws = wb.addWorksheet(SHEET_NAME);
+    setupSheet(ws);
+    ws.getCell(1, 1).value =
+      "還沒有任何 BOM。比照下面這行的格式新增一個區塊:第一列 A 欄填「BOM: 產品名稱」," +
+      "B 欄填階段名稱(要是這塊看板上真的有的階段,例如 EFS、EVT);下一列是欄位標題,照抄就好;" +
+      "階層從 0 開始,子項目的階層要比它的上層多 1。";
+    ws.getCell(3, 1).value = footnote;
+    ws.getCell(3, 1).font = { italic: true, color: { argb: "FF808080" } };
+  }
+
+  // 每個階段一張工作表,名稱就是階段名稱(POC、EVT1、EVT2、DVT、PVT…),照傳進來的順序(階段的時間順序);
+  // 同一階段裡有幾個產品,就一個接一個的區塊。
+  const sheetByPhase = new Map<string, ExcelJS.Worksheet>();
+  const usedNames = new Set<string>();
   for (const block of input.blocks) {
+    let ws = sheetByPhase.get(block.phaseName);
+    if (!ws) {
+      ws = wb.addWorksheet(uniqueSheetName(block.phaseName, usedNames));
+      setupSheet(ws);
+      sheetByPhase.set(block.phaseName, ws);
+    }
+    let r = ws.rowCount === 0 ? 1 : ws.rowCount + 2; // 區塊之間留一列空白,純粹排版用,匯入時當區塊結束。
     const header = ws.getRow(r);
     header.getCell(1).value = `${BLOCK_PREFIX}${block.product}`;
     header.getCell(2).value = block.phaseName;
@@ -274,21 +333,14 @@ export async function buildBomWorkbook(input: BomWorkbookInput): Promise<Buffer>
     const rowRef = { current: r };
     const rowNumberOf = new Map<string, number>();
     for (const node of block.nodes) writeNode(ws, node, rowRef, rowNumberOf, custom, userNames, pic);
-    r = rowRef.current + 1; // 區塊之間留一列空白,純粹排版用,匯入時當區塊結束。
   }
-
-  if (input.blocks.length === 0) {
-    ws.getCell(r, 1).value =
-      "還沒有任何 BOM。比照下面這行的格式新增一個區塊:第一列 A 欄填「BOM: 產品名稱」," +
-      "B 欄填階段名稱(要是這塊看板上真的有的階段,例如 EFS、EVT);下一列是欄位標題,照抄就好;" +
-      "階層從 0 開始,子項目的階層要比它的上層多 1。";
-    r += 2;
+  for (const ws of sheetByPhase.values()) {
+    // 最後一行的說明。
+    const note = ws.getCell(ws.rowCount + 2, 1);
+    note.value = footnote;
+    note.font = { italic: true, color: { argb: "FF808080" } };
+    ws.properties.outlineLevelRow = Math.min(MAX_OUTLINE_LEVEL, maxOutlineLevel(ws));
   }
-
-  ws.getCell(r, 1).value =
-    "改完存檔,回程式按「匯入 Excel」。匯入時,Excel 裡出現的每一個(產品,階段)區塊會整個" +
-    "換掉,不是逐列比對——樹狀結構變了沒辦法逐列比對,所以照 Excel 裡的內容重建整棵樹。";
-  ws.getCell(r, 1).font = { italic: true, color: { argb: "FF808080" } };
 
   // exceljs 帶著自己那份舊的 @types/node,型別上的 Buffer 跟專案的對不起來;
   // 執行期拿到的是真的 Buffer。
@@ -302,18 +354,12 @@ export async function parseBomWorkbook(buffer: Buffer): Promise<ParsedBomWorkboo
   // @ts-expect-error - exceljs 的 Buffer 型別衝突
   await wb.xlsx.load(buffer);
 
-  const ws = wb.getWorksheet(SHEET_NAME) ?? wb.worksheets[0];
-  if (!ws) throw new Error("這個檔案裡沒有工作表");
+  // 每個階段一張工作表(舊檔案是全部擠在一張「BOM」):每一張都讀,區塊表頭自己寫了產品與階段。
+  if (wb.worksheets.length === 0) throw new Error("這個檔案裡沒有工作表");
 
-  // Excel 裡的圖片(浮動的、放在儲存格內的都讀):依「第幾列、第幾欄」,讀到資料列時掛到那一列。
-  const extracted = await extractPictures(buffer, wb, ws);
-  const picturesByCell = new Map<string, SheetPicture[]>();
-  for (const p of extracted.pictures) {
-    const key = `${p.row}:${p.col}`;
-    picturesByCell.set(key, [...(picturesByCell.get(key) ?? []), p]);
-  }
   let pictureCount = 0;
-
+  let extractedTotal = 0;
+  let unsupportedTotal = 0;
   const warnings: string[] = [];
   const blocks: ParsedBomBlock[] = [];
   let current: { product: string; phaseName: string; lines: IndentedBomLine[]; extraCols: { col: number; name: string }[] } | null = null;
@@ -326,6 +372,17 @@ export async function parseBomWorkbook(buffer: Buffer): Promise<ParsedBomWorkboo
     );
     blocks.push({ product: current.product, phaseName: current.phaseName, rows, extraHeaders: current.extraCols.map((c) => c.name) });
     current = null;
+  }
+
+  for (const ws of wb.worksheets) {
+  // Excel 裡的圖片(浮動的、放在儲存格內的都讀):依「第幾列、第幾欄」,讀到資料列時掛到那一列。
+  const extracted = await extractPictures(buffer, wb, ws);
+  extractedTotal += extracted.pictures.length;
+  unsupportedTotal += extracted.unsupported;
+  const picturesByCell = new Map<string, SheetPicture[]>();
+  for (const p of extracted.pictures) {
+    const key = `${p.row}:${p.col}`;
+    picturesByCell.set(key, [...(picturesByCell.get(key) ?? []), p]);
   }
 
   for (let r = 1; r <= ws.rowCount; r++) {
@@ -416,7 +473,8 @@ export async function parseBomWorkbook(buffer: Buffer): Promise<ParsedBomWorkboo
         : {}),
     });
   }
-  closeBlock();
+  closeBlock(); // 一張工作表結束,區塊不跨工作表。
+  }
 
   if (blocks.length === 0) {
     throw new Error(
@@ -430,12 +488,12 @@ export async function parseBomWorkbook(buffer: Buffer): Promise<ParsedBomWorkboo
   }
 
   // 圖片不在任何 BOM 資料列的自訂欄位格子上(放在別處、那一列被略過、不支援的格式),沒有地方存。
-  const orphaned = extracted.pictures.length - pictureCount;
+  const orphaned = extractedTotal - pictureCount;
   if (orphaned > 0) {
     warnings.push(`Excel 裡有 ${orphaned} 張圖片不在 BOM 資料列的自訂欄位格子上(或那一列被略過),沒有匯入。照片要放在那一列「檔案附件」欄位的格子裡。`);
   }
-  if (extracted.unsupported > 0) {
-    warnings.push(`Excel 裡有 ${extracted.unsupported} 張圖片的格式不支援(只收 png、jpg、gif、webp)或超過數量上限,沒有匯入。`);
+  if (unsupportedTotal > 0) {
+    warnings.push(`Excel 裡有 ${unsupportedTotal} 張圖片的格式不支援(只收 png、jpg、gif、webp)或超過數量上限,沒有匯入。`);
   }
 
   return { blocks, warnings, pictureCount };
