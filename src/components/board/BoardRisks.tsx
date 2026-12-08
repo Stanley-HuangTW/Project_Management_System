@@ -8,7 +8,7 @@ import { PersonPicker } from "@/components/ui/PersonPicker";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import type { BoardWithData, UserOption } from "@/types/board";
 import { computeWbsCodes } from "@/lib/wbs";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { localeDateTimeWithWeekday, withWeekday } from "@/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 import { describeDueAgainstItem } from "@/lib/riskDueWindow";
 import { DateChangeHint } from "@/components/ui/DateChangeHint";
@@ -620,7 +620,7 @@ export function BoardRisks({
                 </p>
                 <p>
                   Mantis 狀態 {liveRow.mantis.status ?? "—"}・處理人 {liveRow.mantis.handler ?? "—"}
-                  {liveRow.mantis.updatedAt ? "・更新於 " + new Date(liveRow.mantis.updatedAt).toLocaleString("zh-TW") : ""}
+                  {liveRow.mantis.updatedAt ? "・更新於 " + localeDateTimeWithWeekday(liveRow.mantis.updatedAt) : ""}
                 </p>
                 <p className="mt-0.5 text-indigo-700 dark:text-indigo-300">
                   {liveRow.mantis.writable.length > 0
@@ -928,7 +928,7 @@ export function BoardRisks({
 
             {liveRow?.createdByName && (
               <p className="text-xs text-neutral-400 dark:text-neutral-500">
-                建立者:{liveRow.createdByName}・{new Date(liveRow.createdAt).toLocaleString("zh-TW")}
+                建立者:{liveRow.createdByName}・{localeDateTimeWithWeekday(liveRow.createdAt)}
               </p>
             )}
 

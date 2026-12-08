@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { withWeekday } from "@/lib/weekdayLabel";
 import { Modal } from "@/components/ui/Modal";
 import { getBaselineSchedule, listBaselines, type BaselineVersion } from "@/lib/actions/baseline";
 import { ensureScheduleSnapshot, getScheduleAt } from "@/lib/actions/scheduleSnapshot";
@@ -158,14 +159,14 @@ export function ScheduleCompareDialog({
     if (id === CURRENT) return "目前時程";
     if (id === DATE) return `${dateA} 的時程`;
     const v = versions?.find((x) => x.id === id);
-    return v ? `${v.name}(${v.capturedAt.slice(0, 10)})` : "舊版";
+    return v ? `${v.name}(${withWeekday(v.capturedAt.slice(0, 10))})` : "舊版";
   };
   const canOverlay = !!onOverlay && !!snapA && bId === CURRENT && aId !== CURRENT;
 
   const label = (v: BaselineVersion) => `${v.name}${v.isActive ? "(目前採用)" : ""}`;
   const options = (versions ?? []).map((v) => (
     <option key={v.id} value={v.id}>
-      {label(v)}・{v.capturedAt.slice(0, 10)}
+      {label(v)}・{withWeekday(v.capturedAt.slice(0, 10))}
     </option>
   ));
   /** 指定日期的說明:實際用了哪一天的快照,或那天之前沒有紀錄。 */

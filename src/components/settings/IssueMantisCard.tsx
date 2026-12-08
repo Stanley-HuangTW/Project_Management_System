@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { localeDateTimeWithWeekday } from "@/lib/weekdayLabel";
 import { useRouter } from "next/navigation";
 import {
   deleteIssueMantisConnection,
@@ -139,7 +140,7 @@ export function IssueMantisCard({ initial }: { initial: IssueMantisConnectionRow
             {initial.writeBack.enabled ? `開啟(${initial.writeBack.fields.map((f) => ISSUE_WRITE_FIELD_LABELS[f]).join("、")})` : "關閉"}
           </p>
           <p>
-            上次同步:{initial.lastSyncAt ? new Date(initial.lastSyncAt).toLocaleString("zh-TW") : "還沒有"}
+            上次同步:{initial.lastSyncAt ? localeDateTimeWithWeekday(initial.lastSyncAt) : "還沒有"}
             {initial.summary ? `(共 ${initial.summary.total} 筆,新增 ${initial.summary.created}、更新 ${initial.summary.updated}、沒變 ${initial.summary.unchanged}${initial.summary.truncated ? ",超過上限已截斷" : ""})` : ""}
           </p>
           {initial.lastSyncError && <p className="text-red-600">同步失敗:{initial.lastSyncError}</p>}

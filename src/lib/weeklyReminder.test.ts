@@ -115,12 +115,12 @@ describe("buildReminderMail:涵蓋的範圍要看一天結束時間", () => {
 
   it("週一 16:00 產出、一天結束 17:00:這天還沒結束,涵蓋上一個範圍", () => {
     const mail = buildReminderMail({ ...base, range: { startDow: 2, endDow: 1, dayEndMinutes: 17 * 60 } });
-    expect(mail.text).toContain("2026-11-03 ~ 2026-11-09");
+    expect(mail.text).toContain("2026-11-03(週二) ~ 2026-11-09(週一)");
   });
 
   it("一天結束設在 15:30:16:00 產出時已經結束,涵蓋到今天", () => {
     const mail = buildReminderMail({ ...base, range: { startDow: 2, endDow: 1, dayEndMinutes: 15 * 60 + 30 } });
-    expect(mail.text).toContain("2026-11-10 ~ 2026-11-16");
+    expect(mail.text).toContain("2026-11-10(週二) ~ 2026-11-16(週一)");
   });
 });
 
