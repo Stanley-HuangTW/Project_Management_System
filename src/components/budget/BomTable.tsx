@@ -1143,16 +1143,11 @@ export function BomTable({ boardId }: { boardId: string }) {
         <p className="text-sm text-neutral-400 dark:text-neutral-500">載入中...</p>
       ) : (
         <>
-          {(view.foreignCurrencies.length > 0 || view.orphanIds.length > 0) && (
+          {view.orphanIds.length > 0 && (
             <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" />
               <div className="space-y-0.5">
-                {view.foreignCurrencies.length > 0 && (
-                  <p>用到外幣:{view.foreignCurrencies.join("、")},已按填的匯率換算成台幣。</p>
-                )}
-                {view.orphanIds.length > 0 && (
-                  <p>有 {view.orphanIds.length} 筆的上層資料異常,沒有算進總價,請重新整理後再試。</p>
-                )}
+                <p>有 {view.orphanIds.length} 筆的上層資料異常,沒有算進總價,請重新整理後再試。</p>
               </div>
             </div>
           )}
