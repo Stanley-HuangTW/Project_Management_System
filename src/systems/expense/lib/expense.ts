@@ -46,14 +46,18 @@ export const EXPENSE_STEP_LABELS: Record<ExpenseStepKind, string> = {
 /** 進度條上的短稱(舊的申請沒有存名稱時用)。 */
 export const EXPENSE_STEP_SHORT: Record<ExpenseStepKind, string> = { PM: "PM", PL: "PL", SUPERVISOR: "直屬主管", GM: "總經理", ROLE: "專案角色", ORG_UNIT: "單位主管", USER: "指定人員" };
 
+/**
+ * 一張申請有兩個階段:核准 = 「預估」(總經理同意這筆費用會產生,但錢還沒花,預算裡記成已承諾);
+ * 核銷 = 「已發生」(已向公司 ERP 請款、費用已經產生,預算裡記成實際支出)。標籤直接把這兩階段寫清楚。
+ */
 export const EXPENSE_STATUS_LABELS: Record<ExpenseRequestStatus, string> = {
   DRAFT: "草稿",
   PENDING: "簽核中",
-  APPROVED: "已核准",
+  APPROVED: "已核准・尚未發生",
   REJECTED: "已退回",
   CANCELED: "已撤回",
   SETTLING: "核銷中",
-  SETTLED: "已核銷",
+  SETTLED: "已請款・費用已發生",
 };
 
 /** 專案角色在簽核關卡上的稱呼(設定頁的下拉與預設名稱)。 */
@@ -253,6 +257,71 @@ export function progressText(steps: StepState[], status: ExpenseRequestStatus): 
     .join(" → ");
 }
 
+/** 一列明細:一個會計科目與金額(台幣,元)。預估與實際用同一種格式。 */
+export type ExpenseLine = { subject: string; amount: number; note?: string };
+
+export const MAX_EXPENSE_LINES = 30;
+export const MAX_SUBJECTS_PER_TYPE = 50;
+
+/** 沒有設定時各類申請的會計科目清單。 */
+export const DEFAULT_SUBJECTS: Record<ExpenseRequestType, string[]> = {
+  TRAVEL: ["交通", "住宿", "伙食", "加油", "其他"],
+  PURCHASE: ["材料", "零件", "耗材", "其他"],
+  TOOLING: ["模具", "治具", "試模", "其他"],
+  ID_DESIGN: ["設計費", "打樣", "其他"],
+};
+
+/** 整理會計科目清單:去空白、同名只留一個、太長的截掉;不是陣列就回空陣列。 */
+export function normalizeSubjects(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  const out: string[] = [];
+  for (const v of input) {
+    const name = typeof v === "string" ? v.trim().slice(0, 40) : "";
+    if (name && !out.includes(name)) out.push(name);
+  }
+  return out.slice(0, MAX_SUBJECTS_PER_TYPE);
+}
+
+/** 整理明細(資料庫裡存的或畫面送來的):格式不對的整列丟掉,金額四捨五入成整數,科目與備註去空白。 */
+export function normalizeLines(input: unknown): ExpenseLine[] {
+  if (!Array.isArray(input)) return [];
+  const out: ExpenseLine[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== "object") continue;
+    const o = raw as Record<string, unknown>;
+    const amount = typeof o.amount === "number" ? Math.round(o.amount) : NaN;
+    if (typeof o.subject !== "string" || !Number.isFinite(amount)) continue;
+    const note = typeof o.note === "string" && o.note.trim() ? o.note.trim().slice(0, 200) : undefined;
+    out.push({ subject: o.subject.trim().slice(0, 40), amount, ...(note ? { note } : {}) });
+  }
+  return out;
+}
+
+export const sumLines = (lines: ExpenseLine[]): number => lines.reduce((t, l) => t + l.amount, 0);
+
+/** 「交通 1,000、住宿 2,000」:寫進預算紀錄的說明用。同一個科目多列會合併。 */
+export function describeLines(lines: ExpenseLine[]): string {
+  const bySubject = new Map<string, number>();
+  for (const l of lines) bySubject.set(l.subject, (bySubject.get(l.subject) ?? 0) + l.amount);
+  return [...bySubject].map(([subject, amount]) => `${subject} ${amount.toLocaleString("zh-TW")}`).join("、");
+}
+
+/**
+ * 檢查明細:至少一列、不超過上限、每列要有科目與大於 0 的整數金額。allowed 有給就要求科目在清單裡
+ * (申請時只能選管理者設定的會計科目;核銷時 ERP 的項目名稱可能不同,不檢查)。沒問題回 null。
+ */
+export function validateLines(lines: ExpenseLine[], opts: { allowed?: string[]; what?: string } = {}): string | null {
+  const what = opts.what ?? "申請";
+  if (lines.length === 0) return `請至少填一列${what}明細(會計科目與金額)`;
+  if (lines.length > MAX_EXPENSE_LINES) return `明細最多 ${MAX_EXPENSE_LINES} 列`;
+  for (const [i, l] of lines.entries()) {
+    if (!l.subject) return `第 ${i + 1} 列還沒有選會計科目`;
+    if (!Number.isInteger(l.amount) || l.amount <= 0) return `第 ${i + 1} 列(${l.subject})的金額要是大於 0 的整數(台幣,元)`;
+    if (opts.allowed && !opts.allowed.includes(l.subject)) return `第 ${i + 1} 列的會計科目「${l.subject}」不在清單裡,請重新選擇`;
+  }
+  return null;
+}
+
 export type ExpenseDraftInput = {
   type: ExpenseRequestType;
   boardId: string;
@@ -260,6 +329,8 @@ export type ExpenseDraftInput = {
   itemId: string | null;
   title: string;
   purpose: string;
+  /** 預估明細;amount 就是它們的加總(存檔時由加總覆蓋)。 */
+  lines: ExpenseLine[];
   amount: number;
   startDate: string | null;
   endDate: string | null;
@@ -288,13 +359,16 @@ export function validateExpenseInput(input: ExpenseDraftInput): string | null {
   return null;
 }
 
-export type SettlementInput = { actualAmount: number; actualDate: string; note: string };
+/** actualAmount 是 lines 的加總(核銷時由加總覆蓋)。 */
+export type SettlementInput = { actualAmount: number; actualDate: string; note: string; lines: ExpenseLine[] };
 
 /**
  * 核銷內容的檢查:實際金額是大於 0 的整數、日期對、實際比核准的多就要說明原因
  * (核准的是那個數字,超過的部分沒有人簽過,至少要有個交代)。沒問題回 null。
  */
 export function validateSettlement(approvedAmount: number, input: SettlementInput): string | null {
+  const badLines = validateLines(input.lines, { what: "實際" });
+  if (badLines) return badLines;
   if (!Number.isInteger(input.actualAmount) || input.actualAmount <= 0) return "實際金額要是大於 0 的整數(台幣,元)";
   if (input.actualAmount > 1_000_000_000) return "實際金額太大了";
   if (!ISO_DATE.test(input.actualDate)) return "請填寫實際發生的日期";

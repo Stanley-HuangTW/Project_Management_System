@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, RotateCcw, X } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { saveExpenseSettings, type ExpenseSettingsDto } from "@/systems/expense/actions/expense";
-import { defaultStepDefs, MAX_SUPERVISOR_LEVEL, stepDefLabel, type StepDef } from "@/systems/expense/lib/expense";
+import { DEFAULT_SUBJECTS, defaultStepDefs, MAX_SUBJECTS_PER_TYPE, MAX_SUPERVISOR_LEVEL, stepDefLabel, type StepDef } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/shared/lib/userError";
 
 const inputClass =
@@ -36,7 +36,9 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
   const router = useRouter();
   const { notify } = useDialogs();
   const [busy, setBusy] = useState(false);
-  const [types, setTypes] = useState(initial.types.map((t) => ({ type: t.type, label: t.label, steps: t.steps })));
+  const [types, setTypes] = useState(initial.types.map((t) => ({ type: t.type, label: t.label, steps: t.steps, subjects: t.subjects })));
+  // 每一類「新增會計科目」輸入框裡正在打的字。
+  const [newSubject, setNewSubject] = useState<Record<string, string>>({});
   const orgById = new Map(initial.orgUnits.map((o) => [o.id, o]));
   const userById = new Map(initial.users.map((u) => [u.id, u.name]));
 
@@ -54,8 +56,17 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
     });
   }
 
+  const setSubjects = (i: number, fn: (subjects: string[]) => string[]) => setTypes((prev) => prev.map((t, idx) => (idx === i ? { ...t, subjects: fn(t.subjects) } : t)));
+  function addSubject(i: number) {
+    const name = (newSubject[types[i].type] ?? "").trim().slice(0, 40);
+    if (!name) return;
+    setSubjects(i, (subjects) => (subjects.includes(name) || subjects.length >= MAX_SUBJECTS_PER_TYPE ? subjects : [...subjects, name]));
+    setNewSubject((prev) => ({ ...prev, [types[i].type]: "" }));
+  }
+
   async function save() {
     for (const t of types) {
+      if (t.subjects.length === 0) return void (await notify(`${t.label}至少要有一個會計科目`, { title: "無法儲存" }));
       for (const [n, s] of t.steps.entries()) {
         if (s.kind === "ORG_UNIT" && !s.orgNodeId) return void (await notify(`${t.label}的第 ${n + 1} 關還沒有選組織單位`, { title: "無法儲存" }));
         if (s.kind === "USER" && !s.userId) return void (await notify(`${t.label}的第 ${n + 1} 關還沒有選人`, { title: "無法儲存" }));
@@ -63,7 +74,7 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
     }
     setBusy(true);
     try {
-      const result = await saveExpenseSettings({ types: types.map((t) => ({ type: t.type, steps: t.steps })) });
+      const result = await saveExpenseSettings({ types: types.map((t) => ({ type: t.type, steps: t.steps, subjects: t.subjects })) });
       if (result.error) {
         await notify(result.error, { title: "無法儲存" });
         return;
@@ -195,6 +206,45 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
           >
             <Plus size={12} /> 新增一關
           </button>
+
+          <div className="mt-4 border-t border-neutral-100 pt-3 dark:border-neutral-700" data-setting-subjects={t.type}>
+            <div className="mb-1 flex items-center justify-between">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">會計科目(申請與核銷明細的下拉選單,對應公司 ERP 的科目;可以列多個):</p>
+              <button type="button" onClick={() => setSubjects(i, () => [...DEFAULT_SUBJECTS[t.type]])} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-blue-600 dark:text-neutral-400" title="改回預設的科目清單">
+                <RotateCcw size={12} /> 還原預設
+              </button>
+            </div>
+            <ul className="mb-2 flex flex-wrap gap-1.5">
+              {t.subjects.map((name) => (
+                <li key={name} className="flex items-center gap-1 rounded-full bg-neutral-100 py-0.5 pl-2.5 pr-1 text-xs text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200" data-subject={name}>
+                  {name}
+                  <button type="button" aria-label={`刪除科目「${name}」`} onClick={() => setSubjects(i, (subjects) => subjects.filter((x) => x !== name))} className="rounded-full p-0.5 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
+                    <X size={11} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="flex gap-2">
+              <input
+                value={newSubject[t.type] ?? ""}
+                onChange={(e) => setNewSubject((prev) => ({ ...prev, [t.type]: e.target.value }))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addSubject(i);
+                  }
+                }}
+                maxLength={40}
+                placeholder="新增科目,例如:交通"
+                className={`${inputClass} w-52`}
+                data-field="newSubject"
+              />
+              <button type="button" onClick={() => addSubject(i)} data-subject-add className="flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 text-xs text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800">
+                <Plus size={12} /> 加入
+              </button>
+            </div>
+            <p className="mt-1 text-[11px] text-neutral-400 dark:text-neutral-500">刪掉的科目只是不能再選;已送出的申請上原本的科目不受影響。</p>
+          </div>
         </section>
       ))}
 

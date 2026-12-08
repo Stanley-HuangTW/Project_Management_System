@@ -5,12 +5,14 @@ import type { SessionPayload } from "@/shared/lib/jwt";
 import { UserError } from "@/shared/lib/userError";
 import { managerChain } from "@/shared/lib/approvalLevels";
 import {
+  DEFAULT_SUBJECTS,
   EXPENSE_TYPES,
   MAX_SUPERVISOR_LEVEL,
   currentStep,
   defaultStepDefs,
   legacyStepDefs,
   normalizeStepDefs,
+  normalizeSubjects,
   stepDefLabel,
   type ExpenseRequestType,
   type ResolvedStep,
@@ -72,6 +74,17 @@ export async function loadTypeDefs(): Promise<Record<ExpenseRequestType, StepDef
     if (row?.stepDefs !== null && row?.stepDefs !== undefined) out[type] = normalizeStepDefs(row.stepDefs);
     else if (row) out[type] = legacyStepDefs(row.steps, row.gmThreshold, gmUserId);
     else out[type] = defaultStepDefs(gmUserId);
+  }
+  return out;
+}
+
+/** 每一類申請可以選的會計科目:設定頁存過的用設定的(空的也算設定),沒存過的用預設清單。 */
+export async function loadTypeSubjects(): Promise<Record<ExpenseRequestType, string[]>> {
+  const rows = await prisma.expenseTypeConfig.findMany({ select: { type: true, subjects: true } });
+  const out = {} as Record<ExpenseRequestType, string[]>;
+  for (const type of EXPENSE_TYPES) {
+    const row = rows.find((r) => r.type === type);
+    out[type] = row?.subjects !== null && row?.subjects !== undefined ? normalizeSubjects(row.subjects) : [...DEFAULT_SUBJECTS[type]];
   }
   return out;
 }

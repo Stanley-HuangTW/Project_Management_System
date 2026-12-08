@@ -2993,6 +2993,8 @@ model ExpenseTypeConfig {
   stepDefs    Json?
   /// 申請金額(台幣)超過這個數字才需要總經理那一關。
   gmThreshold Int                @default(3000)
+  /// 這一類申請可以選的會計科目名稱(字串陣列,依序);沒有設定就用預設清單。
+  subjects    Json?
   updatedAt   DateTime           @updatedAt
 }
 
@@ -3026,8 +3028,10 @@ model ExpenseRequest {
   purpose String       @default("")
   /// 入帳的費用類別(出差 = 差旅、採購 = 材料、模具 = 治具/模具、ID 設計 = 委外)。
   category CostCategory
-  /// 申請金額(台幣,元)。
+  /// 申請金額(台幣,元)。有明細時就是 lines 的加總。
   amount  Int
+  /// 預估明細(申請時填):[{ subject, amount, note? }],一列一個會計科目。
+  lines   Json?
   /// "YYYY-MM-DD":出差 / 使用的期間。
   startDate String?
   endDate   String?
@@ -3046,6 +3050,8 @@ model ExpenseRequest {
   commitment   Commitment? @relation(fields: [commitmentId], references: [id], onDelete: SetNull)
   /// 核銷:申請人填的實際金額與日期,以及記進預算的「實際支出」那一筆。
   actualAmount   Int?
+  /// 核銷明細(實際發生):[{ subject, amount, note? }];actualAmount 是它們的加總。
+  actualLines    Json?
   actualDate     String?
   settlementNote String    @default("")
   settledAt      DateTime?

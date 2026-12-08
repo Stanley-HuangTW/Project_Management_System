@@ -1,0 +1,78 @@
+"use client";
+
+import { Plus, X } from "lucide-react";
+import type { ExpenseLine } from "@/systems/expense/lib/expense";
+
+const inputClass =
+  "rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
+
+/** 編輯中的一列:金額先當字串收(輸入到一半不要被吃掉),要送出時才轉成數字。 */
+export type DraftLine = { subject: string; amount: string; note: string };
+
+export const toDraftLines = (lines: ExpenseLine[]): DraftLine[] => lines.map((l) => ({ subject: l.subject, amount: String(l.amount), note: l.note ?? "" }));
+
+/** 編輯中的明細轉成要送出的明細:完全沒填的空白列丟掉,其餘金額轉成數字(沒填或不是數字的記成 0,驗證會擋下並指出是哪一列)。 */
+export function fromDraftLines(draft: DraftLine[]): ExpenseLine[] {
+  return draft
+    .filter((l) => l.subject || l.amount.trim() || l.note.trim())
+    .map((l) => ({ subject: l.subject, amount: l.amount.trim() !== "" && Number.isFinite(Number(l.amount)) ? Number(l.amount) : 0, ...(l.note.trim() ? { note: l.note.trim() } : {}) }));
+}
+
+export const draftTotal = (draft: DraftLine[]): number => draft.reduce((t, l) => t + (Number.isFinite(Number(l.amount)) ? Number(l.amount) : 0), 0);
+
+/**
+ * 明細編輯:一列一個會計科目(下拉選管理者設定的清單)+ 金額 + 備註,可以新增、刪除多列;下面顯示加總。
+ * 已經選了、但不在清單裡的科目(例如 ERP 匯入的、或清單後來改過)仍會留在下拉裡,不會被吃掉。
+ */
+export function ExpenseLinesEditor({
+  lines,
+  onChange,
+  subjects,
+  total,
+  totalLabel,
+}: {
+  lines: DraftLine[];
+  onChange: (next: DraftLine[]) => void;
+  subjects: string[];
+  total: number;
+  totalLabel: string;
+}) {
+  const patch = (i: number, p: Partial<DraftLine>) => onChange(lines.map((l, k) => (k === i ? { ...l, ...p } : l)));
+  return (
+    <div data-expense-lines>
+      <ul className="space-y-1.5">
+        {lines.map((l, i) => (
+          <li key={i} className="flex flex-wrap items-center gap-2" data-expense-line={i}>
+            <select value={l.subject} onChange={(e) => patch(i, { subject: e.target.value })} className={`${inputClass} w-36`} data-line="subject" aria-label="會計科目">
+              <option value="">(選會計科目)</option>
+              {l.subject && !subjects.includes(l.subject) && <option value={l.subject}>{l.subject}</option>}
+              {subjects.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <input type="number" min={1} step={1} value={l.amount} onChange={(e) => patch(i, { amount: e.target.value })} placeholder="金額" className={`${inputClass} w-32 text-right`} data-line="amount" aria-label="金額(台幣,元)" />
+            <input value={l.note} onChange={(e) => patch(i, { note: e.target.value })} maxLength={200} placeholder="備註(選填)" className={`${inputClass} min-w-[8rem] flex-1`} data-line="note" aria-label="備註" />
+            <button type="button" onClick={() => onChange(lines.filter((_, k) => k !== i))} aria-label="刪除這一列" data-line-remove className="rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
+              <X size={14} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => onChange([...lines, { subject: "", amount: "", note: "" }])}
+          data-line-add
+          className="flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 text-xs text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800"
+        >
+          <Plus size={12} /> 新增一列
+        </button>
+        <span className="text-sm text-neutral-700 dark:text-neutral-200" data-lines-total>
+          {totalLabel}:<span className="font-semibold tabular-nums">{total.toLocaleString("zh-TW")}</span> 元
+        </span>
+      </div>
+    </div>
+  );
+}

@@ -230,3 +230,24 @@ export function crossCheck(
   }
   return out;
 }
+
+const OTHER_SUBJECT = "其他";
+
+/**
+ * 把報支單的明細對到這一類申請的會計科目,給核銷表單預先填好「實際明細」:
+ * 項目名稱跟科目名稱相同或互相包含(「高鐵」不會對到「交通」,只有名稱真的有重疊才對)就算同一個科目,對不到的歸「其他」,同科目合併。
+ * 明細讀不出來、或明細加起來跟表單總額對不上(有外幣沒換算…),就整筆總額放一列「其他」,不要猜。
+ */
+export function suggestLinesFromExcel(parsed: Pick<ParsedExpenseExcel, "totalTwd" | "lines">, subjects: string[]): { subject: string; amount: number }[] {
+  const priced = parsed.lines.filter((l) => l.amountTwd !== null && l.amountTwd > 0);
+  const sum = Math.round(priced.reduce((t, l) => t + (l.amountTwd ?? 0), 0));
+  if (priced.length === 0 || sum !== parsed.totalTwd) return [{ subject: OTHER_SUBJECT, amount: parsed.totalTwd }];
+  const bySubject = new Map<string, number>();
+  for (const l of priced) {
+    const item = l.item.replace(/\s/g, "");
+    const hit = item ? subjects.find((s) => item.includes(s) || s.includes(item)) : undefined;
+    const subject = hit ?? OTHER_SUBJECT;
+    bySubject.set(subject, (bySubject.get(subject) ?? 0) + Math.round(l.amountTwd ?? 0));
+  }
+  return [...bySubject].map(([subject, amount]) => ({ subject, amount }));
+}

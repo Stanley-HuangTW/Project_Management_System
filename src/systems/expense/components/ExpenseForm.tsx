@@ -11,6 +11,7 @@ import {
   type ExpenseRequestType,
 } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/shared/lib/userError";
+import { ExpenseLinesEditor, draftTotal, fromDraftLines, toDraftLines, type DraftLine } from "@/systems/expense/components/ExpenseLinesEditor";
 
 const inputClass =
   "w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
@@ -39,7 +40,10 @@ export function ExpenseForm({ context, initial }: { context: ExpenseFormContext;
   const [groupId, setGroupId] = useState(initial?.groupId ?? "");
   const [title, setTitle] = useState(initial?.title ?? "");
   const [purpose, setPurpose] = useState(initial?.purpose ?? "");
-  const [amount, setAmount] = useState(initial ? String(initial.amount) : "");
+  // 預估明細:舊的申請沒有明細,就把原本的金額放成一列(科目請申請人補選)。
+  const [lines, setLines] = useState<DraftLine[]>(
+    initial ? (initial.lines.length > 0 ? toDraftLines(initial.lines) : [{ subject: "", amount: String(initial.amount), note: "" }]) : [{ subject: "", amount: "", note: "" }]
+  );
   const [costDate, setCostDate] = useState(initial?.costDate ?? today);
   const [startDate, setStartDate] = useState(initial?.startDate ?? "");
   const [endDate, setEndDate] = useState(initial?.endDate ?? "");
@@ -47,7 +51,8 @@ export function ExpenseForm({ context, initial }: { context: ExpenseFormContext;
   const [vendor, setVendor] = useState(initial?.vendor ?? "");
 
   const board = context.boards.find((b) => b.id === boardId);
-  const amountNum = Number(amount);
+  const amountNum = draftTotal(lines);
+  const subjects = context.subjects[type];
   // 簽核順序的預告:每一關的名稱;設了「超過多少元才簽」的標出這張要不要簽。
   const flow = context.flows[type]
     .map((s) => (s.amountOver === null ? s.label : `${s.label}(超過 ${s.amountOver.toLocaleString("zh-TW")} 元才簽${Number.isFinite(amountNum) && amountNum > s.amountOver ? ",這張要簽" : ""})`))
@@ -61,7 +66,8 @@ export function ExpenseForm({ context, initial }: { context: ExpenseFormContext;
       itemId: initial?.itemId ?? null,
       title,
       purpose,
-      amount: Number(amount),
+      lines: fromDraftLines(lines),
+      amount: amountNum,
       startDate: type === "TRAVEL" ? startDate || null : null,
       endDate: type === "TRAVEL" ? endDate || null : null,
       costDate,
@@ -107,7 +113,15 @@ export function ExpenseForm({ context, initial }: { context: ExpenseFormContext;
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="申請類型" required>
-          <select value={type} onChange={(e) => setType(e.target.value as ExpenseRequestType)} disabled={!!initial && initial.status !== "DRAFT"} className={inputClass} data-field="type">
+          <select
+            value={type}
+            onChange={(e) => {
+              const next = e.target.value as ExpenseRequestType;
+              setType(next);
+              // 換類型:不在新類型清單裡的科目清掉,請重新選。
+              setLines((prev) => prev.map((l) => (l.subject && !context.subjects[next].includes(l.subject) ? { ...l, subject: "" } : l)));
+            }}
+            disabled={!!initial && initial.status !== "DRAFT"} className={inputClass} data-field="type">
             {EXPENSE_TYPES.map((t) => (
               <option key={t} value={t}>
                 {EXPENSE_TYPE_LABELS[t]}
@@ -145,9 +159,6 @@ export function ExpenseForm({ context, initial }: { context: ExpenseFormContext;
             ))}
           </select>
         </Field>
-        <Field label="申請金額(台幣,元)" required>
-          <input type="number" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} data-field="amount" />
-        </Field>
         <Field label="費用產生日期" required hint="費用預計發生的日子,核銷與預算依這一天入帳。">
           <input type="date" value={costDate} onChange={(e) => setCostDate(e.target.value)} className={inputClass} data-field="costDate" />
         </Field>
@@ -168,6 +179,13 @@ export function ExpenseForm({ context, initial }: { context: ExpenseFormContext;
             <input value={vendor} onChange={(e) => setVendor(e.target.value)} className={inputClass} data-field="vendor" />
           </Field>
         )}
+      </div>
+      <div>
+        <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">
+          預估費用明細(台幣,元)<span className="ml-0.5 text-red-500">*</span>
+        </span>
+        <p className="mb-2 text-[11px] text-neutral-400 dark:text-neutral-500">一個會計科目一列,可以列多筆;申請金額是各列加總。這是預估,核准後費用還沒發生,之後向 ERP 請款時再依實際花費核銷。</p>
+        <ExpenseLinesEditor lines={lines} onChange={setLines} subjects={subjects} total={amountNum} totalLabel="預估合計(申請金額)" />
       </div>
       <Field label="事由 / 說明">
         <textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={4} className={inputClass} data-field="purpose" />

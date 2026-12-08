@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ExpenseTable } from "./expenseUi";
+import { ExpenseStages, ExpenseTable } from "./expenseUi";
 import type { ExpenseRequestDto } from "@/systems/expense/actions/expense";
 
 const row = (over: Partial<ExpenseRequestDto>): ExpenseRequestDto =>
@@ -46,5 +46,25 @@ describe("申請單列表的狀態欄", () => {
   it("單號與名稱仍然連到申請單(不帶 edit)", () => {
     const out = html([row({})]);
     expect(out).toContain('href="/expense/r1"');
+  });
+});
+
+describe("費用的兩個階段", () => {
+  const base = { amount: 3000, lines: [{ subject: "交通", amount: 1000 }, { subject: "住宿", amount: 2000 }], actualLines: [], actualAmount: null, actualDate: null, settledAt: null, settlementNote: "" };
+  const stages = (over: Partial<ExpenseRequestDto>) => renderToStaticMarkup(<ExpenseStages request={{ ...base, ...over } as ExpenseRequestDto} />);
+
+  it("已核准、還沒核銷:預估列出各科目,已發生寫尚未發生", () => {
+    const out = stages({ status: "APPROVED" });
+    expect(out).toContain("交通");
+    expect(out).toContain("住宿");
+    expect(out).toContain("尚未實際發生");
+    expect(out).toContain("尚未發生。向公司 ERP 請款");
+  });
+
+  it("已核銷:已發生列出實際明細與差額", () => {
+    const out = stages({ status: "SETTLED", actualAmount: 3500, actualDate: "2026-12-12", actualLines: [{ subject: "交通", amount: 1500 }, { subject: "住宿", amount: 2000 }] });
+    expect(out).toContain("費用已經發生");
+    expect(out).toContain("1,500");
+    expect(out).toContain("比預估的多 500 元");
   });
 });

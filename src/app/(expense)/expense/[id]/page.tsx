@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getExpenseFormContext, getExpenseRequest } from "@/systems/expense/actions/expense";
+import { getExpenseFormContext, getExpenseRequest, getExpenseSubjects } from "@/systems/expense/actions/expense";
 import { ExpenseForm } from "@/systems/expense/components/ExpenseForm";
 import { ExpenseActions } from "@/systems/expense/components/ExpenseActions";
 import { ExpenseSettleForm } from "@/systems/expense/components/ExpenseSettleForm";
 import { ExpenseReceipts } from "@/systems/expense/components/ExpenseReceipts";
-import { ExpenseFacts, ExpenseSteps, StatusBadge, money } from "@/systems/expense/components/expenseUi";
+import { ExpenseFacts, ExpenseSteps, ExpenseStages, StatusBadge, money } from "@/systems/expense/components/expenseUi";
 
 /** 一張申請單:內容、簽核紀錄、動作。申請人修改草稿 / 被退回的申請時顯示表單。 */
 export default async function ExpenseDetailPage({
@@ -43,13 +43,15 @@ export default async function ExpenseDetailPage({
           <StatusBadge status={request.status} />
         </div>
         <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          {request.typeLabel} · {money(request.amount)}
+          {request.typeLabel} · 預估 {money(request.amount)}{request.actualAmount !== null ? ` · 已發生 ${money(request.actualAmount)}` : ""}
         </p>
       </div>
 
       <ExpenseActions request={request} />
 
-      {request.canSettle && <ExpenseSettleForm request={request} />}
+      {request.canSettle && <ExpenseSettleForm request={request} subjects={await getExpenseSubjects(request.type)} />}
+
+      <ExpenseStages request={request} />
 
       <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
         <h2 className="mb-2 text-sm font-semibold text-neutral-800 dark:text-neutral-100">申請內容</h2>

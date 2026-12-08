@@ -9,17 +9,24 @@ import { accessibleBoardWhere, requireBoardAccess } from "@/shared/lib/boardAcce
 import { logAudit } from "@/shared/lib/activityLog";
 import { notifyApproval } from "@/shared/lib/notify";
 import { UserError } from "@/shared/lib/userError";
-import { crossCheck, describeParsed } from "@/systems/expense/lib/expenseExcel";
+import { crossCheck, describeParsed, suggestLinesFromExcel } from "@/systems/expense/lib/expenseExcel";
 import { buildProjectOverview, type ProjectOverviewRow } from "@/systems/expense/lib/expenseOverview";
 import { readExpenseExcel } from "@/systems/expense/lib/expenseExcelServer";
 import {
   EXPENSE_TYPES,
   EXPENSE_TYPE_CATEGORY,
   EXPENSE_TYPE_LABELS,
+  MAX_SUBJECTS_PER_TYPE,
   canSignNow,
   currentStep,
+  describeLines,
   formatExpenseNumber,
+  normalizeLines,
   normalizeStepDefs,
+  normalizeSubjects,
+  sumLines,
+  validateLines,
+  type ExpenseLine,
   stepDefLabel,
   stepDisplayLabel,
   EXPENSE_ROLES,
@@ -40,6 +47,7 @@ import {
   describeDefs,
   loadStepNames,
   loadTypeDefs,
+  loadTypeSubjects,
   resolveSteps,
   pendingExpenseIdsFor,
   resolveLedgerItemId,
@@ -51,10 +59,13 @@ type Result = { error?: string };
 
 const NO_LEDGER_ITEM = "這個專案(階段)底下還沒有任何工作項,費用沒有地方記帳:請先在專案管理系統建一個工作項,或在申請上選一個工作項";
 
+/** 預算紀錄說明後面接的科目細項:「:交通 1,000、住宿 2,000」;沒有明細就空字串。 */
+const breakdown = (lines: ExpenseLine[]) => (lines.length > 0 ? `:${describeLines(lines)}` : "");
+
 /** 核准時在專案管理系統的預算裡記一筆「已承諾」(核准的金額先算進去,預算頁的「還剩多少可用」才準)。 */
 async function bookCommitment(
   tx: Prisma.TransactionClient,
-  req: { id: string; number: number; title: string; boardId: string; groupId: string | null; itemId: string | null; category: CostCategory; amount: number; vendor: string | null; costDate: string; applicantId: string | null }
+  req: { id: string; number: number; title: string; boardId: string; groupId: string | null; itemId: string | null; category: CostCategory; amount: number; lines: Prisma.JsonValue; vendor: string | null; costDate: string; applicantId: string | null }
 ): Promise<boolean> {
   const itemId = await resolveLedgerItemId(req, tx);
   if (!itemId) return false;
@@ -68,7 +79,7 @@ async function bookCommitment(
       fxRate: 1,
       vendor: req.vendor,
       expectedDate: req.costDate,
-      note: `費用申請 ${formatExpenseNumber(req.number)}「${req.title}」`,
+      note: `費用申請 ${formatExpenseNumber(req.number)}「${req.title}」(預估)${breakdown(normalizeLines(req.lines))}`,
       createdById: req.applicantId,
     },
   });
@@ -106,7 +117,10 @@ export type ExpenseRequestDto = {
   itemId: string | null;
   itemName: string | null;
   category: CostCategory;
+  /** 預估金額(核准的就是這個數字):預估明細的加總。 */
   amount: number;
+  /** 預估明細(一列一個會計科目);舊的申請沒有明細就是空的。 */
+  lines: ExpenseLine[];
   startDate: string | null;
   endDate: string | null;
   costDate: string;
@@ -119,6 +133,8 @@ export type ExpenseRequestDto = {
   decidedAt: string | null;
   /** 核銷:實際金額、日期、說明、核銷時間(還沒核銷是 null)。 */
   actualAmount: number | null;
+  /** 核銷明細(實際發生);舊的核銷沒有明細就是空的。 */
+  actualLines: ExpenseLine[];
   actualDate: string | null;
   settlementNote: string;
   settledAt: string | null;
@@ -192,6 +208,7 @@ async function toDtos(
       itemName: r.item?.name ?? null,
       category: r.category,
       amount: r.amount,
+      lines: normalizeLines(r.lines),
       startDate: r.startDate,
       endDate: r.endDate,
       costDate: r.costDate,
@@ -203,6 +220,7 @@ async function toDtos(
       submittedAt: r.submittedAt?.toISOString() ?? null,
       decidedAt: r.decidedAt?.toISOString() ?? null,
       actualAmount: r.actualAmount,
+      actualLines: normalizeLines(r.actualLines),
       actualDate: r.actualDate,
       settlementNote: r.settlementNote,
       settledAt: r.settledAt?.toISOString() ?? null,
@@ -240,6 +258,12 @@ export async function getExpenseRequest(id: string): Promise<ExpenseRequestDto |
   return (await toDtos([row], session))[0];
 }
 
+/** 一類申請可以選的會計科目(核銷表單用)。 */
+export async function getExpenseSubjects(type: ExpenseRequestType): Promise<string[]> {
+  await requireExpenseActor();
+  return (await loadTypeSubjects())[type] ?? [];
+}
+
 /** 輪到我簽的申請單。 */
 export async function listMyPendingExpenseSignatures(): Promise<ExpenseRequestDto[]> {
   const session = await requireExpenseActor();
@@ -253,21 +277,24 @@ export type ExpenseFormContext = {
   boards: { id: string; name: string; groups: { id: string; name: string }[] }[];
   /** 每一種申請要簽哪些關(名稱與「超過多少元才簽」):表單上預告簽核流程用。 */
   flows: Record<ExpenseRequestType, { label: string; amountOver: number | null }[]>;
+  /** 每一類申請可以選的會計科目(管理者在設定頁維護)。 */
+  subjects: Record<ExpenseRequestType, string[]>;
 };
 
 /** 新增申請時能選的專案(自己看得到的看板)與它們的階段(分組)。 */
 export async function getExpenseFormContext(): Promise<ExpenseFormContext> {
   const session = await requireExpenseActor();
-  const [boards, defs] = await Promise.all([
+  const [boards, defs, subjects] = await Promise.all([
     prisma.board.findMany({
       where: accessibleBoardWhere(session),
       orderBy: { name: "asc" },
       select: { id: true, name: true, groups: { orderBy: { order: "asc" }, select: { id: true, name: true } } },
     }),
     loadTypeDefs(),
+    loadTypeSubjects(),
   ]);
   const flowEntries = await Promise.all(EXPENSE_TYPES.map(async (type) => [type, await describeDefs(defs[type])] as const));
-  return { boards, flows: Object.fromEntries(flowEntries) as ExpenseFormContext["flows"] };
+  return { boards, flows: Object.fromEntries(flowEntries) as ExpenseFormContext["flows"], subjects };
 }
 
 function clean(input: ExpenseDraftInput): ExpenseDraftInput {
@@ -282,7 +309,9 @@ function clean(input: ExpenseDraftInput): ExpenseDraftInput {
     endDate: t(input.endDate),
     destination: t(input.destination),
     vendor: t(input.vendor),
-    amount: Math.round(Number(input.amount)),
+    lines: normalizeLines(input.lines),
+    // 申請金額就是明細的加總,不信畫面送來的數字。
+    amount: sumLines(normalizeLines(input.lines)),
   };
 }
 
@@ -292,6 +321,8 @@ export async function saveExpenseDraft(id: string | null, raw: ExpenseDraftInput
   const input = clean(raw);
   const invalid = validateExpenseInput(input);
   if (invalid) return { error: invalid };
+  const badLines = validateLines(input.lines, { allowed: (await loadTypeSubjects())[input.type] });
+  if (badLines) return { error: badLines };
   await requireBoardAccess(input.boardId, session);
   if (input.groupId) {
     const group = await prisma.group.findFirst({ where: { id: input.groupId, boardId: input.boardId }, select: { id: true } });
@@ -310,6 +341,7 @@ export async function saveExpenseDraft(id: string | null, raw: ExpenseDraftInput
     purpose: input.purpose,
     category: EXPENSE_TYPE_CATEGORY[input.type],
     amount: input.amount,
+    lines: input.lines as unknown as Prisma.InputJsonValue,
     startDate: input.startDate,
     endDate: input.endDate,
     costDate: input.costDate,
@@ -349,6 +381,7 @@ export async function submitExpenseRequest(id: string): Promise<Result & { statu
     itemId: req.itemId,
     title: req.title,
     purpose: req.purpose,
+    lines: normalizeLines(req.lines),
     amount: req.amount,
     startDate: req.startDate,
     endDate: req.endDate,
@@ -357,6 +390,8 @@ export async function submitExpenseRequest(id: string): Promise<Result & { statu
     vendor: req.vendor,
   });
   if (invalid) return { error: invalid };
+  const badLines = validateLines(normalizeLines(req.lines), { allowed: (await loadTypeSubjects())[req.type] });
+  if (badLines) return { error: badLines };
 
   const defs = (await loadTypeDefs())[req.type];
   const resolved = await resolveSteps(defs, { boardId: req.boardId, groupId: req.groupId, applicantId: session.userId });
@@ -483,8 +518,12 @@ export async function cancelExpenseRequest(id: string): Promise<Result> {
  */
 export async function settleExpenseRequest(id: string, input: SettlementInput): Promise<Result> {
   const session = await requireExpenseActor();
-  const actualAmount = Math.round(Number(input.actualAmount));
+  // 實際金額就是實際明細的加總,不信畫面送來的數字。
+  const actualLines = normalizeLines(input.lines);
+  const actualAmount = sumLines(actualLines);
   const note = input.note.trim();
+  const badLines = validateLines(actualLines, { what: "實際" });
+  if (badLines) return { error: badLines };
 
   const result = await prisma.$transaction(
     async (tx): Promise<Result & { req?: { number: number; title: string; boardId: string; amount: number } }> => {
@@ -493,7 +532,7 @@ export async function settleExpenseRequest(id: string, input: SettlementInput): 
       if (!req) return { error: "找不到這張申請單" };
       if (req.applicantId !== session.userId) return { error: "權限不足:只有申請人可以核銷" };
       if (req.status !== "APPROVED") return { error: "只有已核准、還沒核銷的申請可以核銷" };
-      const invalid = validateSettlement(req.amount, { actualAmount, actualDate: input.actualDate, note });
+      const invalid = validateSettlement(req.amount, { actualAmount, actualDate: input.actualDate, note, lines: actualLines });
       if (invalid) return { error: invalid };
       const commitment = req.commitmentId ? await tx.commitment.findUnique({ where: { id: req.commitmentId } }) : null;
       const itemId = commitment?.itemId ?? (await resolveLedgerItemId(req, tx));
@@ -509,7 +548,7 @@ export async function settleExpenseRequest(id: string, input: SettlementInput): 
           fxRate: 1,
           date: input.actualDate,
           vendor: req.vendor,
-          note: `費用申請 ${formatExpenseNumber(req.number)}「${req.title}」核銷${note ? `:${note}` : ""}`,
+          note: `費用申請 ${formatExpenseNumber(req.number)}「${req.title}」核銷(已發生)${breakdown(actualLines)}${note ? `;${note}` : ""}`,
           commitmentId: commitment?.id ?? null,
           createdById: session.userId,
         },
@@ -519,7 +558,7 @@ export async function settleExpenseRequest(id: string, input: SettlementInput): 
       }
       await tx.expenseRequest.update({
         where: { id },
-        data: { status: "SETTLED", actualAmount, actualDate: input.actualDate, settlementNote: note, settledAt: new Date(), expenseId: expense.id },
+        data: { status: "SETTLED", actualAmount, actualLines: actualLines as unknown as Prisma.InputJsonValue, actualDate: input.actualDate, settlementNote: note, settledAt: new Date(), expenseId: expense.id },
       });
       return { req: { number: req.number, title: req.title, boardId: req.boardId, amount: req.amount } };
     },
@@ -599,6 +638,8 @@ export type ExpenseExcelImport = {
   /** 建議填進核銷的實際發生日期、說明。 */
   suggestedDate: string | null;
   suggestedNote: string;
+  /** 建議的實際明細(報支單的項目對到會計科目;對不上的歸「其他」)。 */
+  suggestedLines: ExpenseLine[];
 };
 
 /**
@@ -611,6 +652,7 @@ export async function parseExpenseExcel(requestId: string, formData: FormData): 
     where: { id: requestId },
     select: { applicantId: true, status: true, type: true, startDate: true, endDate: true, destination: true },
   });
+  const subjects = req ? (await loadTypeSubjects())[req.type] : [];
   if (!req) return { error: "找不到這張申請單" };
   if (req.applicantId !== session.userId) return { error: "權限不足:只有申請人可以匯入" };
   if (req.status !== "APPROVED") return { error: "只有已核准、還沒核銷的申請可以匯入" };
@@ -630,6 +672,7 @@ export async function parseExpenseExcel(requestId: string, formData: FormData): 
       warnings: [...parsed.warnings, ...crossCheck(parsed, req)],
       suggestedDate: parsed.endDate ?? parsed.appliedDate,
       suggestedNote: describeParsed(parsed),
+      suggestedLines: suggestLinesFromExcel(parsed, subjects),
     },
   };
 }
@@ -678,7 +721,7 @@ export async function getExpenseProjectOverview(): Promise<ProjectOverviewRow[]>
 
 export type ExpenseSettingsDto = {
   /** 每一種申請的關卡(依序)。 */
-  types: { type: ExpenseRequestType; label: string; steps: StepDef[] }[];
+  types: { type: ExpenseRequestType; label: string; steps: StepDef[]; subjects: string[] }[];
   /** 設定時可以選的:組織單位(含主管名字)、人員、專案角色。 */
   orgUnits: { id: string; name: string; headName: string | null }[];
   users: { id: string; name: string }[];
@@ -687,13 +730,14 @@ export type ExpenseSettingsDto = {
 
 export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
   await requireExpenseAdmin();
-  const [defs, users, orgs] = await Promise.all([
+  const [defs, subjects, users, orgs] = await Promise.all([
     loadTypeDefs(),
+    loadTypeSubjects(),
     prisma.user.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.orgNode.findMany({ select: { id: true, name: true, head: { select: { name: true } } }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
   ]);
   return {
-    types: EXPENSE_TYPES.map((type) => ({ type, label: EXPENSE_TYPE_LABELS[type], steps: defs[type] })),
+    types: EXPENSE_TYPES.map((type) => ({ type, label: EXPENSE_TYPE_LABELS[type], steps: defs[type], subjects: subjects[type] })),
     orgUnits: orgs.map((o) => ({ id: o.id, name: o.name, headName: o.head?.name ?? null })),
     users,
     roles: EXPENSE_ROLES.map((role) => ({ role, label: ROLE_STEP_LABELS[role] })),
@@ -702,9 +746,9 @@ export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
 
 const MAX_STEPS_PER_TYPE = 10;
 
-export async function saveExpenseSettings(input: { types: { type: ExpenseRequestType; steps: StepDef[] }[] }): Promise<Result> {
+export async function saveExpenseSettings(input: { types: { type: ExpenseRequestType; steps: StepDef[]; subjects: string[] }[] }): Promise<Result> {
   const session = await requireExpenseAdmin();
-  const rows: { type: ExpenseRequestType; steps: StepDef[] }[] = [];
+  const rows: { type: ExpenseRequestType; steps: StepDef[]; subjects: string[] }[] = [];
   for (const t of input.types) {
     if (!EXPENSE_TYPES.includes(t.type)) return { error: "不認得的申請類型" };
     const name = EXPENSE_TYPE_LABELS[t.type];
@@ -712,7 +756,10 @@ export async function saveExpenseSettings(input: { types: { type: ExpenseRequest
     const steps = normalizeStepDefs(raw);
     if (steps.length !== raw.length) return { error: `${name}有幾關的設定看不懂,請重新選擇` };
     if (steps.length > MAX_STEPS_PER_TYPE) return { error: `${name}最多 ${MAX_STEPS_PER_TYPE} 關` };
-    rows.push({ type: t.type, steps });
+    const subjects = normalizeSubjects(t.subjects);
+    if (subjects.length === 0) return { error: `${name}至少要有一個會計科目,不然申請人沒有科目可以選` };
+    if (subjects.length > MAX_SUBJECTS_PER_TYPE) return { error: `${name}的會計科目最多 ${MAX_SUBJECTS_PER_TYPE} 個` };
+    rows.push({ type: t.type, steps, subjects });
   }
   // 引用到的組織單位、人員要真的存在;指定人員一定要選人。
   const allDefs = rows.flatMap((r) => r.steps);
@@ -730,8 +777,8 @@ export async function saveExpenseSettings(input: { types: { type: ExpenseRequest
     rows.map((r) =>
       prisma.expenseTypeConfig.upsert({
         where: { type: r.type },
-        create: { type: r.type, steps: [], stepDefs: r.steps as unknown as Prisma.InputJsonValue },
-        update: { steps: [], stepDefs: r.steps as unknown as Prisma.InputJsonValue },
+        create: { type: r.type, steps: [], stepDefs: r.steps as unknown as Prisma.InputJsonValue, subjects: r.subjects },
+        update: { steps: [], stepDefs: r.steps as unknown as Prisma.InputJsonValue, subjects: r.subjects },
       })
     )
   );
@@ -741,7 +788,7 @@ export async function saveExpenseSettings(input: { types: { type: ExpenseRequest
   await logAudit(
     "SETTINGS",
     session.userId,
-    `更新費用申請系統的簽核設定:${rows.map((r) => `${EXPENSE_TYPE_LABELS[r.type]}「${r.steps.map(describe).join(" → ") || "不需簽核"}」`).join(";")}`
+    `更新費用申請系統的簽核設定:${rows.map((r) => `${EXPENSE_TYPE_LABELS[r.type]}「${r.steps.map(describe).join(" → ") || "不需簽核"}」,會計科目:${r.subjects.join("、")}`).join(";")}`
   );
   revalidatePath("/expense/settings");
   return {};

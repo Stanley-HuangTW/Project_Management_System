@@ -3,14 +3,19 @@ import {
   canSignNow,
   currentStep,
   defaultStepDefs,
+  describeLines,
   formatExpenseNumber,
   legacyStepDefs,
+  normalizeLines,
   normalizeStepDefs,
+  normalizeSubjects,
   planSteps,
   progressText,
   stepDefLabel,
   stepDisplayLabel,
+  sumLines,
   validateExpenseInput,
+  validateLines,
   validateSettlement,
   type ExpenseDraftInput,
   type ResolvedStep,
@@ -194,6 +199,7 @@ describe("validateExpenseInput", () => {
     itemId: null,
     title: "買線材",
     purpose: "",
+    lines: [{ subject: "材料", amount: 1200 }],
     amount: 1200,
     startDate: null,
     endDate: null,
@@ -218,7 +224,7 @@ describe("validateExpenseInput", () => {
 });
 
 describe("validateSettlement", () => {
-  const ok = { actualAmount: 4800, actualDate: "2026-12-12", note: "" };
+  const ok = { actualAmount: 4800, actualDate: "2026-12-12", note: "", lines: [{ subject: "交通", amount: 4800 }] };
   it("實際金額不超過核准的,不用說明", () => {
     expect(validateSettlement(5000, ok)).toBeNull();
     expect(validateSettlement(5000, { ...ok, actualAmount: 5000 })).toBeNull();
@@ -227,9 +233,37 @@ describe("validateSettlement", () => {
     expect(validateSettlement(5000, { ...ok, actualAmount: 5200 })).toContain("說明");
     expect(validateSettlement(5000, { ...ok, actualAmount: 5200, note: "匯率變動" })).toBeNull();
   });
+  it("實際明細要填、每列有科目與金額", () => {
+    expect(validateSettlement(5000, { ...ok, lines: [] })).toContain("明細");
+    expect(validateSettlement(5000, { ...ok, lines: [{ subject: "", amount: 100 }] })).toContain("會計科目");
+  });
   it("金額與日期要對", () => {
     expect(validateSettlement(5000, { ...ok, actualAmount: 0 })).toContain("實際金額");
     expect(validateSettlement(5000, { ...ok, actualAmount: 10.5 })).toContain("實際金額");
     expect(validateSettlement(5000, { ...ok, actualDate: "12/12" })).toContain("日期");
+  });
+});
+
+describe("會計科目與明細", () => {
+  it("科目清單去空白、去重複、不是陣列就空", () => {
+    expect(normalizeSubjects([" 交通 ", "住宿", "交通", "", 5])).toEqual(["交通", "住宿"]);
+    expect(normalizeSubjects(null)).toEqual([]);
+  });
+  it("明細:格式不對的丟掉、金額取整數、可加總", () => {
+    const lines = normalizeLines([{ subject: " 交通 ", amount: 1000.4, note: " 高鐵 " }, { subject: "住宿", amount: 2000 }, { amount: 5 }, "x"]);
+    expect(lines).toEqual([{ subject: "交通", amount: 1000, note: "高鐵" }, { subject: "住宿", amount: 2000 }]);
+    expect(sumLines(lines)).toBe(3000);
+  });
+  it("驗證:至少一列、有科目、金額是正整數、申請時科目要在清單裡", () => {
+    expect(validateLines([])).toContain("至少");
+    expect(validateLines([{ subject: "", amount: 100 }])).toContain("會計科目");
+    expect(validateLines([{ subject: "交通", amount: 0 }])).toContain("金額");
+    expect(validateLines([{ subject: "交通", amount: 10.5 }])).toContain("金額");
+    expect(validateLines([{ subject: "交通", amount: 100 }], { allowed: ["住宿"] })).toContain("不在清單");
+    expect(validateLines([{ subject: "交通", amount: 100 }], { allowed: ["交通"] })).toBeNull();
+    expect(validateLines([{ subject: "其他", amount: 100 }])).toBeNull();
+  });
+  it("說明文字:同科目合併", () => {
+    expect(describeLines([{ subject: "交通", amount: 1000 }, { subject: "住宿", amount: 2000 }, { subject: "交通", amount: 500 }])).toBe("交通 1,500、住宿 2,000");
   });
 });

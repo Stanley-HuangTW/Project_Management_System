@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Check, Circle, Clock, Pencil, X } from "lucide-react";
 import { EXPENSE_STATUS_LABELS, type ExpenseRequestStatus } from "@/systems/expense/lib/expense";
 import type { ExpenseRequestDto } from "@/systems/expense/actions/expense";
+import { sumLines, type ExpenseLine } from "@/systems/expense/lib/expense";
 
 export const money = (n: number) => `${n.toLocaleString("zh-TW")} 元`;
 
@@ -34,8 +35,8 @@ export function ExpenseTable({ rows, showApplicant = false, empty }: { rows: Exp
             <th className="px-3 py-2 text-left font-medium">名稱</th>
             <th className="px-3 py-2 text-left font-medium">專案 / 階段</th>
             {showApplicant && <th className="px-3 py-2 text-left font-medium">申請人</th>}
-            <th className="px-3 py-2 text-right font-medium">金額</th>
-            <th className="px-3 py-2 text-right font-medium">實際</th>
+            <th className="px-3 py-2 text-right font-medium" title="申請的預估金額:核准後只是同意這筆費用會產生,錢還沒花">預估金額</th>
+            <th className="px-3 py-2 text-right font-medium" title="已向公司 ERP 請款、核銷後的實際金額:費用已經產生">已發生金額</th>
             <th className="px-3 py-2 text-left font-medium">狀態</th>
             <th className="px-3 py-2 text-left font-medium">簽核進度</th>
           </tr>
@@ -133,16 +134,83 @@ export function ExpenseFacts({ request: r }: { request: ExpenseRequestDto }) {
       {row("專案", r.boardName)}
       {row("階段", r.groupName)}
       {row("工作項", r.itemName)}
-      {row("申請金額", money(r.amount))}
       {r.type === "TRAVEL" && row("出差期間", r.startDate && r.endDate ? `${r.startDate} ~ ${r.endDate}` : null)}
       {r.type === "TRAVEL" && row("出差地點", r.destination)}
       {row("廠商", r.vendor)}
       {row("費用產生日", r.costDate)}
       {row("事由", r.purpose)}
-      {r.actualAmount !== null && row("實際金額", `${money(r.actualAmount)}${r.actualAmount === r.amount ? "" : `(比核准的${r.actualAmount > r.amount ? "多" : "少"} ${Math.abs(r.actualAmount - r.amount).toLocaleString("zh-TW")} 元)`}`)}
-      {r.actualAmount !== null && row("實際發生日", r.actualDate)}
-      {r.actualAmount !== null && row("核銷說明", r.settlementNote)}
-      {r.settledAt && row("核銷時間", r.settledAt.slice(0, 16).replace("T", " "))}
     </dl>
+  );
+}
+
+/** 一張明細表:科目、金額、備註,最後一列合計。沒有明細(舊的申請)就只顯示總額。 */
+function LinesTable({ lines, total, totalLabel }: { lines: ExpenseLine[]; total: number; totalLabel: string }) {
+  return (
+    <table className="w-full text-sm" data-expense-lines-table>
+      {lines.length > 0 && (
+        <tbody className="divide-y divide-neutral-100 dark:divide-neutral-700">
+          {lines.map((l, i) => (
+            <tr key={i}>
+              <td className="py-1.5 pr-3 text-neutral-700 dark:text-neutral-200">{l.subject}</td>
+              <td className="whitespace-nowrap py-1.5 pr-3 text-right tabular-nums text-neutral-900 dark:text-neutral-100">{money(l.amount)}</td>
+              <td className="py-1.5 text-xs text-neutral-500 dark:text-neutral-400">{l.note ?? ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      )}
+      <tfoot>
+        <tr className="border-t border-neutral-200 font-medium dark:border-neutral-600">
+          <td className="py-1.5 pr-3 text-neutral-700 dark:text-neutral-200">{totalLabel}</td>
+          <td className="whitespace-nowrap py-1.5 pr-3 text-right tabular-nums text-neutral-900 dark:text-neutral-100">{money(total)}</td>
+          <td />
+        </tr>
+      </tfoot>
+    </table>
+  );
+}
+
+/**
+ * 費用的兩個階段:
+ *   預估 — 申請時的明細;核准 = 總經理同意這筆費用會產生,但錢還沒花(預算裡記成已承諾)。
+ *   已發生 — 向公司 ERP 請款(讀報支單 Excel 或手動核銷)之後的實際明細;費用已經產生(預算裡記成實際支出)。
+ */
+export function ExpenseStages({ request: r }: { request: ExpenseRequestDto }) {
+  const settled = r.status === "SETTLED" && r.actualAmount !== null;
+  const approved = r.status === "APPROVED" || r.status === "SETTLING" || r.status === "SETTLED";
+  const estimateNote = settled
+    ? "這是核准時的預估。"
+    : approved
+      ? "總經理已同意這筆費用,但費用尚未實際發生(先記成專案預算的「已承諾」)。"
+      : r.status === "PENDING"
+        ? "簽核中:還沒核准。"
+        : "還沒核准。";
+  const diff = settled ? (r.actualAmount ?? 0) - r.amount : 0;
+  return (
+    <div className="grid gap-4 md:grid-cols-2" data-expense-stages>
+      <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900" data-stage="estimate">
+        <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">① 預估(申請金額)</h2>
+        <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">{estimateNote}</p>
+        <LinesTable lines={r.lines} total={r.lines.length > 0 ? sumLines(r.lines) : r.amount} totalLabel="預估合計" />
+      </section>
+      <section
+        className={`rounded-lg border p-4 ${settled ? "border-emerald-200 bg-emerald-50/40 dark:border-emerald-900 dark:bg-emerald-950/20" : "border-dashed border-neutral-300 bg-white dark:border-neutral-600 dark:bg-neutral-900"}`}
+        data-stage="actual"
+      >
+        <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">② 已發生(已向 ERP 請款)</h2>
+        {settled ? (
+          <>
+            <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">
+              費用已經發生,實際發生日 {r.actualDate}
+              {r.settledAt ? `,核銷時間 ${r.settledAt.slice(0, 16).replace("T", " ")}` : ""}。
+            </p>
+            <LinesTable lines={r.actualLines} total={r.actualAmount ?? 0} totalLabel="實際合計" />
+            {diff !== 0 && <p className={`mt-2 text-xs ${diff > 0 ? "text-red-600" : "text-green-700"}`}>比預估的{diff > 0 ? "多" : "少"} {Math.abs(diff).toLocaleString("zh-TW")} 元</p>}
+            {r.settlementNote && <p className="mt-2 whitespace-pre-wrap break-words text-xs text-neutral-500 dark:text-neutral-400">說明:{r.settlementNote}</p>}
+          </>
+        ) : (
+          <p className="mt-1 text-xs text-neutral-400 dark:text-neutral-500">尚未發生。向公司 ERP 請款(讀 ERP 報支單 Excel 或手動建立核銷)之後,這裡會顯示實際發生的明細。</p>
+        )}
+      </section>
+    </div>
   );
 }

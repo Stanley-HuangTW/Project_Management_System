@@ -7,23 +7,25 @@ import { FileSpreadsheet, Paperclip } from "lucide-react";
 import { parseExpenseExcel, settleExpenseRequest, uploadExpenseAttachment, type ExpenseExcelImport, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
 import { validateSettlement } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/shared/lib/userError";
+import { ExpenseLinesEditor, draftTotal, fromDraftLines, toDraftLines, type DraftLine } from "@/systems/expense/components/ExpenseLinesEditor";
 
 const inputClass =
   "w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
 
 /** 核銷:已核准的申請,申請人填實際發生的金額與日期(預先帶入申請的數字),按下去就記進預算的「實際支出」。 */
-export function ExpenseSettleForm({ request }: { request: ExpenseRequestDto }) {
+export function ExpenseSettleForm({ request, subjects }: { request: ExpenseRequestDto; subjects: string[] }) {
   const router = useRouter();
   const { confirm, notify } = useDialogs();
   const [busy, setBusy] = useState(false);
-  const [amount, setAmount] = useState(String(request.amount));
+  // 實際明細預先帶入預估的明細(改金額、增減列即可);舊的申請沒有明細就放一列「其他」。
+  const [lines, setLines] = useState<DraftLine[]>(request.lines.length > 0 ? toDraftLines(request.lines) : [{ subject: "其他", amount: String(request.amount), note: "" }]);
   const [date, setDate] = useState(request.costDate);
   const [note, setNote] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const excelInput = useRef<HTMLInputElement>(null);
   const [imported, setImported] = useState<{ fileName: string; data: ExpenseExcelImport } | null>(null);
-  const actual = Number(amount);
+  const actual = draftTotal(lines);
   const diff = Number.isFinite(actual) ? actual - request.amount : 0;
 
   /** 讀 ERP 報支單 Excel:實際金額、日期預先填好,檔案一併當憑證;不寫任何資料,看過再按核銷。 */
@@ -39,7 +41,7 @@ export function ExpenseSettleForm({ request }: { request: ExpenseRequestDto }) {
         return;
       }
       const data = result.result;
-      setAmount(String(data.totalTwd));
+      setLines(toDraftLines(data.suggestedLines));
       if (data.suggestedDate) setDate(data.suggestedDate);
       // 實際比核准的多時,說明要寫「為什麼多」,不能拿匯入的明細頂替;沒多就直接帶入明細。
       setNote(data.totalTwd > request.amount ? "" : data.suggestedNote);
@@ -54,7 +56,7 @@ export function ExpenseSettleForm({ request }: { request: ExpenseRequestDto }) {
   }
 
   async function submit() {
-    const invalid = validateSettlement(request.amount, { actualAmount: actual, actualDate: date, note });
+    const invalid = validateSettlement(request.amount, { actualAmount: actual, actualDate: date, note, lines: fromDraftLines(lines) });
     if (invalid) {
       await notify(invalid, { title: "無法核銷" });
       return;
@@ -66,7 +68,7 @@ export function ExpenseSettleForm({ request }: { request: ExpenseRequestDto }) {
     if (!ok) return;
     setBusy(true);
     try {
-      const result = await settleExpenseRequest(request.id, { actualAmount: actual, actualDate: date, note });
+      const result = await settleExpenseRequest(request.id, { actualAmount: actual, actualDate: date, note, lines: fromDraftLines(lines) });
       if (result.error) {
         await notify(result.error, { title: "無法核銷" });
         return;
@@ -94,7 +96,7 @@ export function ExpenseSettleForm({ request }: { request: ExpenseRequestDto }) {
     <section className="rounded-lg border border-blue-200 bg-blue-50/40 p-4 dark:border-blue-900 dark:bg-blue-950/20" data-expense-settle>
       <h2 className="mb-1 text-sm font-semibold text-neutral-800 dark:text-neutral-100">核銷實際費用</h2>
       <p className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
-        申請已核准({request.amount.toLocaleString("zh-TW")} 元已先算進專案預算的「已承諾」)。事後花完,填實際金額與日期核銷;實際比核准的多,要寫原因。
+        申請已核准:預估 {request.amount.toLocaleString("zh-TW")} 元(費用還沒發生,先算進專案預算的「已承諾」)。向公司 ERP 請款、費用實際發生後,依實際明細與日期核銷,就會改記成「已發生」;實際比核准的多,要寫原因。
       </p>
       <div className="mb-3">
         <button type="button" disabled={busy} onClick={() => excelInput.current?.click()} data-settle-import className="flex items-center gap-1.5 rounded-md border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:bg-neutral-900 dark:text-blue-300 dark:hover:bg-blue-950/40">
@@ -119,25 +121,23 @@ export function ExpenseSettleForm({ request }: { request: ExpenseRequestDto }) {
             {imported.data.warnings.map((w, i) => (
               <p key={i} className="mt-1 text-amber-700 dark:text-amber-400" data-settle-warning>⚠ {w}</p>
             ))}
-            <p className="mt-1 text-neutral-400">金額、日期已填進下面,請確認或修改後再按「核銷」;這個檔案也會一併存成憑證。</p>
+            <p className="mt-1 text-neutral-400">明細、日期已填進下面(項目對不上會計科目的歸「其他」),請確認或修改後再按「核銷」;這個檔案也會一併存成憑證。</p>
           </div>
         )}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">實際金額(台幣,元)</span>
-          <input type="number" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} data-settle="amount" />
-          {diff !== 0 && Number.isFinite(diff) && (
-            <span className={`mt-1 block text-[11px] ${diff > 0 ? "text-red-600" : "text-green-700"}`}>
-              比核准的{diff > 0 ? "多" : "少"} {Math.abs(diff).toLocaleString("zh-TW")} 元
-            </span>
-          )}
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">實際發生日期</span>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} data-settle="date" />
-        </label>
+      <div className="mb-3">
+        <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">實際費用明細(台幣,元)</span>
+        <ExpenseLinesEditor lines={lines} onChange={setLines} subjects={subjects} total={actual} totalLabel="實際合計(已發生)" />
+        {diff !== 0 && Number.isFinite(diff) && (
+          <span className={`mt-1 block text-[11px] ${diff > 0 ? "text-red-600" : "text-green-700"}`}>
+            比預估的{diff > 0 ? "多" : "少"} {Math.abs(diff).toLocaleString("zh-TW")} 元
+          </span>
+        )}
       </div>
+      <label className="block sm:max-w-xs">
+        <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">實際發生日期</span>
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} data-settle="date" />
+      </label>
       <label className="mt-3 block">
         <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">說明{diff > 0 ? "(必填:實際比核准的多)" : "(選填)"}</span>
         <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} className={inputClass} data-settle="note" />

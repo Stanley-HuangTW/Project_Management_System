@@ -14,7 +14,7 @@ export default async function ExpenseProjectsPage() {
     <div className="mx-auto max-w-6xl p-4 md:p-6" data-expense-projects>
       <h1 className="mb-1 text-lg font-semibold text-neutral-900 dark:text-neutral-100">專案花費</h1>
       <p className="mb-4 text-xs text-neutral-500 dark:text-neutral-400">
-        各專案的核准預算、已承諾(核准了還沒核銷的申請)、已花(核銷的實際支出)與剩餘,只算費用類別(差旅、材料、治具 / 模具、委外、認證、其他),不含人力。跟專案管理系統預算頁是同一份帳;簽核中的申請還沒算進預算,另外列出。
+        各專案的核准預算、已核准・尚未發生(總經理同意了、還沒向 ERP 請款核銷的預估,預算頁叫「已承諾」)、已發生(已向 ERP 請款、核銷的實際支出)與剩餘,只算費用類別(差旅、材料、治具 / 模具、委外、認證、其他),不含人力。跟專案管理系統預算頁是同一份帳;簽核中的申請還沒算進預算,另外列出。
       </p>
       {rows.length === 0 ? (
         <p className="rounded-md border border-dashed border-neutral-200 py-12 text-center text-sm text-neutral-400 dark:border-neutral-700 dark:text-neutral-500">還沒有專案編了費用預算、或有費用申請。</p>
@@ -25,8 +25,8 @@ export default async function ExpenseProjectsPage() {
               <tr>
                 <th className="px-3 py-2 text-left font-medium">專案</th>
                 <th className="px-3 py-2 text-right font-medium">核准預算</th>
-                <th className="px-3 py-2 text-right font-medium">已承諾</th>
-                <th className="px-3 py-2 text-right font-medium">已花</th>
+                <th className="px-3 py-2 text-right font-medium" title="總經理已同意、費用尚未發生(預估,還沒向 ERP 請款)">已核准・尚未發生</th>
+                <th className="px-3 py-2 text-right font-medium" title="已向公司 ERP 請款、核銷後的實際支出">已發生</th>
                 <th className="px-3 py-2 text-right font-medium">剩餘</th>
                 <th className="px-3 py-2 text-right font-medium">使用率</th>
                 <th className="px-3 py-2 text-right font-medium">簽核中的申請</th>

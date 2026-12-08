@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crossCheck, describeParsed, parseExpenseGrid, parseExpenseWorkbook, type Grid } from "./expenseExcel";
+import { crossCheck, describeParsed, parseExpenseGrid, parseExpenseWorkbook, suggestLinesFromExcel, type Grid } from "./expenseExcel";
 
 /** 照「出差旅費報支單」的版面排的格子(合併儲存格的每一格都重複標籤文字,跟 exceljs 讀出來的一樣)。 */
 function travelSheet(over: { total?: number | null; lines?: [string, string, string, number | null, string, number | null][] } = {}): Grid {
@@ -121,5 +121,22 @@ describe("describeParsed / crossCheck", () => {
     const w = crossCheck(parsed, { type: "TRAVEL", startDate: "2026-12-01", endDate: "2026-12-03", destination: "高雄" });
     expect(w.length).toBe(2);
     expect(crossCheck(parsed, { type: "PURCHASE", startDate: null, endDate: null, destination: null })).toEqual([]);
+  });
+});
+
+describe("suggestLinesFromExcel", () => {
+  const subjects = ["交通", "住宿", "伙食", "加油", "其他"];
+  it("項目名稱跟科目有重疊就對上,對不上歸其他,同科目合併", () => {
+    const parsed = parseExpenseGrid(travelSheet());
+    if ("error" in parsed) throw new Error(parsed.error);
+    expect(suggestLinesFromExcel(parsed, subjects)).toEqual([
+      { subject: "其他", amount: 1610 },
+      { subject: "住宿", amount: 7500 },
+      { subject: "交通", amount: 1045 },
+    ]);
+  });
+  it("明細加起來跟總額對不上:整筆總額放一列其他", () => {
+    expect(suggestLinesFromExcel({ totalTwd: 5000, lines: [{ date: "", item: "交通費", description: "", amountTwd: 100 }] }, subjects)).toEqual([{ subject: "其他", amount: 5000 }]);
+    expect(suggestLinesFromExcel({ totalTwd: 5000, lines: [] }, subjects)).toEqual([{ subject: "其他", amount: 5000 }]);
   });
 });
