@@ -7,7 +7,7 @@ import {
   importBomWorkbook,
   type BomImportResult,
 } from "@/lib/actions/bomExcel";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /**
  * 樣機 BOM 的 Excel 進出口。

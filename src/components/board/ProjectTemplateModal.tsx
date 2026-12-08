@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { GroupData } from "@/types/board";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { GroupData } from "@/shared/types/board";
 import {
   listProjectTemplates,
   createTemplateFromGroup,
@@ -13,7 +13,7 @@ import {
   deleteProjectTemplate,
   type ProjectTemplateSummary,
 } from "@/lib/actions/projectTemplate";
-import { localeDateWithWeekday, withWeekday } from "@/lib/weekdayLabel";
+import { localeDateWithWeekday, withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 const today = () => new Date().toISOString().slice(0, 10);

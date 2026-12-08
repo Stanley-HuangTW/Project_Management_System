@@ -3,11 +3,11 @@
 import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess, requireItemBoardAccess } from "@/lib/boardAccess";
-import { logActivity } from "@/lib/activityLog";
-import { UserError } from "@/lib/userError";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess, requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { logActivity } from "@/shared/lib/activityLog";
+import { UserError } from "@/shared/lib/userError";
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 

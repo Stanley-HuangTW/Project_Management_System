@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { BoardWithData } from "@/types/board";
+import type { BoardWithData } from "@/shared/types/board";
 import { listBudgetPhases } from "@/lib/actions/labourSheet";
 import { getMyBudgetAccess } from "@/lib/actions/dmScope";
 import { BudgetPanel } from "./BudgetPanel";

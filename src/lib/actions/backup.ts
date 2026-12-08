@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import path from "path";
 import { mkdtemp, rm, writeFile } from "fs/promises";
 import { tmpdir } from "os";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAdmin } from "@/lib/permissions";
-import { logAudit } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAdmin } from "@/shared/lib/permissions";
+import { logAudit } from "@/shared/lib/activityLog";
 import { getSystemSettings } from "@/lib/actions/systemSettings";
 import { cleanupOldBackups, listBackups, restoreFromFiles, runBackup, type BackupFile } from "@/lib/dbBackup";
 

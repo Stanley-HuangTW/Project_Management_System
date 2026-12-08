@@ -1,8 +1,8 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess, requireItemBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess, requireItemBoardAccess } from "@/shared/lib/boardAccess";
 import { suggestItemAssignee, suggestRiskAssignee } from "@/lib/todoAssigneeServer";
 import type { AssigneeReason } from "@/lib/todoAssignee";
 

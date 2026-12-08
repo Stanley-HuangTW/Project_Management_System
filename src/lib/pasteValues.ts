@@ -6,7 +6,7 @@
  *
  * 轉不過去的格子不會寫,也不會中斷其他格:回報原因,讓人知道哪幾格沒貼成。
  */
-import { getStatusOptions, type CellValueJson, type ColumnType } from "@/types/column";
+import { getStatusOptions, type CellValueJson, type ColumnType } from "@/shared/types/column";
 
 export type PasteColumn = { id: string; name: string; type: ColumnType; options: unknown };
 export type PasteUser = { id: string; name: string; email?: string | null };

@@ -18,8 +18,8 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   createResource,
   updateResource,
@@ -28,7 +28,7 @@ import {
   listResources,
 } from "@/lib/actions/resource";
 import { HScrollPane } from "@/components/ui/HScrollPane";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 type ResourceRow = Awaited<ReturnType<typeof listResources>>[number];
 type UserOption = { id: string; name: string };

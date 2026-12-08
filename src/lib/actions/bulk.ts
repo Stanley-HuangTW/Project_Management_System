@@ -2,21 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { canEditCellValue, canModifyItemSchedule } from "@/lib/permissions";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { canEditCellValue, canModifyItemSchedule } from "@/shared/lib/permissions";
 import { isItemAssignedToUser, isItemAssignedToTeam } from "@/lib/itemAssignment";
 import { loadGroupRoleContext } from "@/lib/groupRoleContext";
 import { resolveLockedScheduleFields } from "@/lib/predecessorLink";
 import { syncPredecessorSchedule } from "@/lib/scheduleCascade";
-import { logActivity } from "@/lib/activityLog";
+import { logActivity } from "@/shared/lib/activityLog";
 import { statusActivityDetail } from "@/lib/statusEvent";
 import { doneStatusTarget } from "@/lib/progressDoneStatus";
 import { syncSummaryStatusFromChild } from "@/lib/summaryStatusSync";
-import { shiftDate } from "@/lib/workday";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
-import type { CellValueJson } from "@/types/column";
+import { shiftDate } from "@/shared/lib/workday";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
+import type { CellValueJson } from "@/shared/types/column";
 
 export type BulkResult = {
   /** How many items the change was actually applied to. */

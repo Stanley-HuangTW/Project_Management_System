@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { ColumnData } from "@/types/board";
+import type { ColumnData } from "@/shared/types/board";
 import {
   setGanttStartColumn,
   setGanttDurationColumn,
@@ -15,7 +15,7 @@ import {
   setManualDurationColumn,
 } from "@/lib/actions/column";
 import { recomputeBoardSchedule } from "@/lib/actions/predecessorSchedule";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 
 export type GanttMappingBoard = {
   id: string;

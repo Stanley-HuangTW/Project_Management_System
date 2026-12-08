@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 import type { ApplyResult } from "@/lib/timeTemplates";
-import { logActivityTime } from "@/lib/actions/activityTime";
+import { logActivityTime } from "@/shared/actions/activityTime";
 import { logTime } from "@/lib/actions/timeEntry";
 
 /** 要建立的一筆工時,不含日期。 */

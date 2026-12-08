@@ -3,9 +3,9 @@
 import { useState, useTransition } from "react";
 import { setWeeklyReportSchedule } from "@/lib/actions/systemSettings";
 import { runWeeklyReportNow } from "@/lib/actions/weeklyReportRun";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { nextRunCoverage, reportRangeDays } from "@/lib/weeklyReport";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { MAX_REMINDER_HOURS, formatClock, reminderTime } from "@/lib/weeklyReminder";
 
 const DOW_LABELS = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];

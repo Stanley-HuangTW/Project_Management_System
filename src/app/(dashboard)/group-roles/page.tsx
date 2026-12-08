@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import type { UserOption } from "@/types/board";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import type { UserOption } from "@/shared/types/board";
 import { GroupRolesPage } from "@/components/board/GroupRolesPage";
 import { ledBoardIds, ledGroupIds } from "@/lib/groupLeaderServer";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { planNameReplace } from "@/lib/bulkRename";
 
 const MAX_PREVIEW = 8;

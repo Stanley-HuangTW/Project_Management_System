@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { accessibleBoardWhere } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
 import { sessionFromApiKey, unauthorized } from "@/lib/apiAuth";
 
 /** GET /api/v1/boards — the boards this key's owner can open. */

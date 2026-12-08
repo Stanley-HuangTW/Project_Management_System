@@ -1,9 +1,9 @@
 "use server";
 
-import { requireSession } from "@/lib/session";
-import { prisma } from "@/lib/prisma";
-import { addDaysIso, daysBetweenInclusive } from "@/lib/timesheet";
-import { validateCalendarRange } from "@/lib/googleCalendar";
+import { requireSession } from "@/shared/lib/session";
+import { prisma } from "@/shared/lib/prisma";
+import { addDaysIso, daysBetweenInclusive } from "@/shared/lib/timesheet";
+import { validateCalendarRange } from "@/shared/lib/googleCalendar";
 import { loadEstimates } from "@/lib/estimateLoad";
 import { estimateImportRows, type EstimateImportRow } from "@/lib/timesheetEstimate";
 import { logTime } from "./timeEntry";

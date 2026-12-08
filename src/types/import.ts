@@ -1,4 +1,4 @@
-import type { ColumnType } from "./column";
+import type { ColumnType } from "../shared/types/column";
 
 export type ColumnMappingTarget =
   | { kind: "ignore" }

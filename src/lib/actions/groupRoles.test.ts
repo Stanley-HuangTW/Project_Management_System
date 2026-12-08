@@ -30,12 +30,12 @@ const state = {
   ],
 };
 
-vi.mock("@/lib/session", () => ({ requireSession: async () => state.session }));
-vi.mock("@/lib/boardAccess", () => ({ requireBoardAccess: async () => undefined }));
+vi.mock("@/shared/lib/session", () => ({ requireSession: async () => state.session }));
+vi.mock("@/shared/lib/boardAccess", () => ({ requireBoardAccess: async () => undefined }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 const sync = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<undefined>>(async () => undefined));
 vi.mock("@/lib/boardRolesServer", () => ({ syncGroupRolesFromBoard: sync }));
-vi.mock("@/lib/prisma", () => {
+vi.mock("@/shared/lib/prisma", () => {
   const tx = {
     group: {
       findUnique: async ({ where }: { where: { id: string } }) => state.groups.find((g) => g.id === where.id) ?? null,

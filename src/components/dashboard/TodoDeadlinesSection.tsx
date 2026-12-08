@@ -5,11 +5,11 @@ import Link from "next/link";
 import type { UserRole } from "@prisma/client";
 import { loadItemDetailContext, type ItemDetailContext } from "@/lib/actions/itemSchedule";
 import { ItemDetailModal } from "@/components/board/ItemDetailModal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { describeDeadline, formatDueShort, reminderLink, type DeadlineTone, type TodoDeadlineEntry } from "@/lib/todoDeadline";
-import type { UserOption } from "@/types/board";
-import { shortWithWeekday } from "@/lib/weekdayLabel";
-import { actionErrorMessage } from "@/lib/userError";
+import type { UserOption } from "@/shared/types/board";
+import { shortWithWeekday } from "@/shared/lib/weekdayLabel";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 const TONE_CLASS: Record<DeadlineTone, string> = {
   overdue: "text-red-600",

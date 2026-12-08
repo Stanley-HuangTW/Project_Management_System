@@ -8,8 +8,8 @@ import {
   removeBoardBudgetViewer,
   type BudgetViewerInfo,
 } from "@/lib/actions/budgetAccess";
-import type { UserOption } from "@/types/board";
-import { actionErrorMessage } from "@/lib/userError";
+import type { UserOption } from "@/shared/types/board";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /**
  * 看板分享設定裡「可以看預算金額的人」:看得到看板不等於看得到預算。管理者、看板擁有者、

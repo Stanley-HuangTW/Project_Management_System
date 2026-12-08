@@ -1,15 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { canEditBoardBudget } from "@/lib/boardBudgetRights";
-import { logAudit } from "@/lib/activityLog";
-import { UserError } from "@/lib/userError";
+import { logAudit } from "@/shared/lib/activityLog";
+import { UserError } from "@/shared/lib/userError";
 import { loadBomColumns } from "@/lib/bomColumnsServer";
 import { removeBomFiles, writeBomFile } from "@/lib/bomFilesServer";
-import { MAX_BOM_FILE_SIZE, MAX_FILES_PER_CELL } from "@/lib/bomFiles";
+import { MAX_BOM_FILE_SIZE, MAX_FILES_PER_CELL } from "@/shared/lib/bomFiles";
 
 /**
  * 樣機 BOM「檔案附件」欄位:上傳與刪除。能做的人跟編輯 BOM 的人一樣(管理者、專案建立者、分組的 Team Leader)。

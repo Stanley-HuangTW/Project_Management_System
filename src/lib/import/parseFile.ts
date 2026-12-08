@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { assertSafeXlsx } from "@/lib/xlsxGuard";
+import { assertSafeXlsx } from "@/shared/lib/xlsxGuard";
 import { parse as parseCsvSync } from "csv-parse/sync";
 
 export const MAX_IMPORT_ROWS = 2000;

@@ -6,8 +6,8 @@ import { Trash2 } from "lucide-react";
 import { addIssueLog, deleteIssueLog } from "@/systems/issues/actions/issueCases";
 import { ISSUE_LOG_KIND_LABELS } from "@/systems/issues/lib/issueCase";
 import type { IssueLogDto, IssueLogKind } from "@/systems/issues/lib/issueTypes";
-import { actionErrorMessage } from "@/lib/userError";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { formatDateTime, inputClass, primaryButtonClass } from "./issueUi";
 
 const KIND_STYLE: Record<IssueLogKind, string> = {

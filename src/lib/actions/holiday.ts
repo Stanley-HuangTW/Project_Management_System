@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAdmin } from "@/lib/permissions";
-import { logAudit } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAdmin } from "@/shared/lib/permissions";
+import { logAudit } from "@/shared/lib/activityLog";
 
 function isValidDate(raw: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) && !Number.isNaN(new Date(raw).getTime());

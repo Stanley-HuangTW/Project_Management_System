@@ -8,7 +8,7 @@ import type { BomLineDraft } from "@/lib/actions/bom";
 import { isCustomColumn, isEmptyCellValue, isMoneyBlock, isStoredCustomColumn, type BomColumnDef } from "@/lib/bomColumns";
 import { BomFileCell, type BomFileRef } from "./BomFileCell";
 import { useBomColWidthStyle, useBomFrozenLeft } from "./BomColumnWidthsContext";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 const inputClass = cellFieldClass(false);
 const cellPad = "px-1 py-1";

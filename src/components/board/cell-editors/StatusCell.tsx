@@ -1,7 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { getStatusOptions } from "@/types/column";
+import { getStatusOptions } from "@/shared/types/column";
 import { useRecordedCellSave } from "./useCellSave";
 
 export function StatusCell({

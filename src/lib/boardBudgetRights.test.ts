@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const findBoard = vi.fn();
 const countLeads = vi.fn();
-vi.mock("@/lib/prisma", () => ({
+vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     board: { findUnique: (...args: unknown[]) => findBoard(...args) },
     groupRoleAssignment: { count: (...args: unknown[]) => countLeads(...args) },

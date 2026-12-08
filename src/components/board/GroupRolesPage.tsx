@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Shield } from "lucide-react";
 import { GroupRolesModal, type GroupRolesData } from "./GroupRolesModal";
-import type { UserOption } from "@/types/board";
+import type { UserOption } from "@/shared/types/board";
 
 type BoardWithGroups = {
   id: string;

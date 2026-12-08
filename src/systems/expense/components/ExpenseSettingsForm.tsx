@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, RotateCcw, X } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { saveExpenseSettings, type ExpenseSettingsDto } from "@/systems/expense/actions/expense";
 import { defaultStepDefs, MAX_SUPERVISOR_LEVEL, stepDefLabel, type StepDef } from "@/systems/expense/lib/expense";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 const inputClass =
   "rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";

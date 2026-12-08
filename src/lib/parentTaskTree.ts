@@ -1,5 +1,5 @@
-import type { BoardWithData, ItemData } from "@/types/board";
-import { getPersonIds } from "@/types/column";
+import type { BoardWithData, ItemData } from "@/shared/types/board";
+import { getPersonIds } from "@/shared/types/column";
 import { getItemDateRange } from "@/lib/gantt";
 
 export type ParentTreeNode = {

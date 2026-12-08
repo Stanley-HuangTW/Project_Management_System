@@ -1,9 +1,9 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { canAccessBoard } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { canAccessBoard } from "@/shared/lib/boardAccess";
 import { getSystemSettings } from "@/lib/actions/systemSettings";
 import { computeBoardCost, type BoardCostSummary } from "@/lib/boardCost";
 import { gatherCostInputs } from "@/lib/costInputs";

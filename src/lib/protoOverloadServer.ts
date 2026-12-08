@@ -1,11 +1,11 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 import { getItemDateRange } from "@/lib/gantt";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
-import { getPersonIds } from "@/types/column";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
+import { getPersonIds } from "@/shared/types/column";
 import { findOverload } from "@/lib/protoUsage";
 import { protoUnitLabel } from "@/lib/protoUnits";
-import { filterInAppRecipients, notifyEmailIfNeeded } from "@/lib/notify";
-import { itemLink } from "@/lib/notificationLink";
+import { filterInAppRecipients, notifyEmailIfNeeded } from "@/shared/lib/notify";
+import { itemLink } from "@/shared/lib/notificationLink";
 
 const MD = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
 

@@ -1,6 +1,6 @@
 "use server";
 
-import { requireSession } from "@/lib/session";
+import { requireSession } from "@/shared/lib/session";
 import * as chat from "@/lib/chatServer";
 import type { ChatSender } from "@/lib/chatServer";
 import type {

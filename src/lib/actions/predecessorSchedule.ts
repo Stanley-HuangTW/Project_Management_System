@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess, requireItemBoardAccess } from "@/lib/boardAccess";
-import { requireStructureAccess } from "@/lib/permissions";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess, requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { requireStructureAccess } from "@/shared/lib/permissions";
 import {
   previewScheduleChange,
   previewScheduleCascade,

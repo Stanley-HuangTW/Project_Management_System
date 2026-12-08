@@ -37,23 +37,23 @@ import {
   ChevronRight,
 } from "lucide-react";
 import type { UserRole } from "@prisma/client";
-import { canManageBoard, canManageStructure } from "@/lib/permissions";
-import { Modal } from "@/components/ui/Modal";
+import { canManageBoard, canManageStructure } from "@/shared/lib/permissions";
+import { Modal } from "@/shared/components/ui/Modal";
 import { SearchBox } from "@/components/search/SearchBox";
-import { Avatar } from "@/components/ui/Avatar";
+import { Avatar } from "@/shared/components/ui/Avatar";
 import { RowMenu, RowMenuItem } from "@/components/ui/RowMenu";
-import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { NotificationBell } from "@/shared/components/notifications/NotificationBell";
 import { useChat } from "@/components/chat/ChatProvider";
 import { useBoardAdminActions, type BoardAdminAction } from "@/components/board/BoardAdminActions";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { ProfileModal } from "./ProfileModal";
 import { BoardTrashModal } from "./BoardTrashModal";
 import { createBoard, renameBoard, deleteBoard } from "@/lib/actions/board";
 import { saveSidebarOrder } from "@/lib/actions/sidebarOrder";
 import { applyStoredOrder } from "@/lib/sidebarOrder";
 import { SortableList } from "@/components/ui/SortableList";
-import { logout } from "@/lib/actions/auth";
-import { knownErrorMessage } from "@/lib/userError";
+import { logout } from "@/shared/actions/auth";
+import { knownErrorMessage } from "@/shared/lib/userError";
 import { PendingApprovalsPill } from "@/components/approvals/PendingApprovalsPill";
 
 type Board = { id: string; name: string; ownerId: string };

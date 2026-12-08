@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { File as FileIcon, Paperclip, Trash2 } from "lucide-react";
 import { deleteAttachment, listAttachments, uploadAttachment } from "@/lib/actions/attachment";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

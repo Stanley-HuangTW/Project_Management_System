@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { describeEvent, eventTargetTab, formatEventTime, type ItemDetailTab } from "@/lib/itemEvents";
+import { Modal } from "@/shared/components/ui/Modal";
+import { describeEvent, eventTargetTab, formatEventTime, type ItemDetailTab } from "@/shared/lib/itemEvents";
 import { listItemEvents, type ItemEventRow } from "@/lib/actions/itemEvents";
 import { EventBadge } from "./EventBadge";
 

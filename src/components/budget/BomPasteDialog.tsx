@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { formatMoney } from "@/lib/cost";
 import { parseBomPaste } from "@/lib/bomPaste";
 import { parseClipboardTable } from "@/lib/clipboardTable";

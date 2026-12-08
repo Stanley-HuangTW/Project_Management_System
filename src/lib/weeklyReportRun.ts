@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 import { buildProgramWeeklyReportData } from "@/lib/weeklyReportServer";
 import { deliverProgramReport } from "@/lib/weeklyReportDelivery";
 import type { ProgramRunResult } from "@/lib/weeklyReport";

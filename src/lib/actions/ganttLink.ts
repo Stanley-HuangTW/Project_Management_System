@@ -1,9 +1,9 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireItemBoardAccess } from "@/lib/boardAccess";
-import { canManageStructure } from "@/lib/permissions";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { canManageStructure } from "@/shared/lib/permissions";
 import { upsertCellValue } from "@/lib/actions/cell";
 import {
   buildWbsIndexFromItems,

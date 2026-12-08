@@ -3,16 +3,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Table2, LayoutGrid, GanttChartSquare, BarChart3, ShieldAlert, Bug, DoorOpen, FileDiff, Wallet } from "lucide-react";
-import type { BoardWithData, UserOption, ExternalPredecessor } from "@/types/board";
+import type { BoardWithData, UserOption, ExternalPredecessor } from "@/shared/types/board";
 import type { Holiday, UserRole } from "@prisma/client";
-import { canManageBoard, canManageStructure } from "@/lib/permissions";
+import { canManageBoard, canManageStructure } from "@/shared/lib/permissions";
 import { resolveStatusColumn } from "@/lib/dashboard";
 import { EditHistoryProvider } from "./EditHistoryProvider";
 import { OwnerDefaultPctProvider } from "./OwnerDefaultPctContext";
 import { ItemProtoUnitsProvider } from "./ItemProtoUnitsContext";
-import { useHelpHint } from "@/components/help/helpHint";
+import { useHelpHint } from "@/shared/components/help/helpHint";
 import { BoardTable } from "./BoardTable";
-import type { ItemEventSummary } from "@/lib/itemEvents";
+import type { ItemEventSummary } from "@/shared/lib/itemEvents";
 import { BoardKanban } from "./BoardKanban";
 import dynamic from "next/dynamic";
 // 甘特圖只在瀏覽器畫:伺服器先把幾百列的 HTML 畫出來(?view=gantt 直接開時約 3.8MB)再 hydrate,比瀏覽器直接畫還慢。
@@ -39,7 +39,7 @@ import {
 import { ExportGanttModal } from "./ExportGanttModal";
 import { GroupRolesModal } from "./GroupRolesModal";
 import type { ProtoUnitsData } from "./ItemProtoUnitsContext";
-import type { BoardMemory } from "@/lib/uiPrefs";
+import type { BoardMemory } from "@/shared/lib/uiPrefs";
 import { useBoardMemorySaver } from "./useBoardMemory";
 
 type ViewTab = "table" | "kanban" | "gantt" | "report" | "risks" | "issues" | "gates" | "changes" | "budget";

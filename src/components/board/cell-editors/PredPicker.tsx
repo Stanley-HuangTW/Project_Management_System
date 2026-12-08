@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Check, ChevronDown, ChevronRight, Search, X } from "lucide-react";
-import { compareNumericText } from "@/lib/wbs";
+import { compareNumericText } from "@/shared/lib/wbs";
 import {
   splitPredEntry,
   formatPredEntries,
@@ -12,7 +12,7 @@ import {
 import { formatEdgeSuffix } from "@/lib/predEdgeSummary";
 import { listCrossBoardPredOptions } from "@/lib/actions/predOptions";
 
-import type { PredOption } from "@/types/board";
+import type { PredOption } from "@/shared/types/board";
 
 const RELATIONSHIPS: RelationshipType[] = ["FS", "SS", "FF", "SF"];
 

@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
-import { canAccessBoard } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { canAccessBoard } from "@/shared/lib/boardAccess";
 import { budgetViewableBoardIds } from "@/lib/budgetAccessServer";
 import { effectiveRateMap } from "@/lib/labourRate";
 import {

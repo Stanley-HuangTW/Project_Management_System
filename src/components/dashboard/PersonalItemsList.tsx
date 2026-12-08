@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { UserRole } from "@prisma/client";
 import type { PersonalItemEntry } from "@/lib/dashboard";
-import type { UserOption } from "@/types/board";
+import type { UserOption } from "@/shared/types/board";
 import { PersonalItemRow } from "./PersonalItemRow";
 import { HScrollPane } from "@/components/ui/HScrollPane";
 

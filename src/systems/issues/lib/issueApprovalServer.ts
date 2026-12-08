@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { levelLabel } from "@/lib/approvalLevels";
-import { loadDelegations } from "@/lib/approvalLevelsServer";
+import { prisma } from "@/shared/lib/prisma";
+import { levelLabel } from "@/shared/lib/approvalLevels";
+import { loadDelegations } from "@/shared/lib/approvalLevelsServer";
 import { canSignStep, stepSummary, type IssueApprovalDto } from "@/systems/issues/lib/issueApproval";
 
 export type { IssueApprovalDto };

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BoardWithData } from "@/types/board";
+import type { BoardWithData } from "@/shared/types/board";
 import { computeDashboardDueLists } from "./dashboard";
 
 /**

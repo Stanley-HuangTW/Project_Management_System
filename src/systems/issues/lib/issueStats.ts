@@ -8,7 +8,7 @@
  *  - Dashboard 的 <7 天、7–14 天、<30 天時間窗與近 30 天 Open / 已結清單 → windowCounts / recentLists
  */
 import { errorTypeCategory, processingDays, type IssueDayMode } from "@/systems/issues/lib/issueCase";
-import { daysBetween } from "@/lib/rangeDuration";
+import { daysBetween } from "@/shared/lib/rangeDuration";
 
 export type StatCase = {
   id: string;

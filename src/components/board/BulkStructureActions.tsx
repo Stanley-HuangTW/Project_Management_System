@@ -3,18 +3,18 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, FolderInput, GitFork, Replace, Trash2, X } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { bulkCopyItems, bulkMoveItems, bulkReplaceItemNames } from "@/lib/actions/bulkStructure";
 import { bulkCopyItemsAcross, bulkMoveItemsAcross } from "@/lib/actions/bulkCrossBoard";
 import { deleteItem, previewItemDeletion, type DeletionDependent, type DeletionImpact } from "@/lib/actions/item";
 import { collapseToRoots, subtreeIdsOf } from "@/lib/bulkStructure";
-import type { BoardWithData, UserOption } from "@/types/board";
+import type { BoardWithData, UserOption } from "@/shared/types/board";
 import { BulkRenameDialog } from "./BulkRenameDialog";
 import { BulkTargetDialog, type BulkTarget } from "./BulkTargetDialog";
 import { BulkPersonSelects, BulkStatusSelects, useBulkRun } from "./BulkEditBar";
 import { BulkAssignActions } from "./BulkAssignDialogs";
-import { knownErrorMessage } from "@/lib/userError";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { knownErrorMessage } from "@/shared/lib/userError";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 const MAX_LISTED = 12;
 const MAX_NAMED = 5;

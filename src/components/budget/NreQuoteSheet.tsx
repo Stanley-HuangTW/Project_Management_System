@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Plus, Trash2, Upload } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { HScrollPane } from "@/components/ui/HScrollPane";
 import { formatMoney } from "@/lib/cost";
 import {
@@ -26,7 +26,7 @@ import {
   type NreCategoryKey,
   type NreLineInput,
 } from "@/lib/nre";
-import { knownErrorMessage } from "@/lib/userError";
+import { knownErrorMessage } from "@/shared/lib/userError";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 const fieldClass =

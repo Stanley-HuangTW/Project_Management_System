@@ -1,10 +1,10 @@
 "use client";
 
-import type { ItemDetailTab } from "@/lib/itemEvents";
+import type { ItemDetailTab } from "@/shared/lib/itemEvents";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Hash, MessageSquarePlus, Pencil, UserPlus, Users, LogOut } from "lucide-react";
-import { Avatar } from "@/components/ui/Avatar";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Avatar } from "@/shared/components/ui/Avatar";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   addChatGroupMembers,
   createChatGroup,

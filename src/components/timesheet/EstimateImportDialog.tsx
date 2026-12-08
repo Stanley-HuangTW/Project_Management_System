@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   importWorkItemEstimates,
   listEstimateImport,
   type EstimateImportList,
   type EstimateImportListRow,
 } from "@/lib/actions/estimateImport";
-import { MAX_CALENDAR_RANGE_DAYS, calendarScopeRange, validateCalendarRange, type CalendarScope } from "@/lib/googleCalendar";
-import { actionErrorMessage } from "@/lib/userError";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { MAX_CALENDAR_RANGE_DAYS, calendarScopeRange, validateCalendarRange, type CalendarScope } from "@/shared/lib/googleCalendar";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 const WEEKDAY_LABELS = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];

@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { updateWorkloadThreshold } from "@/lib/actions/workloadThreshold";
 import type { WorkloadThresholdSettings } from "@/lib/workload";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 export function WorkloadThresholdModal({
   threshold,

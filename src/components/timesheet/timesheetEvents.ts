@@ -1,5 +1,5 @@
 import type { ApprovalStatus } from "@prisma/client";
-import type { ActivityDayEntry, MyWeek, ProjectDayEntry } from "@/lib/actions/activityTime";
+import type { ActivityDayEntry, MyWeek, ProjectDayEntry } from "@/shared/actions/activityTime";
 
 /** 行事曆上的一筆工時:專案工作項的工時或會議/出差等其他工時,畫面不必分兩套。 */
 export type CalendarEvent = {

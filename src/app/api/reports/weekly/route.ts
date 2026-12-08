@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { sessionFromApiKey } from "@/lib/apiAuth";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/shared/lib/session";
 import { generateAndStoreWeeklyReport, getReportRange } from "@/lib/weeklyReportServer";
 import { deliverWeeklyReport } from "@/lib/weeklyReportDelivery";
 import { lastCompletedReportRange, reportRangeOf } from "@/lib/weeklyReport";
-import { taipeiNowMinutes, taipeiTodayIso } from "@/lib/timesheet";
+import { taipeiNowMinutes, taipeiTodayIso } from "@/shared/lib/timesheet";
 
 /**
  * 產一份週報。

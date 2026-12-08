@@ -17,10 +17,10 @@ reorderTodoItems,
 import { AssigneeSelect, reasonText, useAssignableUsers, useSuggestedAssignee } from "../AssigneeSelect";
 import { TodoNote } from "../TodoNote";
 import { TodoTitle } from "../TodoTitle";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { SortableList } from "@/components/ui/SortableList";
 import { describeDeadline, formatDueShort, taipeiClock, type DeadlineTone } from "@/lib/todoDeadline";
-import { shortWithWeekday, withWeekday } from "@/lib/weekdayLabel";
+import { shortWithWeekday, withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 const TONE_CLASS: Record<DeadlineTone, string> = {

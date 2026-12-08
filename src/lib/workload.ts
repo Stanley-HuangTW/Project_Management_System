@@ -1,8 +1,8 @@
-import type { BoardWithData, ItemData } from "@/types/board";
-import { getPersonIds } from "@/types/column";
+import type { BoardWithData, ItemData } from "@/shared/types/board";
+import { getPersonIds } from "@/shared/types/column";
 import { getItemDateRange, computeDailyLoadByUser, DEFAULT_OWNER_ALLOCATION_PCT } from "@/lib/gantt";
 import { groupByBoardAndGroup } from "@/lib/boardGrouping";
-import { computeWbsCodes, compareWbsCodes } from "@/lib/wbs";
+import { computeWbsCodes, compareWbsCodes } from "@/shared/lib/wbs";
 
 export type WorkloadThresholdSettings = {
   greenMax: number;

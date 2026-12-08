@@ -1,8 +1,8 @@
 "use server";
 
-import { requireSession } from "@/lib/session";
+import { requireSession } from "@/shared/lib/session";
 import { weekRangeOf } from "@/lib/weeklyReport";
-import { isValidIsoDate, weekDays } from "@/lib/timesheet";
+import { isValidIsoDate, weekDays } from "@/shared/lib/timesheet";
 import { loadEstimates } from "@/lib/estimateLoad";
 import type { EstimateWeek } from "@/lib/timesheetEstimate";
 

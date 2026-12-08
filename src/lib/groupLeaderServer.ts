@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 
 /**
  * Team Leader(專案負責人)可以指定 DM 與各職能的 member 的範圍:

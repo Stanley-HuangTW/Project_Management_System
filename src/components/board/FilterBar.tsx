@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
-import type { ColumnData, UserOption } from "@/types/board";
-import { getStatusOptions } from "@/types/column";
+import type { ColumnData, UserOption } from "@/shared/types/board";
+import { getStatusOptions } from "@/shared/types/column";
 import { orgUnitToGroupDiscipline } from "@/lib/groupRoles";
 import {
   ASSIGNEE_FILTER_COLUMN_ID,

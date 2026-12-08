@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { listHolidays } from "@/lib/holidays";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { listHolidays } from "@/shared/lib/holidays";
 import { getProgramView } from "@/lib/programView";
 import { ProgramView } from "@/components/program/ProgramView";
 

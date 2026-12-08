@@ -3,15 +3,15 @@
 import { useState } from "react";
 import { MessageSquare, Plus, Trash2, UserPlus } from "lucide-react";
 import type { UserRole } from "@prisma/client";
-import { canManageStructure, canModifyItemSchedule } from "@/lib/permissions";
+import { canManageStructure, canModifyItemSchedule } from "@/shared/lib/permissions";
 import { useDeleteItem } from "@/components/board/useDeleteItem";
 import { RowMenu, RowMenuItem } from "@/components/ui/RowMenu";
 import { ItemDetailModal } from "@/components/board/ItemDetailModal";
 import { AssignmentModal } from "@/components/board/AssignmentModal";
-import { shortWithWeekday } from "@/lib/weekdayLabel";
+import { shortWithWeekday } from "@/shared/lib/weekdayLabel";
 import { AddSubtaskModal } from "./AddSubtaskModal";
 import type { PersonalItemEntry } from "@/lib/dashboard";
-import type { ItemData, UserOption } from "@/types/board";
+import type { ItemData, UserOption } from "@/shared/types/board";
 import { loadItemDetailContext } from "@/lib/actions/itemSchedule";
 
 function formatDate(date: Date) {

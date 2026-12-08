@@ -3,14 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { DateChangeHint } from "@/components/ui/DateChangeHint";
 import { previewDragCascade } from "@/lib/actions/predecessorSchedule";
 import { setItemBarRange } from "@/lib/actions/ganttResize";
 import { describeAncestorWarnings, describeCascade, describeConflicts } from "@/lib/cascadeText";
-import { actionErrorMessage } from "@/lib/userError";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 const fieldClass =
   "w-full rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-2 py-1 text-sm outline-none focus:border-blue-500";

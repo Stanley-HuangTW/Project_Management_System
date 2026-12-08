@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { setIssueDayMode, setIssueEmailNotify } from "@/systems/issues/actions/issueSettings";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /** ISSUE TRACKER 的系統設定:處理天數的算法、指派時要不要另外寄 email。 */
 export function IssueSettingsCard({ dayMode, emailNotify }: { dayMode: "WORKDAY" | "CALENDAR"; emailNotify: boolean }) {

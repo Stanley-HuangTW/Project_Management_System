@@ -2,11 +2,11 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { FileSpreadsheet, Paperclip } from "lucide-react";
 import { parseExpenseExcel, settleExpenseRequest, uploadExpenseAttachment, type ExpenseExcelImport, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
 import { validateSettlement } from "@/systems/expense/lib/expense";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 const inputClass =
   "w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";

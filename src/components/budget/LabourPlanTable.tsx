@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { formatMoney } from "@/lib/cost";
-import { unitLabel } from "@/lib/orgUnits";
+import { unitLabel } from "@/shared/lib/orgUnits";
 import { getLabourPlanView, type LabourPlanView } from "@/lib/actions/labourPlan";
 import { HScrollPane } from "@/components/ui/HScrollPane";
 

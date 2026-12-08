@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireSession } from "@/lib/session";
+import { requireSession } from "@/shared/lib/session";
 import { auditFilterOptions } from "@/lib/actions/audit";
 import { AuditLog } from "@/components/audit/AuditLog";
 

@@ -1,9 +1,9 @@
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
-import { accessibleBoardWhere } from "@/lib/boardAccess";
-import { boardWithDataArgs } from "@/types/board";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
+import { boardWithDataArgs } from "@/shared/types/board";
 import { getItemDateRange } from "@/lib/gantt";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 import { getSystemSettings } from "@/lib/actions/systemSettings";
 import {
   isWorkday,

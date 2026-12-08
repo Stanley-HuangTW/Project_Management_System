@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { TimesheetOptions } from "@/lib/actions/activityTime";
+import { Modal } from "@/shared/components/ui/Modal";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { TimesheetOptions } from "@/shared/actions/activityTime";
 import {
   applyTimeTemplate,
   createTimeTemplate,
@@ -14,10 +14,10 @@ import {
   type TimeTemplateRow,
 } from "@/lib/actions/timeTemplate";
 import { snapHours } from "@/lib/calendarLayout";
-import { formatMinute, parseMinute } from "@/lib/timeOfDay";
+import { formatMinute, parseMinute } from "@/shared/lib/timeOfDay";
 import { WEEKDAY_NAMES, describeApplyResult, formatWeekdays, type TemplateKind } from "@/lib/timeTemplates";
-import { actionErrorMessage } from "@/lib/userError";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 const inputClass =
   "rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-2 py-1.5 text-sm outline-none focus:border-blue-500 disabled:opacity-50";

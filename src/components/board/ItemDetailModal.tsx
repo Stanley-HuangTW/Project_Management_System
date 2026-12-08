@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { DiscussInChatButton } from "@/components/chat/DiscussInChatButton";
-import type { ColumnData, ItemData, UserOption, PredOption } from "@/types/board";
+import type { ColumnData, ItemData, UserOption, PredOption } from "@/shared/types/board";
 import type { ScheduleLock } from "@/lib/predecessorLink";
 import type { PredLamp } from "@/lib/predLamp";
 import type { ScheduleFloat } from "@/lib/criticalPath";
@@ -15,7 +15,7 @@ import { ActivityLogTab } from "./item-detail/ActivityLogTab";
 import { ItemCardTab } from "./item-detail/ItemCardTab";
 import { ChecklistTab } from "./item-detail/ChecklistTab";
 import { CostTab } from "./item-detail/CostTab";
-import { MODAL_HELP } from "@/lib/helpTopics";
+import { MODAL_HELP } from "@/shared/lib/helpTopics";
 
 const TABS = [
   { id: "updates", label: "更新" },

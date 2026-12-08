@@ -1,4 +1,4 @@
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 const DAY_MS = 86_400_000;
 

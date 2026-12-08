@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { MyWeek } from "@/lib/actions/activityTime";
+import type { MyWeek } from "@/shared/actions/activityTime";
 import {
   buildEstimateTable,
   summarizeByDay,

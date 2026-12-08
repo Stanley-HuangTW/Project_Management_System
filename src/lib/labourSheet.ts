@@ -1,5 +1,5 @@
 import type { Discipline } from "@/lib/labourPlan";
-import type { OrgUnit } from "@/lib/orgUnits";
+import type { OrgUnit } from "@/shared/lib/orgUnits";
 
 /**
  * 人力堆疊表。

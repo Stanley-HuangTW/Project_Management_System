@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { setBudgetViewOrgNodes } from "@/lib/actions/budgetAccess";
-import { flattenOrgForest, type OrgNodeLite } from "@/lib/orgTree";
-import { actionErrorMessage } from "@/lib/userError";
+import { flattenOrgForest, type OrgNodeLite } from "@/shared/lib/orgTree";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /**
  * 預算可見範圍:看得到看板不等於看得到預算金額。管理者、看板擁有者、專案負責角色(Team Leader、PMD、PM DM)

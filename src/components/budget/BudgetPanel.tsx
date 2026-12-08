@@ -1,15 +1,15 @@
 "use client";
 
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { useCallback, useEffect, useState } from "react";
 import type { CostCategory, ReserveKind } from "@prisma/client";
 import { AlertTriangle, Plus, Trash2, Check, Paperclip, X } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { formatMoney } from "@/lib/cost";
 import { CATEGORY_LABELS, COST_CATEGORIES } from "@/lib/budget";
 import { planNreApply } from "@/lib/nre";
 import { BASE_CURRENCY, describeForeign, isBaseCurrency } from "@/lib/currency";
-import { isStaleBuildError } from "@/lib/staleBuild";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { SpendCurveChart } from "./SpendCurveChart";
 import {
   getBudgetView,
@@ -35,9 +35,9 @@ import {
 } from "@/lib/actions/budget";
 import { BreakdownList, HoverDetail } from "./BudgetBreakdownHover";
 import { HScrollPane } from "@/components/ui/HScrollPane";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 /**
  * 預算管控 — 核准多少、花掉多少、承諾出去多少、還剩多少。

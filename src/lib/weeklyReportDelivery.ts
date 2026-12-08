@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { SessionPayload } from "@/lib/jwt";
-import { sendMailChecked } from "@/lib/mail";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { sendMailChecked } from "@/shared/lib/mail";
 import {
   programSubset,
   renderWeeklyReportMarkdown,
@@ -10,7 +10,7 @@ import {
   type WeeklyReportDiff,
 } from "@/lib/weeklyReport";
 import type { WeeklyReportSnapshot } from "@/lib/weeklyReportServer";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 /**
  * 把產好的週報送出去:落一份檔案,再寄一封信。

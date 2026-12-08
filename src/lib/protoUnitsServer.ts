@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
-import { logActivity } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { logActivity } from "@/shared/lib/activityLog";
 import { EMPTY_PROTO_SYNC, planProtoUnitSync, protoUnitLabel, type ProtoSyncSummary } from "@/lib/protoUnits";
 
 /**

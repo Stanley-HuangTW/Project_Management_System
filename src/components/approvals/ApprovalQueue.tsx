@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, X, Clock, CalendarDays } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   listApprovalQueue,
   decideTimeEntry,
@@ -11,7 +11,7 @@ import {
   decideLeave,
   decideBatch,
   type ApprovalQueue as Queue,
-} from "@/lib/actions/approval";
+} from "@/shared/actions/approval";
 import {
   describeTargets,
   groupByPerson,
@@ -21,17 +21,17 @@ import {
   togglePerson,
   type PersonGroup,
   type SelectableRow,
-} from "@/lib/approvalSelection";
-import { actionErrorMessage } from "@/lib/userError";
-import { withWeekday } from "@/lib/weekdayLabel";
+} from "@/shared/lib/approvalSelection";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import {
   listApprovalExtras,
   listApprovalHistory,
   type ApprovalExtras,
   type ApprovalHistoryRow,
-} from "@/lib/actions/approvalExtras";
+} from "@/shared/actions/approvalExtras";
 import { ApprovalExtrasSections, ApprovalHistory, hasExtras } from "./ApprovalExtrasSections";
-import { APPROVALS_CHANGED_EVENT } from "./usePendingApprovalCount";
+import { APPROVALS_CHANGED_EVENT } from "../../shared/components/approvals/usePendingApprovalCount";
 
 /** 下拉選單裡一個人的字樣:全選的前面 ✓、選了一部分的前面 ◐,後面是筆數。 */
 function personOptionLabel(person: PersonGroup, picked: ReadonlySet<string>): string {

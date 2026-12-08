@@ -1,8 +1,8 @@
 /**
  * 工時範本的純邏輯:檢查輸入、算套用到哪幾天。不碰資料庫,server action 與畫面共用。
  */
-import { validateStartMinute } from "./timeOfDay";
-import { addDaysIso } from "./timesheet";
+import { validateStartMinute } from "../shared/lib/timeOfDay";
+import { addDaysIso } from "../shared/lib/timesheet";
 
 /** 1 = 週一 … 7 = 週日(跟行事曆一週從週一開始一致)。 */
 export const WEEKDAY_NAMES = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"];

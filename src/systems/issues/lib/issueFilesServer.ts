@@ -1,7 +1,7 @@
 import { mkdir, readFile, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { randomBytes } from "crypto";
-import { safeFileName } from "@/lib/bomFiles";
+import { safeFileName } from "@/shared/lib/bomFiles";
 
 /**
  * ISSUE TRACKER 案件附件在磁碟上的存取。檔案寫在 public/uploads/issues/<案件>/ 底下(跟其他附件同一個磁碟區:

@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
 import { listUsers } from "@/lib/actions/user";
 import { listResources } from "@/lib/actions/resource";
 import { UserManagement } from "@/components/users/UserManagement";
-import { loadOrgUnits } from "@/lib/orgUnitsServer";
-import { loadOrgNodes } from "@/lib/orgNodesServer";
+import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
+import { loadOrgNodes } from "@/shared/lib/orgNodesServer";
 import { ResourceManagement } from "@/components/resources/ResourceManagement";
 import { LeaveManagement } from "@/components/users/LeaveManagement";
 import { listLeaves } from "@/lib/actions/leave";

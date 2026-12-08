@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { exportGanttWorkbook } from "@/lib/actions/export";
 import { getExtraExportColumns } from "@/lib/export/exportFields";
-import type { BoardWithData } from "@/types/board";
-import { actionErrorMessage } from "@/lib/userError";
+import type { BoardWithData } from "@/shared/types/board";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 function downloadBlob(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob);

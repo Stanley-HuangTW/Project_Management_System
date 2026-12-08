@@ -6,11 +6,11 @@ import { groupByBoardAndGroup } from "@/lib/boardGrouping";
 import type { DueItemEntry } from "@/lib/dashboard";
 import { loadItemDetailContext, type ItemDetailContext } from "@/lib/actions/itemSchedule";
 import { ItemDetailModal } from "@/components/board/ItemDetailModal";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { UserOption } from "@/types/board";
-import { shortWithWeekday } from "@/lib/weekdayLabel";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { UserOption } from "@/shared/types/board";
+import { shortWithWeekday } from "@/shared/lib/weekdayLabel";
 import type { UserRole } from "@prisma/client";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 const STORAGE_KEY = "dashboard-due-lists-view";
 

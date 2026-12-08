@@ -7,9 +7,9 @@ import {
   splitMantisDescription,
   type MantisIssue,
   type MantisUser,
-} from "./mantis";
+} from "../shared/lib/mantis";
 import { buildMantisPatch, resolveMantisHandler } from "./mantisPatch";
-import { defaultMapping, parseMapping, type MantisMapping } from "./mantisMapping";
+import { defaultMapping, parseMapping, type MantisMapping } from "../shared/lib/mantisMapping";
 
 const issue: MantisIssue = {
   id: 12,

@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { Avatar } from "./Avatar";
-import { SearchableSelect, type SelectOption } from "./SearchableSelect";
+import { Avatar } from "../../shared/components/ui/Avatar";
+import { SearchableSelect, type SelectOption } from "../../shared/components/ui/SearchableSelect";
 
 /** 選一個人:帶頭像、可以打字搜尋姓名的下拉選單,用法跟原生 <select> 一樣("" = 沒選)。 */
 export function UserSelect({

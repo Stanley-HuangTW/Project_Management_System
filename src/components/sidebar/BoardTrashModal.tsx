@@ -3,17 +3,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RotateCcw, Trash2 } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { isStaleBuildError } from "@/lib/staleBuild";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import {
   listTrashedBoards,
   restoreBoard,
   purgeBoard,
   type TrashedBoard,
 } from "@/lib/actions/board";
-import { actionErrorMessage } from "@/lib/userError";
-import { localeDateTimeWithWeekday } from "@/lib/weekdayLabel";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { localeDateTimeWithWeekday } from "@/shared/lib/weekdayLabel";
 
 /** 已刪除的看板:還原(連同工作項、預算、基準線與所屬專案群組)或永久刪除。 */
 export function BoardTrashModal({

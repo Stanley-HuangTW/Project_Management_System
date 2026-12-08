@@ -5,7 +5,7 @@ import { HardDrive, RefreshCw } from "lucide-react";
 import { getDiskReport } from "@/lib/actions/diskUsage";
 import { DISK_LEVEL_LABELS, diskAdvice, formatBytes, type DiskLevel } from "@/lib/diskUsage";
 import type { DiskReport } from "@/lib/diskUsageServer";
-import { knownErrorMessage } from "@/lib/userError";
+import { knownErrorMessage } from "@/shared/lib/userError";
 
 const LEVEL_BAR: Record<DiskLevel, string> = {
   ok: "bg-emerald-500",

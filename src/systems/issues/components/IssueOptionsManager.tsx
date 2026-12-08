@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { createIssueOption, deleteIssueOption, setIssueOptionActive, updateIssueOption } from "@/systems/issues/actions/issueOptions";
 import { ISSUE_OPTION_KINDS, type IssueOptionDto, type IssueOptionKind } from "@/systems/issues/lib/issueOptions";
-import { actionErrorMessage } from "@/lib/userError";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { buttonClass, inputClass, primaryButtonClass } from "./issueUi";
 
 type Draft = { id: string | null; name: string; shortName: string; defaultRegionId: string; customerTypeId: string };

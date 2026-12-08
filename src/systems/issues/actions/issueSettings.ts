@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 import { requireIssueManager } from "@/systems/issues/lib/issueServer";
-import { logAudit } from "@/lib/activityLog";
-import { UserError } from "@/lib/userError";
+import { logAudit } from "@/shared/lib/activityLog";
+import { UserError } from "@/shared/lib/userError";
 
 /** ISSUE TRACKER 專屬設定:ISSUE TRACKER 的管理者(含系統管理員)可以改。 */
 async function requireManager() {

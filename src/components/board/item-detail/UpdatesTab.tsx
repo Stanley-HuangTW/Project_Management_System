@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Avatar } from "@/components/ui/Avatar";
-import type { UserOption } from "@/types/board";
+import { Avatar } from "@/shared/components/ui/Avatar";
+import type { UserOption } from "@/shared/types/board";
 import { createComment, listComments, setCommentInWeeklyReport } from "@/lib/actions/comment";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { canManageStructure } from "@/lib/permissions";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { canManageStructure } from "@/shared/lib/permissions";
 import type { UserRole } from "@prisma/client";
 import { activeMentionQuery } from "@/lib/mentions";
 import { MentionText } from "./MentionText";
 import { useChat } from "@/components/chat/ChatProvider";
-import { localeDateTimeWithWeekday } from "@/lib/weekdayLabel";
+import { localeDateTimeWithWeekday } from "@/shared/lib/weekdayLabel";
 
 export function UpdatesTab({
   boardId,

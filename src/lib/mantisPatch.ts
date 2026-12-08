@@ -4,8 +4,8 @@
  * 這樣就算兩邊用不同的字眼,也不會把 Mantis 上沒人動過的欄位又寫一遍。
  */
 import type { RiskStatus } from "@prisma/client";
-import { formatDueDate, type MantisIssue, type MantisUser } from "./mantis";
-import { matchMantisPerson } from "./mantisPeople";
+import { formatDueDate, type MantisIssue, type MantisUser } from "../shared/lib/mantis";
+import { matchMantisPerson } from "../shared/lib/mantisPeople";
 import {
   WRITE_FIELD_LABELS,
   impactFromMantis,
@@ -15,7 +15,7 @@ import {
   statusToMantis,
   type MantisMapping,
   type WriteField,
-} from "./mantisMapping";
+} from "../shared/lib/mantisMapping";
 
 /** 這一次要改的欄位;沒給的就是沒改。 */
 export type MantisChange = {

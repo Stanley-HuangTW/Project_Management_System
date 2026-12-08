@@ -3,10 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { BoardWithData, ItemData, UserOption } from "@/types/board";
+import type { BoardWithData, ItemData, UserOption } from "@/shared/types/board";
 import type { Holiday, UserRole } from "@prisma/client";
 import { computeOverdueUpcoming } from "@/lib/dashboard";
-import { toHolidaySet } from "@/lib/holidays";
+import { toHolidaySet } from "@/shared/lib/holidays";
 import {
   filterItemsByTeam,
   computeStatusBuckets,
@@ -20,9 +20,9 @@ import { getItemDateRange } from "@/lib/gantt";
 import { ProgressCurveChart } from "./ProgressCurveChart";
 import { CostReport } from "./CostReport";
 import { DelayReport } from "./DelayReport";
-import { computeWbsCodes } from "@/lib/wbs";
+import { computeWbsCodes } from "@/shared/lib/wbs";
 import { teamViewIds } from "@/lib/orgChart";
-import { shortWithWeekday } from "@/lib/weekdayLabel";
+import { shortWithWeekday } from "@/shared/lib/weekdayLabel";
 
 /** WBS code for every item on the board, computed per group (codes are
  *  group-scoped, same rule as the table's own WBS badges). */

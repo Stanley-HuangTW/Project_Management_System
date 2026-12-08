@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { logAudit } from "@/lib/activityLog";
-import { UserError } from "@/lib/userError";
+import { prisma } from "@/shared/lib/prisma";
+import { logAudit } from "@/shared/lib/activityLog";
+import { UserError } from "@/shared/lib/userError";
 import { requireIssueActor, requireIssueManager } from "@/systems/issues/lib/issueServer";
 import { ISSUE_OPTION_KINDS, type IssueOptionDto, type IssueOptionKind } from "@/systems/issues/lib/issueOptions";
 

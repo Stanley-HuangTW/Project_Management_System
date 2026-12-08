@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { xlsxProblem } from "@/lib/xlsxGuard";
+import { xlsxProblem } from "@/shared/lib/xlsxGuard";
 import {
   NRE_CATEGORIES,
   NRE_CATEGORY_GUIDE,
@@ -9,7 +9,7 @@ import {
   type NreCategoryKey,
   type NreLineInput,
 } from "@/lib/nre";
-import { isValidIsoDate } from "@/lib/timesheet";
+import { isValidIsoDate } from "@/shared/lib/timesheet";
 
 /**
  * NRE 報價單的 Excel 匯出。

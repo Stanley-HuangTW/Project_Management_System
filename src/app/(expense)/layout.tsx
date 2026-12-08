@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 import { requireExpenseSession, countPendingExpense } from "@/systems/expense/lib/expenseServer";
 import { loadSystemAccess } from "@/shared/lib/systemAccessServer";
-import { DialogProvider } from "@/components/ui/DialogProvider";
-import { ImpersonationBanner } from "@/components/sidebar/ImpersonationBanner";
+import { DialogProvider } from "@/shared/components/ui/DialogProvider";
+import { ImpersonationBanner } from "@/shared/components/sidebar/ImpersonationBanner";
 import { ExpenseSidebar } from "@/systems/expense/components/ExpenseSidebar";
-import { HelpButton } from "@/components/help/HelpButton";
-import { ElementPicker } from "@/components/help/ElementPicker";
-import { ThemeSync } from "@/components/ui/ThemeSync";
-import { parseUiPrefs } from "@/lib/uiPrefs";
+import { HelpButton } from "@/shared/components/help/HelpButton";
+import { ElementPicker } from "@/shared/components/help/ElementPicker";
+import { ThemeSync } from "@/shared/components/ui/ThemeSync";
+import { parseUiPrefs } from "@/shared/lib/uiPrefs";
 
 /** 費用申請系統的外框:跟專案管理系統、ISSUE TRACKER 共用帳號與網址,有自己的側邊欄;沒有權限的人進不來。 */
 export default async function ExpenseLayout({ children }: { children: ReactNode }) {

@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { PercentInput } from "@/components/ui/PercentInput";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { upsertAssignment } from "@/lib/actions/assignment";
-import { isStaleBuildError } from "@/lib/staleBuild";
-import type { ItemData, UserOption } from "@/types/board";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
+import type { ItemData, UserOption } from "@/shared/types/board";
 import { useOwnerDefaultPct } from "./OwnerDefaultPctContext";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /**
  * 負責人旁邊選填的「工作量 %」。不填,這位負責人就照系統設定的預設比例算;填了,等於把他加進

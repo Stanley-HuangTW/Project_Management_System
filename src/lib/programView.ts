@@ -1,12 +1,12 @@
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
-import { canAccessBoard } from "@/lib/boardAccess";
-import { boardWithDataArgs, type BoardWithData, type ItemData } from "@/types/board";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { canAccessBoard } from "@/shared/lib/boardAccess";
+import { boardWithDataArgs, type BoardWithData, type ItemData } from "@/shared/types/board";
 import { applyVisibility } from "@/lib/applyVisibility";
 import { computeRolledUpDateRange } from "@/lib/gantt";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
-import { computeWbsCodes, compareWbsCodes } from "@/lib/wbs";
-import { getStatusOptions } from "@/types/column";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
+import { computeWbsCodes, compareWbsCodes } from "@/shared/lib/wbs";
+import { getStatusOptions } from "@/shared/types/column";
 import {
   buildWbsIndexFromItems,
   parsePredEntries,

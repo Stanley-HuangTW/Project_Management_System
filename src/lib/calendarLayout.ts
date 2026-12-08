@@ -2,7 +2,7 @@
  * 工時行事曆(週視圖)的版面計算。純邏輯:畫面只負責把這裡算出來的位置畫出來。
  * 時間一律是「從 00:00 起算的分鐘數」(見 timeOfDay.ts)。
  */
-import { MINUTES_PER_DAY } from "./timeOfDay";
+import { MINUTES_PER_DAY } from "../shared/lib/timeOfDay";
 
 /** 一小時佔幾個像素。 */
 export const HOUR_PX = 48;

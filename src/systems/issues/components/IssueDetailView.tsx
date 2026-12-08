@@ -7,8 +7,8 @@ import { ArrowLeft, CheckCircle2, Lock, Trash2, Unlock, UserPlus } from "lucide-
 import { claimIssueCase, confirmIssueCase, deleteIssueCase, unlockIssueCase } from "@/systems/issues/actions/issueCases";
 import type { IssueOptionDto } from "@/systems/issues/lib/issueOptions";
 import { inputFromDetail, type IssueCaseDetail, type IssueUserDto } from "@/systems/issues/lib/issueTypes";
-import { actionErrorMessage } from "@/lib/userError";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { IssueForm } from "./IssueForm";
 import { IssueTimeline } from "./IssueTimeline";
 import { IssueAttachments } from "./IssueAttachments";

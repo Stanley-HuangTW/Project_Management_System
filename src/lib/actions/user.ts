@@ -4,12 +4,12 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { wouldCreateCycle } from "@/lib/orgChart";
 import type { Discipline } from "@/lib/labourPlan";
-import { prisma } from "@/lib/prisma";
-import { logAudit } from "@/lib/activityLog";
-import { requireSession } from "@/lib/session";
+import { prisma } from "@/shared/lib/prisma";
+import { logAudit } from "@/shared/lib/activityLog";
+import { requireSession } from "@/shared/lib/session";
 import { resyncBoardLabour } from "@/lib/actions/labourSheet";
 import { Prisma, type UserRole } from "@prisma/client";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 import { ISSUE_ROLE_LABELS, type IssueRole } from "@/shared/lib/userSystemRoles";
 import { ISSUE_LANES, ISSUE_LANE_LABELS, type IssueLane } from "@/shared/lib/userSystemRoles";
 

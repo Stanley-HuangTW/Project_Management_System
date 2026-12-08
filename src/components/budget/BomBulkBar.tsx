@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, FolderInput, Pencil, Trash2, X } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { actionErrorMessage } from "@/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import type { BomLineRow } from "@/lib/actions/bom";
 import {
   bulkCopyBomLines,

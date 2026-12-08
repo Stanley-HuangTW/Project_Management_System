@@ -1,7 +1,7 @@
 /**
  * ISSUE TRACKER 案件的純函式:Case No、處理天數、問題類型大類、狀態標籤。不碰資料庫。
  */
-import { daysBetween } from "@/lib/rangeDuration";
+import { daysBetween } from "@/shared/lib/rangeDuration";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 

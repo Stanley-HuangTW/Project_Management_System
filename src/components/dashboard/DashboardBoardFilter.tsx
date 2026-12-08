@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import * as Popover from "@radix-ui/react-popover";
 import { ChevronDown } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { saveDashboardBoardFilter } from "@/lib/actions/dashboardFilter";
 import { boardFilterSummary } from "@/lib/dashboardBoardFilter";
 

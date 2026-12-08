@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { RefreshCw, Trash2 } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   deleteMantisConnection,
   listMantisConnections,
@@ -12,12 +12,12 @@ import {
   syncMantisNow,
   type MantisConnectionRow,
 } from "@/lib/actions/mantis";
-import type { MantisProject } from "@/lib/mantis";
-import { WRITE_FIELD_LABELS } from "@/lib/mantisMapping";
+import type { MantisProject } from "@/shared/lib/mantis";
+import { WRITE_FIELD_LABELS } from "@/shared/lib/mantisMapping";
 import { MantisMappingEditor } from "./MantisMappingEditor";
-import type { SyncSummary } from "@/lib/mantisSync";
-import { actionErrorMessage } from "@/lib/userError";
-import { localeDateTimeWithWeekday } from "@/lib/weekdayLabel";
+import type { SyncSummary } from "@/shared/lib/mantisSync";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { localeDateTimeWithWeekday } from "@/shared/lib/weekdayLabel";
 
 const inputClass =
   "rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-2 py-1.5 text-sm outline-none focus:border-blue-500 disabled:opacity-50";

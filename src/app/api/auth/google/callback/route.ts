@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/session";
-import { requireBoardAdmin } from "@/lib/permissions";
+import { getSession } from "@/shared/lib/session";
+import { requireBoardAdmin } from "@/shared/lib/permissions";
 import {
   GOOGLE_CALENDAR_STATE_PREFIX,
   GOOGLE_CALENDAR_TOKEN_COOKIE,

@@ -1,8 +1,8 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess, canAccessBoard } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess, canAccessBoard } from "@/shared/lib/boardAccess";
 import { analyzeDelays, type DelayAnalysis } from "@/lib/delayAnalysis";
 import { gatherDelayInputs } from "@/lib/delayInputs";
 

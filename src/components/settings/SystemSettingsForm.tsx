@@ -13,7 +13,7 @@ import {
   setPredLampColors,
   setEnabledNotificationTypes,
 } from "@/lib/actions/systemSettings";
-import { ALL_NOTIFICATION_TYPES, NOTIFICATION_TYPE_LABELS } from "@/lib/notificationTypes";
+import { ALL_NOTIFICATION_TYPES, NOTIFICATION_TYPE_LABELS } from "@/shared/lib/notificationTypes";
 import { HolidaySettingsModal } from "@/components/dashboard/HolidaySettingsModal";
 import { DisciplineRateCard } from "./DisciplineRateCard";
 import { OrgUnitCard } from "./OrgUnitCard";
@@ -21,11 +21,11 @@ import { ApprovalLevelsCard } from "./ApprovalLevelsCard";
 import { BudgetViewOrgCard } from "./BudgetViewOrgCard";
 import { DmScopeCard } from "./DmScopeCard";
 import type { DmScopeSettings } from "@/lib/dmScope";
-import type { OrgUnit } from "@/lib/orgUnits";
-import type { OrgNodeLite } from "@/lib/orgTree";
+import type { OrgUnit } from "@/shared/lib/orgUnits";
+import type { OrgNodeLite } from "@/shared/lib/orgTree";
 import { WorkloadThresholdModal } from "@/components/dashboard/WorkloadThresholdModal";
 import type { WorkloadThresholdSettings } from "@/lib/workload";
-import type { UserOption } from "@/types/board";
+import type { UserOption } from "@/shared/types/board";
 import { GanttColumnMappingCard, type GanttMappingBoard } from "./GanttColumnMappingCard";
 import { ReportSettingsCard, type ReportSettingsBoardWithName } from "./ReportSettingsCard";
 import { BaselineCard, type BaselineBoard } from "./BaselineCard";

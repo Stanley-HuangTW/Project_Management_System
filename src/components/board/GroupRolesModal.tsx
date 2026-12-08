@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Modal } from "@/components/ui/Modal";
-import { MultiSelect } from "@/components/ui/MultiSelect";
-import type { UserOption } from "@/types/board";
+import { Modal } from "@/shared/components/ui/Modal";
+import { MultiSelect } from "@/shared/components/ui/MultiSelect";
+import type { UserOption } from "@/shared/types/board";
 import type { GroupDiscipline, GroupRole } from "@prisma/client";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   setBoardRoleAssignments,
   setGroupRoleAssignments,

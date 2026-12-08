@@ -1,8 +1,8 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 
 export async function listActivityLog(itemId: string) {
   const session = await requireSession();

@@ -1,5 +1,5 @@
 import type { RiskStatus } from "@prisma/client";
-import { clampLevel, isResolvedRiskStatus } from "@/lib/riskRegister";
+import { clampLevel, isResolvedRiskStatus } from "@/shared/lib/riskRegister";
 
 /**
  * EMV — 期望貨幣價值:機率 × 發生時的金額。

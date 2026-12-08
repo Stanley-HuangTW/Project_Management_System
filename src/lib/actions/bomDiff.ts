@@ -1,10 +1,10 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
-import { logAudit } from "@/lib/activityLog";
+import { logAudit } from "@/shared/lib/activityLog";
 import { summariseBom, type BomLineInput, type BomNode } from "@/lib/bom";
 import { asExtra, loadBomColumns } from "@/lib/bomColumnsServer";
 import { diffBoms, type BomDiff } from "@/lib/bomDiff";

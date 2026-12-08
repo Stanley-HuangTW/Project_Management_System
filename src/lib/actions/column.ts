@@ -3,14 +3,14 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireStructureAccess } from "@/lib/permissions";
-import { logAudit } from "@/lib/activityLog";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import type { ColumnType, StatusColumnOptions } from "@/types/column";
-import { DEFAULT_STATUSES, getStatusOptions } from "@/types/column";
-import { UserError } from "@/lib/userError";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireStructureAccess } from "@/shared/lib/permissions";
+import { logAudit } from "@/shared/lib/activityLog";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import type { ColumnType, StatusColumnOptions } from "@/shared/types/column";
+import { DEFAULT_STATUSES, getStatusOptions } from "@/shared/types/column";
+import { UserError } from "@/shared/lib/userError";
 import { updateBucketLists, validateStatusOptions, type ReportBucketKey } from "@/lib/statusOptionsEdit";
 
 // The scheduling engine (predecessorLink.ts) only ever recognizes these 4

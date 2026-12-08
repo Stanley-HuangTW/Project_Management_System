@@ -1,8 +1,8 @@
-import { prisma } from "@/lib/prisma";
-import { boardWithDataArgs, type BoardWithData, type UserOption } from "@/types/board";
-import { accessibleBoardWhere } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { boardWithDataArgs, type BoardWithData, type UserOption } from "@/shared/types/board";
+import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
 import { teamViewIdsOf } from "@/lib/orgChartServer";
-import type { SessionPayload } from "@/lib/jwt";
+import type { SessionPayload } from "@/shared/lib/jwt";
 
 /**
  * Which boards and which users' workload the dashboard shows for the given

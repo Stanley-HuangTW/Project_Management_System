@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { boardWithDataArgs } from "@/types/board";
-import { accessibleBoardWhere } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { boardWithDataArgs } from "@/shared/types/board";
+import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
 import { DueListsSection } from "@/components/dashboard/DueListsSection";
 import { TodoDeadlinesSection } from "@/components/dashboard/TodoDeadlinesSection";
 import { OrderedSections } from "@/components/dashboard/OrderedSections";
@@ -13,7 +13,7 @@ import { resolveActiveTab, sanitizeDashboardTabs, visibleSectionIds } from "@/li
 import { DashboardTabsBar } from "@/components/dashboard/DashboardTabsBar";
 import { mergeTodoDeadlines, riskTodoDeadlineEntries, taipeiClock, todoDeadlineEntries } from "@/lib/todoDeadline";
 import { teamViewIdsOf } from "@/lib/orgChartServer";
-import { canManageStructure } from "@/lib/permissions";
+import { canManageStructure } from "@/shared/lib/permissions";
 import {
   computeTeamWorkload,
   computeMemberItemWorkloadForUsers,
@@ -43,7 +43,7 @@ import {
   type MemberTask,
 } from "@/lib/workload";
 import { buildSupervisorParentTree, buildFullParentTree } from "@/lib/parentTaskTree";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 import { applyVisibilityToBoards } from "@/lib/applyVisibility";
 import { loadDmScopeSettings } from "@/lib/dmScopeServer";
 import { loadItemEventSummaries } from "@/lib/itemEventsServer";

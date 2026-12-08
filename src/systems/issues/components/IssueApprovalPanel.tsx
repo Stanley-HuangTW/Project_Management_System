@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { requestIssueApproval } from "@/systems/issues/actions/issueApprovals";
 import { ISSUE_APPROVAL_LABELS, type IssueApprovalDto, type IssueApprovalKind } from "@/systems/issues/lib/issueApproval";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import { IssueApprovalCard } from "./IssueApprovalCard";
 import { buttonClass, inputClass, primaryButtonClass } from "./issueUi";
 

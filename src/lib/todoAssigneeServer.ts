@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
-import { getPersonIds } from "@/types/column";
+import { prisma } from "@/shared/lib/prisma";
+import { getPersonIds } from "@/shared/types/column";
 import { findMentionedUserIds } from "@/lib/mentions";
 import { defaultTodoAssignee, type AssigneeReason } from "@/lib/todoAssignee";
 

@@ -19,14 +19,14 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Plus, Search, Target, Trash2 } from "lucide-react";
-import { getStatusOptions } from "@/types/column";
-import { classifyStatusOption, completedAtOf, type ItemDetailTab, type ItemEventSummary } from "@/lib/itemEvents";
-import type { BoardWithData, ColumnData, ItemData, UserOption } from "@/types/board";
+import { getStatusOptions } from "@/shared/types/column";
+import { classifyStatusOption, completedAtOf, type ItemDetailTab, type ItemEventSummary } from "@/shared/lib/itemEvents";
+import type { BoardWithData, ColumnData, ItemData, UserOption } from "@/shared/types/board";
 import type { Holiday, UserRole } from "@prisma/client";
-import { canManageStructure } from "@/lib/permissions";
+import { canManageStructure } from "@/shared/lib/permissions";
 import { toggleRowSelection } from "@/lib/rowSelection";
 import { computeVisibleItemIds, type ActiveFilter } from "@/lib/filter";
-import { computeAncestorIds, computeWbsCodes } from "@/lib/wbs";
+import { computeAncestorIds, computeWbsCodes } from "@/shared/lib/wbs";
 import { autoFitCap, fitNameColumnWidth } from "@/lib/nameColumnFit";
 import { createTextMeasurer } from "./textMeasure";
 import { resolveLockedScheduleFields } from "@/lib/predecessorLink";
@@ -157,7 +157,7 @@ export function BoardTable({
   onCollapsedGroups,
 }: {
   /** 這個人上次看這塊表格的狀態(捲到哪裡、展開了哪些列、收起了哪些分組):掛上來時讀一次,回到那裡。 */
-  getMemory?: () => import("@/lib/uiPrefs").BoardMemory;
+  getMemory?: () => import("@/shared/lib/uiPrefs").BoardMemory;
   /** 橫向捲動時回報位置。 */
   onLeft?: (left: number) => void;
   /** 展開 / 收起工作項後回報:使用者展開了哪些(預設全部收起來,只記展開的)。 */

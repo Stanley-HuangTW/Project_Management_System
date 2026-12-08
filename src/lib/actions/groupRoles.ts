@@ -2,13 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import type { GroupDiscipline, GroupRole } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAdmin } from "@/lib/permissions";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAdmin } from "@/shared/lib/permissions";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { syncGroupRolesFromBoard } from "@/lib/boardRolesServer";
 import { isBoardLeader, isGroupLeader } from "@/lib/groupLeaderServer";
-import type { SessionPayload } from "@/lib/jwt";
+import type { SessionPayload } from "@/shared/lib/jwt";
 
 /** Team Leader 可以在自己的分組指定的角色:各職能的 DM。Team Leader / PMM / PMD 管的是整個分組,只有管理者能設。 */
 const LEADER_ASSIGNABLE_ROLES: GroupRole[] = ["SW_DM", "HW_DM", "ME_DM", "QA", "PM_DM"];

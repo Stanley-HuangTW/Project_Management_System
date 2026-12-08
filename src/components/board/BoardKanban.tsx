@@ -10,9 +10,9 @@ import {
   type DragEndEvent,
   type DragOverEvent,
 } from "@dnd-kit/core";
-import type { BoardWithData, ColumnData, ItemData, UserOption } from "@/types/board";
+import type { BoardWithData, ColumnData, ItemData, UserOption } from "@/shared/types/board";
 import type { Holiday, UserRole } from "@prisma/client";
-import { getStatusOptions } from "@/types/column";
+import { getStatusOptions } from "@/shared/types/column";
 import { itemOwnerIds } from "@/lib/boardReport";
 import {
   classifyItemStatus,
@@ -23,15 +23,15 @@ import {
   type ItemStatusKind,
 } from "@/lib/dashboard";
 import { computeRolledUpDateRange } from "@/lib/gantt";
-import { computeWbsCodes } from "@/lib/wbs";
+import { computeWbsCodes } from "@/shared/lib/wbs";
 import { KanbanLane } from "./KanbanLane";
 import { ItemDetailModal } from "./ItemDetailModal";
 import { loadItemDetailContext, type ItemDetailContext } from "@/lib/actions/itemSchedule";
 import { useRecordedCellSave } from "./cell-editors/useCellSave";
 import { teamViewIds } from "@/lib/orgChart";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { actionErrorMessage } from "@/lib/userError";
-import { shortWithWeekday } from "@/lib/weekdayLabel";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { shortWithWeekday } from "@/shared/lib/weekdayLabel";
 
 // 逾期 first, then 未處理, then 實作中, then 已完成 last — same status
 // precedence as the Gantt/table/dashboard name-color rule, repurposed as a
@@ -167,7 +167,7 @@ export function BoardKanban({
   onLeft,
 }: {
   /** 上次橫向捲到哪裡:掛上來時讀一次;捲動時用 onLeft 回報。 */
-  getMemory?: () => import("@/lib/uiPrefs").BoardMemory;
+  getMemory?: () => import("@/shared/lib/uiPrefs").BoardMemory;
   onLeft?: (left: number) => void;
   board: BoardWithData;
   statusColumns: ColumnData[];

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireSession } from "@/lib/session";
+import { requireSession } from "@/shared/lib/session";
 import { ManualTourFrame } from "@/components/manual/ManualTourFrame";
 
 /** 使用導覽:用示範資料自動播放一遍最常用的操作(看板、項目、甘特圖、工時、風險、簽核);屬於使用手冊的一部分。 */

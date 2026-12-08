@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FileText, MessageSquare, Paperclip, ShieldAlert } from "lucide-react";
 import { searchEverything, type SearchHit } from "@/lib/actions/search";
 import { SearchBox } from "@/components/search/SearchBox";
-import { localeDateWithWeekday } from "@/lib/weekdayLabel";
+import { localeDateWithWeekday } from "@/shared/lib/weekdayLabel";
 
 const KIND_META: Record<SearchHit["kind"], { label: string; Icon: typeof FileText }> = {
   item: { label: "工作項", Icon: FileText },

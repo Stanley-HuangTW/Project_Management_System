@@ -1,13 +1,13 @@
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
-import { accessibleBoardWhere, canAccessBoard } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { accessibleBoardWhere, canAccessBoard } from "@/shared/lib/boardAccess";
 import { applyVisibility } from "@/lib/applyVisibility";
 import { visibleItemIdsForBoards } from "@/lib/serverVisibility";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
 import { loadDmRestriction, loadDmScopeSettings } from "@/lib/dmScopeServer";
-import { boardWithDataArgs } from "@/types/board";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
-import { computeWbsCodes, compareWbsCodes } from "@/lib/wbs";
+import { boardWithDataArgs } from "@/shared/types/board";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
+import { computeWbsCodes, compareWbsCodes } from "@/shared/lib/wbs";
 import { getItemDateRange } from "@/lib/gantt";
 import { computeOverdueUpcoming, resolveStatusColumn } from "@/lib/dashboard";
 import { resolveWorkloadScope } from "@/lib/dashboardScope";
@@ -21,11 +21,11 @@ import { loadSlotRates } from "@/lib/labourRate";
 import { summariseProtoPlan } from "@/lib/protoPlan";
 import { loadProtoUsage } from "@/lib/protoUsageServer";
 import type { ProtoUsageMachine } from "@/lib/protoUsage";
-import { unitLabel } from "@/lib/orgUnits";
-import { loadOrgUnits } from "@/lib/orgUnitsServer";
+import { unitLabel } from "@/shared/lib/orgUnits";
+import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
 import { subordinateIds, orgDepth } from "@/lib/orgChart";
 import { getSystemSettings } from "@/lib/actions/systemSettings";
-import { logAudit } from "@/lib/activityLog";
+import { logAudit } from "@/shared/lib/activityLog";
 import { checkReadOnlySql, withRowLimit, MAX_ROWS } from "./sqlGuard";
 
 /**

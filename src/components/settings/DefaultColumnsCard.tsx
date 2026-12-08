@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { Columns3 } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   setDefaultBoardColumnsFromBoard,
   resetDefaultBoardColumns,
 } from "@/lib/actions/systemSettings";
 import type { DefaultColumn } from "@/lib/defaultColumns";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 export type DefaultColumnsBoard = { id: string; name: string; columnCount: number };
 

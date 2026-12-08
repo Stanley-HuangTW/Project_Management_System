@@ -1,7 +1,7 @@
-import { prisma } from "@/lib/prisma";
-import { filterInAppRecipients, notifyEmailIfNeeded } from "@/lib/notify";
-import { sendMail } from "@/lib/mail";
-import { mailBody } from "@/lib/appUrl";
+import { prisma } from "@/shared/lib/prisma";
+import { filterInAppRecipients, notifyEmailIfNeeded } from "@/shared/lib/notify";
+import { sendMail } from "@/shared/lib/mail";
+import { mailBody } from "@/shared/lib/appUrl";
 
 /**
  * 案件指派給人時通知對方:一定發站內通知(管理者沒把「指派」類型整個關掉、對方沒自己關掉的話);

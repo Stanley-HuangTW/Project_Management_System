@@ -1,4 +1,4 @@
-import type { ItemData } from "@/types/board";
+import type { ItemData } from "@/shared/types/board";
 
 // computeItemProgress is called once per row that has children (every
 // summary row on the board), and each call used to filter the *entire*

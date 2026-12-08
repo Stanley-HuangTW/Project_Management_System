@@ -2,9 +2,9 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { ItemData } from "@/types/board";
+import type { ItemData } from "@/shared/types/board";
 import type { UserRole } from "@prisma/client";
-import { canManageStructure } from "@/lib/permissions";
+import { canManageStructure } from "@/shared/lib/permissions";
 import { isItemAssignedToUser } from "@/lib/itemAssignment";
 
 export function KanbanCard({

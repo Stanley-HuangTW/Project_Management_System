@@ -1,4 +1,4 @@
-import { getStatusOptions } from "@/types/column";
+import { getStatusOptions } from "@/shared/types/column";
 
 type StatusColumnLike = { id: string; type: string; name: string; options: unknown };
 

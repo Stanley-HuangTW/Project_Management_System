@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
-import { logAudit } from "@/lib/activityLog";
+import { logAudit } from "@/shared/lib/activityLog";
 import { canEditBoardBudget } from "@/lib/boardBudgetRights";
 import { resyncBomMaterial } from "@/lib/bomMaterial";
 import { syncProtoUnits } from "@/lib/protoUnitsServer";
@@ -37,7 +37,7 @@ import {
 } from "@/lib/bom";
 import { setBomLevel } from "@/lib/bomLevel";
 import { loadFlatBom, priceNotices } from "@/lib/bomFlatServer";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 /**
  * 樣機 BOM:某個產品、某個階段一份表,列廠商/型號/名稱/子集,算出一台裝置

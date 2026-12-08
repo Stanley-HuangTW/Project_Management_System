@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { cancelIssueApproval, decideIssueApproval } from "@/systems/issues/actions/issueApprovals";
 import { ISSUE_APPROVAL_LABELS, ISSUE_APPROVAL_STATUS_LABELS, type IssueApprovalDto } from "@/systems/issues/lib/issueApproval";
 import { ISSUE_STATUS_LABELS } from "@/systems/issues/lib/issueCase";
-import { levelLabel } from "@/lib/approvalLevels";
-import { actionErrorMessage } from "@/lib/userError";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { levelLabel } from "@/shared/lib/approvalLevels";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { buttonClass, formatDateTime, inputClass } from "./issueUi";
 
 const STATUS_STYLE: Record<IssueApprovalDto["status"], string> = {

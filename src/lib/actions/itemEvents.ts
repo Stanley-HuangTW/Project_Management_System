@@ -1,10 +1,10 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireItemBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireItemBoardAccess } from "@/shared/lib/boardAccess";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
-import type { ItemEventKind } from "@/lib/itemEvents";
+import type { ItemEventKind } from "@/shared/lib/itemEvents";
 
 export type ItemEventRow = {
   id: string;

@@ -1,7 +1,7 @@
-import { prisma } from "@/lib/prisma";
-import { getStatusOptions, type CellValueJson } from "@/types/column";
-import { classifyStatusOption, pickStatusColumnId } from "@/lib/itemEvents";
-import type { ActivityDetail } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { getStatusOptions, type CellValueJson } from "@/shared/types/column";
+import { classifyStatusOption, pickStatusColumnId } from "@/shared/lib/itemEvents";
+import type { ActivityDetail } from "@/shared/lib/activityLog";
 
 /**
  * 改的如果是看板的「狀態」欄,回傳要記在活動紀錄上的結構化資訊(切到哪個選項、算進行中還是完成);

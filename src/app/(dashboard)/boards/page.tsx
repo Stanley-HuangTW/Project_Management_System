@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { accessibleBoardWhere } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
 
 export default async function BoardsIndexPage() {
   const session = await requireSession();

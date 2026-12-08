@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolvePredLamp } from "./predLamp";
-import type { BoardWithData, ColumnData, ItemData } from "@/types/board";
+import type { BoardWithData, ColumnData, ItemData } from "@/shared/types/board";
 
 const statusColumn = {
   id: "st",

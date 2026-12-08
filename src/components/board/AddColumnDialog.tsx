@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { createColumn } from "@/lib/actions/column";
-import type { ColumnType } from "@/types/column";
+import type { ColumnType } from "@/shared/types/column";
 
 const TYPE_LABELS: Record<ColumnType, string> = {
   TEXT: "文字",

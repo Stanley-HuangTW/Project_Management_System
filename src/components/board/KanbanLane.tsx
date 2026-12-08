@@ -2,7 +2,7 @@
 
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import type { ItemData } from "@/types/board";
+import type { ItemData } from "@/shared/types/board";
 import type { UserRole } from "@prisma/client";
 import { KanbanCard } from "./KanbanCard";
 

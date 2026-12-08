@@ -1,6 +1,6 @@
-import type { BoardWithData } from "@/types/board";
-import { getPersonIds } from "@/types/column";
-import { withWeekday } from "@/lib/weekdayLabel";
+import type { BoardWithData } from "@/shared/types/board";
+import { getPersonIds } from "@/shared/types/column";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 /**
  * 待辦事項的期限:算「到期前一天 / 當天 / 逾期」是哪一階段、怎麼說、儀表板要列哪些。

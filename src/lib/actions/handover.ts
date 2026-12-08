@@ -2,16 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import type { GroupRole, Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { logActivity, logAudit } from "@/lib/activityLog";
-import { filterInAppRecipients, notifyEmailIfNeeded } from "@/lib/notify";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { logActivity, logAudit } from "@/shared/lib/activityLog";
+import { filterInAppRecipients, notifyEmailIfNeeded } from "@/shared/lib/notify";
 import { resyncBoardLabour } from "@/lib/actions/labourSheet";
-import { pickStatusColumnId } from "@/lib/itemEvents";
-import { getPersonIds, getStatusOptions } from "@/types/column";
+import { pickStatusColumnId } from "@/shared/lib/itemEvents";
+import { getPersonIds, getStatusOptions } from "@/shared/types/column";
 import { currentMonthTaipei, isUnfinished, mergeAllocationPct, replacePersonValue, slotIsOngoing } from "@/lib/handover";
 import { syncGroupRolesFromBoard } from "@/lib/boardRolesServer";
-import { itemLink } from "@/lib/notificationLink";
+import { itemLink } from "@/shared/lib/notificationLink";
 
 /** 交接清單裡「看板層級角色」那幾列的 id 前綴(跟分組角色的列區分)。 */
 const BOARD_ROLE_PREFIX = "board:";

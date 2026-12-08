@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RiskKind, RiskStatus } from "@prisma/client";
 import { CircleCheck, Clock, ExternalLink, Pencil, Plus, Trash2, UserRound } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { PersonPicker } from "@/components/ui/PersonPicker";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { BoardWithData, UserOption } from "@/types/board";
-import { computeWbsCodes } from "@/lib/wbs";
-import { localeDateTimeWithWeekday, withWeekday } from "@/lib/weekdayLabel";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { BoardWithData, UserOption } from "@/shared/types/board";
+import { computeWbsCodes } from "@/shared/lib/wbs";
+import { localeDateTimeWithWeekday, withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 import { describeDueAgainstItem } from "@/lib/riskDueWindow";
 import { DateChangeHint } from "@/components/ui/DateChangeHint";
@@ -23,9 +23,9 @@ import {
   REVIEW_TARGET_BECOME,
   REVIEW_TARGET_LABELS,
   isResolvedRiskStatus,
-} from "@/lib/riskRegister";
+} from "@/shared/lib/riskRegister";
 import { riskEmv, summarizeEmv, resolveProbability, PROBABILITY_BY_LEVEL } from "@/lib/riskEmv";
-import { WRITE_FIELD_LABELS, type WriteField } from "@/lib/mantisMapping";
+import { WRITE_FIELD_LABELS, type WriteField } from "@/shared/lib/mantisMapping";
 import { formatMoney } from "@/lib/cost";
 import {
   listRisks,

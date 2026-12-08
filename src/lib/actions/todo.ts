@@ -1,15 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess, requireItemBoardAccess } from "@/lib/boardAccess";
-import { logActivity } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess, requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { logActivity } from "@/shared/lib/activityLog";
 import { isValidDueDate } from "@/lib/todoDeadline";
 import { assigneeName, suggestItemAssignee } from "@/lib/todoAssigneeServer";
 import { noteForLog, normalizeTodoNote, normalizeTodoText } from "@/lib/todoNote";
 import { mergeOrder } from "@/lib/mergeOrder";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 /** 畫面上的順序;order 相同(舊資料、刪除後新增)的依建立先後,讓拖曳排序與畫面看到的是同一個基準。 */
 const TODO_ORDER = [{ order: "asc" as const }, { createdAt: "asc" as const }];

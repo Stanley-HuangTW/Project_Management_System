@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
 import {
   EXPENSE_TYPES,
@@ -10,7 +10,7 @@ import {
   type ExpenseDraftInput,
   type ExpenseRequestType,
 } from "@/systems/expense/lib/expense";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 const inputClass =
   "w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";

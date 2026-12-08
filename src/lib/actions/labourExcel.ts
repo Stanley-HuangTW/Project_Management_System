@@ -1,14 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { logAudit } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { logAudit } from "@/shared/lib/activityLog";
 import { getLabourSheetView, resyncBoardLabour, requireScheduleAdmin } from "@/lib/actions/labourSheet";
 import { buildLabourWorkbook, parseLabourWorkbook } from "@/lib/export/labourWorkbook";
 import { LABOUR_APPS_SCRIPT } from "@/lib/export/labourAppsScript";
-import { loadOrgUnits } from "@/lib/orgUnitsServer";
+import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
 
 /**
  * 人力表的 Excel 匯出/匯入。

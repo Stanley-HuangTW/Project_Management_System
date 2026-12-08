@@ -3,8 +3,8 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStableCallback } from "@/lib/useStableCallback";
 import { AlertTriangle, ArrowLeftRight, ChartPie, ChevronDown, ChevronRight, ClipboardPaste, Copy, ListFilter, Maximize2, Minimize2, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { isStaleBuildError } from "@/lib/staleBuild";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { formatBomMoney, formatMoney } from "@/lib/cost";
 import { PRODUCT_SOURCE_LABELS } from "@/lib/bom";
 import {
@@ -52,7 +52,7 @@ import { BomPasteDialog } from "./BomPasteDialog";
 import { BomDiffDialog } from "./BomDiffDialog";
 import { NewBomDialog } from "./NewBomDialog";
 import { BomExcelButtons } from "./BomExcelButtons";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /** 這一列自己與它底下所有子孫的 id —— flattenBom 是先序走訪,子孫剛好是
  *  它後面那一段「深度比它深」的連續區間,不用重新爬一次樹。 */

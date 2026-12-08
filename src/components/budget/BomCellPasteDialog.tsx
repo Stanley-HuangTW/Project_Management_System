@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { applyBomCellPaste, previewBomCellPaste, type CellPastePreview, type CellPasteRequest } from "@/lib/actions/bomCellPaste";
 import { labelOfKey, type CellSelection } from "@/lib/bomCellPaste";
 import { parseClipboardTable } from "@/lib/clipboardTable";
 import type { BomColumnDef } from "@/lib/bomColumns";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 const selectClass =
   "w-full rounded-md border border-neutral-300 px-2 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900";

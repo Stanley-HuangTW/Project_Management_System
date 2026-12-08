@@ -3,8 +3,8 @@
 import { useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Check, ChevronDown, Search } from "lucide-react";
-import { Avatar } from "./Avatar";
-import type { UserOption } from "@/types/board";
+import { Avatar } from "../../shared/components/ui/Avatar";
+import type { UserOption } from "@/shared/types/board";
 
 export function PersonPicker({
   users,

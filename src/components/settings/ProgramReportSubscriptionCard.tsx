@@ -4,14 +4,14 @@ import { UserSelect } from "@/components/ui/UserSelect";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   setProgramReportOptions,
   addProgramReportRecipient,
   removeProgramReportRecipient,
   type ProgramReportSubscriptionRow,
 } from "@/lib/actions/programReportSubscription";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 export type ReportSubscriptionUser = { id: string; name: string };
 

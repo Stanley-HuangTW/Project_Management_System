@@ -1,25 +1,25 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import type { SessionPayload } from "@/lib/jwt";
-import { requireItemBoardAccess } from "@/lib/boardAccess";
-import { canModifyItemSchedule } from "@/lib/permissions";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { canModifyItemSchedule } from "@/shared/lib/permissions";
 import { loadGroupRoleContext } from "@/lib/groupRoleContext";
 import { getItemDateRange } from "@/lib/gantt";
-import { countDaysInRange } from "@/lib/workday";
+import { countDaysInRange } from "@/shared/lib/workday";
 import {
   resolveLockedScheduleFields,
   assertRangeWithinAncestorRule,
   type ScheduleLock,
 } from "@/lib/predecessorLink";
 import { syncPredecessorSchedule } from "@/lib/scheduleCascade";
-import { logActivity } from "@/lib/activityLog";
+import { logActivity } from "@/shared/lib/activityLog";
 import { pinnedScheduleReason } from "@/lib/constraints";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
-import { notifyItemAssignees } from "@/lib/notify";
-import { UserError } from "@/lib/userError";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
+import { notifyItemAssignees } from "@/shared/lib/notify";
+import { UserError } from "@/shared/lib/userError";
 
 /**
  * Shared setup for both drag interactions: loads the board's Gantt column

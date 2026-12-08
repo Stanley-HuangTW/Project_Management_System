@@ -1,7 +1,7 @@
 "use client";
 
 import type { SchedulePreview } from "@/lib/predecessorLink";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 /**
  * 改天數(duration)時,貼在那一欄正下方的小面板:Start day / Finish day 原來是哪天、改完會是哪天(都帶星期幾),

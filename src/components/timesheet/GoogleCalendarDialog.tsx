@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ExternalLink } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { TimesheetOptions } from "@/lib/actions/activityTime";
+import { Modal } from "@/shared/components/ui/Modal";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { TimesheetOptions } from "@/shared/actions/activityTime";
 import {
   fetchGoogleCalendarRange,
   importGoogleCalendarEvents,
@@ -19,10 +19,10 @@ import {
   calendarScopeRange,
   validateCalendarRange,
   type CalendarScope,
-} from "@/lib/googleCalendar";
-import { formatMinute } from "@/lib/timeOfDay";
-import { actionErrorMessage } from "@/lib/userError";
-import { withWeekday } from "@/lib/weekdayLabel";
+} from "@/shared/lib/googleCalendar";
+import { formatMinute } from "@/shared/lib/timeOfDay";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 const WEEKDAY_LABELS = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];

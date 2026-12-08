@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Clock, Trash2 } from "lucide-react";
-import { deleteActivityTime, logActivityTime } from "@/lib/actions/activityTime";
+import { deleteActivityTime, logActivityTime } from "@/shared/actions/activityTime";
 import type { IssueCaseDetail } from "@/systems/issues/lib/issueTypes";
-import { actionErrorMessage } from "@/lib/userError";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { buttonClass, inputClass } from "./issueUi";
 
 /**

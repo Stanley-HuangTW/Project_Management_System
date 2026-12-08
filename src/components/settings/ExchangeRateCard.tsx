@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { BASE_CURRENCY } from "@/lib/currency";
 import {
   listExchangeRates,
@@ -10,7 +10,7 @@ import {
   deleteExchangeRate,
   type RateRow,
 } from "@/lib/actions/exchangeRate";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 /**
  * 匯率。

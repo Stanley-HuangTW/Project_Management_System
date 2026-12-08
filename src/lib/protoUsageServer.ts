@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
-import type { BoardWithData } from "@/types/board";
+import { prisma } from "@/shared/lib/prisma";
+import type { BoardWithData } from "@/shared/types/board";
 import { computeProtoUsage, EMPTY_PROTO_USAGE, type ProtoUsage } from "@/lib/protoUsage";
 import type { WeekColumn } from "@/lib/workload";
 

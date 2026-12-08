@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
 import { recomputeAllSchedules } from "@/lib/scheduleCascade";
-import { logAudit } from "@/lib/activityLog";
+import { logAudit } from "@/shared/lib/activityLog";
 import { applyStoredOrder } from "@/lib/sidebarOrder";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 export type ProgramRow = {
   id: string;

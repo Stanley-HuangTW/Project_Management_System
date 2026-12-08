@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import type { ItemConstraintType } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireItemBoardAccess } from "@/lib/boardAccess";
-import { canModifyItemSchedule } from "@/lib/permissions";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { canModifyItemSchedule } from "@/shared/lib/permissions";
 import { loadGroupRoleContext } from "@/lib/groupRoleContext";
 import { syncPredecessorSchedule } from "@/lib/scheduleCascade";
 import {
@@ -14,7 +14,7 @@ import {
   listItemPredecessors,
   type ItemPredecessor,
 } from "@/lib/predecessorLink";
-import { logActivity } from "@/lib/activityLog";
+import { logActivity } from "@/shared/lib/activityLog";
 import {
   CONSTRAINT_LABELS,
   CONSTRAINT_REF_EDGE_LABELS,

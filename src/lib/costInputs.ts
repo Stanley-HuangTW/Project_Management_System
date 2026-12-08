@@ -1,8 +1,8 @@
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
 import { getItemDateRange } from "@/lib/gantt";
-import { countDaysInRange } from "@/lib/workday";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
+import { countDaysInRange } from "@/shared/lib/workday";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 import { labourCost } from "@/lib/cost";
 import type { CostItemInput } from "@/lib/boardCost";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";

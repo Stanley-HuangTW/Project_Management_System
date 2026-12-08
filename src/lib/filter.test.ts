@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeVisibleItemIds, itemMatchesSearch, TODAY_FILTER_VALUE } from "./filter";
-import type { ItemData } from "@/types/board";
+import type { ItemData } from "@/shared/types/board";
 
 const FINISH = "finishCol";
 

@@ -1,6 +1,6 @@
 "use server";
 
-import { requireSession } from "@/lib/session";
+import { requireSession } from "@/shared/lib/session";
 import { resolveWorkloadScope } from "@/lib/dashboardScope";
 import {
   computeTeamWorkload,
@@ -8,9 +8,9 @@ import {
   type TeamWorkloadEntry,
   type MemberItemWorkloadEntry,
 } from "@/lib/dashboard";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 import { getSystemSettings } from "@/lib/actions/systemSettings";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 /** Same numbers as the workload card's day/week/month tabs, for an
  *  arbitrary date range instead — used by its "自訂" option. boardId

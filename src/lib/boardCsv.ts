@@ -1,4 +1,4 @@
-import type { ColumnType, StatusOption } from "@/types/column";
+import type { ColumnType, StatusOption } from "@/shared/types/column";
 
 /**
  * 看板的 CSV 備份/還原。

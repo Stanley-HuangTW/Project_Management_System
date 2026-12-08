@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/shared/lib/session";
 import {
   GOOGLE_CALENDAR_SCOPE,
   GOOGLE_CALENDAR_STATE_PREFIX,

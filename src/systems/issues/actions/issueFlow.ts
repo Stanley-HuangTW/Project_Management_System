@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { logAudit } from "@/lib/activityLog";
-import { UserError } from "@/lib/userError";
+import { prisma } from "@/shared/lib/prisma";
+import { logAudit } from "@/shared/lib/activityLog";
+import { UserError } from "@/shared/lib/userError";
 import { requireIssueActor, requireIssueManager } from "@/systems/issues/lib/issueServer";
 import {
   canMoveStage,
@@ -15,7 +15,7 @@ import {
   type IssueStage,
 } from "@/systems/issues/lib/issueFlow";
 import { notifyFlowById } from "@/systems/issues/lib/issueFlowServer";
-import { taipeiTodayIso } from "@/lib/timesheet";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
 
 async function loadForFlow(caseId: string, userId: string, role: "REPORTER" | "HANDLER" | "MANAGER") {
   const [c, me] = await Promise.all([

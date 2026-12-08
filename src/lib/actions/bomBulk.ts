@@ -2,13 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { logAudit } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { logAudit } from "@/shared/lib/activityLog";
 import { canEditBoardBudget } from "@/lib/boardBudgetRights";
 import { resyncBomMaterial } from "@/lib/bomMaterial";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 import { asExtra, compactExtra, loadBomColumns } from "@/lib/bomColumnsServer";
 import { copyBomAttachments, removeBomFiles } from "@/lib/bomFilesServer";
 import { isCustomColumn, normalizeCellValue } from "@/lib/bomColumns";

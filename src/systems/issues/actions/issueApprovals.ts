@@ -2,14 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { logAudit } from "@/lib/activityLog";
-import { UserError } from "@/lib/userError";
+import { prisma } from "@/shared/lib/prisma";
+import { logAudit } from "@/shared/lib/activityLog";
+import { UserError } from "@/shared/lib/userError";
 import { requireIssueActor, requireIssueManager } from "@/systems/issues/lib/issueServer";
-import { taipeiTodayIso } from "@/lib/timesheet";
-import { clampLevels, levelLabel, MAX_APPROVAL_LEVELS } from "@/lib/approvalLevels";
-import { loadDelegations, loadSupervisorGraph } from "@/lib/approvalLevelsServer";
-import { notifyApproval } from "@/lib/notify";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
+import { clampLevels, levelLabel, MAX_APPROVAL_LEVELS } from "@/shared/lib/approvalLevels";
+import { loadDelegations, loadSupervisorGraph } from "@/shared/lib/approvalLevelsServer";
+import { notifyApproval } from "@/shared/lib/notify";
 import { ISSUE_STATUS_LABELS } from "@/systems/issues/lib/issueCase";
 import { canMoveStage, TO_REPAIR_STAGE, type IssueLane, type IssueStage } from "@/systems/issues/lib/issueFlow";
 import {

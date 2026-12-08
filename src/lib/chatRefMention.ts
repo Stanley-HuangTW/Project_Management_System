@@ -1,5 +1,5 @@
 import { normalizeRefTab, type RefKind } from "@/lib/chatLinks";
-import type { ItemDetailTab } from "@/lib/itemEvents";
+import type { ItemDetailTab } from "@/shared/lib/itemEvents";
 import { filterItemsKeepingAncestors, parentIdsOf, riskKindOf, visibleTreeRows } from "@/lib/chatRefs";
 
 /**

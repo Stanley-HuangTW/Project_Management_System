@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Maximize2, Minimize2, RefreshCw } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { DEFAULT_WEEKLY_INFO, reportWeekLabel, type WeeklyInfoOptions, type WeeklyReportData, type WeeklyReportDiff } from "@/lib/weeklyReport";
 import { WeeklyProgramPanel } from "@/components/reports/WeeklyProgramPanel";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 export type WeeklyReportRow = {
   weekStart: string;

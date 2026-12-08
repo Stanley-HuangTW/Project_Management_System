@@ -1,11 +1,11 @@
 import { deputyTeamIdsOf } from "@/lib/orgChartServer";
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { canAccessBoard } from "@/lib/boardAccess";
-import { boardWithDataArgs, type UserOption } from "@/types/board";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { canAccessBoard } from "@/shared/lib/boardAccess";
+import { boardWithDataArgs, type UserOption } from "@/shared/types/board";
 import { BoardView } from "@/components/board/BoardView";
-import { listHolidays } from "@/lib/holidays";
+import { listHolidays } from "@/shared/lib/holidays";
 import { getSystemSettings } from "@/lib/actions/systemSettings";
 import { applyVisibility } from "@/lib/applyVisibility";
 import { loadDmScopeSettings } from "@/lib/dmScopeServer";

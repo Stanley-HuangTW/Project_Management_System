@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { withWeekday } from "@/lib/weekdayLabel";
-import { Modal } from "@/components/ui/Modal";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
+import { Modal } from "@/shared/components/ui/Modal";
 import { getBaselineSchedule, listBaselines, type BaselineVersion } from "@/lib/actions/baseline";
 import { ensureScheduleSnapshot, getScheduleAt } from "@/lib/actions/scheduleSnapshot";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import { compareSchedules, describeDelta, type CompareItem, type CompareKind, type ScheduleSnap } from "@/lib/scheduleCompare";
 
 const CURRENT = "current";

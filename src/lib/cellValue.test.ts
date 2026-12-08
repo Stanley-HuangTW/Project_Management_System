@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseNumberInput, normalizeTextInput } from "./cellValue";
-import { getStatusOptions, DEFAULT_STATUSES } from "@/types/column";
+import { getStatusOptions, DEFAULT_STATUSES } from "@/shared/types/column";
 
 describe("parseNumberInput", () => {
   it("parses a valid numeric string", () => {

@@ -1,6 +1,6 @@
 import type { CostCategory } from "@prisma/client";
-import { isValidIsoDate } from "@/lib/timesheet";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { isValidIsoDate } from "@/shared/lib/timesheet";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 /**
  * NRE(一次性工程費用)報價單 — 純邏輯。

@@ -2,8 +2,8 @@
 
 import { UserSelect } from "@/components/ui/UserSelect";
 import { useState } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { guessUnitCode, type OrgUnit } from "@/lib/orgUnits";
+import { Modal } from "@/shared/components/ui/Modal";
+import { guessUnitCode, type OrgUnit } from "@/shared/lib/orgUnits";
 
 export type SlotDraft = {
   discipline: string;

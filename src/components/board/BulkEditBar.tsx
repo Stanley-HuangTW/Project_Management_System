@@ -4,11 +4,11 @@ import { UserSelect } from "@/components/ui/UserSelect";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
-import type { ColumnData, UserOption } from "@/types/board";
+import type { ColumnData, UserOption } from "@/shared/types/board";
 import { bulkSetCellValue, bulkShiftDates } from "@/lib/actions/bulk";
-import { getStatusOptions } from "@/types/column";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { actionErrorMessage } from "@/lib/userError";
+import { getStatusOptions } from "@/shared/types/column";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import { BulkAssignActions } from "./BulkAssignDialogs";
 
 /** 批次下拉 / 輸入框的外觀(表格的批次編輯列與甘特圖的選取列共用)。 */

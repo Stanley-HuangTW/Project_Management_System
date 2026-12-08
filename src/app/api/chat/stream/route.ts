@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/shared/lib/session";
 import { getChatHub } from "@/lib/chatServer";
 import { formatSseEvent } from "@/lib/chat";
 

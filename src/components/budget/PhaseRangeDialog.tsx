@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
-import { daysBetween, endFromDays, type DurationMode } from "@/lib/rangeDuration";
+import { daysBetween, endFromDays, type DurationMode } from "@/shared/lib/rangeDuration";
 import { DateChangeHint } from "@/components/ui/DateChangeHint";
 
 export type RangeDraft = {

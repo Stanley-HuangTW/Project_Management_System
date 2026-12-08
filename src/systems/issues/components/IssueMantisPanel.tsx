@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { ExternalLink, Link2, RefreshCw, Send } from "lucide-react";
 import { createInMantisAction, linkToMantisAction, syncCaseNowAction } from "@/systems/issues/actions/issueMantis";
 import type { IssueCaseDetail } from "@/systems/issues/lib/issueTypes";
-import { actionErrorMessage } from "@/lib/userError";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { buttonClass, inputClass } from "./issueUi";
 
 /**

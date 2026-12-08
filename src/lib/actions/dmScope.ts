@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import type { GroupDiscipline } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { logAudit } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { logAudit } from "@/shared/lib/activityLog";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
 import type { DmScopeFlags } from "@/lib/dmScope";
 

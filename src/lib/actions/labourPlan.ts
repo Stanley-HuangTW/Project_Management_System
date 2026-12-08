@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import type { Discipline } from "@/lib/labourPlan";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { logAudit } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { logAudit } from "@/shared/lib/activityLog";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
 import { getSystemSettings } from "@/lib/actions/systemSettings";
 import { canEditBudget } from "@/lib/actions/budget";
@@ -18,8 +18,8 @@ import {
   type LabourPlanSummary,
   type WorkFactors,
 } from "@/lib/labourPlan";
-import { unitLabel, type OrgUnit } from "@/lib/orgUnits";
-import { loadOrgUnits } from "@/lib/orgUnitsServer";
+import { unitLabel, type OrgUnit } from "@/shared/lib/orgUnits";
+import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
 import { loadDmRestriction } from "@/lib/dmScopeServer";
 
 export type LabourPlanView = {

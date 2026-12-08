@@ -1,4 +1,4 @@
-import type { BoardWithData, ColumnData } from "@/types/board";
+import type { BoardWithData, ColumnData } from "@/shared/types/board";
 
 /** The fixed Gantt export template's own column headers (kept here, not in
  *  ganttWorkbookExport.ts, so this stays importable from a "use client"

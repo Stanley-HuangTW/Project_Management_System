@@ -1,4 +1,4 @@
-import type { OrgUnit } from "@/lib/orgUnits";
+import type { OrgUnit } from "@/shared/lib/orgUnits";
 
 /**
  * 人月與月薪。

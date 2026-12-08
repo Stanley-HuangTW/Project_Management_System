@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 import { getIssueActor } from "@/systems/issues/lib/issueServer";
 import { readIssueFile } from "@/systems/issues/lib/issueFilesServer";
-import { downloadHeaders } from "@/lib/bomFiles";
+import { downloadHeaders } from "@/shared/lib/bomFiles";
 
 /**
  * 下載 ISSUE TRACKER 案件的附件。檔案寫在 public/uploads/issues/ 底下,但不開放直接取用:

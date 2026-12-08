@@ -1,11 +1,11 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
 import { takeScheduleSnapshot, type SnapshotData } from "@/lib/scheduleSnapshotServer";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 /**
  * 看板在某一天結束時的時程(時程比較「指定日期」用):取 day <= 那天的最新一份快照。

@@ -4,8 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { relatedToUsers, summariseOpenRisks, type OpenRiskRow } from "@/lib/dashboardRisks";
-import { withWeekday } from "@/lib/weekdayLabel";
-import { riskBand, riskLinkTag, RISK_STATUS_LABELS } from "@/lib/riskRegister";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
+import { riskBand, riskLinkTag, RISK_STATUS_LABELS } from "@/shared/lib/riskRegister";
 
 const COLLAPSED_COUNT = 8;
 

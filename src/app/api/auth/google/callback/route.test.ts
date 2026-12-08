@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const getSession = vi.fn();
-vi.mock("@/lib/session", () => ({ getSession: () => getSession() }));
+vi.mock("@/shared/lib/session", () => ({ getSession: () => getSession() }));
 
 import { GET } from "./route";
 

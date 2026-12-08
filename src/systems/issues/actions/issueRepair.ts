@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { logAudit } from "@/lib/activityLog";
-import { UserError } from "@/lib/userError";
+import { prisma } from "@/shared/lib/prisma";
+import { logAudit } from "@/shared/lib/activityLog";
+import { UserError } from "@/shared/lib/userError";
 import { requireIssueActor } from "@/systems/issues/lib/issueServer";
 import { canEditHandlingFields } from "@/systems/issues/lib/issueAccess";
 import { canMoveStage, type IssueLane, type IssueStage } from "@/systems/issues/lib/issueFlow";

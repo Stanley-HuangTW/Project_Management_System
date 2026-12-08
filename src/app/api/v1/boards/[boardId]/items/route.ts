@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { canAccessBoard } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { canAccessBoard } from "@/shared/lib/boardAccess";
 import { sessionFromApiKey, unauthorized } from "@/lib/apiAuth";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
 

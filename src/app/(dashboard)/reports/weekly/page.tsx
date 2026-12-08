@@ -1,9 +1,9 @@
-import { requireSession } from "@/lib/session";
-import { prisma } from "@/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { prisma } from "@/shared/lib/prisma";
 import { diffWeeks, previousReportWeekStart, type WeeklyReportData } from "@/lib/weeklyReport";
 import { WeeklyReportView } from "@/components/reports/WeeklyReportView";
-import { taipeiTodayIso } from "@/lib/timesheet";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 /** 存的時候沒有驗證過型別(Json 欄位),讀回來時當舊版格式一律當「沒有資料」,
  *  不假裝畫得出分頁籤。 */

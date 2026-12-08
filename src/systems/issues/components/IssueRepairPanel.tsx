@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveRepairInfo } from "@/systems/issues/actions/issueRepair";
 import type { IssueCaseDetail, IssueRepairInfo } from "@/systems/issues/lib/issueTypes";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import { buttonClass, inputClass } from "./issueUi";
 
 type Field = keyof IssueRepairInfo;

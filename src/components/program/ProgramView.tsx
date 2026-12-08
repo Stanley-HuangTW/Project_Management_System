@@ -4,7 +4,7 @@ import { useState } from "react";
 import { BarChart3, GanttChartSquare, Clock, Wallet } from "lucide-react";
 import type { UserRole } from "@prisma/client";
 import type { ProgramView as ProgramViewData } from "@/lib/programView";
-import type { UserOption } from "@/types/board";
+import type { UserOption } from "@/shared/types/board";
 import dynamic from "next/dynamic";
 // 同看板甘特圖:只在瀏覽器畫,不在伺服器先畫一份 HTML。
 const ProgramGantt = dynamic(() => import("./ProgramGantt").then((m) => m.ProgramGantt), {
@@ -14,7 +14,7 @@ const ProgramGantt = dynamic(() => import("./ProgramGantt").then((m) => m.Progra
 import { CostReport } from "@/components/board/CostReport";
 import { DelayReport } from "@/components/board/DelayReport";
 import { BudgetPanel } from "@/components/budget/BudgetPanel";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 type Tab = "gantt" | "budget" | "cost" | "delay";
 

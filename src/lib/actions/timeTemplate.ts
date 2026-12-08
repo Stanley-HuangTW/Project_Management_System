@@ -1,9 +1,9 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { accessibleBoardWhere, requireItemBoardAccess } from "@/lib/boardAccess";
-import { addDaysIso, isValidIsoDate } from "@/lib/timesheet";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { accessibleBoardWhere, requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { addDaysIso, isValidIsoDate } from "@/shared/lib/timesheet";
 import {
   templateDates,
   validateTemplateDraft,

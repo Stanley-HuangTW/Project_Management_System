@@ -1,6 +1,6 @@
-import type { ItemData } from "@/types/board";
-import { computeWbsCodes } from "@/lib/wbs";
-import { getPersonIds } from "@/types/column";
+import type { ItemData } from "@/shared/types/board";
+import { computeWbsCodes } from "@/shared/lib/wbs";
+import { getPersonIds } from "@/shared/types/column";
 
 export type FilterValue =
   | { kind: "text"; query: string }

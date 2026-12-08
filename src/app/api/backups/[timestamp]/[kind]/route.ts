@@ -3,9 +3,9 @@ import { stat } from "fs/promises";
 import path from "path";
 import { Readable } from "stream";
 import { NextRequest, NextResponse } from "next/server";
-import { requireSession } from "@/lib/session";
-import { requireBoardAdmin } from "@/lib/permissions";
-import { logAudit } from "@/lib/activityLog";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAdmin } from "@/shared/lib/permissions";
+import { logAudit } from "@/shared/lib/activityLog";
 import { listBackups } from "@/lib/dbBackup";
 
 /**

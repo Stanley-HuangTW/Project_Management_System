@@ -7,7 +7,7 @@ const db = vi.hoisted(() => ({
   updates: [] as unknown[],
 }));
 
-vi.mock("@/lib/prisma", () => ({
+vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     riskEntry: {
       findUnique: vi.fn(async () => db.risk),
@@ -20,10 +20,10 @@ vi.mock("@/lib/prisma", () => ({
     user: { findMany: vi.fn(async () => db.locals) },
   },
 }));
-vi.mock("@/lib/secretBox", () => ({ decryptSecret: () => "good-token" }));
+vi.mock("@/shared/lib/secretBox", () => ({ decryptSecret: () => "good-token" }));
 
 import { pushMantisChanges } from "@/lib/mantisWriteBack";
-import { defaultMapping } from "@/lib/mantisMapping";
+import { defaultMapping } from "@/shared/lib/mantisMapping";
 
 type Call = { method: string; url: string; body: unknown };
 const calls: Call[] = [];

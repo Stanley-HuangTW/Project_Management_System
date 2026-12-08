@@ -7,7 +7,7 @@ import {
   importLabourWorkbook,
   type LabourImportResult,
 } from "@/lib/actions/labourExcel";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /**
  * 人力表的 Excel 進出口。

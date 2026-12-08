@@ -1,16 +1,16 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireItemBoardAccess } from "@/lib/boardAccess";
-import { canEditGanttItem, canModifyItemSchedule } from "@/lib/permissions";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { canEditGanttItem, canModifyItemSchedule } from "@/shared/lib/permissions";
 import { isItemAssignedToUser, isItemAssignedToTeam } from "@/lib/itemAssignment";
 import { loadGroupRoleContext } from "@/lib/groupRoleContext";
 import { subordinateIdsOf } from "@/lib/orgChartServer";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
 import { withoutItemCosts } from "@/lib/budgetAccess";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
-import type { ColumnData, ItemData } from "@/types/board";
+import type { ColumnData, ItemData } from "@/shared/types/board";
 
 export type ItemScheduleContext = {
   item: ItemData;

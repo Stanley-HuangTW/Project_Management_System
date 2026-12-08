@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { listAllApprovalDecisions, type ApprovalHistoryRow } from "@/lib/actions/approvalExtras";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { listAllApprovalDecisions, type ApprovalHistoryRow } from "@/shared/actions/approvalExtras";
 import { ApprovalHistory } from "@/components/approvals/ApprovalExtrasSections";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /**
  * 稽核軌跡的「審核結果」:所有人處理過的核准、退回、同意、不同意,管理者可以在這裡修訂原來的結果。

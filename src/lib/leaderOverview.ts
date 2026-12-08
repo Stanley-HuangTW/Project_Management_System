@@ -1,8 +1,8 @@
-import type { BoardWithData, ItemData } from "@/types/board";
-import { getPersonIds } from "@/types/column";
+import type { BoardWithData, ItemData } from "@/shared/types/board";
+import { getPersonIds } from "@/shared/types/column";
 import { getItemDateRange } from "@/lib/gantt";
 import { classifyItemStatus, computeDashboardDueLists, resolveStatusColumn, type DueItemEntry, type ItemStatusKind } from "@/lib/dashboard";
-import { computeWbsCodes } from "@/lib/wbs";
+import { computeWbsCodes } from "@/shared/lib/wbs";
 import { personInScope, type ProjectScope } from "@/lib/projectRoles";
 
 /**

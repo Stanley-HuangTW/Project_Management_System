@@ -3,22 +3,22 @@
 import { randomUUID } from "node:crypto";
 import { parse as parseCsvSync } from "csv-parse/sync";
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { applyVisibility } from "@/lib/applyVisibility";
 import { loadDmScopeSettings } from "@/lib/dmScopeServer";
-import { accessibleBoardWhere } from "@/lib/boardAccess";
-import { requireBoardAdmin } from "@/lib/permissions";
-import { logAudit } from "@/lib/activityLog";
+import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
+import { requireBoardAdmin } from "@/shared/lib/permissions";
+import { logAudit } from "@/shared/lib/activityLog";
 import { syncGroupRolesFromBoard } from "@/lib/boardRolesServer";
-import { boardWithDataArgs, type ItemData, type ColumnData } from "@/types/board";
+import { boardWithDataArgs, type ItemData, type ColumnData } from "@/shared/types/board";
 import {
   DEFAULT_STATUS_PALETTE,
   getStatusOptions,
   type ColumnType,
   type StatusOption,
-} from "@/types/column";
+} from "@/shared/types/column";
 import {
   buildBoardCsv,
   parseBoardCsv,

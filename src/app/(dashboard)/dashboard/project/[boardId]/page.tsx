@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { boardWithDataArgs } from "@/types/board";
-import { accessibleBoardWhere } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { boardWithDataArgs } from "@/shared/types/board";
+import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
 import { applyVisibilityToBoards } from "@/lib/applyVisibility";
 import { loadDmScopeSettings } from "@/lib/dmScopeServer";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 import { loadItemEventSummaries } from "@/lib/itemEventsServer";
 import { computeLeaderOverview } from "@/lib/leaderOverview";
 import { fullProjectScope, PROJECT_ROLE_LABELS, resolveProjectScope } from "@/lib/projectRoles";

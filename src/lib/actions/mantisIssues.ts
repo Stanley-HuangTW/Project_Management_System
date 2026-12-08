@@ -1,10 +1,10 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import type { MantisIssueRow } from "@/lib/mantisIssues";
-import type { SyncSummary } from "@/lib/mantisSync";
+import type { SyncSummary } from "@/shared/lib/mantisSync";
 
 export type BoardMantisInfo = {
   baseUrl: string;

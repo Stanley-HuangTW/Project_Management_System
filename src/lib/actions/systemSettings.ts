@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma, type GanttDurationMode, type NotificationType } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAdmin } from "@/lib/permissions";
-import { logAudit } from "@/lib/activityLog";
-import { ALL_NOTIFICATION_TYPES } from "@/lib/notificationTypes";
-import { clampLevels } from "@/lib/approvalLevels";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAdmin } from "@/shared/lib/permissions";
+import { logAudit } from "@/shared/lib/activityLog";
+import { ALL_NOTIFICATION_TYPES } from "@/shared/lib/notificationTypes";
+import { clampLevels } from "@/shared/lib/approvalLevels";
 import { MAX_REMINDER_HOURS } from "@/lib/weeklyReminder";
 import {
   BUILT_IN_DEFAULT_COLUMNS,
@@ -15,7 +15,7 @@ import {
   type DefaultColumn,
 } from "@/lib/defaultColumns";
 import { BUILT_IN_BOM_COLUMNS, parseBomColumns, validateBomColumns, type BomColumnDef } from "@/lib/bomColumns";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 export async function getSystemSettings() {
   const settings = await prisma.systemSettings.findUnique({ where: { id: "global" } });

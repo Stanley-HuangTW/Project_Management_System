@@ -1,10 +1,10 @@
 import ExcelJS from "exceljs";
-import type { BoardWithData, ColumnData, GroupData, ItemData, UserOption } from "@/types/board";
-import { computeWbsCodes } from "@/lib/wbs";
-import { getStatusOptions, getPersonIds } from "@/types/column";
+import type { BoardWithData, ColumnData, GroupData, ItemData, UserOption } from "@/shared/types/board";
+import { computeWbsCodes } from "@/shared/lib/wbs";
+import { getStatusOptions, getPersonIds } from "@/shared/types/column";
 import { computeRolledUpDateRange } from "@/lib/gantt";
 import { computeCriticalPath } from "@/lib/criticalPath";
-import { toHolidaySet } from "@/lib/holidays";
+import { toHolidaySet } from "@/shared/lib/holidays";
 import { BASE_DETAIL_HEADERS } from "@/lib/export/exportFields";
 import { CONSTRAINT_LABELS } from "@/lib/constraints";
 import { splitPredEntry } from "@/lib/predecessorLink";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BoardWithData } from "@/types/board";
+import type { BoardWithData } from "@/shared/types/board";
 import { computeProtoUsage, findOverload, machineLoadColor, type ProtoUsageUnit } from "./protoUsage";
 import type { WeekColumn } from "./workload";
 

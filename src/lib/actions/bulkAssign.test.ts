@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 /**
  * 甘特圖選取列的批次「指派人員」「使用樣機」:逐項走單項的 server action,
@@ -17,9 +17,9 @@ const state = {
   warning: undefined as string | undefined,
 };
 
-vi.mock("@/lib/session", () => ({ requireSession: async () => ({ userId: "u1", role: "MEMBER" }) }));
-vi.mock("@/lib/boardAccess", () => ({ requireBoardAccess: async () => undefined }));
-vi.mock("@/lib/prisma", () => ({
+vi.mock("@/shared/lib/session", () => ({ requireSession: async () => ({ userId: "u1", role: "MEMBER" }) }));
+vi.mock("@/shared/lib/boardAccess", () => ({ requireBoardAccess: async () => undefined }));
+vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     user: { findUnique: async () => ({ id: "u_x" }) },
     item: {
@@ -35,7 +35,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-vi.mock("@/lib/notify", () => ({
+vi.mock("@/shared/lib/notify", () => ({
   notifyEmailIfNeeded: async (userId: string, _type: string, message: string) => {
     state.emails.push(`${userId}: ${message}`);
   },

@@ -1,18 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAdmin, requireStructureAccess } from "@/lib/permissions";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { logAudit } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAdmin, requireStructureAccess } from "@/shared/lib/permissions";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { logAudit } from "@/shared/lib/activityLog";
 import { getSystemSettings } from "@/lib/actions/systemSettings";
-import type { SessionPayload } from "@/lib/jwt";
+import type { SessionPayload } from "@/shared/lib/jwt";
 import type { BoardVisibility, GroupDiscipline, GroupRole, Prisma } from "@prisma/client";
 import { STATUS_OPTIONS } from "@/lib/statusDefaults";
 import { parseDefaultColumns } from "@/lib/defaultColumns";
-import { getStatusOptions } from "@/types/column";
-import { UserError } from "@/lib/userError";
+import { getStatusOptions } from "@/shared/types/column";
+import { UserError } from "@/shared/lib/userError";
 
 /**
  * ADMIN 一律可以;其他人只有在自己是這塊看板的擁有者(建立者,見

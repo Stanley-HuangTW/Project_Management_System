@@ -1,5 +1,5 @@
-import { requireSession } from "@/lib/session";
-import { prisma } from "@/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { prisma } from "@/shared/lib/prisma";
 import { loadUpdateFeed } from "@/lib/updateFeed";
 import { UpdateFeed } from "@/components/updates/UpdateFeed";
 

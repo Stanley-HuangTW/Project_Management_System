@@ -1,22 +1,22 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { postLoginPath, systemAccess } from "@/shared/lib/systemAccess";
-import { requireSession } from "@/lib/session";
-import { prisma } from "@/lib/prisma";
-import { accessibleBoardWhere } from "@/lib/boardAccess";
+import { requireSession } from "@/shared/lib/session";
+import { prisma } from "@/shared/lib/prisma";
+import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
 import { BoardSidebar } from "@/components/sidebar/BoardSidebar";
-import { hasApprovalRole } from "@/lib/actions/approval";
+import { hasApprovalRole } from "@/shared/actions/approval";
 import { applyStoredOrder } from "@/lib/sidebarOrder";
 import { BoardAdminActionsProvider } from "@/components/board/BoardAdminActions";
-import { DialogProvider } from "@/components/ui/DialogProvider";
-import { ImpersonationBanner } from "@/components/sidebar/ImpersonationBanner";
+import { DialogProvider } from "@/shared/components/ui/DialogProvider";
+import { ImpersonationBanner } from "@/shared/components/sidebar/ImpersonationBanner";
 import { ChatProvider } from "@/components/chat/ChatProvider";
 import { getUnreadTotal } from "@/lib/chatServer";
 import { PROJECT_DASHBOARD_ROLES } from "@/lib/projectRoles";
-import { HelpButton } from "@/components/help/HelpButton";
-import { ElementPicker } from "@/components/help/ElementPicker";
-import { ThemeSync } from "@/components/ui/ThemeSync";
-import { parseUiPrefs } from "@/lib/uiPrefs";
+import { HelpButton } from "@/shared/components/help/HelpButton";
+import { ElementPicker } from "@/shared/components/help/ElementPicker";
+import { ThemeSync } from "@/shared/components/ui/ThemeSync";
+import { parseUiPrefs } from "@/shared/lib/uiPrefs";
 
 export default async function DashboardLayout({
   children,

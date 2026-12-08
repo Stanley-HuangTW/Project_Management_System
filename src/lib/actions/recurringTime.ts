@@ -2,8 +2,8 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
 import { recurrenceDates, validateRecurrence, type RecurrenceRule } from "@/lib/recurrence";
 import { applySpecs, type EntrySpec } from "@/lib/timesheetCreate";
 import type { ApplyResult } from "@/lib/timeTemplates";

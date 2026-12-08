@@ -4,19 +4,19 @@ import { useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { OrgUnit } from "@/lib/orgUnits";
-import type { OrgNodeLite } from "@/lib/orgTree";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { OrgUnit } from "@/shared/lib/orgUnits";
+import type { OrgNodeLite } from "@/shared/lib/orgTree";
 import { OrgUnitNodesPicker } from "./OrgUnitNodesPicker";
-import { useSystemBase } from "@/components/help/useSystemBase";
+import { useSystemBase } from "@/shared/components/help/useSystemBase";
 import {
   createOrgUnit,
   renameOrgUnit,
   deleteOrgUnit,
   moveOrgUnit,
 } from "@/lib/actions/orgUnit";
-import { setOrgUnitNodes } from "@/lib/actions/orgChart";
-import { knownErrorMessage } from "@/lib/userError";
+import { setOrgUnitNodes } from "@/shared/actions/orgChart";
+import { knownErrorMessage } from "@/shared/lib/userError";
 
 /**
  * 公司組織單位。

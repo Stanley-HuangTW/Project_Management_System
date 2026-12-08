@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { readFile } from "fs/promises";
-import { requireSession } from "@/lib/session";
-import { MANUAL_TOUR_FILE } from "@/lib/manualServer";
+import { requireSession } from "@/shared/lib/session";
+import { MANUAL_TOUR_FILE } from "@/shared/lib/manualServer";
 
 /**
  * 使用導覽動畫(docs/manual-tour.html):一頁自給自足的 HTML,用示範資料演一遍最常用的操作,

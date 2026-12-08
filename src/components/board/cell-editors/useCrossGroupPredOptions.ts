@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { listOtherGroupPredOptions } from "@/lib/actions/predOptions";
-import type { PredOption } from "@/types/board";
+import type { PredOption } from "@/shared/types/board";
 
 /**
  * 前置可以跨分組。看板頁會把其他分組的選項傳下來(provided),儀表板、專案甘特圖、

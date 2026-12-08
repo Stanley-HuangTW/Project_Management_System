@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRecordedCellSave } from "./useCellSave";
 import { cellFieldClass } from "./cellFieldClass";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateChangeHint, useSavedBaseline } from "@/components/ui/DateChangeHint";
 
 export function DateCell({

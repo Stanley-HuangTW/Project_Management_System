@@ -1,14 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAdmin } from "@/lib/permissions";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAdmin } from "@/shared/lib/permissions";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { normalizeAllocationPct } from "@/lib/allocationPct";
-import { filterInAppRecipients, notifyEmailIfNeeded } from "@/lib/notify";
-import { UserError } from "@/lib/userError";
-import { itemLink } from "@/lib/notificationLink";
+import { filterInAppRecipients, notifyEmailIfNeeded } from "@/shared/lib/notify";
+import { UserError } from "@/shared/lib/userError";
+import { itemLink } from "@/shared/lib/notificationLink";
 
 export async function getDistinctTextValues(boardId: string, columnId: string) {
   const session = await requireSession();

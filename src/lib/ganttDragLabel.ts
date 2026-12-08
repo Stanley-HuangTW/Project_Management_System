@@ -1,5 +1,5 @@
 import type { GanttDurationMode } from "@prisma/client";
-import { countDaysInRange, toIsoDate } from "@/lib/workday";
+import { countDaysInRange, toIsoDate } from "@/shared/lib/workday";
 
 /**
  * 甘特圖上拖曳長條(拉長 / 縮短 / 整條搬移)時,長條旁邊即時顯示的調整天數。純函式。

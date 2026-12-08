@@ -1,9 +1,9 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 import { getItemDateRange } from "@/lib/gantt";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
-import { computeWbsCodes } from "@/lib/wbs";
-import { boardWithDataArgs } from "@/types/board";
-import type { BoardWithData, ExternalPredecessor } from "@/types/board";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
+import { computeWbsCodes } from "@/shared/lib/wbs";
+import { boardWithDataArgs } from "@/shared/types/board";
+import type { BoardWithData, ExternalPredecessor } from "@/shared/types/board";
 
 /**
  * 這個看板的工作項所指到的、位在同群組其他看板上的前置。

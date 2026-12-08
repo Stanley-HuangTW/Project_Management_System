@@ -15,9 +15,9 @@ import {
   type RiskLine,
   type WeeklyReportDiff,
 } from "@/lib/weeklyReport";
-import { RISK_KIND_LABELS, RISK_STATUS_LABELS, isResolvedRiskStatus, riskLinkTag, riskScore } from "@/lib/riskRegister";
+import { RISK_KIND_LABELS, RISK_STATUS_LABELS, isResolvedRiskStatus, riskLinkTag, riskScore } from "@/shared/lib/riskRegister";
 import { PRIORITY_OPTIONS } from "@/lib/statusDefaults";
-import { shortWithWeekday, withWeekday } from "@/lib/weekdayLabel";
+import { shortWithWeekday, withWeekday } from "@/shared/lib/weekdayLabel";
 
 const PRIORITY_COLOR: Record<string, string> = Object.fromEntries(
   PRIORITY_OPTIONS.map((o) => [o.label, o.color])

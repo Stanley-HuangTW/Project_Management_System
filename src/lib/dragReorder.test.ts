@@ -14,7 +14,7 @@ import {
   type DropZone,
   type MoveItemLike,
 } from "./dragReorder";
-import { computeWbsCodes } from "./wbs";
+import { computeWbsCodes } from "../shared/lib/wbs";
 
 describe("classifyDropZone", () => {
   const base = { rowTop: 100, rowHeight: 40, targetIndentPx: 32, indentUnitPx: 16, targetIsTopLevel: false };

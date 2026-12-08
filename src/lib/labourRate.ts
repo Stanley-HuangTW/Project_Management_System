@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 import { effectiveHourlyRate } from "@/lib/labourPlan";
 import { slotRatesFromSalaries } from "@/lib/labourSheet";
 import { getSystemSettings } from "@/lib/actions/systemSettings";

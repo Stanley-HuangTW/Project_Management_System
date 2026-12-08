@@ -7,7 +7,7 @@ import {
   importProtoWorkbook,
   type ProtoImportResult,
 } from "@/lib/actions/protoExcel";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /**
  * 樣機計畫的 Excel 進出口,格式比照那張「M3專案費用預估」的 Proto 分頁。

@@ -1,7 +1,7 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 import type { Prisma } from "@prisma/client";
-import { filterInAppRecipients, notifyEmailIfNeeded } from "@/lib/notify";
-import { itemLink } from "@/lib/notificationLink";
+import { filterInAppRecipients, notifyEmailIfNeeded } from "@/shared/lib/notify";
+import { itemLink } from "@/shared/lib/notificationLink";
 
 /**
  * Runs board automation rules whose trigger (STATUS column -> value) matches

@@ -2,13 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import type { ChangeStatus } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { requireStructureAccess } from "@/lib/permissions";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { requireStructureAccess } from "@/shared/lib/permissions";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
-import { logAudit } from "@/lib/activityLog";
-import { notifyChangeApprovalNeeded, notifyChangeDecided } from "@/lib/approvalNotify";
+import { logAudit } from "@/shared/lib/activityLog";
+import { notifyChangeApprovalNeeded, notifyChangeDecided } from "@/shared/lib/approvalNotify";
 
 export type ChangeRequestInput = {
   title: string;

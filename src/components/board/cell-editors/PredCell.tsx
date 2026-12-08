@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
-import { compareNumericText, computeWbsCodes } from "@/lib/wbs";
+import { compareNumericText, computeWbsCodes } from "@/shared/lib/wbs";
 import { useRecordedCellSave } from "./useCellSave";
 import { useEditHistory } from "../EditHistoryProvider";
 import { defaultNewPredRelationship } from "@/lib/predEdgeSummary";
-import { getStatusOptions } from "@/types/column";
+import { getStatusOptions } from "@/shared/types/column";
 import { PredPicker } from "./PredPicker";
-import type { ItemData, PredOption } from "@/types/board";
+import type { ItemData, PredOption } from "@/shared/types/board";
 
 /**
  * 同一個分組的每一列都要這份選項(只差「自己」那一項不能選):整組排序一次、各列共用,不要每一列各排一次——

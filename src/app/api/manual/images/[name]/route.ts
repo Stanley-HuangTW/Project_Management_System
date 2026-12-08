@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readFile } from "fs/promises";
 import path from "path";
-import { requireSession } from "@/lib/session";
-import { manualImageNames, visibleChapters } from "@/lib/manual";
-import { MANUAL_IMAGES_DIR, loadManual, type ManualKind } from "@/lib/manualServer";
+import { requireSession } from "@/shared/lib/session";
+import { manualImageNames, visibleChapters } from "@/shared/lib/manual";
+import { MANUAL_IMAGES_DIR, loadManual, type ManualKind } from "@/shared/lib/manualServer";
 
 const MIME_TYPES: Record<string, string> = {
   ".jpg": "image/jpeg",

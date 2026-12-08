@@ -1,14 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { logAudit } from "@/lib/activityLog";
-import { UserError } from "@/lib/userError";
-import { decryptSecret, encryptSecret } from "@/lib/secretBox";
-import { issueUrl, normalizeBaseUrl, type MantisProject, type MantisUser } from "@/lib/mantis";
-import { ENUM_CONFIG_OPTIONS, enumsFromMantis, type MantisEnums } from "@/lib/mantisMapping";
-import { MantisError, fetchMantisProjects, mantisGet, type SyncSummary } from "@/lib/mantisSync";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { logAudit } from "@/shared/lib/activityLog";
+import { UserError } from "@/shared/lib/userError";
+import { decryptSecret, encryptSecret } from "@/shared/lib/secretBox";
+import { issueUrl, normalizeBaseUrl, type MantisProject, type MantisUser } from "@/shared/lib/mantis";
+import { ENUM_CONFIG_OPTIONS, enumsFromMantis, type MantisEnums } from "@/shared/lib/mantisMapping";
+import { MantisError, fetchMantisProjects, mantisGet, type SyncSummary } from "@/shared/lib/mantisSync";
 import { parseIssueMapping, validateIssueMapping, type IssueMantisMapping } from "@/systems/issues/lib/issueMantis";
 import { requireIssueActor } from "@/systems/issues/lib/issueServer";
 import { canEditHandlingFields, canManageIssues } from "@/systems/issues/lib/issueAccess";

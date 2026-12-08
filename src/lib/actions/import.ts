@@ -4,9 +4,9 @@ import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAdmin } from "@/lib/permissions";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAdmin } from "@/shared/lib/permissions";
 import { parseNumberInput } from "@/lib/cellValue";
 import {
   parseWorkbookBuffer,
@@ -22,9 +22,9 @@ import {
   getStatusOptions,
   type ColumnType,
   type StatusOption,
-} from "@/types/column";
+} from "@/shared/types/column";
 import type { ImportRowsInput, ImportResult } from "@/types/import";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = ["csv", "xlsx", "xls"];

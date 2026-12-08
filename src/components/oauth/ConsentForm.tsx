@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { approveAuthorization } from "@/lib/actions/oauth";
-import { knownErrorMessage } from "@/lib/userError";
+import { knownErrorMessage } from "@/shared/lib/userError";
 
 /**
  * 同意畫面。

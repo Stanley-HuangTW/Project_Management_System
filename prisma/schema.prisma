@@ -94,7 +94,7 @@ model User {
   dashboardOrder String[] @default([])
   /// 儀表板的子類(分頁):[{ id, name, sections: [區塊 id] }]。沒設定 = 只有「全部」。
   dashboardTabs Json?
-  /// 這個人自己的畫面設定(顯示背景、各看板上次停在哪個分頁與捲動位置、甘特圖的刻度與收合……),換瀏覽器、換電腦都跟著人走。形狀見 src/lib/uiPrefs.ts。
+  /// 這個人自己的畫面設定(顯示背景、各看板上次停在哪個分頁與捲動位置、甘特圖的刻度與收合……),換瀏覽器、換電腦都跟著人走。形狀見 src/shared/lib/uiPrefs.ts。
   uiPrefs Json?
 
   failedLoginAttempts Int       @default(0)
@@ -2564,7 +2564,7 @@ model UserFeedback {
   manualAnchor String
   message      String
   /// 用「選取元素」送出時附上的位置資訊(選到的元素的標籤、文字、selector、上層鏈、HTML 片段,加上視窗大小與瀏覽器),
-  /// 給管理者交給 Claude Code 除錯用。形狀見 src/lib/feedbackContext.ts;沒選元素的回報是 null。
+  /// 給管理者交給 Claude Code 除錯用。形狀見 src/shared/lib/feedbackContext.ts;沒選元素的回報是 null。
   context      Json?
   /// 從哪個系統送的:PM 專案管理系統、ISSUES ISSUE TRACKER、ENTRY 登入後的選系統頁等不屬於任一系統的畫面。由伺服器依網址判斷,不信畫面傳來的。
   system       String         @default("PM")

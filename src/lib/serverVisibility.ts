@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
-import { getPersonIds } from "@/types/column";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { getPersonIds } from "@/shared/types/column";
 import { computeVisibleItemIds } from "@/lib/itemVisibility";
 import { restrictItemsToDmScope } from "@/lib/dmScope";
 import { loadDmRestrictions } from "@/lib/dmScopeServer";

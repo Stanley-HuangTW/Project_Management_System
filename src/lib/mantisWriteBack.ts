@@ -1,12 +1,12 @@
 import type { RiskStatus } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { decryptSecret } from "@/lib/secretBox";
-import { toTaipei } from "@/lib/googleCalendar";
-import { mapMantisIssue, resolveLocalStatus, type MantisUser } from "@/lib/mantis";
-import { parseMapping } from "@/lib/mantisMapping";
-import { matchLocalPerson } from "@/lib/mantisPeople";
+import { prisma } from "@/shared/lib/prisma";
+import { decryptSecret } from "@/shared/lib/secretBox";
+import { toTaipei } from "@/shared/lib/googleCalendar";
+import { mapMantisIssue, resolveLocalStatus, type MantisUser } from "@/shared/lib/mantis";
+import { parseMapping } from "@/shared/lib/mantisMapping";
+import { matchLocalPerson } from "@/shared/lib/mantisPeople";
 import { buildMantisPatch, type MantisChange } from "@/lib/mantisPatch";
-import { MantisError, fetchMantisIssue, patchMantisIssue, riskFieldsFromMapped } from "@/lib/mantisSync";
+import { MantisError, fetchMantisIssue, patchMantisIssue, riskFieldsFromMapped } from "@/shared/lib/mantisSync";
 
 /**
  * 在本系統改了 Mantis 同步來的問題,存檔當下就寫回 Mantis(寫回的欄位與對應見 mantisMapping.ts)。

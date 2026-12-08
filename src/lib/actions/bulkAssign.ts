@@ -1,15 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { removeAssignment } from "@/lib/actions/assignment";
 import { upsertAssignmentFor } from "@/lib/assignmentServer";
-import { notifyEmailIfNeeded } from "@/lib/notify";
+import { notifyEmailIfNeeded } from "@/shared/lib/notify";
 import { setItemProtoUnits } from "@/lib/actions/itemProtoUnits";
 import { normalizeAllocationPct } from "@/lib/allocationPct";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 /** 跟 bulk.ts 的 BulkResult 同一個形狀:applied = 做了幾項;skipped = 沒做的原因(每個原因一行,已統計項數)與要讓人知道的注意事項。 */
 export type BulkAssignResult = { applied: number; skipped: string[] };

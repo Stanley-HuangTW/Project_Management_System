@@ -13,7 +13,7 @@ import {
   snapHours,
   snapToGrid,
 } from "@/lib/calendarLayout";
-import { MINUTES_PER_DAY, formatMinute } from "@/lib/timeOfDay";
+import { MINUTES_PER_DAY, formatMinute } from "@/shared/lib/timeOfDay";
 import { dayTotalHours, type CalendarEvent } from "./timesheetEvents";
 
 const WEEKDAY_LABELS = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];

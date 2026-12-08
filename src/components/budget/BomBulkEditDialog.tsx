@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { BOM_COLUMN_TYPE_LABELS, isCustomColumn, isMoneyBlock, type BomColumnDef } from "@/lib/bomColumns";
 import type { BulkEditField } from "@/lib/actions/bomBulk";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";

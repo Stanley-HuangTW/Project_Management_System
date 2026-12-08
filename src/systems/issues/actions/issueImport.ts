@@ -2,10 +2,10 @@
 
 import ExcelJS from "exceljs";
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { logAudit } from "@/lib/activityLog";
-import { UserError } from "@/lib/userError";
-import { assertSafeXlsx } from "@/lib/xlsxGuard";
+import { prisma } from "@/shared/lib/prisma";
+import { logAudit } from "@/shared/lib/activityLog";
+import { UserError } from "@/shared/lib/userError";
+import { assertSafeXlsx } from "@/shared/lib/xlsxGuard";
 import { requireIssueManager } from "@/systems/issues/lib/issueServer";
 import { casePeriod, formatCaseNo } from "@/systems/issues/lib/issueCase";
 import { parseIssueSheet, usableCaseNo, type ImportedCase, type ImportRowError, type ParsedSheet } from "@/systems/issues/lib/issueImport";

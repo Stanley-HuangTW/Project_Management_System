@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 import { getItemDateRange } from "@/lib/gantt";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 import { ancestorConstraintLines, type ConstraintNode } from "@/lib/ancestorConstraint";
 
 async function loadNodes(boardId: string): Promise<ConstraintNode[]> {

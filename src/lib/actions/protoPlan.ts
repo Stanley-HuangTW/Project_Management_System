@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import type { OrgUnit } from "@/lib/orgUnits";
-import { loadOrgUnits } from "@/lib/orgUnitsServer";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { logAudit } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import type { OrgUnit } from "@/shared/lib/orgUnits";
+import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { logAudit } from "@/shared/lib/activityLog";
 import { canEditBoardBudget } from "@/lib/boardBudgetRights";
 import { resyncBomMaterial } from "@/lib/bomMaterial";
 import { summariseProtoPlan, type ProtoSummary } from "@/lib/protoPlan";
@@ -15,7 +15,7 @@ import { orderProtoCells } from "@/lib/protoRowOrder";
 import { syncProtoUnits } from "@/lib/protoUnitsServer";
 import { protoSyncNotice, protoUnitLabel } from "@/lib/protoUnits";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 /** 樣機計畫排出來的一台樣機,以及用到它的工作項(只列這個人看得到的)。 */
 export type ProtoMachineView = {

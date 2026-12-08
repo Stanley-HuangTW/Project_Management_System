@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { previewIssueImport, runIssueImport, type IssueImportPreview, type IssueImportResult } from "@/systems/issues/actions/issueImport";
 import { issueOptionKindLabel } from "@/systems/issues/lib/issueOptions";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import { buttonClass, primaryButtonClass } from "./issueUi";
 
 function toBase64(buffer: ArrayBuffer): string {

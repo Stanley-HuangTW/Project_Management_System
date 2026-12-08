@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { isStaleBuildError, STALE_BUILD_MESSAGE } from "@/lib/staleBuild";
+import { isStaleBuildError, STALE_BUILD_MESSAGE } from "@/shared/lib/staleBuild";
 
 /**
  * Catches the "this tab is running the previous deployment" failure wherever

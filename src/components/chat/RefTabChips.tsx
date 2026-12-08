@@ -1,7 +1,7 @@
 "use client";
 
 import { REF_ITEM_TABS } from "@/lib/chatLinks";
-import type { ItemDetailTab } from "@/lib/itemEvents";
+import type { ItemDetailTab } from "@/shared/lib/itemEvents";
 
 /**
  * 引用工作項時,項目視窗要開哪個分頁:更新、檔案、連結、活動紀錄、項目卡片、待辦事項、工時與費用。

@@ -2,13 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { canModifyItemSchedule, requireStructureAccess } from "@/lib/permissions";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { canModifyItemSchedule, requireStructureAccess } from "@/shared/lib/permissions";
 import { rollUpSummaryDates, syncPredecessorSchedule } from "@/lib/scheduleCascade";
-import { logActivity } from "@/lib/activityLog";
-import { getStatusOptions } from "@/types/column";
+import { logActivity } from "@/shared/lib/activityLog";
+import { getStatusOptions } from "@/shared/types/column";
 import { collectSubtreeIds, parsePredSnapshot } from "@/lib/trash";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
 

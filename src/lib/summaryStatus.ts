@@ -1,5 +1,5 @@
-import { getStatusOptions } from "@/types/column";
-import { classifyStatusOption } from "@/lib/itemEvents";
+import { getStatusOptions } from "@/shared/types/column";
+import { classifyStatusOption } from "@/shared/lib/itemEvents";
 
 const PAUSED_LABEL = /^(pending|on hold|paused|暫停)$/i;
 

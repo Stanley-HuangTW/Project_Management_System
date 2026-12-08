@@ -2,13 +2,13 @@ import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { randomBytes } from "crypto";
 import { Prisma, type ChatKind } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
-import { accessibleBoardWhere, canAccessBoard } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { accessibleBoardWhere, canAccessBoard } from "@/shared/lib/boardAccess";
 import { findMentionedUserIds } from "@/lib/mentions";
-import { filterInAppRecipients, notifyEmailIfNeeded } from "@/lib/notify";
+import { filterInAppRecipients, notifyEmailIfNeeded } from "@/shared/lib/notify";
 import { visibleItemIdsForBoards } from "@/lib/serverVisibility";
-import { computeWbsCodes } from "@/lib/wbs";
+import { computeWbsCodes } from "@/shared/lib/wbs";
 import { normalizeChatLinks, type ChatLinkInput } from "@/lib/chatLinks";
 import {
   conversationTitle,
@@ -33,7 +33,7 @@ import type {
   ChatResult,
   ChatSearchHit,
 } from "@/lib/chatTypes";
-import { chatLink } from "@/lib/notificationLink";
+import { chatLink } from "@/shared/lib/notificationLink";
 
 /** 動手的人:id、角色(看板權限要看)、名字(通知要寫)。 */
 export type ChatSender = ChatActor & { name: string };

@@ -3,10 +3,10 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { GroupDiscipline } from "@prisma/client";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { setDmScope } from "@/lib/actions/dmScope";
 import { NO_DM_LIMITS, type DmScopeFlags, type DmScopeSettings } from "@/lib/dmScope";
-import { knownErrorMessage } from "@/lib/userError";
+import { knownErrorMessage } from "@/shared/lib/userError";
 
 const ROWS: { discipline: GroupDiscipline; label: string }[] = [
   { discipline: "SW", label: "SW DM(軟體)" },

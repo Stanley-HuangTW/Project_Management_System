@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 import { hashApiKey, looksLikeApiKey, readBearerToken } from "@/lib/apiKey";
 import { sessionFromOAuthToken } from "@/lib/oauth/server";
-import type { SessionPayload } from "@/lib/jwt";
+import type { SessionPayload } from "@/shared/lib/jwt";
 
 /**
  * Turns an API key into the session it acts as.

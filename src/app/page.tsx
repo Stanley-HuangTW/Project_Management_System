@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireSession } from "@/lib/session";
+import { requireSession } from "@/shared/lib/session";
 import { loadSystemAccess } from "@/shared/lib/systemAccessServer";
 import { postLoginPath } from "@/shared/lib/systemAccess";
 

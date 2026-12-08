@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { ChevronDown, Search } from "lucide-react";
-import { filterOptions } from "@/lib/searchOptions";
+import { filterOptions } from "@/shared/lib/searchOptions";
 import { departmentState, selectedPeople, toggleDepartment, togglePerson } from "@/lib/peopleSelection";
 
 export type StatsPerson = { id: string; name: string; discipline: string | null };

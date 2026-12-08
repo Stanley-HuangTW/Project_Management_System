@@ -1,14 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { requireStructureAccess } from "@/lib/permissions";
-import { logAudit } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { requireStructureAccess } from "@/shared/lib/permissions";
+import { logAudit } from "@/shared/lib/activityLog";
 import { getItemDateRange } from "@/lib/gantt";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
-import { UserError } from "@/lib/userError";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
+import { UserError } from "@/shared/lib/userError";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
 
 /**

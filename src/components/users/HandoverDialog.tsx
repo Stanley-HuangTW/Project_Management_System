@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { executeHandover, previewHandover, type HandoverPreview } from "@/lib/actions/handover";
-import { knownErrorMessage } from "@/lib/userError";
+import { knownErrorMessage } from "@/shared/lib/userError";
 
 const ROLE_LABELS: Record<string, string> = {
   TEAM_LEADER: "Team Leader",

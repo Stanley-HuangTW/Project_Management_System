@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
-import { taipeiDateOf } from "@/lib/itemEvents";
+import { prisma } from "@/shared/lib/prisma";
+import { taipeiDateOf } from "@/shared/lib/itemEvents";
 import { toOpenRiskRows, type OpenRiskRow } from "@/lib/dashboardRisks";
 
 const MAX_ROWS = 500;

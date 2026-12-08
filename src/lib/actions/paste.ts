@@ -1,7 +1,7 @@
 "use server";
 
-import { requireSession } from "@/lib/session";
-import type { CellValueJson } from "@/types/column";
+import { requireSession } from "@/shared/lib/session";
+import type { CellValueJson } from "@/shared/types/column";
 import { upsertCellValue } from "./cell";
 import { createItem } from "./item";
 

@@ -1,4 +1,4 @@
-import { getStatusOptions } from "@/types/column";
+import { getStatusOptions } from "@/shared/types/column";
 import { formatPredEntries, parsePredEntries, splitPredEntry, type WbsIndex } from "@/lib/predecessorLink";
 
 /**

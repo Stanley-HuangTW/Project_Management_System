@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { ChevronDown } from "lucide-react";
-import { flattenOrgForest, type OrgNodeLite } from "@/lib/orgTree";
+import { flattenOrgForest, type OrgNodeLite } from "@/shared/lib/orgTree";
 
 /**
  * 一個組織單位對應哪些組織架構圖部門:點開來勾(可以複選,依上下層縮排),按「套用」才存。

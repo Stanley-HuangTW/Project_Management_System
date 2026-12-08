@@ -3,10 +3,10 @@
 import { UserSelect } from "@/components/ui/UserSelect";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { createLeave, deleteLeave, listLeaves, type LeaveRow } from "@/lib/actions/leave";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 const today = () => new Date().toISOString().slice(0, 10);
 

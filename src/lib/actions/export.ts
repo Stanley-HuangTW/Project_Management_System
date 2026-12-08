@@ -1,18 +1,18 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAdmin } from "@/lib/permissions";
-import { boardWithDataArgs, type UserOption } from "@/types/board";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAdmin } from "@/shared/lib/permissions";
+import { boardWithDataArgs, type UserOption } from "@/shared/types/board";
 import { buildGanttWorkbook } from "@/lib/export/ganttWorkbookExport";
 import { GANTT_APPS_SCRIPT } from "@/lib/export/ganttAppsScript";
-import { listHolidays } from "@/lib/holidays";
+import { listHolidays } from "@/shared/lib/holidays";
 import { loadDmRestriction } from "@/lib/dmScopeServer";
 import { getBudgetView } from "@/lib/actions/budget";
 import { getDelayAnalysis } from "@/lib/actions/delayAnalysis";
 import { CATEGORY_LABELS } from "@/lib/budget";
 import type { BudgetScopeExport, DelayExport } from "@/lib/export/exportData";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 function sanitizeFilename(name: string): string {
   return name.replace(/[\\/:*?"<>|]/g, "_");

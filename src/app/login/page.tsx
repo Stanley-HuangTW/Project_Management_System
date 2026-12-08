@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useActionState } from "react";
 import { useSearchParams } from "next/navigation";
-import { login, type LoginState } from "@/lib/actions/auth";
+import { login, type LoginState } from "@/shared/actions/auth";
 
 const initialState: LoginState = {};
 

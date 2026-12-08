@@ -1,6 +1,6 @@
 "use client";
 
-import { describeEvent, eventTargetTab, formatEventTime, type ItemEventLine } from "@/lib/itemEvents";
+import { describeEvent, eventTargetTab, formatEventTime, type ItemEventLine } from "@/shared/lib/itemEvents";
 import { EventBadge } from "./EventBadge";
 import { useItemEvents } from "./ItemEventsContext";
 

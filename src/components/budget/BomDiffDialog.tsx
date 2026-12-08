@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Download } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { compareBoms, exportBomDiff, type BomDiffResult } from "@/lib/actions/bomDiff";
 import { diffStatusLabel, type BomDiffRow } from "@/lib/bomDiff";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 type Source = { product: string; phaseId: string; count: number };
 

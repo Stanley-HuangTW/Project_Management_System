@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
 import { effectiveIssueRole, systemAccess, type SystemAccess } from "./systemAccess";
 import type { IssueRole } from "./userSystemRoles";
 

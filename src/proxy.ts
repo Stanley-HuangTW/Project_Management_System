@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/jwt";
+import { SESSION_COOKIE, verifySessionToken } from "@/shared/lib/jwt";
 
 const PUBLIC_PATHS = [
   "/login",

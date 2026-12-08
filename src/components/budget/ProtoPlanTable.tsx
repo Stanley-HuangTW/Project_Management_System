@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GripVertical, Plus, Trash2 } from "lucide-react";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, horizontalListSortingStrategy, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { isStaleBuildError } from "@/lib/staleBuild";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { ProtoRowDialog } from "./ProtoRowDialog";
 import { ProtoQtyCell } from "./ProtoQtyCell";
 import { ProtoMachineList } from "./ProtoMachineList";
@@ -23,7 +23,7 @@ import {
   type ProtoPlanView,
 } from "@/lib/actions/protoPlan";
 import { renameProduct } from "@/lib/actions/bom";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /** 拖完階段欄之後,先在畫面上把每一處的階段順序排好(伺服器存好會再載回一次)。 */
 function withPhaseOrder(view: ProtoPlanView, ids: string[]): ProtoPlanView {

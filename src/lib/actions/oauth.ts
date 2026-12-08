@@ -1,7 +1,7 @@
 "use server";
 
-import { requireSession } from "@/lib/session";
-import { logAudit } from "@/lib/activityLog";
+import { requireSession } from "@/shared/lib/session";
+import { logAudit } from "@/shared/lib/activityLog";
 import { matchRedirectUri, successRedirect } from "@/lib/oauth/params";
 import { findClient, issueAuthCode } from "@/lib/oauth/server";
 

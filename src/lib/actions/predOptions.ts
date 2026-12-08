@@ -1,10 +1,10 @@
 "use server";
 
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { crossBoardPredOptions, sameBoardOtherGroupPredOptions } from "@/lib/crossBoardPred";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
-import type { PredOption } from "@/types/board";
+import type { PredOption } from "@/shared/types/board";
 
 /**
  * 同一個專案群組裡,其他看板的工作項 —— 給 Pred 選單。

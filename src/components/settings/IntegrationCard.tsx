@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Copy, Plus, Trash2 } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { WEBHOOK_EVENTS, WEBHOOK_EVENT_LABELS, type WebhookEvent } from "@/lib/webhooks";
 import {
   listApiKeys,
@@ -18,7 +18,7 @@ import {
   type WebhookRow,
   type OAuthGrantRow,
 } from "@/lib/actions/integration";
-import { localeDateTimeWithWeekday, localeDateWithWeekday } from "@/lib/weekdayLabel";
+import { localeDateTimeWithWeekday, localeDateWithWeekday } from "@/shared/lib/weekdayLabel";
 
 /**
  * API 金鑰與 Webhook — the two halves of "對外整合": pull the data out, or

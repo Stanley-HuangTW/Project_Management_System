@@ -2,8 +2,8 @@
 
 import { UserSelect } from "@/components/ui/UserSelect";
 import { useEffect, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
-import type { UserOption } from "@/types/board";
+import { Modal } from "@/shared/components/ui/Modal";
+import type { UserOption } from "@/shared/types/board";
 import type { BoardVisibility } from "@prisma/client";
 import {
   setBoardVisibility,
@@ -19,7 +19,7 @@ import {
 } from "@/lib/actions/board";
 import { ROLE_LABELS, DISCIPLINE_LABELS } from "./GroupRolesModal";
 import { BudgetViewersSection } from "./BudgetViewersSection";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 type BoardMemberRow = Awaited<ReturnType<typeof listBoardMembers>>[number];
 

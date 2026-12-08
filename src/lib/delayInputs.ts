@@ -1,10 +1,10 @@
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
 import { getItemDateRange } from "@/lib/gantt";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
-import { getStatusOptions } from "@/types/column";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
+import { getStatusOptions } from "@/shared/types/column";
 import { buildWbsIndexFromItems, parsePredEntries } from "@/lib/predecessorLink";
-import { computeWbsCodes } from "@/lib/wbs";
+import { computeWbsCodes } from "@/shared/lib/wbs";
 import type { DelayInput } from "@/lib/delayAnalysis";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
 

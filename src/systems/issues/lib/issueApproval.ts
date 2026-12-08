@@ -5,7 +5,7 @@
  * 都簽了才算核准,任一階退回就是退回。負責人沒有主管時由 ISSUE TRACKER 管理者簽。
  * 申請人自己就是某一階主管時,那一階視為已簽(自己不簽自己的申請,但也不會卡死)。
  */
-import { managerChain, clampLevels, type ChainNode } from "@/lib/approvalLevels";
+import { managerChain, clampLevels, type ChainNode } from "@/shared/lib/approvalLevels";
 import { canConvertToRepair, type FlowKind, type IssueStage } from "@/systems/issues/lib/issueFlow";
 
 export type IssueApprovalKind = "CLOSE" | "TO_REPAIR" | "FIELD_TRIP";

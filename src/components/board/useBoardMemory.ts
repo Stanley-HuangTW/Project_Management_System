@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { saveUiPrefs } from "@/lib/actions/uiPrefs";
-import type { BoardMemory } from "@/lib/uiPrefs";
+import { saveUiPrefs } from "@/shared/actions/uiPrefs";
+import type { BoardMemory } from "@/shared/lib/uiPrefs";
 
 const DELAY_MS = 1500;
 

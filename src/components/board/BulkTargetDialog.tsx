@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { planMoveToParent, subtreeIdsOf, type MovePosition } from "@/lib/bulkStructure";
-import { computeWbsCodes } from "@/lib/wbs";
+import { computeWbsCodes } from "@/shared/lib/wbs";
 import {
   listBulkTargetBoards,
   loadBulkTargetTree,
   type BulkTargetBoard,
   type BulkTargetItem,
 } from "@/lib/actions/bulkCrossBoard";
-import type { BoardWithData } from "@/types/board";
+import type { BoardWithData } from "@/shared/types/board";
 import { ItemTreePicker } from "./ItemTreePicker";
-import { knownErrorMessage } from "@/lib/userError";
+import { knownErrorMessage } from "@/shared/lib/userError";
 
 /** position 只有「同看板移動」會用到:複製與跨看板一律接在目標底下現有項目的最後面。 */
 export type BulkTarget = { boardId: string; groupId: string; parentId: string | null; position?: MovePosition };

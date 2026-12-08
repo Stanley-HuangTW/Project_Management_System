@@ -2,11 +2,11 @@
 
 import { UserSelect } from "@/components/ui/UserSelect";
 import { useEffect, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { PercentInput } from "@/components/ui/PercentInput";
-import type { ColumnData, UserOption } from "@/types/board";
+import type { ColumnData, UserOption } from "@/shared/types/board";
 import { getDistinctTextValues, applyResourceMapping } from "@/lib/actions/resourceMapping";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 export function ResourceMappingModal({
   boardId,

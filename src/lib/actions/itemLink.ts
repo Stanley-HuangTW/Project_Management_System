@@ -1,13 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess, requireItemBoardAccess } from "@/lib/boardAccess";
-import { logActivity } from "@/lib/activityLog";
-import { mantisIdFromUrl } from "@/lib/mantis";
-import { canManageStructure } from "@/lib/permissions";
-import { UserError } from "@/lib/userError";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess, requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { logActivity } from "@/shared/lib/activityLog";
+import { mantisIdFromUrl } from "@/shared/lib/mantis";
+import { canManageStructure } from "@/shared/lib/permissions";
+import { UserError } from "@/shared/lib/userError";
 
 function normalizeUrl(input: string): string {
   const trimmed = input.trim();

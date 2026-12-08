@@ -3,8 +3,8 @@
 import { useState, useTransition } from "react";
 import { setIssueFlowEmail, setIssueStuckDays, setRegionFaes, type RegionFaeRow } from "@/systems/issues/actions/issueFlow";
 import { setIssueApprovalLevels } from "@/systems/issues/actions/issueApprovals";
-import { levelLabel, MAX_APPROVAL_LEVELS } from "@/lib/approvalLevels";
-import { actionErrorMessage } from "@/lib/userError";
+import { levelLabel, MAX_APPROVAL_LEVELS } from "@/shared/lib/approvalLevels";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 const inputCls = "rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-2 py-1.5 text-sm outline-none focus:border-blue-500 disabled:opacity-50";
 

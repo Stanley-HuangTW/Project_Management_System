@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readFile } from "fs/promises";
 import path from "path";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/shared/lib/session";
 import { findAccessibleAttachment } from "@/lib/chatServer";
 import { isInlineImageName } from "@/lib/chat";
 

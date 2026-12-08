@@ -1,5 +1,5 @@
 import { collectSubtreeIds } from "./trash";
-import { computeWbsCodes } from "./wbs";
+import { computeWbsCodes } from "../shared/lib/wbs";
 
 /**
  * 拖曳工作項重新排列/改階層——放開的位置決定結果:

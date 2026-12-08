@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { logAudit } from "@/lib/activityLog";
-import { checkUnitCode } from "@/lib/orgUnits";
-import { loadOrgUnits } from "@/lib/orgUnitsServer";
-import { UserError } from "@/lib/userError";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { logAudit } from "@/shared/lib/activityLog";
+import { checkUnitCode } from "@/shared/lib/orgUnits";
+import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
+import { UserError } from "@/shared/lib/userError";
 
 async function requireAdmin() {
   const session = await requireSession();

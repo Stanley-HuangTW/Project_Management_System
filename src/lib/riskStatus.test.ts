@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { REVIEW_TARGETS, isFinalRiskStatus, isResolvedRiskStatus, isReviewTarget, sortRisks } from "./riskRegister";
+import { REVIEW_TARGETS, isFinalRiskStatus, isResolvedRiskStatus, isReviewTarget, sortRisks } from "../shared/lib/riskRegister";
 import { isWorkingStatus, riskPermissions } from "./riskWorkflow";
-import { resolveLocalStatus } from "./mantis";
+import { resolveLocalStatus } from "../shared/lib/mantis";
 
 const actors = { createdById: "c", ownerId: "o", reviewers: [{ userId: "r1", approved: false }] };
 const perm = (status: Parameters<typeof riskPermissions>[0]["status"], userId: string) =>

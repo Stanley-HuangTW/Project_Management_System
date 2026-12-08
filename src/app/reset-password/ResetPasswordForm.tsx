@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
-import { resetPassword, type ResetPasswordState } from "@/lib/actions/auth";
+import { resetPassword, type ResetPasswordState } from "@/shared/actions/auth";
 
 const initialState: ResetPasswordState = {};
 

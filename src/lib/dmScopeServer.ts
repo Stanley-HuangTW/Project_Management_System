@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
 import { resolveDmRestriction, type DmRestriction, type DmScopeSettings } from "@/lib/dmScope";
 
 /** 系統設定裡各職能 DM 的可見範圍。沒有那一列的職能 = 都不限。 */

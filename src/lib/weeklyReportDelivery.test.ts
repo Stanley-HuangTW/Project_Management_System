@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const sendMailChecked = vi.fn();
-vi.mock("@/lib/mail", () => ({ sendMailChecked: (...args: unknown[]) => sendMailChecked(...args) }));
+vi.mock("@/shared/lib/mail", () => ({ sendMailChecked: (...args: unknown[]) => sendMailChecked(...args) }));
 
 import { deliverWeeklyReport } from "@/lib/weeklyReportDelivery";
 import { diffWeeks, type ProgramSection, type WeeklyReportData } from "@/lib/weeklyReport";

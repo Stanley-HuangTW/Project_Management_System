@@ -1,5 +1,5 @@
-import type { BoardWithData, ColumnData, ItemData, UserOption } from "@/types/board";
-import { getPersonIds, getStatusOptions, type StatusOption } from "@/types/column";
+import type { BoardWithData, ColumnData, ItemData, UserOption } from "@/shared/types/board";
+import { getPersonIds, getStatusOptions, type StatusOption } from "@/shared/types/column";
 import {
   getItemDateRange,
   computeDailyLoadByUser,
@@ -8,9 +8,9 @@ import {
 } from "@/lib/gantt";
 import { computeItemProgress } from "@/lib/progress";
 import { resolveLockedScheduleFields, type ScheduleLock } from "@/lib/predecessorLink";
-import { computeWbsCodes } from "@/lib/wbs";
+import { computeWbsCodes } from "@/shared/lib/wbs";
 import { weekRangeOf } from "@/lib/weeklyReport";
-import { taipeiDateOf } from "@/lib/itemEvents";
+import { taipeiDateOf } from "@/shared/lib/itemEvents";
 
 export type WorkloadPeriod = "day" | "week" | "month";
 

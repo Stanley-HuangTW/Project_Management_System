@@ -1,11 +1,11 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireItemBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireItemBoardAccess } from "@/shared/lib/boardAccess";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
-import { getStatusOptions } from "@/types/column";
-import { classifyStatusOption, pickStatusColumnId, pickStatusTimes, type StatusSwitch } from "@/lib/itemEvents";
+import { getStatusOptions } from "@/shared/types/column";
+import { classifyStatusOption, pickStatusColumnId, pickStatusTimes, type StatusSwitch } from "@/shared/lib/itemEvents";
 
 export type ItemStatusTimes = {
   started: StatusSwitch | null;

@@ -1,6 +1,6 @@
-import type { BoardWithData } from "@/types/board";
-import type { SessionPayload } from "@/lib/jwt";
-import { getPersonIds } from "@/types/column";
+import type { BoardWithData } from "@/shared/types/board";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { getPersonIds } from "@/shared/types/column";
 import { computeVisibleItemIds, canSeeGroup } from "@/lib/itemVisibility";
 import { resolveDmRestriction, restrictItemsToDmScope, type DmScopeSettings } from "@/lib/dmScope";
 

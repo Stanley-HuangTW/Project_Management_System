@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { dispatchWebhooks } from "@/lib/webhooks";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { filterInAppRecipients, notifyItemAssignees, notifyEmailIfNeeded } from "@/lib/notify";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { filterInAppRecipients, notifyItemAssignees, notifyEmailIfNeeded } from "@/shared/lib/notify";
 import { executeAutomationRules } from "@/lib/automation";
 import { syncGanttDates } from "@/lib/ganttSync";
 import {
@@ -16,15 +16,15 @@ import {
 } from "@/lib/predecessorLink";
 import { syncPredecessorSchedule } from "@/lib/scheduleCascade";
 import { pinnedScheduleReason } from "@/lib/constraints";
-import { canEditCellValue, canModifyItemSchedule } from "@/lib/permissions";
+import { canEditCellValue, canModifyItemSchedule } from "@/shared/lib/permissions";
 import { notifyDependentsWhenDone } from "@/lib/predReadyNotify";
-import { requireItemBoardAccess } from "@/lib/boardAccess";
-import { logActivity } from "@/lib/activityLog";
+import { requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { logActivity } from "@/shared/lib/activityLog";
 import { statusActivityDetail } from "@/lib/statusEvent";
 import { isItemAssignedToUser, isItemAssignedToTeam } from "@/lib/itemAssignment";
 import { loadGroupRoleContext } from "@/lib/groupRoleContext";
-import { getPersonIds, getStatusOptions, type CellValueJson } from "@/types/column";
-import { itemLink } from "@/lib/notificationLink";
+import { getPersonIds, getStatusOptions, type CellValueJson } from "@/shared/types/column";
+import { itemLink } from "@/shared/lib/notificationLink";
 import { doneStatusTarget } from "@/lib/progressDoneStatus";
 import { syncSummaryStatusFromChild } from "@/lib/summaryStatusSync";
 import { ancestorConstraintWarningsForItem } from "@/lib/ancestorConstraintServer";

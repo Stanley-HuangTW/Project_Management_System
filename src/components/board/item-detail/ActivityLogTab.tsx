@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Avatar } from "@/components/ui/Avatar";
+import { Avatar } from "@/shared/components/ui/Avatar";
 import { listActivityLog } from "@/lib/actions/activityLog";
-import { formatEventDateTime } from "@/lib/itemEvents";
-import { localeDateTimeWithWeekday } from "@/lib/weekdayLabel";
+import { formatEventDateTime } from "@/shared/lib/itemEvents";
+import { localeDateTimeWithWeekday } from "@/shared/lib/weekdayLabel";
 
 /** dispatcher / dispatchedAt:任務派遣人(建立這個項目的人)與派遣時間,寫在最上面,沒有任何紀錄時也看得到。 */
 export function ActivityLogTab({

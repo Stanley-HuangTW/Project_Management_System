@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { requireIssueSession } from "@/systems/issues/lib/issueServer";
 import { getSystemSettings } from "@/lib/actions/systemSettings";
-import { listHolidays } from "@/lib/holidays";
-import { loadOrgUnits } from "@/lib/orgUnitsServer";
-import { loadOrgNodes } from "@/lib/orgNodesServer";
+import { listHolidays } from "@/shared/lib/holidays";
+import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
+import { loadOrgNodes } from "@/shared/lib/orgNodesServer";
 import { IssueSettingsCard } from "@/systems/issues/components/settings/IssueSettingsCard";
 import { IssueSharedSettingsCards } from "@/systems/issues/components/settings/IssueSharedSettingsCards";
 import { IssueMantisCard } from "@/systems/issues/components/settings/IssueMantisCard";

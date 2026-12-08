@@ -2,7 +2,7 @@ import type { GanttDurationMode } from "@prisma/client";
 import type { DateRange } from "@/lib/gantt";
 import { applyConstraint, CONSTRAINT_LABELS, pinsFinish, type ItemConstraint } from "@/lib/constraints";
 import { computeScheduledRange, type DependentSummary, type RelationshipType } from "@/lib/predecessorLink";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 /**
  * 項目的開始日 / 完成日「是因為什麼」算出來的 —— 跟排程引擎(predecessorLink.ts 的 recompute)

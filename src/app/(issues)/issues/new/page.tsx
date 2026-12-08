@@ -1,7 +1,7 @@
 import { requireIssueSession } from "@/systems/issues/lib/issueServer";
 import { listIssueOptions } from "@/systems/issues/actions/issueOptions";
 import { listIssueUsers } from "@/systems/issues/actions/issueCases";
-import { taipeiTodayIso } from "@/lib/timesheet";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import { IssueForm } from "@/systems/issues/components/IssueForm";
 import { emptyIssueInput } from "@/systems/issues/lib/issueTypes";
 import { loadConnection } from "@/systems/issues/lib/issueMantisServer";

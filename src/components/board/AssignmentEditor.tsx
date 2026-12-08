@@ -3,20 +3,20 @@
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { UserRole } from "@prisma/client";
-import { Avatar } from "@/components/ui/Avatar";
+import { Avatar } from "@/shared/components/ui/Avatar";
 import { PersonPicker } from "@/components/ui/PersonPicker";
 import { PercentInput } from "@/components/ui/PercentInput";
 import { subordinateIds } from "@/lib/orgChart";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { isStaleBuildError } from "@/lib/staleBuild";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import {
   canAssignToAnyone,
   listAssignments,
   upsertAssignment,
   removeAssignment,
 } from "@/lib/actions/assignment";
-import type { UserOption } from "@/types/board";
-import { actionErrorMessage } from "@/lib/userError";
+import type { UserOption } from "@/shared/types/board";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /**
  * 人員分配 —— 誰花多少比例在這個工作項上。

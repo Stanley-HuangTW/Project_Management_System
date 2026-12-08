@@ -1,4 +1,4 @@
-import { weekdayOf } from "@/lib/weekdayLabel";
+import { weekdayOf } from "@/shared/lib/weekdayLabel";
 
 /**
  * 日期輸入框(瀏覽器的 <input type="date"> 沒辦法塞星期幾)下面的一行小字「週四」。

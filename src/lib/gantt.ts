@@ -1,7 +1,7 @@
 import type { GanttDurationMode } from "@prisma/client";
-import type { ItemData } from "@/types/board";
-import { getPersonIds } from "@/types/column";
-import { addBusinessDays, isNonWorkingDay } from "@/lib/workday";
+import type { ItemData } from "@/shared/types/board";
+import { getPersonIds } from "@/shared/types/column";
+import { addBusinessDays, isNonWorkingDay } from "@/shared/lib/workday";
 
 export type DateRange = { start: Date; end: Date };
 

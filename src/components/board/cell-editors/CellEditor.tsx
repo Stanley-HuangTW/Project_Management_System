@@ -1,12 +1,12 @@
-import type { ColumnData, ItemData, UserOption } from "@/types/board";
-import { getStatusOptions } from "@/types/column";
+import type { ColumnData, ItemData, UserOption } from "@/shared/types/board";
+import { getStatusOptions } from "@/shared/types/column";
 import { TextCell } from "./TextCell";
 import { StatusCell } from "./StatusCell";
 import { PersonCell } from "./PersonCell";
 import { DateCell } from "./DateCell";
 import { NumberCell } from "./NumberCell";
 import { PredCell } from "./PredCell";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 function ReadOnlyCell({
   column,

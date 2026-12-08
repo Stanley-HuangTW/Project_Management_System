@@ -2,8 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { BoardWithData } from "@/types/board";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { BoardWithData } from "@/shared/types/board";
 import {
   EMPTY_HISTORY,
   pushEntry,
@@ -12,7 +12,7 @@ import {
   type HistoryEntry,
   type HistoryState,
 } from "@/lib/editHistory";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 export type EditHistoryApi = {
   /** 一次修改成功之後登記:怎麼還原、怎麼重做。 */

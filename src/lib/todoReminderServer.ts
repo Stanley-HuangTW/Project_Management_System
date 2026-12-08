@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/prisma";
-import { getPersonIds } from "@/types/column";
-import { filterInAppRecipients, notifyEmailIfNeeded } from "@/lib/notify";
+import { prisma } from "@/shared/lib/prisma";
+import { getPersonIds } from "@/shared/types/column";
+import { filterInAppRecipients, notifyEmailIfNeeded } from "@/shared/lib/notify";
 import { REMINDER_HOUR, deadlineStage, reminderLink, reminderMessage, taipeiClock } from "@/lib/todoDeadline";
 
 /**

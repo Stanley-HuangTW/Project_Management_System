@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, LayoutTemplate, ListChecks } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   deleteActivityTime,
   getTimesheetOptions,
@@ -11,13 +11,13 @@ import {
   updateActivityTime,
   type MyWeek,
   type TimesheetOptions,
-} from "@/lib/actions/activityTime";
+} from "@/shared/actions/activityTime";
 import { deleteTimeEntry, logTime, updateTimeEntry } from "@/lib/actions/timeEntry";
 import { copyPreviousWeek } from "@/lib/actions/timeTemplate";
 import { createRecurringEntries, deleteSeriesFrom } from "@/lib/actions/recurringTime";
 import { describeApplyResult } from "@/lib/timeTemplates";
-import { addDaysIso, isValidIsoDate } from "@/lib/timesheet";
-import { explainGoogleAuthFailure } from "@/lib/googleCalendar";
+import { addDaysIso, isValidIsoDate } from "@/shared/lib/timesheet";
+import { explainGoogleAuthFailure } from "@/shared/lib/googleCalendar";
 import { isoWeekLabel, weekRangeOf } from "@/lib/weeklyReport";
 import { EntryDialog, type EntryDialogTarget, type EntryDraft } from "./EntryDialog";
 import { GoogleCalendarDialog } from "./GoogleCalendarDialog";
@@ -28,8 +28,8 @@ import { WeekCalendar } from "./WeekCalendar";
 import { getMyEstimates } from "@/lib/actions/timesheetEstimate";
 import type { EstimateWeek } from "@/lib/timesheetEstimate";
 import { dayTotalHours, eventsOfWeek, moveEventInWeek, type CalendarEvent } from "./timesheetEvents";
-import { actionErrorMessage, knownErrorMessage } from "@/lib/userError";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { actionErrorMessage, knownErrorMessage } from "@/shared/lib/userError";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 function fmt(hours: number): string {
   return String(Number(hours.toFixed(2)));

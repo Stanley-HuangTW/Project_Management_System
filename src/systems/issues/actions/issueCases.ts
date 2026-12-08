@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { logAudit } from "@/lib/activityLog";
-import { UserError } from "@/lib/userError";
+import { prisma } from "@/shared/lib/prisma";
+import { logAudit } from "@/shared/lib/activityLog";
+import { UserError } from "@/shared/lib/userError";
 import { requireIssueActor } from "@/systems/issues/lib/issueServer";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
-import { taipeiTodayIso } from "@/lib/timesheet";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import {
   canAddLog,
   canClaimCase,
@@ -27,7 +27,7 @@ import { listCaseApprovals, viewerOf } from "@/systems/issues/lib/issueApprovalS
 import { allocateCaseNo } from "@/systems/issues/lib/issueCaseNoServer";
 import { createCaseInMantis, loadConnection, pushCaseToMantis } from "@/systems/issues/lib/issueMantisServer";
 import { isWriteEnabled, parseIssueMapping, type IssueMantisChange } from "@/systems/issues/lib/issueMantis";
-import { issueUrl } from "@/lib/mantis";
+import { issueUrl } from "@/shared/lib/mantis";
 import {
   ISSUE_PAGE_SIZE,
   type IssueCaseDetail,

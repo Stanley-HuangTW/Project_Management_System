@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { assertSafeXlsx } from "@/lib/xlsxGuard";
+import { assertSafeXlsx } from "@/shared/lib/xlsxGuard";
 import type { ProtoSummary } from "@/lib/protoPlan";
 import type { Comment } from "exceljs";
 

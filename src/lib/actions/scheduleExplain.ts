@@ -1,7 +1,7 @@
 "use server";
 
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { loadScheduleExplainInput } from "@/lib/predecessorLink";
 import { explainSchedule, type ItemScheduleExplanation } from "@/lib/scheduleExplain";
 

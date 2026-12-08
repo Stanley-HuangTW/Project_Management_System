@@ -1,5 +1,5 @@
-import { requireSession } from "@/lib/session";
-import { taipeiTodayIso } from "@/lib/timesheet";
+import { requireSession } from "@/shared/lib/session";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import { TimesheetPage } from "@/components/timesheet/TimesheetPage";
 
 export async function TimesheetPageContent() {

@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/session";
+import { requireSession } from "@/shared/lib/session";
 import { ApprovalQueue } from "@/components/approvals/ApprovalQueue";
 
 export default async function ApprovalsPage() {

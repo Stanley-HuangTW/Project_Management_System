@@ -12,9 +12,9 @@ import {
   type ConstraintSourceInput,
 } from "@/lib/constraints";
 import type { ItemPredecessor } from "@/lib/predecessorLink";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { DateChangeHint, useSavedBaseline } from "@/components/ui/DateChangeHint";
 
 const NONE = "__none__";

@@ -2,9 +2,9 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { accessibleBoardWhere } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
 import { DASHBOARD_BOARD_COOKIE, encodeBoardCookie } from "@/lib/dashboardBoardFilter";
 
 const MAX_BOARDS = 200;

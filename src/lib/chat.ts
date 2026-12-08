@@ -1,5 +1,5 @@
 import type { ChatKind } from "@prisma/client";
-import { shortWithWeekday } from "@/lib/weekdayLabel";
+import { shortWithWeekday } from "@/shared/lib/weekdayLabel";
 
 export const MAX_MESSAGE_LENGTH = 4000;
 export const MAX_GROUP_TITLE_LENGTH = 40;

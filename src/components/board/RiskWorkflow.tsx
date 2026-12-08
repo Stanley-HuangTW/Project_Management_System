@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Check, Circle, X } from "lucide-react";
 import type { RiskStatus } from "@prisma/client";
 import { PersonPicker } from "@/components/ui/PersonPicker";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { RISK_STATUS_LABELS, REVIEW_TARGET_BECOME, REVIEW_TARGET_DONE, REVIEW_TARGET_LABELS, isReviewTarget, type ReviewTarget } from "@/lib/riskRegister";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { RISK_STATUS_LABELS, REVIEW_TARGET_BECOME, REVIEW_TARGET_DONE, REVIEW_TARGET_LABELS, isReviewTarget, type ReviewTarget } from "@/shared/lib/riskRegister";
 import {
   addRiskUpdate,
   requestRiskClosure,
@@ -16,12 +16,12 @@ import {
   type RiskRow,
   type RiskUpdateRow,
 } from "@/lib/actions/risk";
-import type { UserOption } from "@/types/board";
-import { knownErrorMessage } from "@/lib/userError";
+import type { UserOption } from "@/shared/types/board";
+import { knownErrorMessage } from "@/shared/lib/userError";
 import type { BodyRef } from "@/lib/mentions";
 import { RefTextarea, type RefCandidate } from "./RefTextarea";
 import { RefText } from "./RefText";
-import { localeDateTimeWithWeekday } from "@/lib/weekdayLabel";
+import { localeDateTimeWithWeekday } from "@/shared/lib/weekdayLabel";
 
 export const STATUS_CHIP_CLASS: Record<RiskStatus, string> = {
   OPEN: "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300",

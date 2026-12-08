@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
-import { getSession, requireSession } from "@/lib/session";
-import type { SessionPayload } from "@/lib/jwt";
-import { UserError } from "@/lib/userError";
-import { managerChain } from "@/lib/approvalLevels";
+import { prisma } from "@/shared/lib/prisma";
+import { getSession, requireSession } from "@/shared/lib/session";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { UserError } from "@/shared/lib/userError";
+import { managerChain } from "@/shared/lib/approvalLevels";
 import {
   EXPENSE_TYPES,
   MAX_SUPERVISOR_LEVEL,

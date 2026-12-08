@@ -1,15 +1,15 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { getItemDateRange } from "@/lib/gantt";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 import { buildWbsIndexFromItems, type RelationshipType } from "@/lib/predecessorLink";
 import { dependencyChain, dependencyEdgesOf, orderDependencyChain, type DependencyEdge } from "@/lib/dependencyChain";
 import { externalRowsOf } from "@/lib/externalPredecessors";
-import { boardWithDataArgs, type BoardWithData, type ExternalPredecessor } from "@/types/board";
-import { getStatusOptions } from "@/types/column";
+import { boardWithDataArgs, type BoardWithData, type ExternalPredecessor } from "@/shared/types/board";
+import { getStatusOptions } from "@/shared/types/column";
 
 const RELATIONSHIPS: RelationshipType[] = ["FS", "FF", "SS", "SF"];
 

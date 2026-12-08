@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { Holiday } from "@prisma/client";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { addHoliday, removeHoliday } from "@/lib/actions/holiday";
-import { actionErrorMessage } from "@/lib/userError";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 function todayIso() {

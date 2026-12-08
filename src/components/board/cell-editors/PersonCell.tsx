@@ -1,7 +1,7 @@
 "use client";
 
 import { PersonPicker } from "@/components/ui/PersonPicker";
-import type { UserOption } from "@/types/board";
+import type { UserOption } from "@/shared/types/board";
 import { useRecordedCellSave } from "./useCellSave";
 
 export function PersonCell({

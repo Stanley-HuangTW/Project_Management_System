@@ -19,14 +19,14 @@ import {
 } from "@/lib/actions/itemSchedule";
 import { AssignmentModal } from "@/components/board/AssignmentModal";
 import { ItemDetailModal } from "@/components/board/ItemDetailModal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { PercentInput } from "@/components/ui/PercentInput";
-import type { UserOption } from "@/types/board";
+import type { UserOption } from "@/shared/types/board";
 import type { UserRole } from "@prisma/client";
 import { findTreeNode, firstTreeItemId, type ParentTreeNode } from "@/lib/parentTaskTree";
 import { ParentTaskPicker } from "./ParentTaskPicker";
-import { actionErrorMessage } from "@/lib/userError";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 const DEFAULT_LABEL_WIDTH = 140;

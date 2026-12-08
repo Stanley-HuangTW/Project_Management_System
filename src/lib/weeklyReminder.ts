@@ -1,5 +1,5 @@
 import { isoWeekLabel, lastCompletedReportRange, weekRangeOf, type ReportRangeConfig } from "@/lib/weeklyReport";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 /**
  * 週報排程前的提醒信:週報某個時刻自動產生,產生前 N 小時先寄信請各單位同仁更新工作事項。

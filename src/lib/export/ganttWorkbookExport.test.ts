@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { buildGanttWorkbook } from "./ganttWorkbookExport";
 import { BASE_DETAIL_HEADERS } from "./exportFields";
-import type { BoardWithData, ColumnData, GroupData, ItemData } from "@/types/board";
+import type { BoardWithData, ColumnData, GroupData, ItemData } from "@/shared/types/board";
 
 const COL = {
   type: "c-type",

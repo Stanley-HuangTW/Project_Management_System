@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import type { ItemEventKind, ItemEventSummary } from "@/lib/itemEvents";
+import { prisma } from "@/shared/lib/prisma";
+import type { ItemEventKind, ItemEventSummary } from "@/shared/lib/itemEvents";
 
 type LastRow = { itemId: string; eventKind: string; createdAt: Date; message: string; actorId: string | null };
 type StatusRow = { itemId: string; statusKind: string; createdAt: Date };

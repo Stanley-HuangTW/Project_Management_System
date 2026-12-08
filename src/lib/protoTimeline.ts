@@ -1,5 +1,5 @@
 import type { WeekColumn } from "@/lib/workload";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 /**
  * 儀表板「樣機使用時程」的時間軸:同一段期間可以用日、週、月三種刻度看。

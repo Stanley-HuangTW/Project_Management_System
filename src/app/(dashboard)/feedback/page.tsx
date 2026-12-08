@@ -1,4 +1,4 @@
-import { FeedbackPageContent } from "@/components/pages/FeedbackPageContent";
+import { FeedbackPageContent } from "@/shared/components/pages/FeedbackPageContent";
 
 export default async function FeedbackPage() {
   return <FeedbackPageContent />;

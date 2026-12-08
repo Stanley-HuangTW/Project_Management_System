@@ -3,14 +3,14 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { UserRole } from "@prisma/client";
-import { describeEvent, describeRiskEvent, eventTargetField, eventTargetTab, formatEventTime, type ItemDetailTab } from "@/lib/itemEvents";
+import { describeEvent, describeRiskEvent, eventTargetField, eventTargetTab, formatEventTime, type ItemDetailTab } from "@/shared/lib/itemEvents";
 import type { UpdateFeedRow } from "@/lib/updateFeed";
 import { EventBadge } from "@/components/board/EventBadge";
 import { ItemDetailModal } from "@/components/board/ItemDetailModal";
 import { loadItemDetailContext, type ItemDetailContext } from "@/lib/actions/itemSchedule";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { UserOption } from "@/types/board";
-import { actionErrorMessage } from "@/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { UserOption } from "@/shared/types/board";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 const selectClass =
   "rounded-md border border-neutral-300 px-2 py-1 text-xs text-neutral-700 outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";

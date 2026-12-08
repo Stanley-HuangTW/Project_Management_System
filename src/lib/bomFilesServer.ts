@@ -1,8 +1,8 @@
 import { mkdir, readFile, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { randomBytes } from "crypto";
-import { isBomFileUrl, safeFileName } from "@/lib/bomFiles";
-import { prisma } from "@/lib/prisma";
+import { isBomFileUrl, safeFileName } from "@/shared/lib/bomFiles";
+import { prisma } from "@/shared/lib/prisma";
 
 /**
  * BOM 檔案附件在磁碟上的存取。檔案寫在 public/uploads/bom/<看板>/ 底下——跟其他附件同一個磁碟區(docker 掛載、

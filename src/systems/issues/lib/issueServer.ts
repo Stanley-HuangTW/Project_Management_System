@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { getSession, requireSession } from "@/lib/session";
-import type { SessionPayload } from "@/lib/jwt";
-import { UserError } from "@/lib/userError";
+import { getSession, requireSession } from "@/shared/lib/session";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { UserError } from "@/shared/lib/userError";
 import { postLoginPath } from "@/shared/lib/systemAccess";
 import { loadSystemAccess } from "@/shared/lib/systemAccessServer";
 import type { IssueRole } from "@/shared/lib/userSystemRoles";

@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { RefKind } from "@/lib/chatLinks";
 import type { RefMenuRow } from "@/lib/chatRefMention";
-import type { ItemDetailTab } from "@/lib/itemEvents";
+import type { ItemDetailTab } from "@/shared/lib/itemEvents";
 import { RefTabChips } from "./RefTabChips";
 import { REF_KIND_LABELS } from "./BoardRefPicker";
 

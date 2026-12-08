@@ -1,13 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireItemBoardAccess } from "@/lib/boardAccess";
-import { canEditCellValue } from "@/lib/permissions";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { canEditCellValue } from "@/shared/lib/permissions";
 import { isItemAssignedToUser, isItemAssignedToTeam } from "@/lib/itemAssignment";
 import { loadGroupRoleContext } from "@/lib/groupRoleContext";
-import { logActivity } from "@/lib/activityLog";
+import { logActivity } from "@/shared/lib/activityLog";
 import { protoUnitLabel } from "@/lib/protoUnits";
 import { loadProtoUnitsData, type ProtoUnitOptionData } from "@/lib/protoUnitsServer";
 import { checkMachineOverload } from "@/lib/protoOverloadServer";

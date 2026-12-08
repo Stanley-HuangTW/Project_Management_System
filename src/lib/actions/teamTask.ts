@@ -2,17 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma, type GanttDurationMode } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { canManageStructure } from "@/lib/permissions";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { canManageStructure } from "@/shared/lib/permissions";
 import { getItemDateRange } from "@/lib/gantt";
-import { addBusinessDays } from "@/lib/workday";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
+import { addBusinessDays } from "@/shared/lib/workday";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 import { upsertAssignment } from "./assignment";
 import { loadTypeOptionIds, flipParentToSummary } from "@/lib/summaryType";
 import { rollUpSummaryDates } from "@/lib/scheduleCascade";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 type ParentWithBoard = Prisma.ItemGetPayload<{ include: { board: true; cellValues: true } }>;
 

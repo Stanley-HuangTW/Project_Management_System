@@ -1,4 +1,4 @@
-import type { BoardWithData, ColumnData, ItemData } from "@/types/board";
+import type { BoardWithData, ColumnData, ItemData } from "@/shared/types/board";
 import { classifyItemStatus, resolveStatusColumn } from "@/lib/dashboard";
 import { getItemDateRange } from "@/lib/gantt";
 import { buildWbsIndexFromItems, resolvePredValues } from "@/lib/predecessorLink";

@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Modal } from "@/components/ui/Modal";
-import { canManageStructure } from "@/lib/permissions";
-import { MODAL_HELP } from "@/lib/helpTopics";
-import type { ColumnData, ItemData, PredOption, UserOption } from "@/types/board";
+import { Modal } from "@/shared/components/ui/Modal";
+import { canManageStructure } from "@/shared/lib/permissions";
+import { MODAL_HELP } from "@/shared/lib/helpTopics";
+import type { ColumnData, ItemData, PredOption, UserOption } from "@/shared/types/board";
 import type { UserRole } from "@prisma/client";
 import { upsertCellValue } from "@/lib/actions/cell";
 import { previewSchedule } from "@/lib/actions/predecessorSchedule";
@@ -22,10 +22,10 @@ import { PredPicker } from "./cell-editors/PredPicker";
 import { useCrossGroupPredOptions } from "./cell-editors/useCrossGroupPredOptions";
 import { PredLampDot } from "./PredLampDot";
 import type { PredLamp } from "@/lib/predLamp";
-import { getStatusOptions } from "@/types/column";
+import { getStatusOptions } from "@/shared/types/column";
 import { defaultNewPredRelationship } from "@/lib/predEdgeSummary";
-import { compareNumericText, computeWbsCodes } from "@/lib/wbs";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { compareNumericText, computeWbsCodes } from "@/shared/lib/wbs";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 import { DurationEditor } from "./DurationEditor";
 

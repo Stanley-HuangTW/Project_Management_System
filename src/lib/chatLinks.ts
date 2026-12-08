@@ -5,7 +5,7 @@
  * 其他一律擋掉——尤其是 javascript:、data: 這類會在點下去時執行東西的。
  */
 
-import type { ItemDetailTab } from "@/lib/itemEvents";
+import type { ItemDetailTab } from "@/shared/lib/itemEvents";
 
 export const MAX_LINKS_PER_MESSAGE = 10;
 const MAX_LABEL_LENGTH = 80;

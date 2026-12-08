@@ -1,8 +1,8 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
 import { GOOGLE_CALENDAR_TOKEN_COOKIE } from "@/lib/googleAuth";
 import {
   explainGoogleForbidden,
@@ -11,10 +11,10 @@ import {
   validateCalendarRange,
   type CalendarCandidate,
   type GoogleEvent,
-} from "@/lib/googleCalendar";
-import { addDaysIso, isValidIsoDate } from "@/lib/timesheet";
-import { validateStartMinute } from "@/lib/timeOfDay";
-import { logActivityTime, updateActivityTime } from "./activityTime";
+} from "@/shared/lib/googleCalendar";
+import { addDaysIso, isValidIsoDate } from "@/shared/lib/timesheet";
+import { validateStartMinute } from "@/shared/lib/timeOfDay";
+import { logActivityTime, updateActivityTime } from "../../shared/actions/activityTime";
 
 /** 清單上的一列:Google 的行程,加上它在工時裡的狀態。 */
 export type CalendarImportRow = CalendarCandidate & {

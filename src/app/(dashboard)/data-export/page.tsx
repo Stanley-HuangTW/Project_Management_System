@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/session";
+import { requireSession } from "@/shared/lib/session";
 import { DataExportView } from "@/components/data-export/DataExportView";
 
 export default async function DataExportPage() {

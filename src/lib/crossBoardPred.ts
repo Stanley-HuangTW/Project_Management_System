@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/prisma";
-import { compareWbsCodes, computeWbsCodes } from "@/lib/wbs";
-import type { PredOption } from "@/types/board";
+import { prisma } from "@/shared/lib/prisma";
+import { compareWbsCodes, computeWbsCodes } from "@/shared/lib/wbs";
+import type { PredOption } from "@/shared/types/board";
 
 /**
  * 同一個看板裡,「其他分組」的工作項 —— 給沒有整個看板資料可傳的入口

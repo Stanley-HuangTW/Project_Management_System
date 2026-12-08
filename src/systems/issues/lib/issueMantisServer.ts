@@ -1,14 +1,14 @@
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { decryptSecret } from "@/lib/secretBox";
-import { toTaipei } from "@/lib/googleCalendar";
-import { taipeiTodayIso } from "@/lib/timesheet";
-import { collectMantisUsers, issueUrl, type MantisIssue, type MantisUser } from "@/lib/mantis";
+import { prisma } from "@/shared/lib/prisma";
+import { decryptSecret } from "@/shared/lib/secretBox";
+import { toTaipei } from "@/shared/lib/googleCalendar";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
+import { collectMantisUsers, issueUrl, type MantisIssue, type MantisUser } from "@/shared/lib/mantis";
 import { ISSUE_STATUS_LABELS } from "@/systems/issues/lib/issueCase";
 import { allocateCaseNo } from "@/systems/issues/lib/issueCaseNoServer";
 import { notifyFlowById } from "@/systems/issues/lib/issueFlowServer";
 import { notifyIssueAssigned } from "@/systems/issues/lib/issueNotify";
-import { matchLocalPerson } from "@/lib/mantisPeople";
+import { matchLocalPerson } from "@/shared/lib/mantisPeople";
 import {
   MantisError,
   explainEmptyResult,
@@ -19,7 +19,7 @@ import {
   postMantisIssue,
   type SyncOutcome,
   type SyncSummary,
-} from "@/lib/mantisSync";
+} from "@/shared/lib/mantisSync";
 import {
   buildIssueCreate,
   buildIssuePatch,

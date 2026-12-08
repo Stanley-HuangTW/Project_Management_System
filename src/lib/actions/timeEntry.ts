@@ -2,14 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import type { ApprovalStatus } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { notifyTimeApprovalNeeded } from "@/lib/approvalNotify";
-import { requireItemBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { notifyTimeApprovalNeeded } from "@/shared/lib/approvalNotify";
+import { requireItemBoardAccess } from "@/shared/lib/boardAccess";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
-import { validateStartMinute } from "@/lib/timeOfDay";
-import { DAILY_LIMIT_HOURS, hoursAlreadyLoggedOn } from "@/lib/timesheetHours";
-import { EXEMPT_DECISION_NOTE, formatApprovers, isTimesheetExempt, resolveApprovers } from "@/lib/timesheetApproval";
+import { validateStartMinute } from "@/shared/lib/timeOfDay";
+import { DAILY_LIMIT_HOURS, hoursAlreadyLoggedOn } from "@/shared/lib/timesheetHours";
+import { EXEMPT_DECISION_NOTE, formatApprovers, isTimesheetExempt, resolveApprovers } from "@/shared/lib/timesheetApproval";
 
 export type TimeEntryRow = {
   id: string;

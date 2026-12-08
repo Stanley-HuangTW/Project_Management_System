@@ -1,6 +1,6 @@
 "use client";
 
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStableCallback } from "@/lib/useStableCallback";
 import {
@@ -43,7 +43,7 @@ import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { ScheduleCompareDialog } from "./ScheduleCompareDialog";
 import { compareSchedules, compareWbs, currentSnapshots, describeOverlayShift, type ScheduleSnap } from "@/lib/scheduleCompare";
-import type { BoardWithData, ItemData, UserOption, ExternalPredecessor, PredOption } from "@/types/board";
+import type { BoardWithData, ItemData, UserOption, ExternalPredecessor, PredOption } from "@/shared/types/board";
 import type { GanttDurationMode, Holiday, UserRole } from "@prisma/client";
 import {
   canManageGroupStructure,
@@ -51,7 +51,7 @@ import {
   canEditGanttItem,
   canEditCellValue,
   canModifyItemSchedule,
-} from "@/lib/permissions";
+} from "@/shared/lib/permissions";
 import { resolveGroupRoleAccess, groupDisciplineTeamUserIds, type GroupRoleAccess } from "@/lib/groupRoles";
 import { isItemAssignedToUser, isItemAssignedToTeam } from "@/lib/itemAssignment";
 import { toggleRowSelection } from "@/lib/rowSelection";
@@ -66,9 +66,9 @@ import {
   manualScheduleHint as buildManualScheduleHint,
   type DateRange,
 } from "@/lib/gantt";
-import { countDaysInRange, endFromStartAndDays } from "@/lib/workday";
+import { countDaysInRange, endFromStartAndDays } from "@/shared/lib/workday";
 import { dragLabel } from "@/lib/ganttDragLabel";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import {
   resolveLockedScheduleFields,
   buildWbsIndexFromItems,
@@ -95,7 +95,7 @@ type ArrowMenuState = {
   left: number;
   top: number;
 };
-import { computeWbsCodes, computeAncestorIds, compareNumericText } from "@/lib/wbs";
+import { computeWbsCodes, computeAncestorIds, compareNumericText } from "@/shared/lib/wbs";
 import { resizeItemBar, moveItemBar } from "@/lib/actions/ganttResize";
 import { previewDragCascade } from "@/lib/actions/predecessorSchedule";
 import { previewGanttLink, setGanttLink } from "@/lib/actions/ganttLink";
@@ -110,10 +110,10 @@ import {
 } from "@/lib/ganttLink";
 import type { CascadedItem, ConstraintConflict } from "@/lib/predecessorLink";
 import { describeAncestorWarnings, describeCascade, describeConflicts } from "@/lib/cascadeText";
-import type { BoardMemory } from "@/lib/uiPrefs";
-import { getStatusOptions } from "@/types/column";
+import type { BoardMemory } from "@/shared/lib/uiPrefs";
+import { getStatusOptions } from "@/shared/types/column";
 import { computeVisibleItemIds, itemMatchesSearch, type ActiveFilter } from "@/lib/filter";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { resolveItemNameColor, resolveItemStatusOption, resolveStatusColumn } from "@/lib/dashboard";
 import { AssignmentModal } from "./AssignmentModal";
 import { ItemDetailModal } from "./ItemDetailModal";
@@ -127,17 +127,17 @@ import { useChangeLevel, levelDirectionOfKey, type LevelDirection } from "./useC
 import { LevelButtons } from "./LevelButtons";
 import { BulkStructureBar } from "./BulkStructureActions";
 import { loadDependencyChain, type DependencyChainResult } from "@/lib/actions/dependencyChain";
-import { knownErrorMessage } from "@/lib/userError";
+import { knownErrorMessage } from "@/shared/lib/userError";
 import { RowMenu, RowMenuItem } from "@/components/ui/RowMenu";
 import { classifyDropZone, indentTarget, moveDownTarget, moveUpTarget, outdentTarget, previewDrop, type DragOverState } from "@/lib/dragReorder";
 import { DropIndicator } from "./DropIndicator";
 import { UndoRedoButtons } from "./UndoRedoButtons";
 import { useEditHistory } from "./EditHistoryProvider";
 import type { UndoResult } from "@/lib/editHistory";
-import { isStaleBuildError } from "@/lib/staleBuild";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { useDeleteItem } from "./useDeleteItem";
 import { subordinateIds } from "@/lib/orgChart";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 type Zoom = "day" | "week" | "month";
 const ZOOM_DAY_WIDTH: Record<Zoom, number> = { day: 34, week: 10, month: 3 };

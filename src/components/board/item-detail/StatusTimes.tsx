@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { getItemStatusTimes, type ItemStatusTimes } from "@/lib/actions/itemStatusTimes";
-import { formatEventTime, type StatusSwitch } from "@/lib/itemEvents";
+import { formatEventTime, type StatusSwitch } from "@/shared/lib/itemEvents";
 import { lateFinishOf } from "@/lib/lateFinish";
-import { shortWithWeekday } from "@/lib/weekdayLabel";
+import { shortWithWeekday } from "@/shared/lib/weekdayLabel";
 
 const sw = (s: StatusSwitch) => `${formatEventTime(s.at)}${s.by ? `・${s.by}` : ""}`;
 

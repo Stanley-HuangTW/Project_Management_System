@@ -4,13 +4,13 @@ import { useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import type { UserRole } from "@prisma/client";
 import type { MemberTask } from "@/lib/workload";
-import type { UserOption } from "@/types/board";
+import type { UserOption } from "@/shared/types/board";
 import { findOverAllocations, movableTasks } from "@/lib/overAllocation";
 import { loadItemDetailContext, type ItemDetailContext } from "@/lib/actions/itemSchedule";
 import { ItemDetailModal } from "@/components/board/ItemDetailModal";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { actionErrorMessage } from "@/lib/userError";
-import { shortWithWeekday } from "@/lib/weekdayLabel";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { shortWithWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 const DAY_MS = 86_400_000;

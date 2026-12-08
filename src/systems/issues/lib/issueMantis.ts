@@ -6,10 +6,10 @@
  *   處理人 → 負責人;嚴重度 → 優先級 P0–P3;建立時間 → 發生日期。
  * Mantis 沒有的欄位(客戶、產品型號、問題類型、零件、工時…)只在 ISSUE TRACKER 填,同步不會動。
  */
-import { toTaipei } from "../../../lib/googleCalendar";
-import { buildDescription, splitMantisDescription, type MantisIssue, type MantisUser } from "../../../lib/mantis";
-import { DEFAULT_ENUMS, type MantisEnumEntry, type MantisEnums, type MantisRef } from "../../../lib/mantisMapping";
-import { matchMantisPerson } from "../../../lib/mantisPeople";
+import { toTaipei } from "../../../shared/lib/googleCalendar";
+import { buildDescription, splitMantisDescription, type MantisIssue, type MantisUser } from "../../../shared/lib/mantis";
+import { DEFAULT_ENUMS, type MantisEnumEntry, type MantisEnums, type MantisRef } from "../../../shared/lib/mantisMapping";
+import { matchMantisPerson } from "../../../shared/lib/mantisPeople";
 
 export type CaseStatus = "OPEN" | "TC" | "PC" | "NA";
 export type CasePriority = "P0" | "P1" | "P2" | "P3";

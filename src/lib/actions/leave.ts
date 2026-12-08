@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import type { ApprovalStatus } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { notifyLeaveApprovalNeeded } from "@/lib/approvalNotify";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { notifyLeaveApprovalNeeded } from "@/shared/lib/approvalNotify";
 
 export type LeaveRow = {
   id: string;

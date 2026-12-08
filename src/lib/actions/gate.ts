@@ -2,21 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 import type { GateStatus, GateDecision, UserRole } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { canManageStructure, requireStructureAccess } from "@/lib/permissions";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { canManageStructure, requireStructureAccess } from "@/shared/lib/permissions";
 import { assessGate, findGateBreaches, type GateBreach, type GatePhaseItem } from "@/lib/gateReview";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
-import { logAudit } from "@/lib/activityLog";
-import { UserError } from "@/lib/userError";
+import { logAudit } from "@/shared/lib/activityLog";
+import { UserError } from "@/shared/lib/userError";
 import {
   notifyCriterionInvited,
   notifyCriterionSigned,
   notifyGateApprovalNeeded,
   notifyGateDecided,
   notifyGateSigned,
-} from "@/lib/approvalNotify";
+} from "@/shared/lib/approvalNotify";
 import { MAX_CRITERION_APPROVERS, metFromDecisions } from "@/lib/gateCriterion";
 
 export type GateCriterionRow = {

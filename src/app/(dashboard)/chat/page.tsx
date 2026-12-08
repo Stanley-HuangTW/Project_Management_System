@@ -1,5 +1,5 @@
-import { requireSession } from "@/lib/session";
-import { prisma } from "@/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { prisma } from "@/shared/lib/prisma";
 import { listConversations } from "@/lib/chatServer";
 import { ChatApp } from "@/components/chat/ChatApp";
 import { parseChatRefParam } from "@/lib/chatRefMention";

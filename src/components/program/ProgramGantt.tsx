@@ -17,13 +17,13 @@ import {
 } from "lucide-react";
 import type { UserRole } from "@prisma/client";
 import type { ProgramTask, ProgramView } from "@/lib/programView";
-import type { UserOption } from "@/types/board";
+import type { UserOption } from "@/shared/types/board";
 import { buildDependencyArrows, type BarBox } from "@/lib/ganttArrows";
 import type { RelationshipType } from "@/lib/predecessorLink";
 import { loadItemDetailContext, type ItemDetailContext } from "@/lib/actions/itemSchedule";
 import { ItemDetailModal } from "@/components/board/ItemDetailModal";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { actionErrorMessage } from "@/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import {
   EMPTY_PROGRAM_FILTER,
   computeProgramVisibleIds,
@@ -34,7 +34,7 @@ import {
 import { ProgramFilterMenu } from "./ProgramFilterMenu";
 import { ScheduleCompareDialog } from "@/components/board/ScheduleCompareDialog";
 import { describeOverlayShift, type ScheduleSnap } from "@/lib/scheduleCompare";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 type Zoom = "day" | "week" | "month";
 const ZOOM_DAY_WIDTH: Record<Zoom, number> = { day: 28, week: 9, month: 3 };

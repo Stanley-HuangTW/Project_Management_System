@@ -12,9 +12,9 @@ import {
   deleteBaseline,
   type BaselineVersion,
 } from "@/lib/actions/baseline";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { actionErrorMessage } from "@/lib/userError";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 export type BaselineBoard = {
   id: string;

@@ -3,13 +3,13 @@
 import { useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Search } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { setItemProtoUnits } from "@/lib/actions/itemProtoUnits";
-import { isStaleBuildError } from "@/lib/staleBuild";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { useEditHistory } from "./EditHistoryProvider";
 import type { UndoResult } from "@/lib/editHistory";
 import { useItemProtoUnits, type ProtoUnitOption } from "./ItemProtoUnitsContext";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 const cellBase = "flex h-full min-w-0 items-center border-r border-neutral-100 px-2 dark:border-neutral-700";
 /** 項目卡片、人員分配視窗裡的樣子:一個有框的欄位,不是表格的一格。 */

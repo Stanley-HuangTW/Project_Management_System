@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { runMantisSyncTick } from "@/lib/mantisSync";
+import { runMantisSyncTick } from "@/shared/lib/mantisSync";
 import { runIssueMantisSyncTick } from "@/systems/issues/lib/issueMantisServer";
 import { runIssueStuckCheck } from "@/systems/issues/lib/issueFlowServer";
 

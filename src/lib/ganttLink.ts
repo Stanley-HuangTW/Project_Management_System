@@ -9,7 +9,7 @@ import {
   type RelationshipType,
   type WbsIndex,
 } from "@/lib/predecessorLink";
-import { countDaysInRange } from "@/lib/workday";
+import { countDaysInRange } from "@/shared/lib/workday";
 
 /**
  * 甘特圖上建立前置依賴(連結)的純邏輯:拖曳的兩端決定關係、檢查這條連結合不合理、改寫 Pred 格的值,

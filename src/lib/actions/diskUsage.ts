@@ -1,7 +1,7 @@
 "use server";
 
-import { requireSession } from "@/lib/session";
-import { UserError } from "@/lib/userError";
+import { requireSession } from "@/shared/lib/session";
+import { UserError } from "@/shared/lib/userError";
 import { readDiskReport, type DiskReport } from "@/lib/diskUsageServer";
 
 /** 伺服器磁碟空間與幾個會長大的資料夾的大小。只有管理者看得到(路徑與容量是伺服器內部資訊)。 */

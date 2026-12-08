@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ListOrdered, Plus, Trash2 } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { saveDashboardOrder } from "@/lib/actions/dashboardOrder";
 import { moveSection } from "@/lib/dashboardSections";
 import { saveDashboardTabs } from "@/lib/actions/dashboardTabs";

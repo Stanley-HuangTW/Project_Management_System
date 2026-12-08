@@ -1,16 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { filterInAppRecipients, notifyItemAssignees, notifyEmailIfNeeded } from "@/lib/notify";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { filterInAppRecipients, notifyItemAssignees, notifyEmailIfNeeded } from "@/shared/lib/notify";
 import { findMentionedUserIds } from "@/lib/mentions";
-import { requireBoardAccess, requireItemBoardAccess } from "@/lib/boardAccess";
-import { logActivity } from "@/lib/activityLog";
-import { canManageStructure } from "@/lib/permissions";
+import { requireBoardAccess, requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { logActivity } from "@/shared/lib/activityLog";
+import { canManageStructure } from "@/shared/lib/permissions";
 import { publishChatEvent } from "@/lib/chatServer";
-import { UserError } from "@/lib/userError";
-import { itemLink } from "@/lib/notificationLink";
+import { UserError } from "@/shared/lib/userError";
+import { itemLink } from "@/shared/lib/notificationLink";
 
 export async function createComment(
   /** Not trusted for authorization — see requireItemBoardAccess below. */

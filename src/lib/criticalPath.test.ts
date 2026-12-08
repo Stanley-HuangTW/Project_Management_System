@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeCriticalPath, computeCriticalPathAcross } from "./criticalPath";
-import type { ItemData } from "@/types/board";
+import type { ItemData } from "@/shared/types/board";
 
 const PRED = "predCol";
 const LINK = "linkCol";

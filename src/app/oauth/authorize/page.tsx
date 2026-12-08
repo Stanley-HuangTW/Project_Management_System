@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/shared/lib/session";
 import { parseAuthorizeParams, matchRedirectUri, errorRedirect } from "@/lib/oauth/params";
 import { findClient } from "@/lib/oauth/server";
 import { ConsentForm } from "@/components/oauth/ConsentForm";

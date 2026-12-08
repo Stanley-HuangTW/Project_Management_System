@@ -1,14 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import type { SessionPayload } from "@/lib/jwt";
-import { requireBoardAdmin } from "@/lib/permissions";
-import { logAudit } from "@/lib/activityLog";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { requireBoardAdmin } from "@/shared/lib/permissions";
+import { logAudit } from "@/shared/lib/activityLog";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { BUDGET_VIEW_ROLES } from "@/lib/budgetAccess";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 /**
  * 誰看得到預算金額(規則見 lib/budgetAccess.ts):

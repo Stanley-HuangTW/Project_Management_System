@@ -18,17 +18,17 @@ const state = {
   upserts: [] as { itemId: string; userId: string }[],
 };
 
-vi.mock("@/lib/session", () => ({ requireSession: async () => state.session }));
-vi.mock("@/lib/boardAccess", () => ({ requireBoardAccess: async () => undefined, requireItemBoardAccess: async () => "b1" }));
+vi.mock("@/shared/lib/session", () => ({ requireSession: async () => state.session }));
+vi.mock("@/shared/lib/boardAccess", () => ({ requireBoardAccess: async () => undefined, requireItemBoardAccess: async () => "b1" }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-vi.mock("@/lib/notify", () => ({ filterInAppRecipients: async () => [], notifyEmailIfNeeded: async () => undefined }));
-vi.mock("@/lib/activityLog", () => ({ logActivity: async () => undefined }));
+vi.mock("@/shared/lib/notify", () => ({ filterInAppRecipients: async () => [], notifyEmailIfNeeded: async () => undefined }));
+vi.mock("@/shared/lib/activityLog", () => ({ logActivity: async () => undefined }));
 vi.mock("@/lib/orgChartServer", () => ({ subordinateIdsOf: async () => new Set(state.subordinates) }));
 vi.mock("@/lib/groupLeaderServer", () => ({ isGroupLeader: async (_userId: string, groupId: string) => state.leaderGroups.includes(groupId) }));
 vi.mock("@/lib/groupRoleContext", () => ({
   loadGroupRoleContext: async () => ({ access: { hasScheduleRole: state.hasScheduleRole, disciplines: new Set() }, teamUserIds: new Set<string>() }),
 }));
-vi.mock("@/lib/prisma", () => ({
+vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     item: {
       findUnique: async ({ where }: { where: { id: string } }) => ({

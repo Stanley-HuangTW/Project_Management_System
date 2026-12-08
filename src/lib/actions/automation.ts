@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireStructureAccess } from "@/lib/permissions";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import type { CellValueJson } from "@/types/column";
-import { UserError } from "@/lib/userError";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireStructureAccess } from "@/shared/lib/permissions";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import type { CellValueJson } from "@/shared/types/column";
+import { UserError } from "@/shared/lib/userError";
 
 export async function listRules(boardId: string) {
   const session = await requireSession();

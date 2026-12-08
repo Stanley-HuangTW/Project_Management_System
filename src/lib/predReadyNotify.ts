@@ -1,8 +1,8 @@
-import { prisma } from "@/lib/prisma";
-import { filterInAppRecipients, notifyEmailIfNeeded } from "@/lib/notify";
-import { getPersonIds } from "@/types/column";
+import { prisma } from "@/shared/lib/prisma";
+import { filterInAppRecipients, notifyEmailIfNeeded } from "@/shared/lib/notify";
+import { getPersonIds } from "@/shared/types/column";
 import { buildWbsIndexFromItems, resolvePredValues } from "@/lib/predecessorLink";
-import { itemLink } from "@/lib/notificationLink";
+import { itemLink } from "@/shared/lib/notificationLink";
 
 type CompletionColumns = {
   progressColumnId: string | null;

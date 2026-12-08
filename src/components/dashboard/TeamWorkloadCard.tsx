@@ -1,11 +1,11 @@
 "use client";
 
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { TeamWorkloadEntry, WorkloadPeriod, MemberItemWorkloadEntry } from "@/lib/dashboard";
 import { getCustomWorkload } from "@/lib/actions/workload";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 const PERIOD_LABELS: Record<WorkloadPeriod, string> = {

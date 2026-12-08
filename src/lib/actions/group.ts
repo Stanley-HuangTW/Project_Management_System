@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireStructureAccess } from "@/lib/permissions";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireStructureAccess } from "@/shared/lib/permissions";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { syncGroupRolesFromBoard } from "@/lib/boardRolesServer";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 export async function createGroup(boardId: string, name: string) {
   const session = await requireSession();

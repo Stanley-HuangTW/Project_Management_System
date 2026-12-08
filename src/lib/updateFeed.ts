@@ -1,11 +1,11 @@
 import type { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
-import { accessibleBoardWhere } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
 import { visibleItemIdsForBoards } from "@/lib/serverVisibility";
-import { computeWbsCodes } from "@/lib/wbs";
-import { riskLinkTag } from "@/lib/riskRegister";
-import type { ItemEventKind } from "@/lib/itemEvents";
+import { computeWbsCodes } from "@/shared/lib/wbs";
+import { riskLinkTag } from "@/shared/lib/riskRegister";
+import type { ItemEventKind } from "@/shared/lib/itemEvents";
 
 /** 「更新記錄」頁的一筆:誰在哪個看板的哪個工作項(或風險 / 議題)做了什麼。 */
 export type UpdateFeedRow = {

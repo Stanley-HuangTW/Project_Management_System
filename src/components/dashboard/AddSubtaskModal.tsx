@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { PersonPicker } from "@/components/ui/PersonPicker";
 import { PercentInput } from "@/components/ui/PercentInput";
 import { createSubtaskFromDashboard } from "@/lib/actions/teamTask";
-import type { UserOption } from "@/types/board";
-import { actionErrorMessage } from "@/lib/userError";
+import type { UserOption } from "@/shared/types/board";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 const DAY_MS = 86_400_000;

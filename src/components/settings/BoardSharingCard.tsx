@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { BoardVisibility } from "@prisma/client";
-import type { UserOption } from "@/types/board";
+import type { UserOption } from "@/shared/types/board";
 import { BoardSharingModal } from "@/components/board/BoardSharingModal";
 
 export type SharingBoard = { id: string; name: string; visibility: BoardVisibility };

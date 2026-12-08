@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { requestPasswordReset, type ForgotPasswordState } from "@/lib/actions/auth";
+import { requestPasswordReset, type ForgotPasswordState } from "@/shared/actions/auth";
 
 const initialState: ForgotPasswordState = {};
 

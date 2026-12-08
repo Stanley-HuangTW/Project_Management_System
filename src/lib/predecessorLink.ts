@@ -1,9 +1,9 @@
 import type { GanttDurationMode } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { getStatusOptions } from "@/types/column";
-import type { ItemData } from "@/types/board";
+import { prisma } from "@/shared/lib/prisma";
+import { getStatusOptions } from "@/shared/types/column";
+import type { ItemData } from "@/shared/types/board";
 import { getItemDateRange, hasOwnScheduleRule, type DateRange } from "@/lib/gantt";
-import { countDaysInRange, endFromStartAndDays, shiftDate } from "@/lib/workday";
+import { countDaysInRange, endFromStartAndDays, shiftDate } from "@/shared/lib/workday";
 import {
   applyConstraint,
   constraintConflictDetail,
@@ -12,7 +12,7 @@ import {
   pinsFinish,
   resolveConstraint,
 } from "@/lib/constraints";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 
 export type RelationshipType = "FS" | "FF" | "SS" | "SF";
 const RELATIONSHIP_TYPES: RelationshipType[] = ["FS", "FF", "SS", "SF"];

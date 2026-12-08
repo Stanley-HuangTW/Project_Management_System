@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
-import { sendMailChecked } from "@/lib/mail";
+import { prisma } from "@/shared/lib/prisma";
+import { sendMailChecked } from "@/shared/lib/mail";
 import { buildReminderMail, programsByRecipient, reminderWeekKey, reminderWindow } from "@/lib/weeklyReminder";
 
 /**

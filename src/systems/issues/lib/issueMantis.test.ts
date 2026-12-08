@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MantisIssue } from "../../../lib/mantis";
+import type { MantisIssue } from "../../../shared/lib/mantis";
 import {
   buildIssueCreate,
   buildIssuePatch,

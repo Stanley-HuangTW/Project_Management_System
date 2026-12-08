@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
-import type { ItemData } from "@/types/board";
+import type { ItemData } from "@/shared/types/board";
 
 /** 選項目只需要這三個欄位——別的看板的項目樹(只有這幾個欄位)也能放進來。 */
 type PickerItem = Pick<ItemData, "id" | "name" | "parentId">;

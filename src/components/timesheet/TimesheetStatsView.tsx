@@ -5,14 +5,14 @@ import {
   getTimesheetStats,
   listViewableUsers,
   type TimesheetStatsResult,
-} from "@/lib/actions/activityTime";
+} from "@/shared/actions/activityTime";
 import {
   MAX_STATS_RANGE_DAYS,
   daysBetweenInclusive,
   isValidIsoDate,
   monthRangeOf,
   type TimesheetStats,
-} from "@/lib/timesheet";
+} from "@/shared/lib/timesheet";
 import { weekRangeOf } from "@/lib/weeklyReport";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 import { TimesheetPeopleSelect, type StatsPerson, type StatsUnit } from "./TimesheetPeopleSelect";

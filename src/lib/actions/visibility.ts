@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import type { RowVisibility } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { logAudit } from "@/lib/activityLog";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess, requireItemBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { logAudit } from "@/shared/lib/activityLog";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess, requireItemBoardAccess } from "@/shared/lib/boardAccess";
 import { canManageVisibility } from "@/lib/itemVisibility";
 
 export type VisibilitySetting = {

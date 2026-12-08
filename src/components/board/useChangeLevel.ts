@@ -1,11 +1,11 @@
 "use client";
 
 import type { KeyboardEvent } from "react";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { isStaleBuildError } from "@/lib/staleBuild";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { indentTarget, moveDownTarget, moveUpTarget, outdentTarget, type MoveItemLike } from "@/lib/dragReorder";
 import { useRecordedItemMove } from "./useRecordedItemMove";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /** 降階 / 升階 / 同層上移 / 同層下移。 */
 export type LevelDirection = "indent" | "outdent" | "up" | "down";

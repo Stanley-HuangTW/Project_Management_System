@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { saveUiPrefs } from "@/lib/actions/uiPrefs";
+import { saveUiPrefs } from "@/shared/actions/uiPrefs";
 
 type Theme = "light" | "dark";
 

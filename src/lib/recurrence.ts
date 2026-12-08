@@ -4,7 +4,7 @@
  * 規則是「從起始日到結束日之間,符合條件的每一天」——起始日不符合條件(例如週二起、只選週一)
  * 就不算,第一筆是之後第一個符合的日子,畫面上的預覽會寫出來。
  */
-import { addDaysIso, isValidIsoDate } from "./timesheet";
+import { addDaysIso, isValidIsoDate } from "../shared/lib/timesheet";
 import { formatWeekdays } from "./timeTemplates";
 
 export type RecurrenceRule =

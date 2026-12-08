@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { MultiSelect } from "@/components/ui/MultiSelect";
+import { Modal } from "@/shared/components/ui/Modal";
+import { MultiSelect } from "@/shared/components/ui/MultiSelect";
 import { UserSelect } from "@/components/ui/UserSelect";
 
 type ChatUser = { id: string; name: string; avatarUrl: string | null };

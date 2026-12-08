@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Avatar } from "@/components/ui/Avatar";
+import { Avatar } from "@/shared/components/ui/Avatar";
 import { activeTrigger, type BodyRef } from "@/lib/mentions";
-import type { UserOption } from "@/types/board";
+import type { UserOption } from "@/shared/types/board";
 
 /** 「#」選單裡的一筆:要引用的工作項或風險 / 議題。label 是選了之後寫進內文的名字(「#label」),sub 是選單上的小字說明。 */
 export type RefCandidate = { kind: "item" | "risk"; id: string; label: string; sub: string };

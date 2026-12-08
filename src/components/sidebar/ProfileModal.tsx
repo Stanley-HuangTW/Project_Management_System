@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Modal } from "@/components/ui/Modal";
-import { Avatar } from "@/components/ui/Avatar";
+import { Modal } from "@/shared/components/ui/Modal";
+import { Avatar } from "@/shared/components/ui/Avatar";
 import { fileToAvatarDataUrl } from "@/lib/avatarImage";
 import { updateOwnAvatar, updateOwnPassword } from "@/lib/actions/user";
 import {
@@ -11,9 +11,9 @@ import {
   startImpersonation,
   stopImpersonation,
   type ImpersonationUser,
-} from "@/lib/actions/impersonate";
+} from "@/shared/actions/impersonate";
 import { useTheme } from "@/lib/useTheme";
-import { actionErrorMessage, knownErrorMessage } from "@/lib/userError";
+import { actionErrorMessage, knownErrorMessage } from "@/shared/lib/userError";
 
 export function ProfileModal({
   userName,

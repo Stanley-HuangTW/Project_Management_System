@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Plus, Trash2, Pencil } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { isStaleBuildError } from "@/lib/staleBuild";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { formatMoney } from "@/lib/cost";
-import { unitLabel } from "@/lib/orgUnits";
+import { unitLabel } from "@/shared/lib/orgUnits";
 import {
   buildAxis,
   axisSpan,
@@ -36,8 +36,8 @@ import {
 } from "@/lib/actions/labourSheet";
 import { HScrollPane } from "@/components/ui/HScrollPane";
 import { LabourExcelButtons } from "./LabourExcelButtons";
-import { actionErrorMessage } from "@/lib/userError";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 const MONTH_WIDTH = 46;
 const LABEL_WIDTH = 150;

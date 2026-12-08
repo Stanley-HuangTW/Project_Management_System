@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { MultiSelect } from "@/components/ui/MultiSelect";
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { MultiSelect } from "@/shared/components/ui/MultiSelect";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { createIssueCase, updateIssueCase } from "@/systems/issues/actions/issueCases";
 import { ISSUE_KIND_LABELS, ISSUE_PRIORITY_LABELS, ISSUE_STATUS_LABELS } from "@/systems/issues/lib/issueCase";
 import { partLabel, type IssueOptionDto } from "@/systems/issues/lib/issueOptions";
 import type { IssueCaseInput, IssueUserDto } from "@/systems/issues/lib/issueTypes";
-import { actionErrorMessage } from "@/lib/userError";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { inputClass, primaryButtonClass } from "./issueUi";
 
 function Field({ label, hint, children, wide }: { label: string; hint?: string; children: React.ReactNode; wide?: boolean }) {

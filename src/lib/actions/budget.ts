@@ -4,9 +4,9 @@ import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { revalidatePath } from "next/cache";
 import type { CostCategory, ReserveKind } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess, canAccessBoard } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess, canAccessBoard } from "@/shared/lib/boardAccess";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
 import {
   summarizeBudget,
@@ -22,17 +22,17 @@ import {
   type BudgetForecast,
 } from "@/lib/budgetForecast";
 import { getItemDateRange } from "@/lib/gantt";
-import { countDaysInRange } from "@/lib/workday";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
-import { logAudit } from "@/lib/activityLog";
+import { countDaysInRange } from "@/shared/lib/workday";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
+import { logAudit } from "@/shared/lib/activityLog";
 import { toMoney, fxExposure, isBaseCurrency } from "@/lib/currency";
 import { effectiveRateMap, loadSlotRates } from "@/lib/labourRate";
 import { refreshBomMaterial } from "@/lib/bomMaterial";
 import { nreByCostCategory, planNreApply, planNreUnapply, NRE_COST_CATEGORY, WHOLE_PROJECT_LABEL, type NreApplyPlan } from "@/lib/nre";
 import { buildLabourSheet } from "@/lib/labourSheet";
-import { loadOrgUnits } from "@/lib/orgUnitsServer";
+import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
 import { summariseBom, type BomLineInput } from "@/lib/bom";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 /**
  * 預算核准的三個層級:預算階段、看板上的一列工作項,或整個專案群組。

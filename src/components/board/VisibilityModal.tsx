@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, Globe } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { UserOption } from "@/types/board";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { UserOption } from "@/shared/types/board";
 import {
   getItemVisibility,
   setItemVisibility,

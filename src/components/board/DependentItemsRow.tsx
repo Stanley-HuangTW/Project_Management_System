@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { DependentSummary } from "@/lib/predecessorLink";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import type { PredDrives } from "@/lib/scheduleExplain";
 import { PredecessorTimeButton } from "./PredecessorTimeDialog";
 

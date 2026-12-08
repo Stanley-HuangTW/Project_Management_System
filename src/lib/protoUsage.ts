@@ -1,7 +1,7 @@
-import type { BoardWithData } from "@/types/board";
+import type { BoardWithData } from "@/shared/types/board";
 import { getItemDateRange } from "@/lib/gantt";
-import { isNonWorkingDay } from "@/lib/workday";
-import { computeWbsCodes, compareWbsCodes } from "@/lib/wbs";
+import { isNonWorkingDay } from "@/shared/lib/workday";
+import { computeWbsCodes, compareWbsCodes } from "@/shared/lib/wbs";
 import { protoUnitLabel } from "@/lib/protoUnits";
 import type { MemberTask, WeekColumn, WorkloadThresholdSettings } from "@/lib/workload";
 

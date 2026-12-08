@@ -2,13 +2,13 @@
 
 import { useEffect, useState, useTransition } from "react";
 import type { Discipline } from "@/lib/labourPlan";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { isStaleBuildError } from "@/lib/staleBuild";
-import { unitLabel, type OrgUnit } from "@/lib/orgUnits";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
+import { unitLabel, type OrgUnit } from "@/shared/lib/orgUnits";
 import { formatMoney } from "@/lib/cost";
 import { listDisciplineRates, setDisciplineRate } from "@/lib/actions/labourPlan";
 import { setWorkingDaysPerMonth } from "@/lib/actions/systemSettings";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 /**
  * 單位標準月薪與人月換算。

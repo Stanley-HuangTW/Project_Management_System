@@ -2,8 +2,8 @@
 
 import type { NotificationType } from "@prisma/client";
 import type { Holiday } from "@prisma/client";
-import type { OrgUnit } from "@/lib/orgUnits";
-import type { OrgNodeLite } from "@/lib/orgTree";
+import type { OrgUnit } from "@/shared/lib/orgUnits";
+import type { OrgNodeLite } from "@/shared/lib/orgTree";
 import { EmailNotificationsCard, HolidayCard, NotificationTypesCard } from "../../../../components/settings/SystemSettingsForm";
 import { TimeCategoryCard } from "../../../../components/settings/TimeCategoryCard";
 import { OrgUnitCard } from "../../../../components/settings/OrgUnitCard";

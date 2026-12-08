@@ -2,14 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import type { SessionPayload } from "@/lib/jwt";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import type { SessionPayload } from "@/shared/lib/jwt";
 import { requireGroupStructureAccess } from "@/lib/actions/item";
-import { logActivity } from "@/lib/activityLog";
-import { attributeAudit } from "@/lib/impersonation";
+import { logActivity } from "@/shared/lib/activityLog";
+import { attributeAudit } from "@/shared/lib/impersonation";
 import { planNameReplace } from "@/lib/bulkRename";
-import { notifyStructuralChange } from "@/lib/notify";
+import { notifyStructuralChange } from "@/shared/lib/notify";
 import { dispatchWebhooks } from "@/lib/webhooks";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
 import { loadTypeOptionIds, flipParentToSummary, restoreParentTypeIfChildless } from "@/lib/summaryType";

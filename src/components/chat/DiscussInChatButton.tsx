@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { openBoardChat } from "@/lib/actions/chat";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { chatRefParam } from "@/lib/chatRefMention";
 import type { RefKind } from "@/lib/chatLinks";
-import type { ItemDetailTab } from "@/lib/itemEvents";
-import { knownErrorMessage } from "@/lib/userError";
+import type { ItemDetailTab } from "@/shared/lib/itemEvents";
+import { knownErrorMessage } from "@/shared/lib/userError";
 
 /**
  * 「在對話中討論」:跳到這個看板的頻道,輸入框已經帶好 #這個項目 與連結,直接打字留言就好。

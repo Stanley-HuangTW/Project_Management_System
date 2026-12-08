@@ -10,9 +10,9 @@
  * 不假裝比得出來,直接說這是第一份。
  */
 
-import { RISK_KIND_LABELS, RISK_STATUS_LABELS, isResolvedRiskStatus, riskLinkTag, riskScore } from "@/lib/riskRegister";
-import { taipeiDateOf } from "@/lib/itemEvents";
-import { shortWithWeekday, withWeekday } from "@/lib/weekdayLabel";
+import { RISK_KIND_LABELS, RISK_STATUS_LABELS, isResolvedRiskStatus, riskLinkTag, riskScore } from "@/shared/lib/riskRegister";
+import { taipeiDateOf } from "@/shared/lib/itemEvents";
+import { shortWithWeekday, withWeekday } from "@/shared/lib/weekdayLabel";
 import { DAY_MS, utc, iso, weekRangeOf, previousWeekOf, isoWeekLabel } from "@/shared/lib/isoWeek";
 // 週的日期計算已搬到共用(工時也要用);這裡轉出,週報相關的程式照舊從這裡引用。
 export { weekRangeOf, previousWeekOf, isoWeekLabel };

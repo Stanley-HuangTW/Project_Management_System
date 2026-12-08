@@ -48,13 +48,16 @@ const SHELL = [
 
 function systemOf(rel) {
   if (SHELL.some((p) => p.test(rel))) return "shell";
+  if (/^shared\//.test(rel)) return "shared";
   for (const [name, patterns] of Object.entries(SYSTEMS)) if (patterns.some((p) => p.test(rel))) return name;
   return "core";
 }
 
 // 允許:自己 → 自己、任何系統 → core、core → core。不允許:系統 ↔ 系統、core → 系統。
 function allowed(from, to) {
-  return from === "shell" || from === to || to === "core";
+  if (from === "shell") return true;
+  if (from === "shared") return to === "shared"; // 共用不能反過來依賴任何系統,也不能依賴還沒拆出來的專案管理
+  return from === to || to === "core" || to === "shared";
 }
 
 function walk(dir, out = []) {

@@ -2,20 +2,20 @@
 
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { NoteInput } from "@/components/ui/NoteInput";
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { TimesheetOptions } from "@/lib/actions/activityTime";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { TimesheetOptions } from "@/shared/actions/activityTime";
 import { snapHours } from "@/lib/calendarLayout";
-import { formatMinute, parseMinute } from "@/lib/timeOfDay";
+import { formatMinute, parseMinute } from "@/shared/lib/timeOfDay";
 import { describeRecurrence, recurrenceDates, validateRecurrence, weekdayOf, type RecurrenceRule } from "@/lib/recurrence";
-import { addDaysIso } from "@/lib/timesheet";
+import { addDaysIso } from "@/shared/lib/timesheet";
 import { WEEKDAY_NAMES } from "@/lib/timeTemplates";
 import { EntryStatusBadge } from "./EntryStatusBadge";
 import { useNoteSuggestions } from "./useNoteSuggestions";
 import type { CalendarEvent } from "./timesheetEvents";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 const inputClass =

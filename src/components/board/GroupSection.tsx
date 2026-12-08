@@ -14,15 +14,15 @@ import {
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, GripVertical, Lock, Trash2 } from "lucide-react";
-import type { GroupData, ColumnData, ItemData, UserOption } from "@/types/board";
+import type { GroupData, ColumnData, ItemData, UserOption } from "@/shared/types/board";
 import type { UserRole } from "@prisma/client";
-import { canManageStructure, canManageGroupStructure } from "@/lib/permissions";
+import { canManageStructure, canManageGroupStructure } from "@/shared/lib/permissions";
 import { resolveGroupRoleAccess, groupDisciplineTeamUserIds } from "@/lib/groupRoles";
 import { ItemRow } from "./ItemRow";
 import { gridTemplate, frozenPaneWidth } from "./gridTemplate";
 import { renameGroup, deleteGroup } from "@/lib/actions/group";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { isStaleBuildError } from "@/lib/staleBuild";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { createItem } from "@/lib/actions/item";
 import { pasteNewItems } from "@/lib/actions/paste";
 import { parseClipboardTable } from "@/lib/clipboardTable";
@@ -30,11 +30,11 @@ import { MAX_PASTE_ROWS, columnPasteSkipReason, planNewItems } from "@/lib/paste
 import { useRecordedItemMove } from "./useRecordedItemMove";
 import { VisibilityModal } from "./VisibilityModal";
 import { RowMenu, RowMenuItem } from "@/components/ui/RowMenu";
-import { computeWbsCodes, computeAncestorIds } from "@/lib/wbs";
+import { computeWbsCodes, computeAncestorIds } from "@/shared/lib/wbs";
 import { classifyDropZone, previewDrop, type DragOverState } from "@/lib/dragReorder";
 import type { ScheduleLock } from "@/lib/predecessorLink";
 import type { PredLamp } from "@/lib/predLamp";
-import { actionErrorMessage, knownErrorMessage } from "@/lib/userError";
+import { actionErrorMessage, knownErrorMessage } from "@/shared/lib/userError";
 
 /** 貼上新增項目時,每一批送多少列給伺服器。 */
 const PASTE_BATCH = 20;

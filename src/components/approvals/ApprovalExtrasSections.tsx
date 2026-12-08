@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { Check, DoorOpen, FilePenLine, ShieldAlert, X } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { signCriterion, signGate } from "@/lib/actions/gate";
 import { reviewRiskClosure, revokeRiskApproval } from "@/lib/actions/risk";
 import { decideChangeRequest } from "@/lib/actions/changeRequest";
-import { decideActivityTime, decideLeave, decideTimeEntry } from "@/lib/actions/approval";
-import type { ApprovalExtras, ApprovalHistoryRow } from "@/lib/actions/approvalExtras";
+import { decideActivityTime, decideLeave, decideTimeEntry } from "@/shared/actions/approval";
+import type { ApprovalExtras, ApprovalHistoryRow } from "@/shared/actions/approvalExtras";
 
 type Run = (work: () => Promise<{ error?: string }>, failTitle: string) => Promise<void>;
 

@@ -1,5 +1,5 @@
-import type { EventTone } from "@/lib/itemEvents";
-import { NOTIFICATION_TYPE_STYLES } from "@/components/notifications/typeStyles";
+import type { EventTone } from "@/shared/lib/itemEvents";
+import { NOTIFICATION_TYPE_STYLES } from "@/shared/components/notifications/typeStyles";
 
 const NEUTRAL_BADGE = "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300";
 

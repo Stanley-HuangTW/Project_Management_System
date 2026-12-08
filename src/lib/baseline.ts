@@ -1,4 +1,4 @@
-import type { ItemData } from "@/types/board";
+import type { ItemData } from "@/shared/types/board";
 import type { DateRange } from "@/lib/gantt";
 
 const DAY_MS = 86_400_000;

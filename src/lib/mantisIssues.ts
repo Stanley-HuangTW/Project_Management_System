@@ -2,7 +2,7 @@
  * 看板「問題」分頁(同步自 MantisBT 的問題)的排序、篩選、依處理人分組。純邏輯。
  */
 import type { RiskStatus } from "@prisma/client";
-import { isResolvedRiskStatus } from "@/lib/riskRegister";
+import { isResolvedRiskStatus } from "@/shared/lib/riskRegister";
 
 export type MantisIssueRow = {
   riskId: string;

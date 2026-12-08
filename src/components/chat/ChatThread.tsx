@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, FileText, Link2, ListTodo, MessageSquareQuote, Paperclip, Send, Trash2, X } from "lucide-react";
-import { Avatar } from "@/components/ui/Avatar";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Avatar } from "@/shared/components/ui/Avatar";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { deleteChatMessage, listChatBoardRefs, loadChatMessages, markChatRead, sendChatMessage } from "@/lib/actions/chat";
 import { clockLabel, dayKey, dayLabel, formatFileSize, startsNewRun, validateAttachments } from "@/lib/chat";
 import { activeMentionQuery } from "@/lib/mentions";
@@ -15,7 +15,7 @@ import { BoardRefPicker, REF_KIND_LABELS } from "./BoardRefPicker";
 import { ChatMessageBody } from "./ChatMessageBody";
 import { RefMenu } from "./RefMenu";
 import { MAX_LINKS_PER_MESSAGE, internalRefUrl, normalizeChatLink, refLinkLabel, type ChatLink, type RefKind } from "@/lib/chatLinks";
-import type { ItemDetailTab } from "@/lib/itemEvents";
+import type { ItemDetailTab } from "@/shared/lib/itemEvents";
 import { RefTabChips } from "./RefTabChips";
 
 type ChatUser = { id: string; name: string; avatarUrl: string | null };

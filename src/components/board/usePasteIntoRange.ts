@@ -1,16 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { pasteCellValues, type PasteCellEntry } from "@/lib/actions/paste";
 import { parseClipboardTable } from "@/lib/clipboardTable";
 import { sameJson, type UndoResult } from "@/lib/editHistory";
 import { MAX_PASTE_ROWS, columnPasteSkipReason, planColumnReplace } from "@/lib/pasteValues";
-import type { BoardWithData, UserOption } from "@/types/board";
-import type { CellValueJson } from "@/types/column";
+import type { BoardWithData, UserOption } from "@/shared/types/board";
+import type { CellValueJson } from "@/shared/types/column";
 import { useEditHistory, type EditHistoryApi } from "./EditHistoryProvider";
 import type { CellRange } from "./useCellRangeSelection";
-import { knownErrorMessage } from "@/lib/userError";
+import { knownErrorMessage } from "@/shared/lib/userError";
 
 /** 每一批送多少格給伺服器(一格一格套用規則,太多一次跑會太久)。 */
 const PASTE_BATCH = 60;

@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { attributeAudit } from "@/lib/impersonation";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { attributeAudit } from "@/shared/lib/impersonation";
 import { isValidDueDate } from "@/lib/todoDeadline";
 import { assigneeName, suggestRiskAssignee } from "@/lib/todoAssigneeServer";
 import { noteForLog, normalizeTodoNote, normalizeTodoText } from "@/lib/todoNote";

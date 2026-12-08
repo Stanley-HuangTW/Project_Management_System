@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { getStatusOptions } from "@/types/column";
+import { Modal } from "@/shared/components/ui/Modal";
+import { getStatusOptions } from "@/shared/types/column";
 import { setReportStatusColumn, setReportStatusBuckets } from "@/lib/actions/column";
-import type { ColumnData } from "@/types/board";
+import type { ColumnData } from "@/shared/types/board";
 
 type Bucket = "not_started" | "planned" | "in_progress" | "paused" | "stuck" | "done";
 

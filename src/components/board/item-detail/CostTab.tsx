@@ -7,11 +7,11 @@ import { useNoteSuggestions } from "@/components/timesheet/useNoteSuggestions";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { UserOption } from "@/types/board";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { UserOption } from "@/shared/types/board";
 import type { UserRole } from "@prisma/client";
 import { formatMoney } from "@/lib/cost";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 import {
   listTimeEntries,

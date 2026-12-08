@@ -19,9 +19,9 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowRightLeft, GripVertical, KeyRound, Lock, Pencil, Plus, Trash2, Unlock } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { Avatar } from "@/components/ui/Avatar";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Modal } from "@/shared/components/ui/Modal";
+import { Avatar } from "@/shared/components/ui/Avatar";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { subordinateIds, orgDepth } from "@/lib/orgChart";
 import {
   createUser,
@@ -43,14 +43,14 @@ import {
 import type { UserRole } from "@prisma/client";
 import { ISSUE_ROLE_LABELS, type IssueRole } from "@/shared/lib/userSystemRoles";
 import { ISSUE_LANES, ISSUE_LANE_LABELS, type IssueLane } from "@/shared/lib/userSystemRoles";
-import { unitLabel, type OrgUnit } from "@/lib/orgUnits";
-import { flattenOrgForest, unitCodesFromOrg, type OrgNodeLite } from "@/lib/orgTree";
-import { setUserOrgNode } from "@/lib/actions/orgChart";
+import { unitLabel, type OrgUnit } from "@/shared/lib/orgUnits";
+import { flattenOrgForest, unitCodesFromOrg, type OrgNodeLite } from "@/shared/lib/orgTree";
+import { setUserOrgNode } from "@/shared/actions/orgChart";
 import { fileToAvatarDataUrl } from "@/lib/avatarImage";
 import { HScrollPane } from "@/components/ui/HScrollPane";
 import { HandoverDialog } from "./HandoverDialog";
-import { actionErrorMessage, knownErrorMessage } from "@/lib/userError";
-import { localeDateWithWeekday } from "@/lib/weekdayLabel";
+import { actionErrorMessage, knownErrorMessage } from "@/shared/lib/userError";
+import { localeDateWithWeekday } from "@/shared/lib/weekdayLabel";
 
 type UserRow = Awaited<ReturnType<typeof listUsers>>[number];
 

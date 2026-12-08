@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ColumnData, ItemData } from "@/types/board";
+import type { ColumnData, ItemData } from "@/shared/types/board";
 import { resolveItemStatusOption } from "./dashboard";
 
 /** 甘特圖名稱欄的狀態標籤:項目在 Status 欄選了哪個選項就顯示哪個。只造這支函式用得到的欄位。 */

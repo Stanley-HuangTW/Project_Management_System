@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { COMMON_PROTO_UNITS } from "@/lib/protoPlan";
-import type { OrgUnit } from "@/lib/orgUnits";
+import type { OrgUnit } from "@/shared/lib/orgUnits";
 
 /** 「其他」那一項的值。空字串會跟「沒選」混在一起,所以給它一個名字。 */
 const CUSTOM = "__custom__";

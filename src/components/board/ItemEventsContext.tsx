@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import type { ItemDetailTab, ItemEventSummary } from "@/lib/itemEvents";
+import type { ItemDetailTab, ItemEventSummary } from "@/shared/lib/itemEvents";
 
 /** 表格要開哪個項目的哪一頁。nonce 每次遞增,同一個項目連點兩次也會再開一次。 */
 export type OpenItemRequest = { itemId: string; tab: ItemDetailTab; nonce: number };

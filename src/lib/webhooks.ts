@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from "crypto";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 
 export const WEBHOOK_EVENTS = ["item.created", "item.updated", "item.deleted"] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];

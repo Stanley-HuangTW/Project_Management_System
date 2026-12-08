@@ -1,5 +1,5 @@
 import type { GanttDurationMode } from "@prisma/client";
-import type { ItemData } from "@/types/board";
+import type { ItemData } from "@/shared/types/board";
 import { getItemDateRange } from "@/lib/gantt";
 
 /**

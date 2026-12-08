@@ -4,7 +4,7 @@ import { moveItemWithinGroup } from "@/lib/actions/item";
 import { buildMoveInverse, countAdoptedBy, resolveItemMove, type DropZone, type MoveItemLike } from "@/lib/dragReorder";
 import { sameJson, type UndoResult } from "@/lib/editHistory";
 import { useEditHistory } from "./EditHistoryProvider";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 type MovableItem = MoveItemLike & { name: string };
 

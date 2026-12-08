@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, Paperclip, X } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { formatFileSize, isPreviewableImage } from "@/lib/bomFiles";
+import { Modal } from "@/shared/components/ui/Modal";
+import { formatFileSize, isPreviewableImage } from "@/shared/lib/bomFiles";
 
 export type BomFileRef = { id: string; fileName: string; size: number };
 

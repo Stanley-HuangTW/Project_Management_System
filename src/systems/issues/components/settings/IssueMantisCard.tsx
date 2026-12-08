@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { localeDateTimeWithWeekday } from "@/lib/weekdayLabel";
+import { localeDateTimeWithWeekday } from "@/shared/lib/weekdayLabel";
 import { useRouter } from "next/navigation";
 import {
   deleteIssueMantisConnection,
@@ -17,10 +17,10 @@ import {
 } from "@/systems/issues/actions/issueMantis";
 import { ISSUE_WRITE_FIELDS, ISSUE_WRITE_FIELD_LABELS, priorityFromMantis, statusFromMantis, type CasePriority, type CaseStatus, type IssueMantisMapping } from "@/systems/issues/lib/issueMantis";
 import { ISSUE_PRIORITY_LABELS, ISSUE_STATUS_LABELS } from "@/systems/issues/lib/issueCase";
-import type { MantisProject, MantisUser } from "@/lib/mantis";
-import type { MantisEnumEntry, MantisEnums, MantisRef } from "@/lib/mantisMapping";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { actionErrorMessage } from "@/lib/userError";
+import type { MantisProject, MantisUser } from "@/shared/lib/mantis";
+import type { MantisEnumEntry, MantisEnums, MantisRef } from "@/shared/lib/mantisMapping";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 const input = "rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-2 py-1.5 text-sm outline-none focus:border-blue-500 disabled:opacity-50";
 const btn = "rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800";

@@ -1,15 +1,15 @@
-import { prisma } from "@/lib/prisma";
-import { canEditGanttItem } from "@/lib/permissions";
-import { requireItemBoardAccess } from "@/lib/boardAccess";
-import { filterInAppRecipients } from "@/lib/notify";
-import { logActivity } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { canEditGanttItem } from "@/shared/lib/permissions";
+import { requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { filterInAppRecipients } from "@/shared/lib/notify";
+import { logActivity } from "@/shared/lib/activityLog";
 import { normalizeAllocationPct } from "@/lib/allocationPct";
 import { isItemAssignedToUser, isItemAssignedToTeam } from "@/lib/itemAssignment";
 import { loadGroupRoleContext } from "@/lib/groupRoleContext";
 import { subordinateIdsOf } from "@/lib/orgChartServer";
 import { isGroupLeader } from "@/lib/groupLeaderServer";
-import type { SessionPayload } from "@/lib/jwt";
-import { UserError } from "@/lib/userError";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { UserError } from "@/shared/lib/userError";
 
 /**
  * Managing an item's Gantt Assignments is limited to the item's own

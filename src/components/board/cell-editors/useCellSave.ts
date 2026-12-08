@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { upsertCellValue } from "@/lib/actions/cell";
 import { sameJson, type UndoResult } from "@/lib/editHistory";
-import type { CellValueJson } from "@/types/column";
+import type { CellValueJson } from "@/shared/types/column";
 import { useEditHistory, type EditHistoryApi } from "../EditHistoryProvider";
-import { knownErrorMessage } from "@/lib/userError";
+import { knownErrorMessage } from "@/shared/lib/userError";
 import { doneStatusTarget } from "@/lib/progressDoneStatus";
-import { getStatusOptions } from "@/types/column";
+import { getStatusOptions } from "@/shared/types/column";
 
 /**
  * Runs a cell-update server action and surfaces its error instead of leaving

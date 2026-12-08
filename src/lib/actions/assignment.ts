@@ -1,13 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess, requireItemBoardAccess } from "@/lib/boardAccess";
-import { notifyEmailIfNeeded } from "@/lib/notify";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess, requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { notifyEmailIfNeeded } from "@/shared/lib/notify";
 import { assertCanEditAssignment, isLeaderOfItemGroup, upsertAssignmentFor } from "@/lib/assignmentServer";
-import { logActivity } from "@/lib/activityLog";
-import { itemLink } from "@/lib/notificationLink";
+import { logActivity } from "@/shared/lib/activityLog";
+import { itemLink } from "@/shared/lib/notificationLink";
 
 /** 畫面用:這個人在這個項目上,指派時能不能選團隊以外的人(不受「主管只管自己團隊」限制)。 */
 export async function canAssignToAnyone(itemId: string): Promise<boolean> {

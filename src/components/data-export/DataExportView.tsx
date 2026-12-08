@@ -9,7 +9,7 @@ import {
   type CsvBoardOption,
   type CsvImportResult,
 } from "@/lib/actions/boardCsv";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 function downloadCsv(filename: string, content: string) {
   // 開頭補 UTF-8 BOM——Excel 開純文字 CSV 沒看到 BOM 常常會把中文猜成別的

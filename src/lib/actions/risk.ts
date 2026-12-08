@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import type { RiskKind, RiskStatus } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import type { SessionPayload } from "@/lib/jwt";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import {
   clampLevel,
   RISK_STATUS_LABELS,
@@ -14,15 +14,15 @@ import {
   isFinalRiskStatus,
   isReviewTarget,
   type ReviewTarget,
-} from "@/lib/riskRegister";
+} from "@/shared/lib/riskRegister";
 import { visibleItemIdsForBoard } from "@/lib/serverVisibility";
-import { logAudit } from "@/lib/activityLog";
-import { notifyRiskAssigned, notifyRiskReviewRequested, notifyRiskReviewResult, filterInAppRecipients, notifyEmailIfNeeded } from "@/lib/notify";
-import { riskLink } from "@/lib/notificationLink";
+import { logAudit } from "@/shared/lib/activityLog";
+import { notifyRiskAssigned, notifyRiskReviewRequested, notifyRiskReviewResult, filterInAppRecipients, notifyEmailIfNeeded } from "@/shared/lib/notify";
+import { riskLink } from "@/shared/lib/notificationLink";
 import { findMentionedUserIds, type BodyRef } from "@/lib/mentions";
-import { attributeAudit } from "@/lib/impersonation";
-import { descriptionWasTruncated, splitMantisDescription } from "@/lib/mantis";
-import { parseMapping, type WriteField } from "@/lib/mantisMapping";
+import { attributeAudit } from "@/shared/lib/impersonation";
+import { descriptionWasTruncated, splitMantisDescription } from "@/shared/lib/mantis";
+import { parseMapping, type WriteField } from "@/shared/lib/mantisMapping";
 import type { MantisChange } from "@/lib/mantisPatch";
 import { pushMantisChanges } from "@/lib/mantisWriteBack";
 import {

@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RotateCcw, Trash2 } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { listTrashedItems, restoreItem, purgeItem, type TrashedItem } from "@/lib/actions/trash";
-import { localeDateTimeWithWeekday } from "@/lib/weekdayLabel";
+import { localeDateTimeWithWeekday } from "@/shared/lib/weekdayLabel";
 
 /** 已刪除的工作項:還原(連同一起刪掉的子項目、被改寫的前置依賴)或永久刪除。 */
 export function TrashModal({

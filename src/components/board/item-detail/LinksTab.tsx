@@ -10,10 +10,10 @@ import {
   setItemLinkInWeeklyReport,
   type LinkMantisInfo,
 } from "@/lib/actions/itemLink";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { canManageStructure } from "@/lib/permissions";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { canManageStructure } from "@/shared/lib/permissions";
 import type { UserRole } from "@prisma/client";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 export function LinksTab({
   boardId,

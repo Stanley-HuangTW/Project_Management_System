@@ -1,7 +1,7 @@
 "use client";
 
 import { deleteItem, previewItemDeletion, type DeletionImpact } from "@/lib/actions/item";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 
 const MAX_LISTED = 12;
 

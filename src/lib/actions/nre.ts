@@ -1,14 +1,14 @@
 "use server";
 
 import type { NreCategory } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
-import { logAudit } from "@/lib/activityLog";
+import { logAudit } from "@/shared/lib/activityLog";
 import { canEditBudget } from "@/lib/actions/budget";
 import { buildNreWorkbook, parseNreWorkbook } from "@/lib/export/nreWorkbook";
-import { taipeiTodayIso } from "@/lib/timesheet";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import {
   MAX_NRE_LINES_PER_PHASE,
   NRE_LABELS,

@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { Plus, RotateCcw, X } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { DEFAULT_STATUS_PALETTE, getStatusOptions, type StatusOption } from "@/types/column";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { DEFAULT_STATUS_PALETTE, getStatusOptions, type StatusOption } from "@/shared/types/column";
 import { saveStatusOptions } from "@/lib/actions/column";
 import { MAX_STATUS_LABEL, MAX_STATUS_OPTIONS, REPORT_BUCKETS, newStatusId, type ReportBucketKey } from "@/lib/statusOptionsEdit";
 import { defaultColorFor, DEFAULT_STATUS_COLORS } from "@/lib/statusDefaults";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 export type StatusColorBoard = {
   id: string;

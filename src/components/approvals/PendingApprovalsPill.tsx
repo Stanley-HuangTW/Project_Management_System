@@ -1,6 +1,6 @@
 "use client";
 
-import { usePendingApprovalCount } from "./usePendingApprovalCount";
+import { usePendingApprovalCount } from "../../shared/components/approvals/usePendingApprovalCount";
 
 /** 側邊欄「待我審核」旁邊的件數:有幾件事項等你審核;沒有就不顯示。 */
 export function PendingApprovalsPill() {

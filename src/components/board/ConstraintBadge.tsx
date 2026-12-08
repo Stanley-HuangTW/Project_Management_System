@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarClock } from "lucide-react";
-import type { ItemData } from "@/types/board";
+import type { ItemData } from "@/shared/types/board";
 import { CONSTRAINT_LABELS } from "@/lib/constraints";
 
 /**

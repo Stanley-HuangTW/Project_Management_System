@@ -3,16 +3,16 @@
 import { UserSelect } from "@/components/ui/UserSelect";
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import type { ColumnData, GroupData, UserOption } from "@/types/board";
-import { getStatusOptions } from "@/types/column";
+import { Modal } from "@/shared/components/ui/Modal";
+import type { ColumnData, GroupData, UserOption } from "@/shared/types/board";
+import { getStatusOptions } from "@/shared/types/column";
 import {
   listRules,
   createRule,
   deleteRule,
   toggleRule,
 } from "@/lib/actions/automation";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 type RuleData = Awaited<ReturnType<typeof listRules>>[number];
 

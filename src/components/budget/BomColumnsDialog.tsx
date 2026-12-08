@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   BOM_COLUMN_TYPES,
   BOM_COLUMN_TYPE_LABELS,
@@ -16,7 +16,7 @@ import {
   type BomColumnDef,
   type BomColumnType,
 } from "@/lib/bomColumns";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 /** 編輯中的一個欄位:選項與預設值先當文字、勾選先當布林,存檔時才整理回正式的樣子。 */

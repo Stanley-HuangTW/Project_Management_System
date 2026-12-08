@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import type { Discipline } from "@/lib/labourPlan";
-import type { OrgUnit } from "@/lib/orgUnits";
-import { loadOrgUnits } from "@/lib/orgUnitsServer";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
-import { logAudit } from "@/lib/activityLog";
+import type { OrgUnit } from "@/shared/lib/orgUnits";
+import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { logAudit } from "@/shared/lib/activityLog";
 import { getItemDateRange } from "@/lib/gantt";
 import {
   resolveGroupRoleAccess,
@@ -15,12 +15,12 @@ import {
   FULL_GROUP_ACCESS,
   type GroupRoleAccess,
 } from "@/lib/groupRoles";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 import { MAX_FTE, FTE_CAP_MESSAGE } from "@/lib/labourSheet";
 import { loadSlotRates } from "@/lib/labourRate";
 import { loadDmRestriction } from "@/lib/dmScopeServer";
 import { chronologicalInsertIndex } from "@/lib/phaseOrder";
-import { boardWithDataArgs } from "@/types/board";
+import { boardWithDataArgs } from "@/shared/types/board";
 import {
   buildLabourSheet,
   phaseVariances,
@@ -29,7 +29,7 @@ import {
   type PhaseVariance,
   type SlotRow,
 } from "@/lib/labourSheet";
-import { UserError } from "@/lib/userError";
+import { UserError } from "@/shared/lib/userError";
 
 export type LabourSheetView = {
   boardName: string;

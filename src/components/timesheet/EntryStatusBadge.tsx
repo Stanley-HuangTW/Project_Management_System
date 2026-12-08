@@ -1,7 +1,7 @@
 "use client";
 
 import type { ApprovalStatus } from "@prisma/client";
-import { EXEMPT_DECISION_NOTE } from "@/lib/timesheetApprovalLabels";
+import { EXEMPT_DECISION_NOTE } from "@/shared/lib/timesheetApprovalLabels";
 
 /**
  * 一筆工時的審核狀態:待審的列出誰可以核准;已核准的記誰核准的(免審核的註明免審核);

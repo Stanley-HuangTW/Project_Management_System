@@ -57,7 +57,7 @@ const db = {
   },
 };
 
-vi.mock("@/lib/prisma", () => ({
+vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     board: {
       findUnique: async ({ where }: { where: { id: string } }) =>

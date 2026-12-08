@@ -1,4 +1,4 @@
-import { getPersonIds } from "@/types/column";
+import { getPersonIds } from "@/shared/types/column";
 
 /**
  * Whether an item "belongs" to a user — either via a Gantt Assignment row,

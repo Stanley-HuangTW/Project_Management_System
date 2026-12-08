@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Plus, Search, X } from "lucide-react";
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { ISSUE_KIND_LABELS, ISSUE_PRIORITY_LABELS, ISSUE_STATUS_LABELS } from "@/systems/issues/lib/issueCase";
 import type { IssueOptionDto } from "@/systems/issues/lib/issueOptions";
 import type { IssueCaseRow, IssueFilters, IssueStatus, IssueUserDto } from "@/systems/issues/lib/issueTypes";

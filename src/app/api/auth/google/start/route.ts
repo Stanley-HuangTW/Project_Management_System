@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/session";
-import { requireBoardAdmin } from "@/lib/permissions";
+import { getSession } from "@/shared/lib/session";
+import { requireBoardAdmin } from "@/shared/lib/permissions";
 import {
   GOOGLE_STATE_COOKIE,
   GOOGLE_RETURN_TO_COOKIE,

@@ -1,8 +1,8 @@
 import ExcelJS from "exceljs";
-import { assertSafeXlsx } from "@/lib/xlsxGuard";
+import { assertSafeXlsx } from "@/shared/lib/xlsxGuard";
 import type { MonthKey, PhaseRow, SlotRow } from "@/lib/labourSheet";
 import { MAX_FTE, phaseSharesOfMonth } from "@/lib/labourSheet";
-import type { OrgUnit } from "@/lib/orgUnits";
+import type { OrgUnit } from "@/shared/lib/orgUnits";
 
 /**
  * 人力表的 Excel 往返。

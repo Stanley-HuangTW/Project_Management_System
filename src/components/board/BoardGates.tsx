@@ -4,11 +4,11 @@ import { UserSelect } from "@/components/ui/UserSelect";
 import { useCallback, useEffect, useState } from "react";
 import type { GateStatus } from "@prisma/client";
 import { AlertTriangle, Check, Pencil, Plus, Trash2, X, ChevronRight, ChevronDown } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { BoardWithData, UserOption } from "@/types/board";
-import { canManageStructure } from "@/lib/permissions";
-import { computeWbsCodes } from "@/lib/wbs";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { BoardWithData, UserOption } from "@/shared/types/board";
+import { canManageStructure } from "@/shared/lib/permissions";
+import { computeWbsCodes } from "@/shared/lib/wbs";
 import { ItemTreePicker } from "./ItemTreePicker";
 import type { UserRole } from "@prisma/client";
 import {
@@ -30,7 +30,7 @@ import {
   type GateRow,
   type GateCriterionRow,
 } from "@/lib/actions/gate";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 const STATUS_LABELS: Record<GateStatus, string> = {

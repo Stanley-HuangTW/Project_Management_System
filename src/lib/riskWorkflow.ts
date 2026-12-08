@@ -1,5 +1,5 @@
 import type { RiskKind, RiskStatus, UserRole } from "@prisma/client";
-import { RISK_KIND_LABELS, RISK_STATUS_LABELS, isFinalRiskStatus } from "@/lib/riskRegister";
+import { RISK_KIND_LABELS, RISK_STATUS_LABELS, isFinalRiskStatus } from "@/shared/lib/riskRegister";
 
 /**
  * 風險/議題的分工與結案流程(純邏輯,畫面與 server action 共用同一份判斷)。

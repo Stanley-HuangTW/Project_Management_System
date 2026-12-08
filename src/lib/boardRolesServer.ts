@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/lib/prisma";
 import { planGroupRoleSync, planGroupRosterSync } from "@/lib/boardRoles";
 
 type Db = Prisma.TransactionClient | typeof prisma;

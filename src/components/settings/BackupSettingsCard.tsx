@@ -2,8 +2,8 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { AlertTriangle, DatabaseBackup, Download, RefreshCw, Upload } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   listBackupFiles,
   restoreBackup,

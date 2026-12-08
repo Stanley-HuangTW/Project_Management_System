@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
-import { getStatusOptions } from "@/types/column";
+import { prisma } from "@/shared/lib/prisma";
+import { getStatusOptions } from "@/shared/types/column";
 
 /**
  * Resolves the Task/Summary option ids of the board's Type column (if

@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { Cpu, Users } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import { bulkAssignUsers, bulkSetProtoUnits, type BulkAssignResult } from "@/lib/actions/bulkAssign";
 import { PercentInput } from "@/components/ui/PercentInput";
 import { UserSelect } from "@/components/ui/UserSelect";
 import { useItemProtoUnits } from "./ItemProtoUnitsContext";
-import type { UserOption } from "@/types/board";
+import type { UserOption } from "@/shared/types/board";
 
 type Mode = "add" | "remove";
 

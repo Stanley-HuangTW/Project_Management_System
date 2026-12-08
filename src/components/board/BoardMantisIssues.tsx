@@ -3,10 +3,10 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { RiskStatus } from "@prisma/client";
 import { ExternalLink, RefreshCw } from "lucide-react";
-import { Avatar } from "@/components/ui/Avatar";
+import { Avatar } from "@/shared/components/ui/Avatar";
 import { HScrollPane } from "@/components/ui/HScrollPane";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { UserOption } from "@/types/board";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { UserOption } from "@/shared/types/board";
 import { listBoardMantisIssues, type BoardMantisInfo } from "@/lib/actions/mantisIssues";
 import { syncMantisNow } from "@/lib/actions/mantis";
 import {
@@ -18,11 +18,11 @@ import {
   sortIssues,
   type MantisIssueRow,
 } from "@/lib/mantisIssues";
-import { RISK_STATUS_LABELS } from "@/lib/riskRegister";
+import { RISK_STATUS_LABELS } from "@/shared/lib/riskRegister";
 import { STATUS_CHIP_CLASS } from "./RiskWorkflow";
-import { actionErrorMessage } from "@/lib/userError";
-import { isResolvedRiskStatus } from "@/lib/riskRegister";
-import { localeDateTimeWithWeekday, localeDateWithWeekday, withWeekday } from "@/lib/weekdayLabel";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { isResolvedRiskStatus } from "@/shared/lib/riskRegister";
+import { localeDateTimeWithWeekday, localeDateWithWeekday, withWeekday } from "@/shared/lib/weekdayLabel";
 
 const selectClass =
   "rounded border border-neutral-300 bg-white px-2 py-1 text-xs outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900";

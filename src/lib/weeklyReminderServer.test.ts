@@ -25,7 +25,7 @@ const state = {
   mailOk: true,
 };
 
-vi.mock("@/lib/prisma", () => ({
+vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     programReportSubscription: { count: async () => state.subscriptions },
     program: { findMany: async () => state.programs },
@@ -42,7 +42,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-vi.mock("@/lib/mail", () => ({
+vi.mock("@/shared/lib/mail", () => ({
   sendMailChecked: async (to: string, subject: string, text: string) => {
     if (!state.mailOk) return { ok: false, reason: "SMTP 未設定" };
     state.sent.push({ to, subject, text });

@@ -1,4 +1,4 @@
-import type { StatusOption } from "@/types/column";
+import type { StatusOption } from "@/shared/types/column";
 
 /**
  * The colours every new board's STATUS columns start with, and what

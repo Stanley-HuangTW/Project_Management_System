@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, X, Pencil, Trash2, GripVertical } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   createProgram,
   renameProgram,
@@ -14,7 +14,7 @@ import {
 import { saveSidebarOrder } from "@/lib/actions/sidebarOrder";
 import { applyStoredOrder } from "@/lib/sidebarOrder";
 import { SortableList } from "@/components/ui/SortableList";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 export type ProgramBoard = { id: string; name: string; programId: string | null };
 

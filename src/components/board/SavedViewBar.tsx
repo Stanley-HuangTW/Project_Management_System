@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bookmark, Check, Trash2, X } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { isEmptyViewConfig, type ViewConfig } from "@/lib/savedView";
 import {
   listSavedViews,

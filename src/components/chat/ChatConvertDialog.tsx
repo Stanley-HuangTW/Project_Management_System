@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { addTodoItem, listTodoItems, setTodoNote } from "@/lib/actions/todo";
 import { addRiskTodo, listRiskTodos, setRiskTodoNote } from "@/lib/actions/riskTodo";
 import { createComment } from "@/lib/actions/comment";
@@ -12,7 +12,7 @@ import { appendTodoNote } from "@/lib/todoNote";
 import type { ChatMessageDto } from "@/lib/chatTypes";
 import { AssigneeSelect, reasonText, useAssignableUsers, useSuggestedAssignee } from "@/components/board/AssigneeSelect";
 import { BoardRefPicker, REF_KIND_LABELS, type BoardRef, type RefKind } from "./BoardRefPicker";
-import { knownErrorMessage } from "@/lib/userError";
+import { knownErrorMessage } from "@/shared/lib/userError";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 
 const inputClass =

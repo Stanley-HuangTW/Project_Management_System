@@ -17,17 +17,17 @@ import {
   UserPlus,
   CornerDownRight,
 } from "lucide-react";
-import type { ItemData, ColumnData, UserOption } from "@/types/board";
+import type { ItemData, ColumnData, UserOption } from "@/shared/types/board";
 import type { UserRole } from "@prisma/client";
-import { canManageGroupStructure, canEditCellValue, canModifyItemSchedule } from "@/lib/permissions";
+import { canManageGroupStructure, canEditCellValue, canModifyItemSchedule } from "@/shared/lib/permissions";
 import { isItemAssignedToUser, isItemAssignedToTeam } from "@/lib/itemAssignment";
 import { CellEditor } from "./cell-editors/CellEditor";
 import { RollupProgress } from "./RollupProgress";
 import { ItemDetailModal } from "./ItemDetailModal";
 import { AssignmentModal } from "./AssignmentModal";
 import { RowMenu, RowMenuItem } from "@/components/ui/RowMenu";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { isStaleBuildError } from "@/lib/staleBuild";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { createItem, insertItem } from "@/lib/actions/item";
 import { useDeleteItem } from "./useDeleteItem";
 import { useChangeLevel, levelDirectionOfKey, type LevelDirection } from "./useChangeLevel";
@@ -40,16 +40,16 @@ import { PredLampDot } from "./PredLampDot";
 import { ConstraintBadge } from "./ConstraintBadge";
 import { VisibilityModal } from "./VisibilityModal";
 import { summarizePredEdges, describeEdgeOverrides } from "@/lib/predEdgeSummary";
-import { getStatusOptions } from "@/types/column";
+import { getStatusOptions } from "@/shared/types/column";
 import { gridTemplate, frozenPaneWidth } from "./gridTemplate";
 import { ItemEventCells } from "./ItemEventCells";
 import { ItemProtoUnitCell } from "./ItemProtoUnitCell";
 import { ItemEventLogModal } from "./ItemEventLogModal";
 import { useItemEvents } from "./ItemEventsContext";
-import type { ItemDetailTab } from "@/lib/itemEvents";
+import type { ItemDetailTab } from "@/shared/lib/itemEvents";
 import { indentTarget, moveDownTarget, moveUpTarget, outdentTarget, type DragOverState } from "@/lib/dragReorder";
 import { DropIndicator } from "./DropIndicator";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 export function ItemRow({
   pane,

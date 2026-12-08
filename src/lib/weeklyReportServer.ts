@@ -1,8 +1,8 @@
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
-import { accessibleBoardWhere } from "@/lib/boardAccess";
-import { boardWithDataArgs, type BoardWithData } from "@/types/board";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
+import { boardWithDataArgs, type BoardWithData } from "@/shared/types/board";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 import { computeOverdueUpcoming } from "@/lib/dashboard";
 import { computeStatusBuckets } from "@/lib/boardReport";
 import { gatherDelayInputs } from "@/lib/delayInputs";
@@ -12,7 +12,7 @@ import { budgetViewableBoardIds } from "@/lib/budgetAccessServer";
 import { getProgramView } from "@/lib/programView";
 import { getSystemSettings } from "@/lib/actions/systemSettings";
 import { loadItemEventSummaries } from "@/lib/itemEventsServer";
-import { describeEvent } from "@/lib/itemEvents";
+import { describeEvent } from "@/shared/lib/itemEvents";
 import {
   DEFAULT_WEEKLY_INFO,
   diffWeeks,

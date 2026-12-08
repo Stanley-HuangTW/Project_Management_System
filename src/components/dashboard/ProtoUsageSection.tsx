@@ -16,12 +16,12 @@ import {
   ZOOM_LABELS,
   type TimelineZoom,
 } from "@/lib/protoTimeline";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { machineLoadColor, type ProtoUsageMachine } from "@/lib/protoUsage";
 import { setItemProtoUnitPct } from "@/lib/actions/itemProtoUnits";
 import { PercentInput } from "@/components/ui/PercentInput";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import { actionErrorMessage } from "@/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import { createTextMeasurer } from "@/components/board/textMeasure";
 import { autoFitCap, fitNameColumnWidth } from "@/lib/nameColumnFit";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal } from "@/shared/components/ui/Modal";
 import {
   parseImportFile,
   parseImportFromUrl,
@@ -10,9 +10,9 @@ import {
 import { createGroup } from "@/lib/actions/group";
 import type { ParsedWorkbook } from "@/lib/import/parseFile";
 import type { ColumnMapping } from "@/types/import";
-import type { ColumnData, GroupData } from "@/types/board";
-import type { ColumnType } from "@/types/column";
-import { actionErrorMessage } from "@/lib/userError";
+import type { ColumnData, GroupData } from "@/shared/types/board";
+import type { ColumnType } from "@/shared/types/column";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 type Step = "source" | "sheet" | "header" | "mapping" | "target" | "confirm";
 

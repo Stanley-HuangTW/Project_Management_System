@@ -1,4 +1,4 @@
-import type { StatusOption } from "@/types/column";
+import type { StatusOption } from "@/shared/types/column";
 
 /**
  * 狀態欄位選項的新增 / 改名 / 刪除:存檔前的檢查。純函式,不碰資料庫與畫面。

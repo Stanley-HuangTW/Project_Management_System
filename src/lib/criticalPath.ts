@@ -1,13 +1,13 @@
 import type { GanttDurationMode } from "@prisma/client";
-import type { ItemData } from "@/types/board";
+import type { ItemData } from "@/shared/types/board";
 import { getItemDateRange, type DateRange } from "@/lib/gantt";
-import { countDaysInRange, shiftDate } from "@/lib/workday";
+import { countDaysInRange, shiftDate } from "@/shared/lib/workday";
 import {
   buildWbsIndexFromItems,
   parsePredEntries,
   type RelationshipType,
 } from "@/lib/predecessorLink";
-import { getStatusOptions } from "@/types/column";
+import { getStatusOptions } from "@/shared/types/column";
 
 export type ScheduleFloat = {
   /** Working days this item's finish can slip before the project's does. */

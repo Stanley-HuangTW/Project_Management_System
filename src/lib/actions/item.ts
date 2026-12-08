@@ -2,13 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { canManageGroupStructure, canModifyItemSchedule, requireStructureAccess } from "@/lib/permissions";
-import { requireBoardAccess, requireGroupBoardAccess, requireItemBoardAccess } from "@/lib/boardAccess";
-import { logActivity } from "@/lib/activityLog";
-import { notifyStructuralChange } from "@/lib/notify";
-import { getStatusOptions } from "@/types/column";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { canManageGroupStructure, canModifyItemSchedule, requireStructureAccess } from "@/shared/lib/permissions";
+import { requireBoardAccess, requireGroupBoardAccess, requireItemBoardAccess } from "@/shared/lib/boardAccess";
+import { logActivity } from "@/shared/lib/activityLog";
+import { notifyStructuralChange } from "@/shared/lib/notify";
+import { getStatusOptions } from "@/shared/types/column";
 import { loadGroupRoleContext } from "@/lib/groupRoleContext";
 import {
   buildWbsIndexFromItems,
@@ -23,9 +23,9 @@ import { loadTypeOptionIds, flipParentToSummary, restoreParentTypeIfChildless } 
 import { collectSubtreeIds, type PredSnapshotEntry } from "@/lib/trash";
 import { resolveItemMove, computeLvlDelta, type DropZone } from "@/lib/dragReorder";
 import { dispatchWebhooks } from "@/lib/webhooks";
-import { listHolidays, toHolidaySet } from "@/lib/holidays";
-import type { SessionPayload } from "@/lib/jwt";
-import { UserError } from "@/lib/userError";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
+import type { SessionPayload } from "@/shared/lib/jwt";
+import { UserError } from "@/shared/lib/userError";
 
 /** Item creation/structure edits are normally ADMIN/SUPERVISOR-only, but a
  *  group's TEAM_LEADER/SW_DM/HW_DM/ME_DM/QA also gets structure rights

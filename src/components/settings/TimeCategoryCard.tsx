@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Tags } from "lucide-react";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import {
   createTimeCategory,
   listTimeCategories,
@@ -13,7 +13,7 @@ import {
   setTimeCategoryAllowProject,
   type TimeCategoryRow,
 } from "@/lib/actions/timeCategory";
-import { actionErrorMessage } from "@/lib/userError";
+import { actionErrorMessage } from "@/shared/lib/userError";
 
 const inputClass =
   "rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-2 py-1.5 text-sm outline-none focus:border-blue-500";

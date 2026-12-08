@@ -1,4 +1,4 @@
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 export type DueWindowNote = {
   /** ok = 落在期間內;warn = 超出期間;info = 還不能比(沒設到期日或工作項沒有日期)。 */

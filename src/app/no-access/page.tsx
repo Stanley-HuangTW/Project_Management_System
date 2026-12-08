@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
-import { requireSession } from "@/lib/session";
+import { requireSession } from "@/shared/lib/session";
 import { loadSystemAccess } from "@/shared/lib/systemAccessServer";
 import { postLoginPath } from "@/shared/lib/systemAccess";
-import { logout } from "@/lib/actions/auth";
-import { HelpButton } from "@/components/help/HelpButton";
-import { ElementPicker } from "@/components/help/ElementPicker";
+import { logout } from "@/shared/actions/auth";
+import { HelpButton } from "@/shared/components/help/HelpButton";
+import { ElementPicker } from "@/shared/components/help/ElementPicker";
 
 /** 帳號沒有被授權任何系統時的頁面。 */
 export default async function NoAccessPage() {

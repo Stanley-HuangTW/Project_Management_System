@@ -42,7 +42,7 @@ const state = {
   riskClaims: [] as { id: string; stage: number }[],
 };
 
-vi.mock("@/lib/prisma", () => ({
+vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     todoItem: {
       findMany: async (args: unknown) => {
@@ -78,7 +78,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-vi.mock("@/lib/notify", () => ({
+vi.mock("@/shared/lib/notify", () => ({
   filterInAppRecipients: async (_tx: unknown, _type: string, ids: string[]) => (state.inAppAllowed ? ids : []),
   notifyEmailIfNeeded: async (userId: string, type: string, message: string, link?: string) => {
     state.emails.push({ userId, type, message, link });

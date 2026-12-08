@@ -4,10 +4,10 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, Link2, Paperclip, Trash2 } from "lucide-react";
 import { addIssueLink, deleteIssueAttachment, uploadIssueFile } from "@/systems/issues/actions/issueAttachments";
-import { formatFileSize } from "@/lib/bomFiles";
+import { formatFileSize } from "@/shared/lib/bomFiles";
 import type { IssueAttachmentDto } from "@/systems/issues/lib/issueTypes";
-import { actionErrorMessage } from "@/lib/userError";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { buttonClass, formatDateTime, inputClass } from "./issueUi";
 
 /** 附件:可以上傳檔案(照片、影片、PDF…),也可以貼外部連結(Google Drive 影片之類)。 */

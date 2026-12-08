@@ -45,7 +45,7 @@ const db = {
   linkOptions: { statuses: [{ id: "fs", label: "FS", color: "#1" }] },
 };
 
-vi.mock("@/lib/prisma", () => ({
+vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     board: {
       findUnique: async ({ where }: { where: { id: string } }) => db.boards.find((b) => b.id === where.id) ?? null,

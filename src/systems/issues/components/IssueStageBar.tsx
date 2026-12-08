@@ -6,8 +6,8 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { moveIssueStage } from "@/systems/issues/actions/issueFlow";
 import { ISSUE_LANE_LABELS, ISSUE_STAGE_LABELS, STAGE_LANE, stageTrack, type IssueStage } from "@/systems/issues/lib/issueFlow";
 import type { IssueCaseDetail } from "@/systems/issues/lib/issueTypes";
-import { actionErrorMessage } from "@/lib/userError";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { buttonClass } from "./issueUi";
 
 /**

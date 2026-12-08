@@ -1,11 +1,11 @@
-import { prisma } from "@/lib/prisma";
-import { logActivity } from "@/lib/activityLog";
+import { prisma } from "@/shared/lib/prisma";
+import { logActivity } from "@/shared/lib/activityLog";
 import { statusActivityDetail } from "@/lib/statusEvent";
-import { pickStatusColumnId } from "@/lib/itemEvents";
+import { pickStatusColumnId } from "@/shared/lib/itemEvents";
 import { summaryStatusTarget } from "@/lib/summaryStatus";
-import { notifyItemAssignees } from "@/lib/notify";
+import { notifyItemAssignees } from "@/shared/lib/notify";
 import { executeAutomationRules } from "@/lib/automation";
-import { getStatusOptions } from "@/types/column";
+import { getStatusOptions } from "@/shared/types/column";
 
 /**
  * 子項目的狀態切成進行中(或完成)之後呼叫:往上一層一層看,上層(摘要)項目還沒開始的,

@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { reconstructBomTree, type BomNode, type IndentedBomLine, type RootedBomLine } from "@/lib/bom";
 import type { BomColumnType } from "@/lib/bomColumns";
-import { assertSafeXlsx } from "@/lib/xlsxGuard";
+import { assertSafeXlsx } from "@/shared/lib/xlsxGuard";
 import { extractPictures, type PictureExt, type SheetPicture } from "@/lib/export/xlsxPictures";
 import { fitInBox, imageSize } from "@/lib/export/imageSize";
 

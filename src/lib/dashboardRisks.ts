@@ -1,5 +1,5 @@
 import type { RiskKind, RiskStatus } from "@prisma/client";
-import { isResolvedRiskStatus, riskBand, riskScore, sortRisks } from "./riskRegister";
+import { isResolvedRiskStatus, riskBand, riskScore, sortRisks } from "../shared/lib/riskRegister";
 
 /**
  * 儀表板「未結案的風險與議題」:風險登記冊(風險 / 議題分頁、Mantis 同步來的議題)裡還沒結案的那些,

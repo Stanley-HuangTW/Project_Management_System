@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { getMantisMapping, loadMantisEnums, saveMantisMapping } from "@/lib/actions/mantis";
-import type { MantisUser } from "@/lib/mantis";
-import { severityToImpact, statusToRisk } from "@/lib/mantis";
+import type { MantisUser } from "@/shared/lib/mantis";
+import { severityToImpact, statusToRisk } from "@/shared/lib/mantis";
 import {
   WRITE_FIELDS,
   WRITE_FIELD_LABELS,
@@ -15,10 +15,10 @@ import {
   type MantisEnumEntry,
   type MantisMapping,
   type WriteField,
-} from "@/lib/mantisMapping";
-import { MATCH_HOW_LABELS, matchLocalPerson } from "@/lib/mantisPeople";
-import { RISK_STATUS_LABELS } from "@/lib/riskRegister";
-import { actionErrorMessage } from "@/lib/userError";
+} from "@/shared/lib/mantisMapping";
+import { MATCH_HOW_LABELS, matchLocalPerson } from "@/shared/lib/mantisPeople";
+import { RISK_STATUS_LABELS } from "@/shared/lib/riskRegister";
+import { actionErrorMessage } from "@/shared/lib/userError";
 import type { RiskStatus } from "@prisma/client";
 
 const selectClass =

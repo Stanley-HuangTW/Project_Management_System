@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ChangeStatus, UserRole } from "@prisma/client";
 import { Plus, Trash2, Pencil, Link2 } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { useDialogs } from "@/components/ui/DialogProvider";
-import type { BoardWithData } from "@/types/board";
-import { canManageStructure } from "@/lib/permissions";
-import { computeWbsCodes } from "@/lib/wbs";
+import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import type { BoardWithData } from "@/shared/types/board";
+import { canManageStructure } from "@/shared/lib/permissions";
+import { computeWbsCodes } from "@/shared/lib/wbs";
 import { ItemTreePicker } from "./ItemTreePicker";
 import { listBaselines, type BaselineVersion } from "@/lib/actions/baseline";
 import {
@@ -22,7 +22,7 @@ import {
   type ChangeRequestRow,
   type ChangeRequestInput,
 } from "@/lib/actions/changeRequest";
-import { withWeekday } from "@/lib/weekdayLabel";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 const STATUS_LABELS: Record<ChangeStatus, string> = {
   DRAFT: "草稿",

@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
-import type { SessionPayload } from "@/lib/jwt";
+import { prisma } from "@/shared/lib/prisma";
+import type { SessionPayload } from "@/shared/lib/jwt";
 
 /**
  * 預算、樣機計畫、樣機 BOM 的編輯權——這幾張表是整塊看板的(階段橫跨所有分組),所以問的是

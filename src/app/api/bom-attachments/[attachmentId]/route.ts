@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import { requireBoardAccess } from "@/lib/boardAccess";
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
 import { readBomFile } from "@/lib/bomFilesServer";
-import { downloadHeaders, isPreviewableImage } from "@/lib/bomFiles";
+import { downloadHeaders, isPreviewableImage } from "@/shared/lib/bomFiles";
 
 /**
  * 下載 BOM 的檔案附件。檔案寫在 public/uploads/bom/ 底下,但不開放直接取用:這裡先查看板存取,

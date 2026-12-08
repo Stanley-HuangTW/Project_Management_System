@@ -1,6 +1,6 @@
 import type { GanttDurationMode, ItemConstraintRefEdge, ItemConstraintType } from "@prisma/client";
 import type { DateRange } from "@/lib/gantt";
-import { shiftDate } from "@/lib/workday";
+import { shiftDate } from "@/shared/lib/workday";
 
 export type ItemConstraint = {
   type: ItemConstraintType | null;

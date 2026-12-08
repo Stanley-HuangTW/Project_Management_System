@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { shortWithWeekday } from "@/lib/weekdayLabel";
+import { shortWithWeekday } from "@/shared/lib/weekdayLabel";
 import type { LeaderBoardOverview, LeaderEntry, LeaderPerson, LeaderPersonItem } from "@/lib/leaderOverview";
 
 /** 2026-10-07 → 10/7(週三) */
