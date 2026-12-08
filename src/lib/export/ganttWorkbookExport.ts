@@ -884,6 +884,20 @@ function applyConditionalFormatting(
   });
 }
 
+/** Excel 的群組(大綱)最多 7 層;Lvl 1 是最上層(不縮),Lvl 2 起每深一層多一層群組。 */
+const MAX_OUTLINE_LEVEL = 7;
+
+/**
+ * 把工作項的階層做成 Excel 的「群組」:每一列的大綱層級 = Lvl - 1,左邊的 + / − 或 1 2 3 按鈕可以一層層收合。
+ * 摘要列(Summary)在它的子項目上面,所以收合鈕放在上方(summaryBelow = false)。
+ */
+function applyOutline(sheet: ExcelJS.Worksheet, rows: RowMeta[]) {
+  sheet.properties.outlineProperties = { summaryBelow: false, summaryRight: true };
+  rows.forEach((m, i) => {
+    sheet.getRow(7 + i).outlineLevel = Math.min(Math.max(m.lvl - 1, 0), MAX_OUTLINE_LEVEL);
+  });
+}
+
 function buildDaySheet(
   workbook: ExcelJS.Workbook,
   board: BoardWithData,
@@ -937,6 +951,7 @@ function buildDaySheet(
     sheet.getCell(rowIndex, blgColNum).value = { formula: levelCounterFormula(rowIndex, 6) };
   });
   applyDetailValidation(sheet, lastDataRow, board);
+  applyOutline(sheet, rows);
 
   // Type-code + level 1-4 counters and the level 5-6 counters past the
   // timeline are working columns for the WBS formula, not meant to be read
@@ -959,7 +974,7 @@ function buildMirrorSheet(
   name: string,
   board: BoardWithData,
   group: GroupData,
-  rowCount: number,
+  rows: RowMeta[],
   range: { start: Date; end: Date },
   levelColors: string[],
   granularity: "week" | "month",
@@ -975,8 +990,9 @@ function buildMirrorSheet(
     headers
   );
 
-  const lastDataRow = Math.max(7, 6 + rowCount);
+  const lastDataRow = Math.max(7, 6 + rows.length);
   for (let r = 7; r <= lastDataRow; r++) writeMirrorRow(sheet, r, detailColCount, extraColumns);
+  applyOutline(sheet, rows);
 
   const tl0 = detailColCount + 1;
   let col = tl0;
@@ -1389,7 +1405,7 @@ export async function buildGanttWorkbook(
     "Gantt (Week)",
     board,
     group,
-    rows.length,
+    rows,
     range,
     levelColors,
     "week",
@@ -1402,7 +1418,7 @@ export async function buildGanttWorkbook(
     "Gantt (Month)",
     board,
     group,
-    rows.length,
+    rows,
     range,
     levelColors,
     "month",

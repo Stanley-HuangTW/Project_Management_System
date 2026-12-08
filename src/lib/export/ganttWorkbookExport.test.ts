@@ -175,6 +175,25 @@ describe("buildGanttWorkbook", () => {
     ]);
   });
 
+  it("把階層做成 Excel 群組:每一列的大綱層級 = Lvl - 1,摘要列的收合鈕放在上方", async () => {
+    const workbook = await load(
+      await buildGanttWorkbook(
+        board([
+          item("p", "父", [[COL.type, "Summary"]], {}, 1),
+          item("c", "子", [[COL.type, "Summary"]], { parentId: "p" }, 1),
+          item("g", "孫", [[COL.type, TASK]], { parentId: "c" }, 1),
+          item("s", "另一個最上層", [[COL.type, TASK]], {}, 2),
+        ]),
+        group
+      )
+    );
+    for (const name of ["Gantt (Day)", "Gantt (Week)", "Gantt (Month)"]) {
+      const sheet = workbook.getWorksheet(name)!;
+      expect([7, 8, 9, 10].map((r) => sheet.getRow(r).outlineLevel ?? 0)).toEqual([0, 1, 2, 0]);
+      expect(sheet.properties.outlineProperties?.summaryBelow).toBe(false);
+    }
+  });
+
   it("points the Resource dropdown at the Lists sheet, and seeds it with everyone", async () => {
     const buffer = await buildGanttWorkbook(chainBoard("a"), group, {
       users: [
