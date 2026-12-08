@@ -98,6 +98,9 @@ export async function createBoard(name: string) {
       predColumnId: byName.get("Pred"),
       linkColumnId: byName.get("Link"),
       lagColumnId: byName.get("Lag"),
+      // 手動開始日期 / 手動天數 — the names item.ts already looks these up by.
+      manualStartColumnId: byName.get("start(set)"),
+      manualDurationColumnId: byName.get("duration"),
       typeColumnId: byName.get("Type"),
       priorityColumnId: byName.get("Priority"),
       reportStatusColumnId: byName.get("Status"),
