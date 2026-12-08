@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISSUE TRACKER 使用導覽</title>
+<script>
+/* 嵌在平台的使用手冊頁裡(?embed=1)時:隱藏自己的標題,並跟著平台外框的深淺色。 */
+(function(){
+  try {
+    var embed = location.search.indexOf('embed=1') >= 0;
+    if (!embed) return;
+    document.documentElement.classList.add('embed');
+    var parentDoc = window.parent && window.parent !== window ? window.parent.document.documentElement : null;
+    if (!parentDoc) return;
+    var sync = function(){ document.documentElement.setAttribute('data-theme', parentDoc.classList.contains('dark') ? 'dark' : 'light'); };
+    sync();
+    new MutationObserver(sync).observe(parentDoc, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
+})();
+</script>
+<style>
+/* 方向:操作導覽。冷灰藍底、深藍強調色;導覽外框跟著深淺色,中間的示範視窗固定用平台本身的淺色畫面。 */
+:root{
+  --bg:#eef1f6; --surface:#ffffff; --ink:#18212f; --muted:#5b6678; --line:#d5dbe5;
+  --accent:#1f4fd8; --accent-ink:#ffffff; --soft:#e3ebff; --warn:#b45309;
+  --font:"Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151f; --surface:#182030; --ink:#e8edf6; --muted:#9aa6bb; --line:#2c374c;
+    --accent:#7ea2ff; --accent-ink:#0b1220; --soft:#22305a; --warn:#f5b45b; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151f; --surface:#182030; --ink:#e8edf6; --muted:#9aa6bb; --line:#2c374c;
+  --accent:#7ea2ff; --accent-ink:#0b1220; --soft:#22305a; --warn:#f5b45b; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.6}
+button{font:inherit;color:inherit}
+.page{max-width:1080px;margin:0 auto;padding:20px 16px 36px;display:flex;flex-direction:column;gap:14px}
+header.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+header.top h1{margin:0;font-size:22px;font-weight:700;text-wrap:balance}
+header.top p{margin:0;color:var(--muted);font-size:13px}
+html.embed header.top{display:none}
+html.embed .page{padding:4px 2px 12px}
+.sections{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.chip b{font-weight:500;margin-right:5px;color:var(--muted)}
+.chip:hover{border-color:var(--accent);color:var(--ink)}
+.chip[aria-current="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chip[aria-current="true"] b{color:var(--accent-ink)}
+.chip.done{color:var(--ink)}
+.player{display:flex;flex-direction:column;gap:12px}
+#stagewrap{position:relative;width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--line);background:#fff;box-shadow:0 8px 28px rgba(16,24,40,.10)}
+#stage{position:absolute;left:0;top:0;width:1000px;height:600px;transform-origin:0 0;background:#f6f7f9;color:#1c2330;font-size:12.5px;line-height:1.45;overflow:hidden;user-select:none}
+.cap{display:grid;grid-template-columns:1fr;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-height:112px}
+.cap .meta{font-size:12.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+.cap .meta .sec{color:var(--accent);font-weight:500}
+.cap h2{margin:0;font-size:19px;font-weight:700;text-wrap:balance}
+.cap p{margin:0;max-width:68ch;color:var(--ink)}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.btns{display:flex;gap:6px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 14px;cursor:pointer;font-size:14px;min-width:78px}
+.btn:hover{border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.prog{flex:1 1 220px;display:flex;flex-direction:column;gap:5px}
+.bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hint{font-size:12.5px;color:var(--muted)}
+.narrow{display:none}
+@media (max-width:620px){.narrow{display:block}.cap{padding:12px 14px}.cap h2{font-size:17px}}
+
+/* ───────── 示範視窗(平台畫面) ───────── */
+.sb{position:absolute;left:0;top:0;bottom:0;width:168px;background:#fff;border-right:1px solid #e4e7ec;display:flex;flex-direction:column;padding:12px 10px}
+.sb .logo{font-weight:700;font-size:15px;padding:2px 6px 10px;display:flex;align-items:center;gap:8px}
+.sb .logo i{width:14px;height:14px;border:2px solid #667085;border-radius:3px;display:inline-block}
+.sb .find{border:1px solid #d0d5dd;border-radius:7px;padding:5px 8px;color:#98a2b3;margin-bottom:8px;font-size:12px}
+.ni{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;color:#344054;font-size:13px;position:relative}
+.ni .ic{width:13px;height:13px;border:1.6px solid #667085;border-radius:4px;flex:none}
+.ni.on{background:#eef4ff;color:#1d4ed8}
+.ni.on .ic{border-color:#1d4ed8}
+.ni .bd{margin-left:auto;background:#f79009;color:#fff;border-radius:99px;font-size:10.5px;padding:0 6px;font-weight:700}
+.sb .sp{flex:1}
+.sb .me{display:flex;align-items:center;gap:8px;padding:8px 4px;border-top:1px solid #eaecf0}
+.av{width:24px;height:24px;border-radius:50%;background:#f0613a;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none}
+.bell{margin-left:auto;position:relative;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center}
+.bell i{width:13px;height:14px;border:1.7px solid #667085;border-radius:7px 7px 3px 3px;display:block}
+.bell .bd{position:absolute;right:-5px;bottom:-4px;background:#f79009;color:#fff;border-radius:99px;font-size:10px;padding:0 5px;font-weight:700}
+.mn{position:absolute;left:168px;top:0;right:0;bottom:0;padding:14px 18px;overflow:hidden}
+.bh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.bh h1{margin:0;font-size:19px}
+.bh p{margin:0;color:#667085;font-size:11.5px}
+.pg h1{margin:0 0 2px;font-size:19px}
+.pg>p{margin:0 0 10px;color:#667085;font-size:11.5px}
+.tabs{display:flex;border:1px solid #e4e7ec;border-radius:9px;background:#fff;padding:2px}
+.tabs span{padding:4px 9px;border-radius:7px;font-size:12px;color:#475467;white-space:nowrap}
+.tabs span.on{background:#101828;color:#fff}
+.tools{display:flex;align-items:center;gap:8px;margin-bottom:8px;color:#475467}
+.sel{border:1px solid #d0d5dd;background:#fff;border-radius:6px;padding:3px 10px;font-size:12px}
+.srch{border:1px solid #d0d5dd;background:#fff;border-radius:6px;padding:3px 10px;color:#98a2b3;min-width:170px;font-size:12px}
+.grid{background:#fff;border:1px solid #e4e7ec;border-radius:10px;overflow:hidden}
+.tr{display:grid;grid-template-columns:30px 1fr 70px 110px 100px 56px 56px;align-items:center;height:34px;border-bottom:1px solid #f0f2f5;padding-right:8px;position:relative}
+.tr.h{height:30px;background:#f9fafb;color:#667085;font-size:11.5px}
+.tr.gp{background:#fbfcfe;font-weight:700;border-left:4px solid #5b8ff9}
+.tr .cb{width:14px;height:14px;border:1.6px solid #98a2b3;border-radius:3px;margin-left:8px;display:block;background:#fff}
+.tr .cb.on{background:#1d4ed8;border-color:#1d4ed8;box-shadow:inset 0 0 0 2px #fff}
+.nm b{color:#475467;font-weight:700;margin-right:8px}
+.pill{display:inline-block;min-width:84px;text-align:center;color:#fff;border-radius:4px;padding:2px 8px;font-size:11.5px;font-weight:500}
+.p-green{background:#00c875}.p-purple{background:#a25ddc}.p-red{background:#e2445c}.p-blue{background:#579bfc}.p-orange{background:#fdab3d}.p-gray{background:#98a2b3}
+.tr .dt{color:#475467;font-size:11.5px}
+.tr .dt.lock{background:#eceff3;color:#667085;border-radius:3px;padding:1px 4px;width:max-content}
+.tr.new{animation:flash 1.6s ease-out}
+@keyframes flash{0%{background:#d1fadf}100%{background:transparent}}
+.addrow{height:34px;display:flex;align-items:center;padding-left:42px;color:#98a2b3}
+.fi{border:1.6px solid #1d4ed8;border-radius:5px;background:#fff;padding:2px 8px;min-width:200px;color:#101828;min-height:22px;display:inline-block}
+.fi.plain{border-color:#d0d5dd}
+.fi:after{content:"";display:inline-block;width:1px;height:13px;background:#1d4ed8;margin-left:1px;vertical-align:-2px;animation:blink 1s steps(2) infinite}
+.fi.nocaret:after{display:none}
+@keyframes blink{50%{opacity:0}}
+.bulk{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#101828;color:#fff;border-radius:11px;padding:9px 16px;display:flex;gap:16px;align-items:center;box-shadow:0 8px 24px rgba(16,24,40,.3);animation:rise .35s ease-out}
+.bulk span{opacity:.9}.bulk b{color:#fff}
+@keyframes rise{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* 疊層 */
+#ov{position:absolute;inset:0;pointer-events:none}
+.dd{position:absolute;background:#fff;border:1px solid #d0d5dd;border-radius:8px;box-shadow:0 8px 20px rgba(16,24,40,.16);padding:4px;min-width:132px;animation:pop .18s ease-out;z-index:5}
+.dd div{padding:5px 10px;border-radius:5px}
+.dd div.hv{background:#eef4ff;color:#1d4ed8}
+@keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#067647;color:#fff;border-radius:99px;padding:5px 16px;font-size:12px;animation:pop .2s ease-out;z-index:9}
+.drawer{position:absolute;right:0;top:0;bottom:0;width:450px;background:#fff;border-left:1px solid #d0d5dd;box-shadow:-10px 0 28px rgba(16,24,40,.14);padding:14px 16px;animation:slidein .35s cubic-bezier(.2,.8,.2,1);z-index:4}
+@keyframes slidein{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+.drawer h3{margin:0 0 8px;font-size:15px}
+.dtabs{display:flex;gap:2px;border-bottom:1px solid #e4e7ec;margin-bottom:10px}
+.dtabs span{padding:5px 8px;font-size:11.5px;color:#667085;border-bottom:2px solid transparent;white-space:nowrap}
+.dtabs span.on{color:#1d4ed8;border-color:#1d4ed8;font-weight:700}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.lbl{color:#667085;width:58px;flex:none;font-size:11.5px}
+.cm{border:1px solid #e4e7ec;border-radius:8px;padding:7px 10px;margin-top:8px;animation:pop .25s ease-out}
+.cm b{font-size:12px}.cm small{color:#98a2b3;margin-left:6px}
+.mention{color:#1d4ed8;background:#eef4ff;border-radius:3px;padding:0 2px}
+.todo{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f0f2f5}
+.todo .ck{width:14px;height:14px;border:1.6px solid #98a2b3;border-radius:3px;flex:none}
+.todo .ck.on{background:#12b76a;border-color:#12b76a;box-shadow:inset 0 0 0 2px #fff}
+.todo .due{margin-left:auto;font-size:11px;color:#b54708;background:#fffaeb;border-radius:4px;padding:0 6px}
+.todo.new{animation:flash 1.6s ease-out}
+.btn-m{display:inline-block;background:#1d4ed8;color:#fff;border-radius:6px;padding:4px 12px;font-size:12px}
+.btn-m.ghost{background:#fff;color:#344054;border:1px solid #d0d5dd}
+.btn-m.red{background:#d92d20}
+.btn-m.green{background:#067647}
+.badge{display:inline-block;border-radius:99px;padding:0 8px;font-size:11px;font-weight:700}
+.b-amber{background:#fef0c7;color:#b54708}.b-green{background:#d1fadf;color:#067647}.b-red{background:#fee4e2;color:#b42318}.b-gray{background:#eaecf0;color:#475467}.b-blue{background:#e0eaff;color:#1d4ed8}
+.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:12px;box-shadow:0 18px 50px rgba(16,24,40,.35);padding:16px 18px;min-width:380px;animation:popc .22s ease-out;z-index:8}
+@keyframes popc{from{opacity:0;transform:translate(-50%,-47%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%)}}
+.scrim{position:absolute;inset:0;background:rgba(16,24,40,.28);z-index:7;animation:fade .2s ease-out}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal h3{margin:0 0 8px;font-size:15px}
+.modal .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.diff{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:6px 0;color:#344054}
+.diff s{color:#98a2b3}
+.noti{position:absolute;left:176px;bottom:12px;width:300px;background:#fff;border:1px solid #d0d5dd;border-radius:10px;box-shadow:0 12px 30px rgba(16,24,40,.22);padding:6px;animation:pop .2s ease-out;z-index:6}
+.noti div{padding:7px 9px;border-radius:7px;display:flex;gap:8px;align-items:flex-start}
+.noti div+div{border-top:1px solid #f2f4f7}
+.tag{border-radius:4px;padding:0 6px;font-size:10.5px;font-weight:700;flex:none;margin-top:1px}
+.t-asg{background:#f4ebff;color:#6941c6}.t-cm{background:#fef0c7;color:#b54708}.t-ap{background:#fee4e2;color:#b42318}
+#ring{position:absolute;border:2.5px solid #1d4ed8;border-radius:8px;box-shadow:0 0 0 4px rgba(29,78,216,.18);pointer-events:none;opacity:0;transition:all .45s cubic-bezier(.2,.8,.2,1),opacity .25s;z-index:20}
+#callout{position:absolute;max-width:270px;background:#101828;color:#fff;border-radius:8px;padding:7px 11px;font-size:12px;line-height:1.5;opacity:0;transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:21}
+#callout:before{content:"";position:absolute;left:var(--ax,20px);top:-5px;width:10px;height:10px;background:#101828;transform:rotate(45deg)}
+#callout.up:before{top:auto;bottom:-5px}
+#cursor{position:absolute;left:0;top:0;width:22px;height:22px;z-index:30;pointer-events:none;transition:transform .7s cubic-bezier(.45,.05,.2,1);filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+#cursor.down svg{transform:scale(.85)}
+#cursor svg{transition:transform .12s;transform-origin:3px 2px}
+.rip{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid #1d4ed8;animation:rip .55s ease-out forwards;pointer-events:none;z-index:29}
+@keyframes rip{from{opacity:.9;transform:scale(.6)}to{opacity:0;transform:scale(3.2)}}
+svg#lines{position:absolute;inset:0;width:1000px;height:600px;pointer-events:none;z-index:3}
+
+/* 甘特圖 */
+.gt{background:#fff;border:1px solid #e4e7ec;border-radius:10px;overflow:hidden;position:relative}
+.gh{display:grid;grid-template-columns:200px repeat(9,1fr);height:36px;background:#f9fafb;border-bottom:1px solid #e4e7ec;font-size:11px;color:#667085;text-align:center;align-items:center}
+.gh span:first-child{text-align:left;padding-left:12px}
+.gr{display:grid;grid-template-columns:200px 1fr;height:32px;border-bottom:1px solid #f2f4f7;position:relative}
+.gr .nm{padding-left:12px;display:flex;align-items:center;white-space:nowrap}
+.gr .tl{position:relative}
+.gb{position:absolute;top:6px;height:20px;border-radius:5px;color:#fff;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.gb.gray{background:#cfd4dc}
+.gb .dot{position:absolute;top:5px;width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid #1d4ed8;opacity:0}
+.gb .dot.l{left:-5px}.gb .dot.r{right:-5px}
+.gb.hov .dot{opacity:1}
+.star{position:absolute;top:6px;color:#f79009;font-size:17px;line-height:20px}
+.today{position:absolute;top:36px;bottom:0;width:2px;background:#f04438;z-index:2}
+.tip{position:absolute;background:#101828;color:#fff;border-radius:7px;padding:6px 10px;font-size:11.5px;line-height:1.5;z-index:6;animation:pop .2s ease-out;white-space:nowrap}
+.dlabel{position:absolute;background:#1d4ed8;color:#fff;border-radius:5px;padding:2px 8px;font-size:11px;z-index:6;white-space:nowrap}
+
+/* 工時 */
+.wk{background:#fff;border:1px solid #e4e7ec;border-radius:10px;display:grid;grid-template-columns:48px repeat(5,1fr);position:relative}
+.wk .hd{height:44px;border-bottom:1px solid #e4e7ec;text-align:center;font-size:11.5px;color:#475467;padding-top:4px}
+.wk .hd b{display:block;font-size:12.5px;color:#101828}
+.wk .hr{height:40px;border-top:1px solid #f2f4f7;color:#98a2b3;font-size:10.5px;text-align:right;padding:0 6px}
+.wk .col{position:relative;border-left:1px solid #f2f4f7}
+.wk .col .sl{height:40px;border-top:1px solid #f2f4f7}
+.blk{position:absolute;left:4px;right:4px;border-radius:6px;padding:3px 6px;font-size:11px;color:#fff;overflow:hidden;line-height:1.35}
+.blk.b{background:#4f83f1}.blk.p{background:#9b59d0}.blk.g{background:#12b76a}
+.blk.pend{background:#e0eaff;color:#1d4ed8;border:2px dashed #4f83f1}
+.blk.ghost{background:rgba(79,131,241,.35);border:2px solid #4f83f1;color:#1d4ed8}
+
+/* 風險 */
+.rk .tr{grid-template-columns:62px 1fr 80px 70px 100px 100px}
+.rk .tr.h{grid-template-columns:62px 1fr 80px 70px 100px 100px}
+.sc{display:inline-block;min-width:30px;text-align:center;border-radius:5px;color:#fff;font-weight:700;font-size:11.5px;padding:1px 0}
+.stepbar{display:flex;align-items:center;gap:8px;background:#f9fafb;border:1px solid #e4e7ec;border-radius:8px;padding:8px 10px;margin:8px 0}
+
+/* 審核 */
+.ap .tr{grid-template-columns:30px 54px 1fr 150px 70px 120px}
+.ap .tr.h{grid-template-columns:30px 54px 1fr 150px 70px 120px}
+.ap .tr.out{animation:out .5s ease-in forwards}
+@keyframes out{to{opacity:0;height:0;border:0}}
+.subtle{color:#667085;font-size:11.5px}
+
+/* 儀表板 / 週報 */
+.cards{display:grid;grid-template-columns:1.25fr 1fr;gap:12px}
+.card2{background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:12px 14px}
+.card2 h4{margin:0 0 8px;font-size:13px}
+.ld{display:grid;grid-template-columns:48px 1fr 44px;gap:8px;align-items:center;margin:6px 0}
+.ld .t{height:12px;background:#f2f4f7;border-radius:99px;overflow:hidden}
+.ld .t i{display:block;height:100%;width:0;border-radius:99px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
+.kpi div{background:#f9fafb;border-radius:8px;padding:8px;text-align:center}
+.kpi b{display:block;font-size:20px}
+.doc{background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:14px 18px;margin-top:10px;animation:pop .3s ease-out}
+.doc h4{margin:0 0 4px;font-size:15px}
+.doc h5{margin:10px 0 4px;font-size:12.5px;color:#1d4ed8}
+.doc li{margin:2px 0}
+.doc ul{margin:0;padding-left:18px}
+
+/* 說明按鈕 */
+.help{position:absolute;right:18px;bottom:16px;width:40px;height:40px;border-radius:50%;background:#1d4ed8;color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(29,78,216,.45);z-index:3}
+.pop{position:absolute;right:18px;bottom:64px;width:290px;background:#fff;border-radius:12px;box-shadow:0 14px 40px rgba(16,24,40,.28);border:1px solid #e4e7ec;padding:8px;animation:pop .22s ease-out;z-index:6}
+.pop div{padding:8px 10px;border-radius:8px}
+.pop div.hv{background:#eef4ff}
+.pop b{display:block;font-size:12.5px}
+.pop small{color:#667085}
+.banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#101828;color:#fff;border-radius:99px;padding:6px 18px;font-size:12px;z-index:9;animation:pop .2s ease-out}
+.final{position:absolute;inset:0;background:#fff;z-index:12;padding:34px 44px;animation:fade .4s ease-out}
+.final h2{margin:0 0 4px;font-size:24px}
+.final p{margin:0 0 14px;color:#475467}
+.final .g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.final .g div{border:1px solid #e4e7ec;border-radius:10px;padding:10px 12px;background:#f9fafb}
+.final .g b{display:block;font-size:13.5px;margin-bottom:2px}
+.final .g small{color:#667085;font-size:11.5px}
+.final .foot{margin-top:18px;border-top:1px solid #e4e7ec;padding-top:14px;color:#475467;font-size:12.5px;line-height:1.8}
+.final .foot b{color:#1d4ed8}
+@media (prefers-reduced-motion: reduce){
+  #cursor{transition:none}
+  *{animation-duration:.001s !important}
+}
+
+/* ───────── ISSUE TRACKER 專屬 ───────── */
+.ni.on{background:#ecfdf3;color:#067647}
+.ni.on .ic{border-color:#067647}
+.sb .logo{font-size:13px}
+.sb .logo i.lg{border-color:#067647;border-radius:50%}
+.me .who{display:flex;flex-direction:column;line-height:1.25}
+.me .who small{color:#98a2b3;font-size:10px}
+.badge{font-style:normal}
+.pr{display:inline-block;border-radius:4px;color:#fff;font-size:10.5px;font-weight:700;padding:0 5px;font-style:normal}
+.mt{background:#e0eaff;color:#1d4ed8;border-radius:4px;font-size:10px;padding:0 4px;margin-left:4px;font-style:normal}
+.lr{grid-template-columns:152px 34px 1fr 98px 112px 58px 78px 62px;height:40px;font-size:11.5px;padding-left:8px}
+.lr.h{height:28px}
+.lr .cl{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-right:6px}
+.seg{display:inline-flex;border:1px solid #d0d5dd;border-radius:6px;overflow:hidden;background:#fff}
+.seg i{font-style:normal;padding:3px 9px;font-size:11.5px;border-right:1px solid #eaecf0}
+.seg i:last-child{border:0}
+.ck{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#475467}
+.cb2{width:13px;height:13px;border:1.6px solid #98a2b3;border-radius:3px;background:#fff;display:inline-block}
+.cb2.on{background:#2563eb;border-color:#2563eb;box-shadow:inset 0 0 0 2px #fff}
+.chipm{border:1px solid #d0d5dd;border-radius:99px;padding:2px 10px;font-size:11.5px;background:#fff;color:#475467}
+.chipm.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.cd{background:#fff;border:1px solid #e4e7ec;border-radius:9px;padding:9px 12px;margin-bottom:8px}
+.cd h4{margin:0 0 5px;font-size:13px}
+.ff{display:grid;grid-template-columns:68px 1fr;gap:6px;align-items:center;margin:4px 0}
+.ff label{color:#667085;font-size:11px}
+.ff .v{border:1px solid #d0d5dd;border-radius:6px;padding:2px 8px;background:#fff;min-height:23px;display:block;overflow:hidden}
+.ff.c{grid-template-columns:1fr;gap:1px}
+.two{display:grid;grid-template-columns:300px 1fr;gap:10px;align-items:start}
+.two2{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+.crumb{color:#667085;font-size:11px;margin-bottom:2px}
+.ch{display:flex;align-items:center;gap:8px;margin:2px 0 8px}
+.ch h1{margin:0;font-size:18px}
+.stg .chips{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.stgr{display:flex;align-items:center;margin-top:7px;font-size:11.5px}
+.sc2{border-radius:99px;padding:1px 9px;font-size:11px;background:#f2f4f7;color:#667085;font-weight:500;white-space:nowrap}
+.sc2.done{background:#dbe7ff;color:#1e40af}
+.sc2.cur{background:#2563eb;color:#fff}
+.sep{color:#c4cad4}
+.lg2{border:1px solid #e4e7ec;border-radius:8px;padding:4px 9px;margin-bottom:5px}
+.lg2.hot{animation:flash 1.6s ease-out}
+.lt{display:inline-block;border-radius:4px;padding:0 6px;font-size:10.5px;font-weight:700;margin-right:6px;font-style:normal}
+.t-r{background:#e0eaff;color:#1d4ed8}.t-a{background:#f4ebff;color:#6941c6}.t-s{background:#d1fadf;color:#067647}.t-f{background:#e0f2fe;color:#0369a1}.t-n{background:#eaecf0;color:#475467}
+.apform{background:#f9fafb;border-radius:8px;padding:8px 10px;margin-top:8px}
+.apc{background:#fff;border:1px solid #e4e7ec;border-radius:9px;padding:8px 12px;margin-bottom:6px}
+.lockbn{background:#ecfdf3;color:#067647;border-radius:7px;padding:5px 10px;margin-bottom:8px;font-size:12px}
+.kpi.k5{grid-template-columns:repeat(5,1fr);margin:0 0 10px}
+.cards{grid-template-columns:1fr 1fr}
+.ghostred{background:#fff !important;color:#d92d20 !important;border:1px solid #fda29b}
+.dt2{padding-bottom:6px}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <h1>ISSUE TRACKER 使用導覽</h1>
+    <p>跟著畫面走一遍:回報案件、案件列表、案件頁與流程、簽核與結案、Mantis、統整與工時。畫面是示範資料,人名與客戶都是虛構的。</p>
+  </header>
+
+  <nav class="sections" id="sections" aria-label="章節"></nav>
+
+  <section class="player" aria-label="導覽播放器">
+    <div id="stagewrap">
+      <div id="stage" aria-hidden="true">
+        <div id="win"></div>
+        <svg id="lines" viewBox="0 0 1000 600"></svg>
+        <div id="ov"></div>
+        <div id="ring"></div>
+        <div id="callout"></div>
+        <div id="cursor"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 2 L3 17 L7.2 13.2 L10 19.5 L12.6 18.4 L9.9 12.3 L15.5 12.3 Z" fill="#fff" stroke="#101828" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+      </div>
+    </div>
+
+    <div class="cap" aria-live="polite">
+      <div class="meta"><span class="sec" id="capSec"></span><span id="capStep"></span></div>
+      <h2 id="capTitle"></h2>
+      <p id="capText"></p>
+    </div>
+
+    <div class="controls">
+      <div class="btns">
+        <button class="btn" id="prev" type="button">上一步</button>
+        <button class="btn primary" id="play" type="button">暫停</button>
+        <button class="btn" id="next" type="button">下一步</button>
+        <button class="btn" id="replay" type="button">重播</button>
+      </div>
+      <div class="prog"><div class="bar"><i id="barFill"></i></div></div>
+      <div class="count" id="count">1 / 1</div>
+    </div>
+    <div class="hint">空白鍵暫停或播放,方向鍵左右換步驟。也可以直接點上面的章節跳過去。</div>
+    <div class="hint narrow">手機上畫面會縮小,建議橫放或用電腦看。</div>
+  </section>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(s, r){ return (r||document).querySelector(s); };
+var stage = $('#stage'), win = $('#win'), ov = $('#ov'), cur = $('#cursor'), ring = $('#ring'), callout = $('#callout'), lines = $('#lines');
+var scale = 1;
+
+/* ───────── 版面縮放 ───────── */
+function fit(){
+  var w = $('#stagewrap').clientWidth;
+  scale = w / 1000;
+  stage.style.transform = 'scale(' + scale + ')';
+  $('#stagewrap').style.height = (600 * scale) + 'px';
+}
+window.addEventListener('resize', fit);
+
+/* ───────── 小工具 ───────── */
+function box(sel){
+  var e = typeof sel === 'string' ? $(sel, stage) : sel;
+  if (!e) return {x:0,y:0,w:0,h:0};
+  var r = e.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  return {x:(r.left - s.left)/scale, y:(r.top - s.top)/scale, w:r.width/scale, h:r.height/scale};
+}
+function mv(sel, fx, fy){
+  var b = box(sel);
+  var x = b.x + b.w * (fx == null ? .5 : fx), y = b.y + b.h * (fy == null ? .5 : fy);
+  cur.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  cur._x = x; cur._y = y;
+}
+function place(x, y){ cur.style.transition = 'none'; cur.style.transform = 'translate(' + x + 'px,' + y + 'px)'; cur._x = x; cur._y = y; void cur.offsetWidth; cur.style.transition = ''; }
+function click(){
+  var r = document.createElement('div'); r.className = 'rip';
+  r.style.left = (cur._x + 3) + 'px'; r.style.top = (cur._y + 2) + 'px';
+  stage.appendChild(r); setTimeout(function(){ r.remove(); }, 600);
+  cur.classList.add('down'); setTimeout(function(){ cur.classList.remove('down'); }, 160);
+}
+function hl(sel, pad){
+  if (!sel){ ring.style.opacity = 0; return; }
+  var b = box(sel), p = pad == null ? 5 : pad;
+  var wasHidden = ring.style.opacity !== '1';
+  if (wasHidden) ring.style.transition = 'opacity .25s'; /* 從隱藏狀態出現時,不要從上一個位置滑過來 */
+  ring.style.left = (b.x - p) + 'px'; ring.style.top = (b.y - p) + 'px';
+  ring.style.width = (b.w + p*2) + 'px'; ring.style.height = (b.h + p*2) + 'px';
+  if (wasHidden) { void ring.offsetWidth; ring.style.transition = ''; }
+  ring.style.opacity = 1;
+}
+function say(sel, text, side){
+  if (!sel){ callout.style.opacity = 0; return; }
+  var b = box(sel);
+  callout.innerHTML = text;
+  callout.className = side === 'up' ? 'up' : '';
+  var cw = Math.min(270, callout.offsetWidth || 240);
+  var x = Math.max(8, Math.min(1000 - cw - 8, b.x + b.w/2 - 30));
+  var y = side === 'up' ? b.y - (callout.offsetHeight || 40) - 12 : b.y + b.h + 12;
+  callout.style.setProperty('--ax', Math.max(10, Math.min(cw - 24, b.x + b.w/2 - x - 5)) + 'px');
+  callout.style.left = x + 'px'; callout.style.top = y + 'px';
+  callout.style.opacity = 1;
+}
+function setO(html){ ov.innerHTML = html; }
+function addO(html){ ov.insertAdjacentHTML('beforeend', html); }
+function clearO(){ ov.innerHTML = ''; lines.innerHTML = ''; var f = $('.final', stage); if (f) f.remove(); }
+function toast(t){ addO('<div class="toast">' + t + '</div>'); var el = ov.lastChild; setTimeout(function(){ if (el && el.parentNode) el.remove(); }, 1500); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+
+/* ───────── 外框:側邊欄 ───────── */
+function shell(o){
+  o = o || {};
+  var on = o.nav || 'list', name = o.user || '張偉倫', role = o.role || '處理人';
+  function ni(id, key, label, badge){ return '<div class="ni' + (on === key ? ' on' : '') + '" id="' + id + '"><i class="ic"></i>' + label + (badge ? '<span class="bd" id="apprN">' + badge + '</span>' : '') + '</div>'; }
+  return '<aside class="sb">' +
+    '<div class="logo"><i class="lg"></i>ISSUE TRACKER</div>' +
+    ni('nav-list','list','案件列表') + ni('nav-new','new','回報新案件') + ni('nav-mine','mine','我的案件') + ni('nav-stats','stats','各產品統整') + ni('nav-time','time','工時') +
+    ni('nav-appr','appr','待我簽核', o.appr) + ni('nav-set','set','系統設定') + (o.manager ? ni('nav-opt','opt','選項管理 / 匯入') : '') +
+    '<div class="sp"></div>' +
+    '<div class="me"><span class="av" style="background:' + (o.color || '#0e9f6e') + '">' + name.charAt(0) + '</span><span class="who">' + name + '<small>' + role + '</small></span>' +
+    '<span class="bell" id="bell"><i></i>' + (o.bell ? '<span class="bd" id="bellN">' + o.bell + '</span>' : '') + '</span></div>' +
+    '</aside>';
+}
+function frame(o, inner){ win.innerHTML = shell(o) + '<section class="mn" id="mn">' + inner + '</section>'; }
+
+/* ───────── 小元件 ───────── */
+var ST = {'處理中':'b-amber','暫時解決':'b-blue','永久解決':'b-green','不適用':'b-gray'};
+function stBadge(t){ return '<i class="badge ' + (ST[t] || 'b-gray') + '">' + t + '</i>'; }
+function prio(p){ var c = {P0:'#e2445c',P1:'#f79009',P2:'#98a2b3',P3:'#c4cad4'}[p]; return '<i class="pr" style="background:' + c + '">' + p + '</i>'; }
+
+/* ───────── 畫面:案件列表 ───────── */
+var LIST = [
+  ['CS20261207-005','問題','P2','北辰球場','URS-M200 Pro','CN01 查無問題','張偉倫','處理中','FAE 評估','已開 2 天',''],
+  ['CS20261205-004','問題','P3','Oak Ridge Golf Club','URS-D50 充電站','未判定','','處理中','已通報','已開 2 天',''],
+  ['CS20261204-003','維修','P2','Oak Ridge Golf Club','URS-M200 Pro','HW01 電池續航不足','林芷涵','處理中','運送中','已開 3 天',''],
+  ['CS20261203-002','問題','P1','綠谷高爾夫球場','URS-M100','SW01 定位飄移','張偉倫','永久解決','結案簽核中','3 天',''],
+  ['CS20261126-005','問題','P0','星河度假村','URS-M200 Pro','SW02 地圖遺失','張偉倫','處理中','FAE 評估','已開 9 天',''],
+  ['CS20261117-004','維修','P1','綠谷高爾夫球場','URS-M200 Pro','HW02 刀盤馬達異常','張偉倫','處理中','維修中','已開 16 天','']
+];
+var NEWROW = ['CS20261208-001','問題','P2','東海市公園管理處','URS-M100','未判定','','處理中','已通報','已開 1 天',''];
+function listHTML(o){
+  o = o || {};
+  var rows = LIST.slice();
+  if (o.mantis) rows[4] = rows[4].slice(0, 10).concat(['M#1204']);
+  rows.unshift(o.newRow || NEWROW);
+  if (o.unassigned) rows = rows.filter(function(r){ return !r[6]; });
+  var body = rows.map(function(r, i){
+    return '<div class="tr lr" id="lr-' + i + '"><span class="nm"><b style="margin-right:4px;color:#1d4ed8">' + r[0] + '</b><small class="subtle">' + r[1] + '</small>' + (r[10] ? '<i class="mt" id="mt-' + i + '">' + r[10] + '</i>' : '') + '</span>' +
+      '<span>' + prio(r[2]) + '</span><span class="cl">' + r[3] + '</span><span class="cl">' + r[4] + '</span><span class="cl subtle">' + r[5] + '</span>' +
+      '<span id="asg-' + i + '">' + (r[6] || '<b style="color:#d97706;font-weight:500">待指派</b>') + '</span>' +
+      '<span id="stc-' + i + '">' + stBadge(r[7]) + '<div class="subtle" style="margin-top:1px">' + r[8] + '</div></span><span class="dt">' + r[9] + '</span></div>';
+  }).join('');
+  return '<div class="bh"><div><h1>案件列表</h1></div><span class="btn-m" id="newbtn">＋ 回報新案件</span></div>' +
+    '<div class="tools"><span class="srch" style="flex:1">搜尋案件編號、客戶、QR code、描述、時間軸內容…</span></div>' +
+    '<div class="tools" style="flex-wrap:wrap"><span class="seg"><i>處理中</i><i>暫時解決</i><i>永久解決</i></span><span class="sel" id="sel-stage">階段:全部 ▾</span><span class="sel">產品:全部 ▾</span><span class="sel">客戶:全部 ▾</span>' +
+    '<label class="ck" id="f-unassigned"><i class="cb2' + (o.unassigned ? ' on' : '') + '"></i>待指派</label><label class="ck"><i class="cb2"></i>我的案件</label></div>' +
+    '<div class="grid" id="grid"><div class="tr lr h"><span>案件編號</span><span>優先</span><span>客戶</span><span>產品</span><span>問題類型</span><span>負責人</span><span>狀態</span><span>處理天數</span></div>' + body + '</div>';
+}
+function showList(o, u){ frame(u || {nav:'list'}, listHTML(o)); }
+
+/* ───────── 畫面:回報新案件 ───────── */
+function newHTML(o){
+  o = o || {};
+  return '<div class="pg"><h1>回報新案件</h1><p>必填:客戶、產品型號、發生日期;問題案件要寫問題描述。案件編號送出後自動產生。</p>' +
+    '<div class="cd" style="max-width:560px"><div class="ff"><label>類型</label><span class="v">問題 Issue</span></div>' +
+    '<div class="ff"><label>客戶 *</label><span class="v" id="nf-cust">' + (o.cust || '請選擇…') + '</span></div>' +
+    '<div class="ff"><label>產品型號 *</label><span class="v" id="nf-prod">' + (o.prod || '請選擇…') + '</span></div>' +
+    '<div class="ff"><label>發生日期 *</label><span class="v" id="nf-date">2026/12/08</span></div>' +
+    '<div class="ff" style="align-items:start"><label>問題描述 *</label><span class="v" id="nf-desc" style="min-height:58px">' + (o.desc || '') + '</span></div>' +
+    '<div style="margin-top:10px"><span class="btn-m" id="nf-send">送出</span></div></div></div>';
+}
+
+/* ───────── 畫面:案件頁 ───────── */
+var TRACK_ISSUE = ['已通報','FAE 評估','RD 處理中','待 Sales 判斷','結案簽核中','已結案'];
+var TRACK_REPAIR = ['已通報','FAE 評估','運送中','已收件','維修中','維修完成','結案簽核中','已結案'];
+function stageBar(o){
+  var tr = o.repair ? TRACK_REPAIR : TRACK_ISSUE;
+  var chips = tr.map(function(s, i){ return '<span class="sc2' + (i < o.cur ? ' done' : i === o.cur ? ' cur' : '') + '">' + s + '</span>' + (i < tr.length - 1 ? '<span class="sep">›</span>' : ''); }).join('');
+  return '<div class="cd stg" id="stagebar"><div class="chips">' + chips + '</div><div class="stgr"><span class="subtle">' + (o.turn || '') + '</span><span style="margin-left:auto;display:flex;gap:6px">' + (o.moves || '') + '</span></div></div>';
+}
+function logHTML(l){
+  var cls = {'回應/分析':'t-r','處理安排':'t-a','解決方案':'t-s','流程':'t-f','備註':'t-n'}[l[0]] || 't-n';
+  return '<div class="lg2' + (l[3] ? ' hot' : '') + '"' + (l[3] ? ' id="' + l[3] + '"' : '') + '><i class="lt ' + cls + '">' + l[0] + '</i><small class="subtle">' + l[1] + '</small><div>' + l[2] + '</div></div>';
+}
+function detailHTML(o){
+  o = o || {};
+  var asg = o.assignee || '';
+  var left = '<div class="cd"><h4>回報內容</h4><div class="ff"><label>客戶</label><span class="v">' + (o.cust || '東海市公園管理處') + '</span></div><div class="ff"><label>產品型號</label><span class="v">' + (o.prod || 'URS-M100') + '</span></div>' +
+    '<div class="ff"><label>發生日期</label><span class="v">' + (o.date || '2026/12/08') + '</span></div><div class="ff" style="align-items:start"><label>問題描述</label><span class="v" style="min-height:40px">' + (o.desc || '遙控器連不上機器,重開機後偶爾恢復') + '</span></div></div>' +
+    '<div class="cd" style="margin-top:8px"><h4>處理內容</h4><div class="ff"><label>負責人</label><span class="v" id="f-asg">' + (asg || '<b style="color:#d97706;font-weight:500">待指派</b>') + '</span></div>' +
+    '<div class="ff"><label>問題類型</label><span class="v">' + (o.etype || '(未判定)') + '</span></div><div class="ff"><label>狀態</label><span class="v" id="f-st">' + stBadge(o.status || '處理中') + '</span></div></div>';
+  var logs = (o.logs || []).map(logHTML).join('');
+  var tl = (o.noInput && !(o.logs || []).length) ? '' : '<div class="cd" id="tl"><h4>進度與解決方案</h4><div id="logs">' + logs + '</div>' + (o.noInput ? '' : '<div class="row"><span class="sel" id="tltype">' + (o.tltype || '回應/分析') + ' ▾</span><span class="fi plain nocaret" id="tlin" style="flex:1">' + (o.tlin || '') + '</span><span class="btn-m" id="tlsend">新增紀錄</span></div>') + '</div>';
+  var right = (o.repair ? repairCard(o) : '') + tl + (o.appr || '') + (o.mantis || '') + (o.hours || '');
+  var lock = o.locked ? '<div class="lockbn" id="lockbn">🔒 已由王主管於 12/08 11:20 確認完成並鎖定。</div>' : '';
+  return '<div class="crumb">← 回案件列表</div>' +
+    '<div class="ch"><h1 id="caseno">' + (o.caseNo || 'CS20261208-001') + '</h1>' + stBadge(o.status || '處理中') + prio(o.prio || 'P2') + '<span class="subtle">' + (o.days || '已開 1 工作天') + '</span>' + (o.claim ? '<span class="btn-m ghost" id="claim" style="margin-left:auto">接手</span>' : '') + '</div>' +
+    lock + stageBar(o) +
+    '<div class="two"><div>' + left + '</div><div class="rcol">' + right + '</div></div>';
+}
+function repairCard(o){
+  return '<div class="cd" id="repair"><h4>送修與維修進度</h4><div class="two2"><div class="ff c"><label>送修方式</label><span class="v">郵寄</span></div><div class="ff c"><label>物流單號</label><span class="v" id="r-track">TW20261124-5512</span></div>' +
+    '<div class="ff c"><label>送出日期</label><span class="v">2026/11/24</span></div><div class="ff c"><label>收件日期</label><span class="v">2026/11/27</span></div>' +
+    '<div class="ff c"><label>開始維修</label><span class="v">2026/12/01</span></div><div class="ff c"><label>維修完成</label><span class="v" id="r-done">年 / 月 / 日</span></div></div>' +
+    '<div class="ff c" style="margin-top:4px"><label>配件清點</label><span class="v" id="r-acc">主機 1、電池 1、充電器 1(缺遙控器)</span></div></div>';
+}
+function apprBlock(mode){
+  if (mode === 'btn') return '<div class="cd" id="appr"><h4>簽核</h4><div class="row"><span class="sel" id="ab-close">申請結案簽核</span><span class="sel">申請轉維修簽核</span><span class="sel">申請外勤簽核</span></div></div>';
+  if (mode === 'form') return '<div class="cd" id="appr"><h4>簽核</h4><div class="row"><span class="sel" id="ab-close">申請結案簽核</span><span class="sel">申請轉維修簽核</span><span class="sel">申請外勤簽核</span></div>' +
+    '<div class="apform" id="apform"><div class="subtle">送出後案件進到「結案簽核中」,主管核准就結案並鎖定;退回會回到原來的階段。</div><div class="row"><span class="lbl" style="width:84px">結案後的狀態</span><span class="sel" id="apsel">暫時解決 TC ▾</span></div>' +
+    '<div class="row"><span class="fi plain nocaret" id="apnote" style="flex:1"></span></div><span class="btn-m" id="apsend">送出結案簽核</span></div></div>';
+  if (mode === 'pending') return '<div class="cd" id="appr"><h4>簽核</h4><div class="apc" id="apcard"><div><b>結案簽核</b> <i class="badge b-amber">簽核中</i> <small class="subtle" style="float:right">張偉倫 · 12/08 10:05</small></div><div class="subtle">核准後案件狀態:永久解決</div><div>遙控器韌體更新後已能穩定連線,客戶確認。</div><div class="subtle">直屬主管 王主管 尚待</div><span class="btn-m ghost" style="margin-top:4px">撤回申請</span></div></div>';
+  return '';
+}
+function mantisCard(linked){
+  return '<div class="cd" id="mantis"><h4>Mantis</h4>' + (linked ? '<div class="row"><span style="color:#1d4ed8">Mantis #1204 ↗</span><span class="sel">立即同步這筆</span></div>' : '<div class="row"><span class="btn-m" id="mkbtn">建立到 Mantis</span><span class="subtle">請 RD 協助</span><span class="sel">連結既有單</span></div>') + '</div>';
+}
+function hoursCard(o){
+  o = o || {};
+  return '<div class="cd" id="hours"><h4>花費工時 <b style="float:right" id="htotal">' + (o.total || '3') + ' 小時</b></h4><div class="subtle">全部人登記在這案件上的工時。也可以在「工時」頁登記時選這個案件。</div>' +
+    '<div class="todo"><span>12/05 · 3 小時 · 張偉倫 · 外勤調整與驗證</span></div>' + (o.newH ? '<div class="todo new" id="hnew"><span>12/08 · 2.5 小時 · 張偉倫 · 現場參數調整</span></div>' : '') +
+    '<div class="row"><span class="sel">12/08</span><span class="sel" id="hh">' + (o.hh || '1') + '</span><span class="fi plain nocaret" id="hnote" style="flex:1">' + (o.hnote || '做了什麼(選填)') + '</span><span class="btn-m" id="hreg">登記工時</span></div></div>';
+}
+function showDetail(o, u){ frame(u || {nav:'list'}, '<div class="pg dt2">' + detailHTML(o) + '</div>'); }
+
+/* ───────── 畫面:待我簽核 ───────── */
+function apprPage(o){
+  o = o || {};
+  var card = o.gone ? '<div class="subtle" style="padding:14px 0">沒有等你簽核的案件。</div>' :
+    '<div class="cd apc" id="apc1"><div><b>結案簽核</b> <i class="badge b-amber">簽核中</i> <b style="color:#1d4ed8;margin-left:6px">CS20261208-001</b> <small class="subtle">遙控器連不上機器…</small> <small class="subtle" style="float:right">張偉倫 · 12/08 10:05</small></div>' +
+    '<div class="subtle">核准後案件狀態:永久解決</div><div>遙控器韌體更新後已能穩定連線,客戶確認。</div><div class="subtle">直屬主管 王主管 尚待</div>' +
+    '<div class="row"><span class="fi plain nocaret" id="apop" style="flex:1">' + (o.op || '意見(退回要填原因)') + '</span><span class="btn-m green" id="apr-ok">核准</span><span class="btn-m red ghostred" id="apr-no">退回</span></div></div>';
+  return '<div class="pg"><h1>待我簽核</h1><p>案件的結案、轉維修、外勤申請。簽核人依案件負責人的主管鏈(組織架構圖);找不到主管時由管理者簽。</p>' +
+    '<h4 style="margin:6px 0">等我簽核 <small class="subtle">' + (o.gone ? 0 : 1) + '</small></h4>' + card +
+    '<h4 style="margin:12px 0 6px">最近處理完的 <small class="subtle">' + (o.gone ? 2 : 1) + '</small></h4>' +
+    (o.gone ? '<div class="cd apc"><div><b>結案簽核</b> <i class="badge b-green">已核准</i> <b style="color:#1d4ed8;margin-left:6px">CS20261208-001</b></div><div class="subtle">王主管(直屬主管):同意結案</div></div>' : '') +
+    '<div class="cd apc"><div><b>轉維修簽核</b> <i class="badge b-green">已核准</i> <b style="color:#1d4ed8;margin-left:6px">CS20261117-004</b></div><div class="subtle">王主管(直屬主管):同意轉維修</div></div></div>';
+}
+function showAppr(o){ frame({nav:'appr', user:'王主管', role:'管理者', manager:true, appr: o && o.gone ? '' : '1', color:'#7a5af8'}, apprPage(o)); }
+
+/* ───────── 畫面:各產品統整 ───────── */
+var PARTS = [['HW02 刀盤馬達異常',3,'#2563eb'],['SW01 定位飄移',3,'#2563eb'],['CN01 查無問題',2,'#2563eb'],['HW01 電池續航不足',2,'#2563eb'],['SW02 地圖遺失',2,'#2563eb']];
+function statsHTML(grown){
+  var bars = PARTS.map(function(p, i){ return '<div class="ld"><span style="width:auto">' + p[0] + '</span><div class="t"><i id="sb-' + i + '" style="background:' + p[2] + ';width:' + (grown ? p[1] * 30 : 0) + '%"></i></div><span class="subtle">' + p[1] + '</span></div>'; }).join('');
+  return '<div class="pg"><h1>各產品統整</h1><p>依發生日期區間統計;上方可切換產品。</p>' +
+    '<div class="tools"><span class="chipm on">全部 (16)</span><span class="chipm">URS-M100 (7)</span><span class="chipm">URS-M200 Pro (7)</span><span class="chipm">URS-D50 (2)</span></div>' +
+    '<div class="kpi k5" id="skpi"><div><b>16</b>案件數</div><div><b>6</b>處理中</div><div><b>2 / 8</b>暫時 / 永久解決</div><div><b>5.9</b>平均處理(工作天)</div><div><b>5.5</b>花費工時合計(小時)</div></div>' +
+    '<div class="cards"><div class="card2" id="topissue"><h4>最常發生的問題類型</h4>' + bars + '</div><div class="card2" id="partsrank"><h4>零件更換排行</h4>' +
+    '<div class="ld"><span style="width:auto">馬達</span><div class="t"><i style="background:#12b76a;width:' + (grown ? 90 : 0) + '%"></i></div><span class="subtle">60%</span></div><div class="ld"><span style="width:auto">主控板</span><div class="t"><i style="background:#12b76a;width:' + (grown ? 30 : 0) + '%"></i></div><span class="subtle">20%</span></div><div class="ld"><span style="width:auto">電池</span><div class="t"><i style="background:#12b76a;width:' + (grown ? 30 : 0) + '%"></i></div><span class="subtle">20%</span></div></div></div></div>';
+}
+function showStats(grown){ frame({nav:'stats', user:'王主管', role:'管理者', manager:true, appr:'1', color:'#7a5af8'}, statsHTML(grown)); }
+
+function modal(html){ return '<div class="scrim"></div><div class="modal" id="modal">' + html + '</div>'; }
+
+/* ═════════ 導覽步驟 ═════════ */
+var SECTIONS = ['認識畫面','回報新案件','案件列表','案件頁與流程','簽核與結案','Mantis 與 RD','統整與工時','需要協助'];
+var STEPS = [];
+function step(sec, title, text, dur, setup, ev){
+  var list = [];
+  function e(t, fn){ list.push([t, fn]); }
+  function typ(t, sel, str, per, prefix){
+    for (var i = 1; i <= str.length; i++){
+      (function(i){ e(t + i * (per || 85), function(){ var el = $(sel, stage); if (el) el.textContent = (prefix || '') + str.slice(0, i); }); })(i);
+    }
+    return t + str.length * (per || 85);
+  }
+  if (ev) ev(e, typ);
+  list.sort(function(a, b){ return a[0] - b[0]; });
+  STEPS.push({sec:sec, title:title, text:text, dur:dur, setup:setup, ev:list});
+}
+function start(x, y){ place(x == null ? 880 : x, y == null ? 540 : y); hl(); say(); }
+function dd(sel, items, hv){
+  var b = box(sel);
+  addO('<div class="dd" id="dd" style="left:' + (b.x + 4) + 'px;top:' + (b.y + b.h + 2) + 'px">' + items.map(function(t, i){ return '<div id="dd' + i + '"' + (i === hv ? ' class="hv"' : '') + '>' + t + '</div>'; }).join('') + '</div>');
+}
+var FAE = {user:'張偉倫', role:'處理人', bell:2};
+var SALES = {user:'林芷涵', role:'處理人', color:'#f0613a'};
+
+/* —— 1 認識畫面 —— */
+step(0, '左邊是你的工作入口', '側邊欄有案件列表、回報新案件、我的案件、各產品統整、工時,以及「待我簽核」。你的角色不同,看到的項目也不同:管理者多了「選項管理 / 匯入」與使用者回報。', 6000,
+  function(){ clearO(); showList({}, {nav:'list', user:'王主管', role:'管理者', manager:true, appr:'2', color:'#7a5af8'}); start(600, 330); },
+  function(e){
+    e(300, function(){ hl('.sb', 0); });
+    e(800, function(){ mv('#nav-new'); });
+    e(1700, function(){ mv('#nav-stats'); });
+    e(2600, function(){ mv('#nav-appr'); });
+    e(3300, function(){ hl('#apprN', 4); say('#apprN', '等你簽核的件數', 'down'); });
+    e(4600, function(){ say(); hl('#nav-opt', 3); mv('#nav-opt'); });
+  });
+step(0, '鈴鐺:輪到你、卡關、簽核結果', '新案件通報、案件輪到你處理、卡在同一階段太久、等你簽核、簽核結果,都會出現在鈴鐺。點一則通知,直接開到那件案件。', 5600,
+  function(){ clearO(); showList({}, FAE); start(500, 300); },
+  function(e){
+    e(300, function(){ mv('#bell'); });
+    e(1300, function(){ click(); addO('<div class="noti" id="noti"><div><span class="tag t-asg">通報</span><span>新案件通報:CS20261208-001(東海市公園管理處)</span></div><div><span class="tag t-cm">卡關</span><span>CS20261126-005 在「RD 處理中」已 3 個工作天沒有進展</span></div><div><span class="tag t-ap">簽核</span><span>你申請的結案簽核已核准</span></div></div>'); });
+    e(2600, function(){ mv('#noti div'); });
+    e(3300, function(){ hl('#noti', 3); });
+  });
+
+/* —— 2 回報新案件 —— */
+step(1, '填寫回報內容', '左側「回報新案件」。必填:客戶、產品型號、發生日期,問題案件還要寫問題描述。客戶與產品是下拉選單,選項由管理者維護。', 8200,
+  function(){ clearO(); frame({nav:'new', user:SALES.user, role:SALES.role, color:SALES.color}, newHTML({})); start(800, 500); },
+  function(e, typ){
+    e(300, function(){ mv('#nf-cust'); });
+    e(1100, function(){ click(); dd('#nf-cust', ['綠谷高爾夫球場','星河度假村','東海市公園管理處','Oak Ridge Golf Club'], 2); });
+    e(1800, function(){ mv('#dd2'); });
+    e(2400, function(){ click(); clearO(); var c = $('#nf-cust', stage); if (c) c.textContent = '東海市公園管理處'; });
+    e(3000, function(){ mv('#nf-prod'); });
+    e(3700, function(){ click(); dd('#nf-prod', ['URS-M100','URS-M200 Pro','URS-D50 充電站'], 0); });
+    e(4300, function(){ mv('#dd0'); });
+    e(4900, function(){ click(); clearO(); var c = $('#nf-prod', stage); if (c) c.textContent = 'URS-M100'; });
+    e(5400, function(){ mv('#nf-desc'); });
+    e(5900, function(){ click(); });
+    typ(6200, '#nf-desc', '遙控器連不上機器,重開機後偶爾恢復', 55);
+  });
+step(1, '送出後自動產生案件編號', '編號是 CS + 發生日期 + 當月流水號,例如 CS20261208-001。同時有好幾個人回報也不會重號,建立後不再改變。新案件一送出,FAE 與管理者會收到通知。', 7000,
+  function(){ clearO(); frame({nav:'new', user:SALES.user, role:SALES.role, color:SALES.color}, newHTML({cust:'東海市公園管理處', prod:'URS-M100', desc:'遙控器連不上機器,重開機後偶爾恢復'})); start(700, 480); },
+  function(e){
+    e(300, function(){ mv('#nf-send'); });
+    e(1200, function(){ click(); showDetail({claim:true, cur:0, turn:'現在輪到:Sales', moves:'<span class="sel">FAE 評估 →</span>'}, SALES); toast('已送出,FAE 會收到通知'); });
+    e(2600, function(){ hl('#caseno', 6); say('#caseno', '案件編號自動產生,唯一、不會改變', 'down'); });
+    e(4800, function(){ say(); hl('#stagebar', 3); });
+  });
+
+/* —— 3 案件列表 —— */
+step(2, '一眼看出誰還沒人負責', '案件列表可以用狀態、類型、優先級、產品、客戶、問題類型、負責人、流程階段篩選,也能搜尋案件編號、客戶與時間軸內容。篩選條件寫在網址上,可以分享給同事。', 7000,
+  function(){ clearO(); showList({}, FAE); start(700, 480); },
+  function(e){
+    e(300, function(){ hl('.tools', 4); });
+    e(1100, function(){ hl(); mv('#sel-stage'); });
+    e(1900, function(){ click(); dd('#sel-stage', ['全部','已通報','FAE 評估','RD 處理中','待 Sales 判斷','結案簽核中'], 0); });
+    e(3000, function(){ clearO(); mv('#f-unassigned'); });
+    e(3800, function(){ click(); showList({unassigned:true}, FAE); hl('#grid', 3); });
+  });
+step(2, '狀態下面是目前的流程階段', '「處理中、暫時解決、永久解決」看解決了沒;狀態下面那行小字是流程階段,看走到哪、輪到誰。連到 Mantis 的案件有「M#單號」標記。沒有負責人的案件顯示「待指派」。', 7400,
+  function(){ clearO(); showList({mantis:true}, FAE); start(700, 500); },
+  function(e){
+    e(300, function(){ mv('#stc-0'); });
+    e(1000, function(){ hl('#stc-0', 3); say('#stc-0', '上面是狀態,下面是流程階段', 'down'); });
+    e(3000, function(){ say(); hl('#asg-0', 3); mv('#asg-0'); say('#asg-0', '待指派:還沒有人負責', 'down'); });
+    e(5000, function(){ say(); hl('#mt-5', 3); mv('#mt-5'); say('#mt-5', '已連到 Mantis #1204', 'down'); });
+  });
+
+/* —— 4 案件頁與流程 —— */
+step(3, '接手沒人負責的案件', '點案件編號進案件頁。沒人負責的案件,處理人可以按「接手」變成自己負責;管理者也可以直接指派。被指派的人會收到通知。', 6000,
+  function(){ clearO(); showDetail({claim:true, cur:0, turn:'現在輪到:Sales', moves:'<span class="sel" id="mv1">FAE 評估 →</span>'}, FAE); start(800, 480); },
+  function(e){
+    e(300, function(){ mv('#claim'); });
+    e(1300, function(){ click(); var c = $('#claim', stage); if (c) c.remove(); var a = $('#f-asg', stage); if (a) a.textContent = '張偉倫'; toast('已接手,負責人是張偉倫'); });
+    e(2800, function(){ hl('#f-asg', 4); });
+  });
+step(3, '進度條:推進階段', '案件在進度條上走:問題案件從「已通報」到「FAE 評估」,需要 RD 協助就到「RD 處理中」,最後是「待 Sales 判斷」與結案。深藍是目前階段,按右邊的按鈕往下一階,也可以退回。每一次都記進時間軸。', 8200,
+  function(){ clearO(); showDetail({assignee:'張偉倫', cur:0, turn:'現在輪到:Sales', moves:'<span class="sel" id="mv1">FAE 評估 →</span>'}, FAE); start(800, 480); },
+  function(e){
+    e(300, function(){ hl('#stagebar', 3); });
+    e(1500, function(){ mv('#mv1'); });
+    e(2600, function(){ click(); hl();
+      var bar = $('#stagebar', stage); if (bar) bar.outerHTML = stageBar({cur:1, turn:'現在輪到:FAE', moves:'<span class="sel">RD 處理中 →</span><span class="sel">待 Sales 判斷 →</span><span class="sel" style="color:#667085">← 退回到已通報</span>'});
+      var lg = $('#logs', stage); if (lg) lg.innerHTML = logHTML(['流程','剛剛 · 張偉倫','流程:已通報 → FAE 評估','newflow']);
+      toast('已進到 FAE 評估,通知 FAE'); });
+    e(4200, function(){ hl('#stagebar', 3); say('#stagebar', '現在輪到 FAE;只有輪到的角色、負責人、管理者能推進', 'down'); });
+    e(6600, function(){ say(); hl('#newflow', 4); });
+  });
+step(3, '時間軸:記錄分析與解決方案', '右邊的時間軸可以逐筆新增「回應 / 分析」「處理安排」「解決方案」「備註」,每一筆都記得是誰、什麼時候寫的。第一筆回應的時間,就是「首次回覆時間」。', 8000,
+  function(){ clearO(); showDetail({assignee:'張偉倫', cur:1, turn:'現在輪到:FAE', moves:'<span class="sel">待 Sales 判斷 →</span>', logs:[['流程','12/08 09:20 · 張偉倫','流程:已通報 → FAE 評估']]}, FAE); start(800, 480); },
+  function(e, typ){
+    e(300, function(){ mv('#tltype'); });
+    e(1100, function(){ click(); dd('#tltype', ['回應/分析','處理安排','解決方案','備註'], 2); });
+    e(1900, function(){ mv('#dd2'); });
+    e(2500, function(){ click(); clearO(); var t = $('#tltype', stage); if (t) t.textContent = '解決方案 ▾'; });
+    e(3000, function(){ mv('#tlin'); });
+    e(3500, function(){ click(); var i = $('#tlin', stage); if (i) i.classList.remove('nocaret'); });
+    var t = typ(3800, '#tlin', '遙控器韌體更新到 2.4.1 後連線穩定', 70);
+    e(t + 500, function(){ mv('#tlsend'); });
+    e(t + 1200, function(){ click(); var lg = $('#logs', stage); if (lg) lg.insertAdjacentHTML('beforeend', logHTML(['解決方案','剛剛 · 張偉倫','遙控器韌體更新到 2.4.1 後連線穩定','newlog'])); var i = $('#tlin', stage); if (i) i.textContent = ''; toast('已新增'); });
+    e(t + 2300, function(){ hl('#newlog', 4); });
+  });
+step(3, '維修案件:送修與維修進度', '維修(Repair)案件的案件頁多一塊「送修與維修進度」:送修方式、物流單號、送出與收件日期、配件清點、開始維修與維修完成日期。階段往前推進時,對應的日期沒填會自動帶今天。', 7600,
+  function(){ clearO(); showDetail({caseNo:'CS20261117-004', repair:true, cust:'綠谷高爾夫球場', prod:'URS-M200 Pro', date:'2026/11/17', desc:'刀盤馬達異音,需要更換,客戶郵寄送修', etype:'HW02 刀盤馬達異常', assignee:'張偉倫', prio:'P1', days:'已開 16 工作天', cur:4, turn:'現在輪到:FAE', moves:'<span class="sel" id="mvdone">維修完成 →</span><span class="sel" style="color:#667085">← 退回到已收件</span>', noInput:true}, FAE); start(800, 500); },
+  function(e){
+    e(300, function(){ hl('#repair', 3); });
+    e(1300, function(){ mv('#r-track'); });
+    e(2300, function(){ hl('#r-acc', 3); mv('#r-acc'); say('#r-acc', '收到哪些配件、有沒有缺或壞', 'down'); });
+    e(4400, function(){ say(); hl('#stagebar', 3); mv('#mvdone'); say('#mvdone', '維修完成後提醒 Sales 結案,並用「工時」填維修日報', 'down'); });
+  });
+
+/* —— 5 簽核與結案 —— */
+step(4, '申請結案簽核', '問題案件在「FAE 評估」或「待 Sales 判斷」、維修案件在「維修完成」時,可以申請結案。選結案後是暫時解決(TC)還是永久解決(PC),寫說明送出,案件進到「結案簽核中」。', 9000,
+  function(){ clearO(); showDetail({assignee:'張偉倫', cur:1, turn:'現在輪到:FAE', moves:'<span class="sel">待 Sales 判斷 →</span>', logs:[['流程','12/08 09:20 · 張偉倫','流程:已通報 → FAE 評估'],['解決方案','12/08 09:48 · 張偉倫','遙控器韌體更新到 2.4.1 後連線穩定']], noInput:true, appr:apprBlock('btn')}, FAE); start(800, 500); },
+  function(e, typ){
+    e(300, function(){ mv('#ab-close'); });
+    e(1200, function(){ click(); var a = $('#appr', stage); if (a) a.outerHTML = apprBlock('form'); });
+    e(2000, function(){ mv('#apsel'); });
+    e(2800, function(){ click(); dd('#apsel', ['暫時解決 TC','永久解決 PC'], 1); });
+    e(3500, function(){ mv('#dd1'); });
+    e(4100, function(){ click(); clearO(); var s = $('#apsel', stage); if (s) s.textContent = '永久解決 PC ▾'; });
+    e(4600, function(){ mv('#apnote'); });
+    e(5000, function(){ click(); var n = $('#apnote', stage); if (n) n.classList.remove('nocaret'); });
+    var t = typ(5200, '#apnote', '韌體更新後已能穩定連線,客戶確認', 60);
+    e(t + 400, function(){ mv('#apsend'); });
+    e(t + 1100, function(){ click(); var a = $('#appr', stage); if (a) a.outerHTML = apprBlock('pending');
+      var bar = $('#stagebar', stage); if (bar) bar.outerHTML = stageBar({cur:4, turn:'簽核進行中,不能改階段', moves:''}); toast('已送出,案件進到「結案簽核中」'); });
+  });
+step(4, '主管在「待我簽核」核准', '簽核人依案件負責人的主管鏈(組織架構圖),預設一階=直屬主管;設了好幾階時各階同時送審,全部核准才算核准,任一階退回就退回(退回要填原因)。側邊欄「待我簽核」旁的數字是等你簽的張數。', 8200,
+  function(){ clearO(); showAppr({}); start(800, 500); },
+  function(e, typ){
+    e(300, function(){ mv('#nav-appr'); });
+    e(1000, function(){ hl('#apc1', 3); mv('#apop'); });
+    e(2000, function(){ click(); var o = $('#apop', stage); if (o){ o.classList.remove('nocaret'); o.textContent = ''; } });
+    var t = typ(2300, '#apop', '同意', 120);
+    e(t + 500, function(){ mv('#apr-ok'); });
+    e(t + 1300, function(){ click(); hl(); showAppr({gone:true}); toast('已核准:案件結案並鎖定'); });
+    e(t + 2800, function(){ hl('#nav-appr', 3); });
+  });
+step(4, '核准後,案件結案並鎖定', '簽核通過後,案件狀態設成永久解決、補上結案日期、階段變「已結案」,並鎖定:回報人不能再改,只有管理者能「解除鎖定」。不是由處理人自己宣告完成。', 6200,
+  function(){ clearO(); showDetail({assignee:'張偉倫', status:'永久解決', cur:5, turn:'已結案', moves:'', days:'處理 1 工作天', locked:true, logs:[['流程','12/08 09:20 · 張偉倫','流程:已通報 → FAE 評估'],['解決方案','12/08 09:48 · 張偉倫','遙控器韌體更新到 2.4.1 後連線穩定'],['流程','12/08 11:20 · 王主管','流程:結案簽核中 → 已結案(簽核通過)']], noInput:true}, FAE); start(800, 500); },
+  function(e){
+    e(300, function(){ hl('#lockbn', 3); });
+    e(1500, function(){ say('#lockbn', '鎖定後只有管理者能改內容或解除鎖定', 'down'); });
+    e(3300, function(){ say(); hl('#stagebar', 3); });
+  });
+
+/* —— 6 Mantis 與 RD —— */
+step(5, '建立到 Mantis = 請 RD 協助', '問題案件需要 RD 協助時,在「已通報」或「FAE 評估」按「建立到 Mantis」。系統在 Mantis 開一張單,案件記下單號,階段自動到「RD 處理中」並通知 RD。', 8000,
+  function(){ clearO(); showDetail({caseNo:'CS20261126-005', cust:'星河度假村', prod:'URS-M200 Pro', date:'2026/11/26', desc:'雨天作業後整張地圖消失,機器停在原地', etype:'SW02 地圖遺失', assignee:'張偉倫', prio:'P0', days:'已開 9 工作天', cur:1, turn:'現在輪到:FAE', moves:'<span class="sel">待 Sales 判斷 →</span>', noInput:true, mantis:mantisCard(false)}, FAE); start(800, 500); },
+  function(e){
+    e(300, function(){ mv('#mkbtn'); });
+    e(1300, function(){ hl('#mkbtn', 3); say('#mkbtn', '只有管理者與負責的處理人能建立', 'up'); });
+    e(2900, function(){ say(); click(); var m = $('#mantis', stage); if (m) m.outerHTML = mantisCard(true);
+      var bar = $('#stagebar', stage); if (bar) bar.outerHTML = stageBar({cur:2, turn:'現在輪到:RD', moves:'<span class="sel" style="color:#667085">← 退回到 FAE 評估</span>'}); toast('已建立 Mantis #1204,階段到 RD 處理中'); });
+    e(4700, function(){ hl('#mantis', 4); });
+  });
+step(5, 'RD 處理完,案件自動回到 FAE', 'RD 在 Mantis 把單解決或關閉、同步回來(每 15 分鐘一次,也可以按「立即同步這筆」)後,案件自動回到「FAE 評估」,通知 FAE 回報結果。', 7200,
+  function(){ clearO(); showDetail({caseNo:'CS20261126-005', cust:'星河度假村', prod:'URS-M200 Pro', date:'2026/11/26', desc:'雨天作業後整張地圖消失,機器停在原地', etype:'SW02 地圖遺失', assignee:'張偉倫', prio:'P0', days:'已開 9 工作天', cur:2, turn:'現在輪到:RD', moves:'<span class="sel" style="color:#667085">← 退回到 FAE 評估</span>', noInput:true, mantis:mantisCard(true)}, FAE); start(800, 500); },
+  function(e){
+    e(300, function(){ mv('#mantis .sel'); });
+    e(1200, function(){ click(); toast('同步中…'); });
+    e(2400, function(){ var bar = $('#stagebar', stage); if (bar) bar.outerHTML = stageBar({cur:1, turn:'現在輪到:FAE', moves:'<span class="sel">待 Sales 判斷 →</span>'});
+      var b = $('#bell', stage); if (b) b.innerHTML = '<i></i><span class="bd">3</span>'; toast('Mantis 已解決,案件回到「FAE 評估」'); });
+    e(3800, function(){ hl('#stagebar', 3); mv('#bell'); say('#bell', 'FAE 收到通知', 'up'); });
+  });
+
+/* —— 7 統整與工時 —— */
+step(6, '花費工時:實際投入了幾小時', '處理天數是「從發生到結案隔了幾天」,花費工時是「實際投入幾小時」,是兩個數字。在案件頁直接登記,或在「工時」頁選類別「案件處理」再選這件案件。這類非專案工時登記即生效,不用主管核准。', 8400,
+  function(){ clearO(); showDetail({caseNo:'CS20261203-002', cust:'綠谷高爾夫球場', prod:'URS-M100', date:'2026/12/03', desc:'11 號球道旁定位飄移', etype:'SW01 定位飄移', assignee:'張偉倫', prio:'P1', days:'已開 4 工作天', cur:1, turn:'現在輪到:FAE', moves:'', noInput:true, hours:hoursCard({})}, FAE); start(800, 480); },
+  function(e, typ){
+    e(300, function(){ hl('#hours', 3); });
+    e(1300, function(){ hl(); mv('#hh'); });
+    e(1900, function(){ click(); var h = $('#hh', stage); if (h) h.textContent = '2.5'; });
+    e(2600, function(){ mv('#hnote'); });
+    e(3000, function(){ click(); var n = $('#hnote', stage); if (n){ n.classList.remove('nocaret'); n.textContent = ''; } });
+    var t = typ(3300, '#hnote', '現場參數調整', 90);
+    e(t + 400, function(){ mv('#hreg'); });
+    e(t + 1100, function(){ click(); var h = $('#hours', stage); if (h) h.outerHTML = hoursCard({newH:true, total:'5.5'}); toast('已登記,不用核准'); });
+    e(t + 2200, function(){ hl('#htotal', 4); });
+  });
+step(6, '各產品統整:哪個產品最容易出什麼問題', '依發生日期區間,看每個產品的案件數、處理中與已解決、平均處理天數、最常發生的問題類型、零件更換排行、保固狀態與案件最多的客戶,也有每月案件數與最近 7 / 14 / 30 天的案件。', 7600,
+  function(){ clearO(); showStats(false); start(800, 500); },
+  function(e){
+    e(300, function(){ mv('#nav-stats'); });
+    e(1200, function(){ hl('#skpi', 3); mv('#skpi', .3); });
+    for (var i = 0; i < 5; i++) (function(i){ e(2200 + i * 200, function(){ var b = $('#sb-' + i, stage); if (b) b.style.width = (PARTS[i][1] * 30) + '%'; }); })(i);
+    e(3600, function(){ hl('#topissue', 3); mv('#topissue', .5, .5); });
+    e(4800, function(){ showStats(true); hl('#partsrank', 3); mv('#partsrank', .5, .5); });
+  });
+
+/* —— 8 需要協助 —— */
+step(7, '不確定怎麼用?按「?」', '每個畫面右下角都有「?」。第一個按鈕在新分頁打開這份手冊裡你現在這個畫面的那一章;也可以選取畫面上的元素、搜尋手冊,或把遇到的問題寫下來送給管理者。', 6400,
+  function(){ clearO(); showList({}, FAE); addO('<div class="help" id="help" style="pointer-events:none">?</div>'); start(700, 470); },
+  function(e){
+    e(300, function(){ mv('#help'); });
+    e(1200, function(){ click(); addO('<div class="pop" id="pop"><div class="hv" id="p1"><b>開啟使用手冊:ISSUE TRACKER:案件列表</b><small>在新分頁打開,你手上的畫面不會被換掉</small></div><div id="p2"><b>選取畫面上的元素</b><small>點哪裡,就查哪裡</small></div><div><b>搜尋使用手冊</b><small>打關鍵字,至少兩個字</small></div><div><b>寫下你的問題</b><small>送給管理者,自動附上你在哪個畫面</small></div></div>'); });
+    e(2400, function(){ mv('#p1'); hl('#p1', 2); });
+    e(4200, function(){ mv('#p2'); hl('#p2', 2); var a = $('#p1', stage); if (a) a.classList.remove('hv'); var b = $('#p2', stage); if (b) b.classList.add('hv'); });
+  });
+step(7, '看完了,隨時回來查', '完整說明在使用手冊,裡面每一章都有畫面圖。專案管理系統和費用申請系統各有自己的手冊,進到那個系統再按「?」就是它的。', 7000,
+  function(){ clearO(); showList({}, FAE); start(800, 520); },
+  function(e){
+    e(200, function(){
+      var desc = ['側邊欄、鈴鐺','填表、案件編號','篩選、狀態與階段','接手、進度條、時間軸','申請、核准、鎖定','建立單、RD 回應','花費工時、統整','「?」與手冊'];
+      var items = SECTIONS.map(function(s, i){ return '<div><b>' + (i + 1) + '. ' + s + '</b><small>' + desc[i] + '</small></div>'; }).join('');
+      addO('<div class="final"><h2>ISSUE TRACKER 使用導覽</h2><p>剛剛走過的八件事。不確定時,按右下角的「?」。</p><div class="g">' + items + '</div><div class="foot"><b>完整說明</b>在使用手冊:按右下角「?」,第一個按鈕就是你現在這個畫面的那一章。<br>專案管理系統與費用申請系統各有自己的手冊,進到那個系統再按「?」就是它的。</div></div>');
+    });
+  });
+
+/* ═════════ 播放引擎 ═════════ */
+var HOLD = 700;
+var idx = 0, elapsed = 0, fired = 0, playing = true, last = 0, raf = 0, ended = false;
+var secsEl = $('#sections');
+SECTIONS.forEach(function(name, i){
+  var b = document.createElement('button');
+  b.className = 'chip'; b.type = 'button'; b.setAttribute('data-sec', i);
+  b.innerHTML = '<b>' + (i + 1) + '</b>' + name;
+  b.addEventListener('click', function(){ var n = STEPS.findIndex(function(s){ return s.sec === i; }); load(n); playing = true; syncPlay(); });
+  secsEl.appendChild(b);
+});
+function load(i){
+  idx = Math.max(0, Math.min(STEPS.length - 1, i));
+  var s = STEPS[idx];
+  elapsed = 0; fired = 0; ended = false;
+  cur.classList.remove('down');
+  s.setup();
+  $('#capSec').textContent = (s.sec + 1) + '. ' + SECTIONS[s.sec];
+  var inSec = STEPS.filter(function(x){ return x.sec === s.sec; });
+  $('#capStep').textContent = '本章第 ' + (inSec.indexOf(s) + 1) + ' / ' + inSec.length + ' 步';
+  $('#capTitle').textContent = s.title;
+  $('#capText').textContent = s.text;
+  $('#count').textContent = (idx + 1) + ' / ' + STEPS.length;
+  $('#barFill').style.width = '0%';
+  Array.prototype.forEach.call(secsEl.children, function(c, k){
+    c.setAttribute('aria-current', k === s.sec ? 'true' : 'false');
+    c.classList.toggle('done', k < s.sec);
+  });
+  var act = secsEl.children[s.sec]; if (act && act.scrollIntoView) { try { secsEl.scrollTo({left: act.offsetLeft - 20, behavior:'smooth'}); } catch (err) {} }
+  $('#prev').disabled = idx === 0;
+  $('#next').disabled = idx === STEPS.length - 1;
+}
+function tick(now){
+  var dt = Math.min(100, now - last); last = now;
+  var s = STEPS[idx];
+  if (playing && !ended) elapsed += dt;
+  while (fired < s.ev.length && s.ev[fired][0] <= elapsed){ try { s.ev[fired][1](); } catch (err) {} fired++; }
+  $('#barFill').style.width = Math.min(100, elapsed / (s.dur + HOLD) * 100) + '%';
+  if (playing && !ended && elapsed >= s.dur + HOLD){
+    if (idx < STEPS.length - 1) load(idx + 1); else { ended = true; playing = false; syncPlay(); }
+  }
+}
+function syncPlay(){
+  var b = $('#play');
+  b.textContent = ended ? '重播' : (playing ? '暫停' : '播放');
+}
+$('#play').addEventListener('click', function(){
+  if (ended){ load(0); playing = true; } else playing = !playing;
+  syncPlay();
+});
+$('#prev').addEventListener('click', function(){ load(idx - 1); playing = true; syncPlay(); });
+$('#next').addEventListener('click', function(){ load(idx + 1); playing = true; syncPlay(); });
+$('#replay').addEventListener('click', function(){ load(0); playing = true; syncPlay(); });
+document.addEventListener('keydown', function(e){
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === ' ' && e.target.tagName !== 'BUTTON'){ e.preventDefault(); $('#play').click(); }
+  else if (e.key === 'ArrowRight') $('#next').click();
+  else if (e.key === 'ArrowLeft') $('#prev').click();
+});
+
+fit();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+playing = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+load(0); syncPlay();
+last = performance.now(); setInterval(function(){ tick(performance.now()); }, 40);
+})();
+</script>
+</body>
+</html>

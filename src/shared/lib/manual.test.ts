@@ -299,8 +299,8 @@ describe("the ISSUE TRACKER manual (docs/ISSUE-TRACKER使用手冊.md)", () => {
   });
 });
 
-describe("the manual tour (docs/manual-tour.html)", () => {
-  const html = readFileSync(path.join(process.cwd(), "docs", "manual-tour.html"), "utf8");
+describe.each(["manual-tour.html", "issues-tour.html"])("the manual tour (docs/%s)", (file) => {
+  const html = readFileSync(path.join(process.cwd(), "docs", file), "utf8");
 
   it("is one self-contained page: no external scripts, styles, fonts or images (it is served with a strict CSP)", () => {
     expect(html.startsWith("<!DOCTYPE html>")).toBe(true);

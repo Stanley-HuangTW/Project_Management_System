@@ -104,6 +104,7 @@ const ISSUE_ROUTES: [prefix: string, topic: HelpTopic][] = [
   ["/issues/org-chart", { label: "組織架構圖", anchor: "s-11-2" }],
   ["/issues/timesheet", { label: "工時", anchor: "ch-12" }],
   ["/issues/feedback", { label: "使用者回報", anchor: "ch-13" }],
+  ["/issues/manual/tour", { label: "使用導覽", anchor: "s-1-1" }],
   ["/issues/manual", { label: "使用手冊", anchor: "" }],
   ["/issues/settings", { label: "ISSUE TRACKER:系統設定", anchor: "s-10-1" }],
   ["/issues/approvals", { label: "ISSUE TRACKER:待我簽核", anchor: "s-4-3" }],

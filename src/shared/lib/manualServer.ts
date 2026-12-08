@@ -12,6 +12,8 @@ const MANUAL_FILES: Record<ManualKind, string> = {
 export const MANUAL_IMAGES_DIR = path.join(DOCS_DIR, "manual-images");
 /** 使用導覽動畫(一頁自給自足的 HTML),見 api/manual/tour。 */
 export const MANUAL_TOUR_FILE = path.join(DOCS_DIR, "manual-tour.html");
+/** ISSUE TRACKER 自己的使用導覽(同一套播放器,畫面與步驟是 ISSUE TRACKER 的)。 */
+export const ISSUES_TOUR_FILE = path.join(DOCS_DIR, "issues-tour.html");
 
 export type LoadedManual = {
   manual: Manual;
