@@ -7,7 +7,7 @@ import { requireSession } from "@/shared/lib/session";
 import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { logAudit } from "@/shared/lib/activityLog";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import { canEditBudget } from "@/lib/actions/budget";
 import { resyncBoardLabour } from "@/lib/actions/labourSheet";
 import { loadSlotRates } from "@/lib/labourRate";

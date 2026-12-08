@@ -8,7 +8,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { requireBoardAdmin } from "@/shared/lib/permissions";
 import { logAudit } from "@/shared/lib/activityLog";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import { cleanupOldBackups, listBackups, restoreFromFiles, runBackup, type BackupFile } from "@/lib/dbBackup";
 
 // "use server" 檔案只能匯出 async function,這個小標籤表不能從

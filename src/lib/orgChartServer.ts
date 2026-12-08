@@ -1,5 +1,5 @@
 import { prisma } from "@/shared/lib/prisma";
-import { deputyTeamIds, subordinateIds, teamViewIds } from "@/lib/orgChart";
+import { deputyTeamIds, subordinateIds, teamViewIds } from "@/shared/lib/orgChart";
 
 /**
  * 某個人下轄的所有人,含隔階的部屬。跟畫面端走的是同一個 subordinateIds,

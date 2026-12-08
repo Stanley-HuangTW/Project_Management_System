@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
-import { setApprovalLevels } from "@/lib/actions/systemSettings";
+import { setApprovalLevels } from "@/shared/actions/systemSettings";
 import { MAX_APPROVAL_LEVELS, levelLabel } from "@/shared/lib/approvalLevels";
 import { actionErrorMessage } from "@/shared/lib/userError";
 

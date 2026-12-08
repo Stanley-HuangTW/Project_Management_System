@@ -9,7 +9,7 @@ import {
   type MemberItemWorkloadEntry,
 } from "@/lib/dashboard";
 import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import { UserError } from "@/shared/lib/userError";
 
 /** Same numbers as the workload card's day/week/month tabs, for an

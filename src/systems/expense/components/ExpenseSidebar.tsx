@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { ClipboardCheck, FilePlus2, FolderKanban, LifeBuoy, ListChecks, ListTree, PiggyBank, Receipt, Settings2 } from "lucide-react";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { NotificationBell } from "@/shared/components/notifications/NotificationBell";
-import { ProfileModal } from "@/components/sidebar/ProfileModal";
+import { ProfileModal } from "@/shared/components/sidebar/ProfileModal";
 import { logout } from "@/shared/actions/auth";
 
 /** 費用申請系統的側邊欄:導覽、使用者選單(個人資料、切換系統、登出)。手機版變成上方一列。 */

@@ -5,7 +5,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { requireBoardAdmin } from "@/shared/lib/permissions";
 import { logAudit } from "@/shared/lib/activityLog";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import { deliverProgramReports } from "@/lib/weeklyReportRun";
 import { summarizeWeeklyRun, weeklyRunPlan } from "@/lib/weeklyReport";
 

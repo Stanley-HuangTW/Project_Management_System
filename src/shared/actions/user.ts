@@ -2,12 +2,10 @@
 
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
-import { wouldCreateCycle } from "@/lib/orgChart";
-import type { Discipline } from "@/lib/labourPlan";
+import { wouldCreateCycle } from "@/shared/lib/orgChart";
 import { prisma } from "@/shared/lib/prisma";
 import { logAudit } from "@/shared/lib/activityLog";
 import { requireSession } from "@/shared/lib/session";
-import { resyncBoardLabour } from "@/lib/actions/labourSheet";
 import { Prisma, type UserRole } from "@prisma/client";
 import { UserError } from "@/shared/lib/userError";
 import { ISSUE_ROLE_LABELS, type IssueRole } from "@/shared/lib/userSystemRoles";
@@ -53,7 +51,7 @@ export async function listUsers() {
  * 所屬單位。人力成本與人力規劃都照這個歸戶,所以它跟費率一樣是自己一支,
  * 不必為了改它把整個編輯表單打開。
  */
-export async function updateUserDiscipline(userId: string, discipline: Discipline | null) {
+export async function updateUserDiscipline(userId: string, discipline: string | null) {
   const session = await requireSession();
   if (session.role !== "ADMIN") {
     throw new UserError("只有管理員可以設定所屬單位");
@@ -150,70 +148,6 @@ export async function updateUserSystemAccess(userId: string, pmAccess: boolean, 
     "ACCESS",
     session.userId,
     `${target.name} 的系統權限:專案管理系統${pmAccess ? "可進" : "不可進"}、ISSUE TRACKER ${issueRole ? ISSUE_ROLE_LABELS[issueRole] : "不可進"}${lanes ? `、流程角色 ${lanes.length ? lanes.map((l) => ISSUE_LANE_LABELS[l]).join("/") : "無"}` : ""}`
-  );
-  revalidatePath("/users");
-}
-
-/** 這個人被指到的人力表名額所在的看板。他的月薪(或他這個人)一變,那些看板的人力預算要重算。 */
-async function boardsWithSlotsOf(userId: string): Promise<string[]> {
-  const slots = await prisma.labourSlot.findMany({ where: { userId }, select: { boardId: true }, distinct: ["boardId"] });
-  return slots.map((s) => s.boardId);
-}
-
-/**
- * 月薪。時薪有填的時候仍然優先,所以填月薪不會動到現有的實際工時成本 ——
- * 換算順序見 labourPlan.ts 的 effectiveHourlyRate。
- *
- * 人力表裡指到這個人的名額,人力預算改用他的月薪算(沒設月薪的名額維持單位標準月薪),
- * 所以月薪一改,那些看板的人力預算(階段預算裡「人力」那一列)就跟著重算。
- */
-export async function updateUserMonthlySalary(userId: string, salary: number | null) {
-  const session = await requireSession();
-  if (session.role !== "ADMIN") {
-    throw new UserError("只有管理員可以設定月薪");
-  }
-  if (salary !== null && (!Number.isFinite(salary) || salary < 0)) {
-    throw new UserError("月薪必須是 0 或正數");
-  }
-  const target = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { name: true, monthlySalary: true },
-  });
-  await prisma.user.update({ where: { id: userId }, data: { monthlySalary: salary } });
-  const boardIds = await boardsWithSlotsOf(userId);
-  for (const boardId of boardIds) await resyncBoardLabour(boardId);
-  await logAudit(
-    "COST",
-    session.userId,
-    `${target?.name ?? userId} 的月薪:${target?.monthlySalary ? Number(target.monthlySalary) : "(未設定)"} → ${salary ?? "(未設定)"}${boardIds.length > 0 ? `,連動重算 ${boardIds.length} 塊看板的人力預算` : ""}`
-  );
-  revalidatePath("/users");
-  revalidatePath("/dashboard");
-}
-
-/**
- * 每小時人力成本。Kept as its own action rather than another parameter on
- * updateUser: a rate changes on its own schedule (a promotion, a new year's
- * rates) and should not need the whole edit form opened to change it.
- */
-export async function updateUserHourlyRate(userId: string, rate: number | null) {
-  const session = await requireSession();
-  if (session.role !== "ADMIN") {
-    throw new UserError("只有管理員可以設定費率");
-  }
-  if (rate !== null && (!Number.isFinite(rate) || rate < 0)) {
-    throw new UserError("費率必須是 0 或正數");
-  }
-  const target = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { name: true, hourlyRate: true },
-  });
-  await prisma.user.update({ where: { id: userId }, data: { hourlyRate: rate } });
-  // 費率直接決定 EVM 的人力成本,改動必須留得住。
-  await logAudit(
-    "COST",
-    session.userId,
-    `${target?.name ?? userId} 的費率:${target?.hourlyRate ? Number(target.hourlyRate) : "(未設定)"} → ${rate ?? "(未設定)"}`
   );
   revalidatePath("/users");
 }
@@ -365,7 +299,11 @@ export async function updateUser(
   return {};
 }
 
-export async function deleteUser(userId: string): Promise<{ error?: string }> {
+/**
+ * 刪除使用者本身(檢查、刪除)。專案管理那邊的連動(人力表名額被清掉後要重算人力預算)
+ * 由 userPm.ts 的 deleteUser 接在後面做,畫面請用那一支。
+ */
+export async function deleteUserRecord(userId: string): Promise<{ error?: string }> {
   const session = await requireSession();
   if (session.role !== "ADMIN") {
     return { error: "只有管理員可以刪除使用者" };
@@ -398,10 +336,7 @@ export async function deleteUser(userId: string): Promise<{ error?: string }> {
     return { error: "此使用者仍有留言或上傳檔案紀錄,無法刪除" };
   }
 
-  // 被指到的人力表名額會變成沒指定人(外鍵 SetNull),它的人力預算就改回單位標準月薪。
-  const slotBoardIds = await boardsWithSlotsOf(userId);
   await prisma.user.delete({ where: { id: userId } });
-  for (const boardId of slotBoardIds) await resyncBoardLabour(boardId);
 
   revalidatePath("/users");
   return {};

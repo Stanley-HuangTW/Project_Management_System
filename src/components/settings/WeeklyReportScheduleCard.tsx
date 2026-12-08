@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { setWeeklyReportSchedule } from "@/lib/actions/systemSettings";
+import { setWeeklyReportSchedule } from "@/lib/actions/pmSettings";
 import { runWeeklyReportNow } from "@/lib/actions/weeklyReportRun";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { nextRunCoverage, reportRangeDays } from "@/lib/weeklyReport";

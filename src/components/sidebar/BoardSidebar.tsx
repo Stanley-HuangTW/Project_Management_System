@@ -46,7 +46,7 @@ import { NotificationBell } from "@/shared/components/notifications/Notification
 import { useChat } from "@/components/chat/ChatProvider";
 import { useBoardAdminActions, type BoardAdminAction } from "@/components/board/BoardAdminActions";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
-import { ProfileModal } from "./ProfileModal";
+import { ProfileModal } from "../../shared/components/sidebar/ProfileModal";
 import { BoardTrashModal } from "./BoardTrashModal";
 import { createBoard, renameBoard, deleteBoard } from "@/lib/actions/board";
 import { saveSidebarOrder } from "@/lib/actions/sidebarOrder";

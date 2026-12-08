@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/shared/lib/prisma";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import { cleanupOldBackups, runBackup } from "@/lib/dbBackup";
 import { isPastWeeklyTrigger } from "@/lib/weeklyReport";
 

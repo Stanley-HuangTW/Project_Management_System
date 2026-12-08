@@ -6,7 +6,7 @@ import type { UserRole } from "@prisma/client";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { PersonPicker } from "@/components/ui/PersonPicker";
 import { PercentInput } from "@/components/ui/PercentInput";
-import { subordinateIds } from "@/lib/orgChart";
+import { subordinateIds } from "@/shared/lib/orgChart";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import {

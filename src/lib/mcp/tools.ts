@@ -23,8 +23,8 @@ import { loadProtoUsage } from "@/lib/protoUsageServer";
 import type { ProtoUsageMachine } from "@/lib/protoUsage";
 import { unitLabel } from "@/shared/lib/orgUnits";
 import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
-import { subordinateIds, orgDepth } from "@/lib/orgChart";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { subordinateIds, orgDepth } from "@/shared/lib/orgChart";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import { logAudit } from "@/shared/lib/activityLog";
 import { checkReadOnlySql, withRowLimit, MAX_ROWS } from "./sqlGuard";
 

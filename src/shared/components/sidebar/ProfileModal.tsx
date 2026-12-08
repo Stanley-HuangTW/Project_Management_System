@@ -4,15 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/shared/components/ui/Modal";
 import { Avatar } from "@/shared/components/ui/Avatar";
-import { fileToAvatarDataUrl } from "@/lib/avatarImage";
-import { updateOwnAvatar, updateOwnPassword } from "@/lib/actions/user";
+import { fileToAvatarDataUrl } from "@/shared/lib/avatarImage";
+import { updateOwnAvatar, updateOwnPassword } from "@/shared/actions/user";
 import {
   listImpersonationUsers,
   startImpersonation,
   stopImpersonation,
   type ImpersonationUser,
 } from "@/shared/actions/impersonate";
-import { useTheme } from "@/lib/useTheme";
+import { useTheme } from "@/shared/lib/useTheme";
 import { actionErrorMessage, knownErrorMessage } from "@/shared/lib/userError";
 
 export function ProfileModal({

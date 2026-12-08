@@ -4,7 +4,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { canAccessBoard } from "@/shared/lib/boardAccess";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import { computeBoardCost, type BoardCostSummary } from "@/lib/boardCost";
 import { gatherCostInputs } from "@/lib/costInputs";
 import { budgetViewableBoardIds } from "@/lib/budgetAccessServer";

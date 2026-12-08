@@ -3,10 +3,7 @@
 import { useState, useTransition } from "react";
 import { Columns3 } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
-import {
-  setDefaultBoardColumnsFromBoard,
-  resetDefaultBoardColumns,
-} from "@/lib/actions/systemSettings";
+import { setDefaultBoardColumnsFromBoard, resetDefaultBoardColumns } from "@/lib/actions/pmSettings";
 import type { DefaultColumn } from "@/lib/defaultColumns";
 import { actionErrorMessage } from "@/shared/lib/userError";
 

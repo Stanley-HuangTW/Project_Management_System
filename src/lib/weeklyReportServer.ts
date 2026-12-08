@@ -10,7 +10,7 @@ import { analyzeDelays } from "@/lib/delayAnalysis";
 import { summarizeBudget } from "@/lib/budget";
 import { budgetViewableBoardIds } from "@/lib/budgetAccessServer";
 import { getProgramView } from "@/lib/programView";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import { loadItemEventSummaries } from "@/lib/itemEventsServer";
 import { describeEvent } from "@/shared/lib/itemEvents";
 import {

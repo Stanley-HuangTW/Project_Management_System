@@ -6,7 +6,7 @@ import { requireSession } from "@/shared/lib/session";
 import { requireBoardAdmin, requireStructureAccess } from "@/shared/lib/permissions";
 import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { logAudit } from "@/shared/lib/activityLog";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import type { SessionPayload } from "@/shared/lib/jwt";
 import type { BoardVisibility, GroupDiscipline, GroupRole, Prisma } from "@prisma/client";
 import { STATUS_OPTIONS } from "@/lib/statusDefaults";

@@ -6,7 +6,7 @@ import { canAccessBoard } from "@/shared/lib/boardAccess";
 import { boardWithDataArgs, type UserOption } from "@/shared/types/board";
 import { BoardView } from "@/components/board/BoardView";
 import { listHolidays } from "@/shared/lib/holidays";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import { applyVisibility } from "@/lib/applyVisibility";
 import { loadDmScopeSettings } from "@/lib/dmScopeServer";
 import { loadItemEventSummaries } from "@/lib/itemEventsServer";

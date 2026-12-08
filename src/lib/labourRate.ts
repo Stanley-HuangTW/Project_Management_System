@@ -1,7 +1,7 @@
 import { prisma } from "@/shared/lib/prisma";
 import { effectiveHourlyRate } from "@/lib/labourPlan";
 import { slotRatesFromSalaries } from "@/lib/labourSheet";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 
 /**
  * 人力表的名額 → 指到的那個人的個人月薪(只有設了月薪的人;見 slotRatesFromSalaries),拿來算人力預算。

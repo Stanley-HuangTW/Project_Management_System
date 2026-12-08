@@ -28,7 +28,7 @@ import { KanbanLane } from "./KanbanLane";
 import { ItemDetailModal } from "./ItemDetailModal";
 import { loadItemDetailContext, type ItemDetailContext } from "@/lib/actions/itemSchedule";
 import { useRecordedCellSave } from "./cell-editors/useCellSave";
-import { teamViewIds } from "@/lib/orgChart";
+import { teamViewIds } from "@/shared/lib/orgChart";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { shortWithWeekday } from "@/shared/lib/weekdayLabel";

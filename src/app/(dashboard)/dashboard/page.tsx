@@ -35,7 +35,7 @@ import { readDiskLevel } from "@/lib/diskUsageServer";
 import { budgetAlerts } from "@/lib/budgetAlerts";
 import { computeCriticalPath } from "@/lib/criticalPath";
 import { getWorkloadThreshold } from "@/lib/actions/workloadThreshold";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import {
   computeMemberTaskBreakdown,
   computeWeekColumns,

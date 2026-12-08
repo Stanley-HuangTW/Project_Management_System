@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ListChecks } from "lucide-react";
 import { BomColumnsDialog } from "@/components/budget/BomColumnsDialog";
-import { resetBomDefaultColumns, saveBomDefaultColumns } from "@/lib/actions/systemSettings";
+import { resetBomDefaultColumns, saveBomDefaultColumns } from "@/lib/actions/pmSettings";
 import { BOM_COLUMN_TYPE_LABELS, isMoneyBlock, type BomColumnDef } from "@/lib/bomColumns";
 
 /**

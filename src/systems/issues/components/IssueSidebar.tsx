@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { BarChart3, BookOpen, ChevronDown, ClipboardCheck, ChevronRight, Clock, FolderKanban, LifeBuoy, ListChecks, Network, Plus, ScrollText, Settings, Settings2, Users, UserRound } from "lucide-react";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { NotificationBell } from "@/shared/components/notifications/NotificationBell";
-import { ProfileModal } from "@/components/sidebar/ProfileModal";
+import { ProfileModal } from "@/shared/components/sidebar/ProfileModal";
 import { logout } from "@/shared/actions/auth";
 import { ISSUE_ROLE_LABELS, type IssueRole } from "@/systems/issues/lib/issueAccess";
 

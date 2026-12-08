@@ -1,6 +1,7 @@
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
-import { getSystemSettings, listBomDefaultColumns, listDefaultBoardColumns } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
+import { listBomDefaultColumns, listDefaultBoardColumns } from "@/lib/actions/pmSettings";
 import { listHolidays } from "@/shared/lib/holidays";
 import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import { getWorkloadThreshold } from "@/lib/actions/workloadThreshold";

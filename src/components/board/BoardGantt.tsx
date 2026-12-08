@@ -136,7 +136,7 @@ import { useEditHistory } from "./EditHistoryProvider";
 import type { UndoResult } from "@/lib/editHistory";
 import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { useDeleteItem } from "./useDeleteItem";
-import { subordinateIds } from "@/lib/orgChart";
+import { subordinateIds } from "@/shared/lib/orgChart";
 import { actionErrorMessage } from "@/shared/lib/userError";
 
 type Zoom = "day" | "week" | "month";

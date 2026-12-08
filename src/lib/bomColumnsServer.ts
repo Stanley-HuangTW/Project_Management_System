@@ -1,5 +1,5 @@
 import { prisma } from "@/shared/lib/prisma";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import { initialColumnValues, isCustomColumn, resolveBomColumns, type BomCellValue, type BomColumnDef } from "@/lib/bomColumns";
 
 /**

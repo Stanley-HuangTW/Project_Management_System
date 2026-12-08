@@ -4,7 +4,7 @@ import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
 import { boardWithDataArgs } from "@/shared/types/board";
 import { getItemDateRange } from "@/lib/gantt";
 import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import {
   isWorkday,
   itemHoursByDay,

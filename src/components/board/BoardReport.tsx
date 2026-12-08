@@ -21,7 +21,7 @@ import { ProgressCurveChart } from "./ProgressCurveChart";
 import { CostReport } from "./CostReport";
 import { DelayReport } from "./DelayReport";
 import { computeWbsCodes } from "@/shared/lib/wbs";
-import { teamViewIds } from "@/lib/orgChart";
+import { teamViewIds } from "@/shared/lib/orgChart";
 import { shortWithWeekday } from "@/shared/lib/weekdayLabel";
 
 /** WBS code for every item on the board, computed per group (codes are

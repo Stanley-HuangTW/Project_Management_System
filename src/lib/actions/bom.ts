@@ -11,7 +11,7 @@ import { canEditBoardBudget } from "@/lib/boardBudgetRights";
 import { resyncBomMaterial } from "@/lib/bomMaterial";
 import { syncProtoUnits } from "@/lib/protoUnitsServer";
 import { MAX_PASTED_BOM_ROWS, leadTimeOf, type PastedBomRow } from "@/lib/bomPaste";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import { asExtra, compactExtra, customDefaults, loadBomColumns } from "@/lib/bomColumnsServer";
 import { copyBomAttachments, removeBomFiles } from "@/lib/bomFilesServer";
 import {

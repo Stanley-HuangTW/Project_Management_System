@@ -3,16 +3,8 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { CalendarOff, Settings } from "lucide-react";
 import type { GanttDurationMode, Holiday, NotificationType } from "@prisma/client";
-import {
-  setEmailNotificationsEnabled,
-  setGanttDurationMode,
-  setHoursPerDay,
-  setOwnerDefaultAllocationPct,
-  setLevelColors,
-  setGanttStatusColors,
-  setPredLampColors,
-  setEnabledNotificationTypes,
-} from "@/lib/actions/systemSettings";
+import { setEmailNotificationsEnabled, setHoursPerDay, setEnabledNotificationTypes } from "@/shared/actions/systemSettings";
+import { setGanttDurationMode, setOwnerDefaultAllocationPct, setLevelColors, setGanttStatusColors, setPredLampColors } from "@/lib/actions/pmSettings";
 import { ALL_NOTIFICATION_TYPES, NOTIFICATION_TYPE_LABELS } from "@/shared/lib/notificationTypes";
 import { HolidaySettingsModal } from "@/components/dashboard/HolidaySettingsModal";
 import { DisciplineRateCard } from "./DisciplineRateCard";

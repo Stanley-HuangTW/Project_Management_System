@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
-import { listUsers } from "@/lib/actions/user";
+import { listUsers } from "@/shared/actions/user";
 import { listResources } from "@/lib/actions/resource";
 import { UserManagement } from "@/components/users/UserManagement";
 import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";

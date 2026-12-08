@@ -22,31 +22,29 @@ import { ArrowRightLeft, GripVertical, KeyRound, Lock, Pencil, Plus, Trash2, Unl
 import { Modal } from "@/shared/components/ui/Modal";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
-import { subordinateIds, orgDepth } from "@/lib/orgChart";
+import { subordinateIds, orgDepth } from "@/shared/lib/orgChart";
 import {
   createUser,
   updateUser,
   updateUserSupervisor,
   updateUserAvatar,
-  deleteUser,
   reorderUsers,
   listUsers,
-  updateUserHourlyRate,
   updateUserDiscipline,
-  updateUserMonthlySalary,
   updateUserTimesheetAccess,
   updateUserTimesheetNoApproval,
   updateUserSystemAccess,
   adminResetUserPassword,
   unlockUser,
-} from "@/lib/actions/user";
+} from "@/shared/actions/user";
+import { deleteUser, updateUserHourlyRate, updateUserMonthlySalary } from "@/lib/actions/userPm";
 import type { UserRole } from "@prisma/client";
 import { ISSUE_ROLE_LABELS, type IssueRole } from "@/shared/lib/userSystemRoles";
 import { ISSUE_LANES, ISSUE_LANE_LABELS, type IssueLane } from "@/shared/lib/userSystemRoles";
 import { unitLabel, type OrgUnit } from "@/shared/lib/orgUnits";
 import { flattenOrgForest, unitCodesFromOrg, type OrgNodeLite } from "@/shared/lib/orgTree";
 import { setUserOrgNode } from "@/shared/actions/orgChart";
-import { fileToAvatarDataUrl } from "@/lib/avatarImage";
+import { fileToAvatarDataUrl } from "@/shared/lib/avatarImage";
 import { HScrollPane } from "@/components/ui/HScrollPane";
 import { HandoverDialog } from "./HandoverDialog";
 import { actionErrorMessage, knownErrorMessage } from "@/shared/lib/userError";

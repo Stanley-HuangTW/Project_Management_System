@@ -7,7 +7,7 @@ import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { unitLabel, type OrgUnit } from "@/shared/lib/orgUnits";
 import { formatMoney } from "@/lib/cost";
 import { listDisciplineRates, setDisciplineRate } from "@/lib/actions/labourPlan";
-import { setWorkingDaysPerMonth } from "@/lib/actions/systemSettings";
+import { setWorkingDaysPerMonth } from "@/lib/actions/pmSettings";
 import { actionErrorMessage } from "@/shared/lib/userError";
 
 /**

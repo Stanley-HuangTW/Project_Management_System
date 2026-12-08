@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { requireIssueSession } from "@/systems/issues/lib/issueServer";
-import { getSystemSettings } from "@/lib/actions/systemSettings";
+import { getSystemSettings } from "@/shared/actions/systemSettings";
 import { listHolidays } from "@/shared/lib/holidays";
 import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
 import { loadOrgNodes } from "@/shared/lib/orgNodesServer";
