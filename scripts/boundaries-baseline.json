@@ -1,0 +1,10 @@
+[
+  "app/(dashboard)/layout.tsx > lib/issueAccess.ts",
+  "app/(expense)/layout.tsx > lib/issueServer.ts",
+  "components/settings/SystemSettingsForm.tsx > components/settings/IssueSettingsCard.tsx",
+  "components/users/UserManagement.tsx > lib/issueAccess.ts",
+  "components/users/UserManagement.tsx > lib/issueFlow.ts",
+  "lib/actions/activityTime.ts > lib/issueServer.ts",
+  "lib/actions/user.ts > lib/issueAccess.ts",
+  "lib/actions/user.ts > lib/issueFlow.ts"
+]
