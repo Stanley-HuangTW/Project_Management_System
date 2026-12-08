@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import { requireIssueSession } from "@/lib/issueServer";
-import { listAllIssueOptions } from "@/lib/actions/issueOptions";
-import { IssueOptionsManager } from "@/components/issues/IssueOptionsManager";
-import { IssueImportPanel } from "@/components/issues/IssueImportPanel";
+import { requireIssueSession } from "@/systems/issues/lib/issueServer";
+import { listAllIssueOptions } from "@/systems/issues/actions/issueOptions";
+import { IssueOptionsManager } from "@/systems/issues/components/IssueOptionsManager";
+import { IssueImportPanel } from "@/systems/issues/components/IssueImportPanel";
 
 /** 選項管理與 Excel 匯入:只有管理者(含系統管理員)進得來;其他人直接送回列表。 */
 export default async function IssueAdminPage() {

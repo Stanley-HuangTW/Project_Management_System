@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
-import { requireIssueSession } from "@/lib/issueServer";
-import { getIssueCase, listIssueUsers } from "@/lib/actions/issueCases";
-import { listIssueOptions } from "@/lib/actions/issueOptions";
-import { IssueDetailView } from "@/components/issues/IssueDetailView";
+import { requireIssueSession } from "@/systems/issues/lib/issueServer";
+import { getIssueCase, listIssueUsers } from "@/systems/issues/actions/issueCases";
+import { listIssueOptions } from "@/systems/issues/actions/issueOptions";
+import { IssueDetailView } from "@/systems/issues/components/IssueDetailView";
 import { taipeiTodayIso } from "@/lib/timesheet";
 
 export default async function IssueDetailPage({ params }: { params: Promise<{ id: string }> }) {

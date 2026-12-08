@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getIssueActor } from "@/lib/issueServer";
-import { readIssueFile } from "@/lib/issueFilesServer";
+import { getIssueActor } from "@/systems/issues/lib/issueServer";
+import { readIssueFile } from "@/systems/issues/lib/issueFilesServer";
 import { downloadHeaders } from "@/lib/bomFiles";
 
 /**

@@ -10,8 +10,8 @@ import { requireSession } from "@/lib/session";
 import { resyncBoardLabour } from "@/lib/actions/labourSheet";
 import { Prisma, type UserRole } from "@prisma/client";
 import { UserError } from "@/lib/userError";
-import { ISSUE_ROLE_LABELS, type IssueRole } from "@/lib/issueAccess";
-import { ISSUE_LANES, ISSUE_LANE_LABELS, type IssueLane } from "@/lib/issueFlow";
+import { ISSUE_ROLE_LABELS, type IssueRole } from "@/systems/issues/lib/issueAccess";
+import { ISSUE_LANES, ISSUE_LANE_LABELS, type IssueLane } from "@/systems/issues/lib/issueFlow";
 
 const ISSUE_ROLES: IssueRole[] = ["REPORTER", "HANDLER", "MANAGER"];
 

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { runMantisSyncTick } from "@/lib/mantisSync";
-import { runIssueMantisSyncTick } from "@/lib/issueMantisServer";
-import { runIssueStuckCheck } from "@/lib/issueFlowServer";
+import { runIssueMantisSyncTick } from "@/systems/issues/lib/issueMantisServer";
+import { runIssueStuckCheck } from "@/systems/issues/lib/issueFlowServer";
 
 /**
  * MantisBT 同步的排程心跳。

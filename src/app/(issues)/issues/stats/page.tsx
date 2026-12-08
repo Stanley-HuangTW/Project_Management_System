@@ -1,6 +1,6 @@
-import { requireIssueSession } from "@/lib/issueServer";
-import { getIssueStats } from "@/lib/actions/issueStats";
-import { IssueStatsView } from "@/components/issues/IssueStatsView";
+import { requireIssueSession } from "@/systems/issues/lib/issueServer";
+import { getIssueStats } from "@/systems/issues/actions/issueStats";
+import { IssueStatsView } from "@/systems/issues/components/IssueStatsView";
 
 type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";

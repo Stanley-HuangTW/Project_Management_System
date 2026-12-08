@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { prisma } from "@/lib/prisma";
-import { requireIssueSession, loadSystemAccess } from "@/lib/issueServer";
+import { requireIssueSession, loadSystemAccess } from "@/systems/issues/lib/issueServer";
 import { DialogProvider } from "@/components/ui/DialogProvider";
 import { ImpersonationBanner } from "@/components/sidebar/ImpersonationBanner";
-import { IssueSidebar } from "@/components/issues/IssueSidebar";
-import { countPendingForUser } from "@/lib/issueApprovalServer";
+import { IssueSidebar } from "@/systems/issues/components/IssueSidebar";
+import { countPendingForUser } from "@/systems/issues/lib/issueApprovalServer";
 import { HelpButton } from "@/components/help/HelpButton";
 import { ElementPicker } from "@/components/help/ElementPicker";
 import { ThemeSync } from "@/components/ui/ThemeSync";

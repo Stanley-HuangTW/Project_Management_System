@@ -11,7 +11,7 @@ import { weekRangeOf } from "@/lib/weeklyReport";
 import { riskLinkTag } from "@/lib/riskRegister";
 import { validateStartMinute } from "@/lib/timeOfDay";
 import { loadOrgUnits } from "@/lib/orgUnitsServer";
-import { loadSystemAccess } from "@/lib/issueServer";
+import { loadSystemAccess } from "@/systems/issues/lib/issueServer";
 import { DAILY_LIMIT_HOURS, hoursAlreadyLoggedOn } from "@/lib/timesheetHours";
 import {
   EXEMPT_DECISION_NOTE,

@@ -1,15 +1,15 @@
 import { redirect } from "next/navigation";
-import { requireIssueSession } from "@/lib/issueServer";
+import { requireIssueSession } from "@/systems/issues/lib/issueServer";
 import { getSystemSettings } from "@/lib/actions/systemSettings";
 import { listHolidays } from "@/lib/holidays";
 import { loadOrgUnits } from "@/lib/orgUnitsServer";
 import { loadOrgNodes } from "@/lib/orgNodesServer";
-import { IssueSettingsCard } from "@/components/settings/IssueSettingsCard";
-import { IssueSharedSettingsCards } from "@/components/settings/IssueSharedSettingsCards";
-import { IssueMantisCard } from "@/components/settings/IssueMantisCard";
-import { getIssueMantisConnection } from "@/lib/actions/issueMantis";
-import { getRegionFaes } from "@/lib/actions/issueFlow";
-import { IssueFlowSettingsCard } from "@/components/settings/IssueFlowSettingsCard";
+import { IssueSettingsCard } from "@/systems/issues/components/settings/IssueSettingsCard";
+import { IssueSharedSettingsCards } from "@/systems/issues/components/settings/IssueSharedSettingsCards";
+import { IssueMantisCard } from "@/systems/issues/components/settings/IssueMantisCard";
+import { getIssueMantisConnection } from "@/systems/issues/actions/issueMantis";
+import { getRegionFaes } from "@/systems/issues/actions/issueFlow";
+import { IssueFlowSettingsCard } from "@/systems/issues/components/settings/IssueFlowSettingsCard";
 
 /**
  * ISSUE TRACKER 的系統設定:ISSUE TRACKER 專屬的設定(ISSUE TRACKER 的管理者可改),

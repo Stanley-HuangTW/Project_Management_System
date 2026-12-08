@@ -34,7 +34,7 @@ import { ProgramReportSubscriptionCard } from "./ProgramReportSubscriptionCard";
 import { WeeklyReportScheduleCard } from "./WeeklyReportScheduleCard";
 import { BackupSettingsCard } from "./BackupSettingsCard";
 import { DiskUsageCard } from "./DiskUsageCard";
-import { IssueSettingsCard } from "./IssueSettingsCard";
+import { IssueSettingsCard } from "../../systems/issues/components/settings/IssueSettingsCard";
 import { TimeCategoryCard } from "./TimeCategoryCard";
 import type { BackupScheduleInput } from "@/lib/actions/backup";
 import { ExchangeRateCard } from "./ExchangeRateCard";

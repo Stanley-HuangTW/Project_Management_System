@@ -41,8 +41,8 @@ import {
   unlockUser,
 } from "@/lib/actions/user";
 import type { UserRole } from "@prisma/client";
-import { ISSUE_ROLE_LABELS, type IssueRole } from "@/lib/issueAccess";
-import { ISSUE_LANES, ISSUE_LANE_LABELS, type IssueLane } from "@/lib/issueFlow";
+import { ISSUE_ROLE_LABELS, type IssueRole } from "@/systems/issues/lib/issueAccess";
+import { ISSUE_LANES, ISSUE_LANE_LABELS, type IssueLane } from "@/systems/issues/lib/issueFlow";
 import { unitLabel, type OrgUnit } from "@/lib/orgUnits";
 import { flattenOrgForest, unitCodesFromOrg, type OrgNodeLite } from "@/lib/orgTree";
 import { setUserOrgNode } from "@/lib/actions/orgChart";

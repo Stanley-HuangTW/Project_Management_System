@@ -1,9 +1,9 @@
-import { listIssueCases } from "@/lib/actions/issueCases";
-import { listIssueOptions } from "@/lib/actions/issueOptions";
-import { listIssueUsers } from "@/lib/actions/issueCases";
-import { IssueListView } from "@/components/issues/IssueListView";
-import { ISSUE_STAGE_KEYS, type IssueStage } from "@/lib/issueFlow";
-import type { IssueFilters, IssueKind, IssuePriority, IssueStatus } from "@/lib/issueTypes";
+import { listIssueCases } from "@/systems/issues/actions/issueCases";
+import { listIssueOptions } from "@/systems/issues/actions/issueOptions";
+import { listIssueUsers } from "@/systems/issues/actions/issueCases";
+import { IssueListView } from "@/systems/issues/components/IssueListView";
+import { ISSUE_STAGE_KEYS, type IssueStage } from "@/systems/issues/lib/issueFlow";
+import type { IssueFilters, IssueKind, IssuePriority, IssueStatus } from "@/systems/issues/lib/issueTypes";
 
 const STATUSES: IssueStatus[] = ["OPEN", "TC", "PC", "NA"];
 

@@ -1,10 +1,10 @@
-import { requireIssueSession } from "@/lib/issueServer";
-import { listIssueOptions } from "@/lib/actions/issueOptions";
-import { listIssueUsers } from "@/lib/actions/issueCases";
+import { requireIssueSession } from "@/systems/issues/lib/issueServer";
+import { listIssueOptions } from "@/systems/issues/actions/issueOptions";
+import { listIssueUsers } from "@/systems/issues/actions/issueCases";
 import { taipeiTodayIso } from "@/lib/timesheet";
-import { IssueForm } from "@/components/issues/IssueForm";
-import { emptyIssueInput } from "@/lib/issueTypes";
-import { loadConnection } from "@/lib/issueMantisServer";
+import { IssueForm } from "@/systems/issues/components/IssueForm";
+import { emptyIssueInput } from "@/systems/issues/lib/issueTypes";
+import { loadConnection } from "@/systems/issues/lib/issueMantisServer";
 
 export default async function NewIssuePage() {
   const { role } = await requireIssueSession();

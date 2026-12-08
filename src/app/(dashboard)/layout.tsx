@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { postLoginPath, systemAccess } from "@/lib/issueAccess";
+import { postLoginPath, systemAccess } from "@/systems/issues/lib/issueAccess";
 import { requireSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { accessibleBoardWhere } from "@/lib/boardAccess";

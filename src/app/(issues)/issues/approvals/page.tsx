@@ -1,5 +1,5 @@
-import { listIssueApprovals } from "@/lib/actions/issueApprovals";
-import { IssueApprovalCard } from "@/components/issues/IssueApprovalCard";
+import { listIssueApprovals } from "@/systems/issues/actions/issueApprovals";
+import { IssueApprovalCard } from "@/systems/issues/components/IssueApprovalCard";
 
 /** 待我簽核:等我簽的案件簽核(結案、轉維修、外勤)、我送出的、最近處理完的。 */
 export default async function IssueApprovalsPage() {
