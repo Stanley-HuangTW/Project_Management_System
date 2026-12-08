@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { prisma } from "@/lib/prisma";
 import { requireExpenseSession, countPendingExpense } from "@/systems/expense/lib/expenseServer";
-import { loadSystemAccess } from "@/systems/issues/lib/issueServer";
+import { loadSystemAccess } from "@/shared/lib/systemAccessServer";
 import { DialogProvider } from "@/components/ui/DialogProvider";
 import { ImpersonationBanner } from "@/components/sidebar/ImpersonationBanner";
 import { ExpenseSidebar } from "@/systems/expense/components/ExpenseSidebar";

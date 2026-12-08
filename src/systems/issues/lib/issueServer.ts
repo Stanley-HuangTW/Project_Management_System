@@ -1,28 +1,10 @@
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
 import { getSession, requireSession } from "@/lib/session";
 import type { SessionPayload } from "@/lib/jwt";
 import { UserError } from "@/lib/userError";
-import {
-  effectiveIssueRole,
-  postLoginPath,
-  systemAccess,
-  type IssueRole,
-  type SystemAccess,
-} from "@/systems/issues/lib/issueAccess";
-
-/**
- * 這個人能進哪些系統。每次現查資料庫(跟 getSession 刷新角色同一個理由:管理者調整權限要立刻生效,
- * 不能等對方重新登入)。不在 "use server" 檔案裡:那裡的匯出都會變成對外的 Server Action。
- */
-export async function loadSystemAccess(session: SessionPayload): Promise<SystemAccess & { issueRole: IssueRole | null }> {
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { role: true, pmAccess: true, issueRole: true },
-  });
-  if (!user) return { pm: false, issues: false, issueRole: null };
-  return { ...systemAccess(user), issueRole: effectiveIssueRole(user) };
-}
+import { postLoginPath } from "@/shared/lib/systemAccess";
+import { loadSystemAccess } from "@/shared/lib/systemAccessServer";
+import type { IssueRole } from "@/shared/lib/userSystemRoles";
 
 /** 頁面用:沒登入去登入頁;不能進 ISSUE TRACKER 就送去他能去的地方。 */
 export async function requireIssueSession(): Promise<{ session: SessionPayload; role: IssueRole }> {

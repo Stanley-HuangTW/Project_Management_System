@@ -1,4 +1,4 @@
-import { weekRangeOf, isoWeekLabel } from "./weeklyReport";
+import { weekRangeOf, isoWeekLabel } from "@/shared/lib/isoWeek";
 
 /** 統計裡專案工作項工時(TimeEntry)歸在這個「類別」底下,跟非專案類別並排。 */
 export const PROJECT_CATEGORY_LABEL = "專案工作項";

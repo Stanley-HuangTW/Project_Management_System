@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/session";
-import { loadSystemAccess } from "@/systems/issues/lib/issueServer";
-import { postLoginPath } from "@/systems/issues/lib/issueAccess";
+import { loadSystemAccess } from "@/shared/lib/systemAccessServer";
+import { postLoginPath } from "@/shared/lib/systemAccess";
 import { logout } from "@/lib/actions/auth";
 import { HelpButton } from "@/components/help/HelpButton";
 import { ElementPicker } from "@/components/help/ElementPicker";

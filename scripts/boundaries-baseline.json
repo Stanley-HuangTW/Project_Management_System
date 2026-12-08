@@ -1,10 +1,1 @@
-[
-  "app/(dashboard)/layout.tsx > systems/issues/lib/issueAccess.ts",
-  "app/(expense)/layout.tsx > systems/issues/lib/issueServer.ts",
-  "components/settings/SystemSettingsForm.tsx > systems/issues/components/settings/IssueSettingsCard.tsx",
-  "components/users/UserManagement.tsx > systems/issues/lib/issueAccess.ts",
-  "components/users/UserManagement.tsx > systems/issues/lib/issueFlow.ts",
-  "lib/actions/activityTime.ts > systems/issues/lib/issueServer.ts",
-  "lib/actions/user.ts > systems/issues/lib/issueAccess.ts",
-  "lib/actions/user.ts > systems/issues/lib/issueFlow.ts"
-]
+[]

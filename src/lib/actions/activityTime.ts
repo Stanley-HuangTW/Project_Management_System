@@ -7,11 +7,11 @@ import { requireSession } from "@/lib/session";
 import { notifyActivityApprovalNeeded } from "@/lib/approvalNotify";
 import { accessibleBoardWhere } from "@/lib/boardAccess";
 import type { SessionPayload } from "@/lib/jwt";
-import { weekRangeOf } from "@/lib/weeklyReport";
+import { weekRangeOf } from "@/shared/lib/isoWeek";
 import { riskLinkTag } from "@/lib/riskRegister";
 import { validateStartMinute } from "@/lib/timeOfDay";
 import { loadOrgUnits } from "@/lib/orgUnitsServer";
-import { loadSystemAccess } from "@/systems/issues/lib/issueServer";
+import { loadSystemAccess } from "@/shared/lib/systemAccessServer";
 import { DAILY_LIMIT_HOURS, hoursAlreadyLoggedOn } from "@/lib/timesheetHours";
 import {
   EXEMPT_DECISION_NOTE,

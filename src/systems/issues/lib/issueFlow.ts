@@ -6,7 +6,10 @@
  * Repair 線 通報 / FAE 評估 → 運送中 → 已收件(配件清點)→ 維修中 → 維修完成 → 結案(現場更換直接 FAE 評估 → 維修中)。
  */
 
-export type IssueLane = "SALES" | "FAE" | "RD";
+import { ISSUE_LANE_LABELS, type IssueLane } from "@/shared/lib/userSystemRoles";
+
+// 處理線(Sales / FAE / RD)的定義在共用:使用者管理頁要替人指定處理線。
+export { ISSUE_LANES, ISSUE_LANE_LABELS, type IssueLane } from "@/shared/lib/userSystemRoles";
 export type IssueStage =
   | "REPORTED"
   | "FAE_REVIEW"
@@ -20,8 +23,6 @@ export type IssueStage =
   | "CLOSED";
 export type FlowKind = "ISSUE" | "REPAIR";
 
-export const ISSUE_LANES: IssueLane[] = ["SALES", "FAE", "RD"];
-export const ISSUE_LANE_LABELS: Record<IssueLane, string> = { SALES: "Sales", FAE: "FAE", RD: "RD" };
 
 export const ISSUE_STAGE_LABELS: Record<IssueStage, string> = {
   REPORTED: "已通報",

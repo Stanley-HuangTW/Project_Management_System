@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { CalendarOff, Settings } from "lucide-react";
 import type { GanttDurationMode, Holiday, NotificationType } from "@prisma/client";
 import {
@@ -34,7 +34,6 @@ import { ProgramReportSubscriptionCard } from "./ProgramReportSubscriptionCard";
 import { WeeklyReportScheduleCard } from "./WeeklyReportScheduleCard";
 import { BackupSettingsCard } from "./BackupSettingsCard";
 import { DiskUsageCard } from "./DiskUsageCard";
-import { IssueSettingsCard } from "../../systems/issues/components/settings/IssueSettingsCard";
 import { TimeCategoryCard } from "./TimeCategoryCard";
 import type { BackupScheduleInput } from "@/lib/actions/backup";
 import { ExchangeRateCard } from "./ExchangeRateCard";
@@ -516,8 +515,7 @@ export function SystemSettingsForm({
   emailNotificationsEnabled,
   enabledNotificationTypes,
   ganttDurationMode,
-  issueDayMode,
-  issueEmailNotify,
+  systemCards,
   hoursPerDay,
   workingDaysPerMonth,
   ownerDefaultAllocationPct,
@@ -555,8 +553,8 @@ export function SystemSettingsForm({
   emailNotificationsEnabled: boolean;
   enabledNotificationTypes: NotificationType[];
   ganttDurationMode: GanttDurationMode;
-  issueDayMode: "WORKDAY" | "CALENDAR";
-  issueEmailNotify: boolean;
+  /** 各子系統自己的系統設定卡片(例如 ISSUE TRACKER 的),由頁面組好傳進來,這個表單不認得任何子系統。 */
+  systemCards?: ReactNode;
   hoursPerDay: number;
   workingDaysPerMonth: number;
   ownerDefaultAllocationPct: number;
@@ -604,7 +602,7 @@ export function SystemSettingsForm({
           <EmailNotificationsCard initial={emailNotificationsEnabled} />
           <NotificationTypesCard initial={enabledNotificationTypes} />
           <GanttModeCard initial={ganttDurationMode} />
-          <IssueSettingsCard dayMode={issueDayMode} emailNotify={issueEmailNotify} />
+          {systemCards}
           <HoursPerDayCard initial={hoursPerDay} />
           <OwnerDefaultAllocationCard initial={ownerDefaultAllocationPct} />
           <TimeCategoryCard />

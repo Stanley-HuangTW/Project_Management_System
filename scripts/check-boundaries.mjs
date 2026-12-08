@@ -36,12 +36,14 @@ const SYSTEMS = {
   ],
 };
 
-// 入口層(選系統、登入、首頁分流、共用的 API 路由):本來就要認得每個系統,所以不受限制。
+// 入口層(選系統、登入、首頁分流、共用的 API 路由,以及管理者的「系統設定」頁——要放每個系統自己的設定卡片):
+// 本來就要認得每個系統,所以不受限制。
 const SHELL = [
   /^app\/(page|layout)\.tsx$/,
   /^app\/(select-system|no-access|login|forgot-password|reset-password|oauth|\.well-known)\//,
   /^app\/api\/(?!issue-attachments\/)/,
   /^proxy\.ts$/,
+  /^app\/\(dashboard\)\/settings\/page\.tsx$/,
 ];
 
 function systemOf(rel) {

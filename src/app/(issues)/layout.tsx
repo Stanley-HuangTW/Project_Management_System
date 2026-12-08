@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { prisma } from "@/lib/prisma";
-import { requireIssueSession, loadSystemAccess } from "@/systems/issues/lib/issueServer";
+import { requireIssueSession } from "@/systems/issues/lib/issueServer";
+import { loadSystemAccess } from "@/shared/lib/systemAccessServer";
 import { DialogProvider } from "@/components/ui/DialogProvider";
 import { ImpersonationBanner } from "@/components/sidebar/ImpersonationBanner";
 import { IssueSidebar } from "@/systems/issues/components/IssueSidebar";

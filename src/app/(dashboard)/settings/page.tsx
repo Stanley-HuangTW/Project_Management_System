@@ -10,6 +10,7 @@ import { loadOrgUnits } from "@/lib/orgUnitsServer";
 import { loadOrgNodes } from "@/lib/orgNodesServer";
 import { loadDmScopeSettings } from "@/lib/dmScopeServer";
 import { SystemSettingsForm } from "@/components/settings/SystemSettingsForm";
+import { IssueSettingsCard } from "@/systems/issues/components/settings/IssueSettingsCard";
 
 export default async function SettingsPage() {
   const session = await requireSession();
@@ -76,8 +77,7 @@ export default async function SettingsPage() {
         emailNotificationsEnabled={settings.emailNotificationsEnabled}
         enabledNotificationTypes={settings.enabledNotificationTypes}
         ganttDurationMode={settings.ganttDurationMode}
-        issueDayMode={settings.issueDayMode}
-        issueEmailNotify={settings.issueEmailNotify}
+        systemCards={<IssueSettingsCard dayMode={settings.issueDayMode} emailNotify={settings.issueEmailNotify} />}
         hoursPerDay={settings.hoursPerDay}
         workingDaysPerMonth={settings.workingDaysPerMonth}
         ownerDefaultAllocationPct={settings.ownerDefaultAllocationPct}

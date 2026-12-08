@@ -6,43 +6,11 @@
  * 在 ISSUE TRACKER 裡等同管理者。
  */
 
-export type IssueRole = "REPORTER" | "HANDLER" | "MANAGER";
+import type { IssueRole } from "@/shared/lib/userSystemRoles";
 
-export const ISSUE_ROLE_LABELS: Record<IssueRole, string> = {
-  REPORTER: "回報人",
-  HANDLER: "處理人",
-  MANAGER: "管理者",
-};
-
-export type AccessUser = {
-  role: "ADMIN" | "SUPERVISOR" | "MEMBER";
-  pmAccess: boolean;
-  issueRole: IssueRole | null;
-};
-
-export type SystemAccess = { pm: boolean; issues: boolean };
-
-export function systemAccess(user: AccessUser): SystemAccess {
-  if (user.role === "ADMIN") return { pm: true, issues: true };
-  return { pm: user.pmAccess, issues: user.issueRole !== null };
-}
-
-/**
- * 登入後(或打開根網址)要去哪裡。兩個系統都能進才出現選擇頁;
- * 只能進專案管理的人行為跟以前完全一樣(直接進看板),不多一個選擇畫面。
- */
-export function postLoginPath(access: SystemAccess): "/boards" | "/issues" | "/select-system" | "/no-access" {
-  if (access.pm && access.issues) return "/select-system";
-  if (access.pm) return "/boards";
-  if (access.issues) return "/issues";
-  return "/no-access";
-}
-
-/** 在 ISSUE TRACKER 裡的有效角色:管理者(ADMIN)一律等同管理者;沒有角色 = 不能進。 */
-export function effectiveIssueRole(user: Pick<AccessUser, "role" | "issueRole">): IssueRole | null {
-  if (user.role === "ADMIN") return "MANAGER";
-  return user.issueRole;
-}
+// 角色定義與「誰能進哪個系統」已搬到共用(使用者管理頁、系統入口也要用);這裡轉出,ISSUE 的程式照舊從這裡引用。
+export { ISSUE_ROLE_LABELS, type IssueRole } from "@/shared/lib/userSystemRoles";
+export { effectiveIssueRole, systemAccess, postLoginPath, type AccessUser, type SystemAccess } from "@/shared/lib/systemAccess";
 
 /** 選項管理(原 _mgt 分頁)、刪除案件、解除鎖定、改派:只有管理者。 */
 export function canManageIssues(role: IssueRole | null): boolean {
