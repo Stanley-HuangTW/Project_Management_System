@@ -200,3 +200,34 @@ cutting costly mistakes on non-trivial work, not slowing down simple edits.
 
 
 
+# 子系統結構(專案管理 / 費用申請 / ISSUE TRACKER)
+
+同一個網址、同一個資料庫,登入後依權限選系統。程式碼分開放,**各系統只動自己的資料夾**:
+
+| 系統 | 程式 | 路由 | 說明檔 |
+|---|---|---|---|
+| 費用申請 | `src/systems/expense/` | `src/app/(expense)/expense/*` | `src/systems/expense/CLAUDE.md` |
+| ISSUE TRACKER | `src/systems/issues/` | `src/app/(issues)/issues/*`、`src/app/api/issue-attachments/*` | `src/systems/issues/CLAUDE.md` |
+| 專案管理 | 目前還在 `src/lib`、`src/components`、`src/types`(未來可搬進 `src/systems/pm/`) | `src/app/(dashboard)/*` | 手冊 `docs/使用手冊.md` 第 1–23 章 |
+| 共用 | `src/shared/` | — | `src/shared/CLAUDE.md` |
+
+之後新增的系統(例如物料追蹤)照同樣方式:程式放 `src/systems/<名稱>/{components,lib,actions}`,路由放 `src/app/(<名稱>)/`,並在 `scripts/check-boundaries.mjs` 的 `SYSTEMS`、`eslint.config.mjs` 的 `boundaryRules()` 各加一筆,再放一份它自己的 `CLAUDE.md`。
+
+## 邊界規則(`npm run lint` 會檢查,違規就失敗)
+
+- 系統只能引用**自己、`src/shared`、專案管理(目前的 `src/lib` / `src/components` / `src/types`)**;**系統之間不能互相引用**。
+- `src/shared` 只能引用 `src/shared`(不能依賴任何系統或專案管理)。
+- 專案管理不能引用其他系統。
+- 入口層(`app/page.tsx`、`select-system`、`no-access`、`login`、`app/api/**`、管理者的系統設定頁)本來就要認得每個系統,不受限制。
+- 兩個以上系統都要用的東西 → 搬到 `src/shared`;只有一個系統用的 → 留在它自己的資料夾。
+- 違規清單:`node scripts/check-boundaries.mjs --list`。基準檔 `scripts/boundaries-baseline.json` 目前是空的,**不要往裡面加違規**。
+
+## 各系統共通的做事規則
+
+- 回覆與說明用繁體中文;commit 結尾加 `Co-Authored-By` 行;完成後推送到 **origin 與 gitlab 兩個遠端**。
+- 正式環境只在排程時間(9:03 / 12:03 / 15:03 / 17:03)部署,推送不等於上線。
+- 部署前要跑過正式建置(`next build` 或 Docker 建置):tsc / eslint / vitest 通過,正式建置仍可能失敗("use server" 檔案只能匯出 async 函式)。
+- 不要執行 `prisma format`(會重排整份 schema);加列舉值的 migration 要獨立一份。
+- Server Action 預期的錯誤用 `UserError` 丟、用 `actionErrorMessage()` 接——正式環境會洗掉一般 Error 的訊息。
+- 本機 `localhost:3000` 會真的寄信;測試用 demo 環境或 mock。
+- 改了畫面或規則,同步更新對應的使用手冊並重建 PDF(看到 `pdf bytes:` 才算完成)。
