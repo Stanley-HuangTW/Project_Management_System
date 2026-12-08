@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { listExpenseRequests } from "@/lib/actions/expense";
-import { ExpenseTable } from "@/components/expense/expenseUi";
+import { listExpenseRequests } from "@/systems/expense/actions/expense";
+import { ExpenseTable } from "@/systems/expense/components/expenseUi";
 
 /** 我的申請:自己送出的出差、採購、模具、ID 設計申請與目前的簽核進度。 */
 export default async function ExpenseHomePage() {

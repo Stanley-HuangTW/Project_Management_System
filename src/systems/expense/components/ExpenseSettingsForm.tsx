@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, RotateCcw, X } from "lucide-react";
 import { useDialogs } from "@/components/ui/DialogProvider";
-import { saveExpenseSettings, type ExpenseSettingsDto } from "@/lib/actions/expense";
-import { defaultStepDefs, MAX_SUPERVISOR_LEVEL, stepDefLabel, type StepDef } from "@/lib/expense";
+import { saveExpenseSettings, type ExpenseSettingsDto } from "@/systems/expense/actions/expense";
+import { defaultStepDefs, MAX_SUPERVISOR_LEVEL, stepDefLabel, type StepDef } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/lib/userError";
 
 const inputClass =

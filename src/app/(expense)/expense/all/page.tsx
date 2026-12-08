@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireExpenseSession } from "@/lib/expenseServer";
-import { listExpenseRequests } from "@/lib/actions/expense";
-import { ExpenseTable } from "@/components/expense/expenseUi";
+import { requireExpenseSession } from "@/systems/expense/lib/expenseServer";
+import { listExpenseRequests } from "@/systems/expense/actions/expense";
+import { ExpenseTable } from "@/systems/expense/components/expenseUi";
 
 /** 全部申請(管理者):所有人的申請與簽核進度。 */
 export default async function AllExpensePage({ searchParams }: { searchParams: Promise<{ board?: string }> }) {

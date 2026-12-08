@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getExpenseFormContext, getExpenseRequest } from "@/lib/actions/expense";
-import { ExpenseForm } from "@/components/expense/ExpenseForm";
-import { ExpenseActions } from "@/components/expense/ExpenseActions";
-import { ExpenseSettleForm } from "@/components/expense/ExpenseSettleForm";
-import { ExpenseReceipts } from "@/components/expense/ExpenseReceipts";
-import { ExpenseFacts, ExpenseSteps, StatusBadge, money } from "@/components/expense/expenseUi";
+import { getExpenseFormContext, getExpenseRequest } from "@/systems/expense/actions/expense";
+import { ExpenseForm } from "@/systems/expense/components/ExpenseForm";
+import { ExpenseActions } from "@/systems/expense/components/ExpenseActions";
+import { ExpenseSettleForm } from "@/systems/expense/components/ExpenseSettleForm";
+import { ExpenseReceipts } from "@/systems/expense/components/ExpenseReceipts";
+import { ExpenseFacts, ExpenseSteps, StatusBadge, money } from "@/systems/expense/components/expenseUi";
 
 /** 一張申請單:內容、簽核紀錄、動作。申請人修改草稿 / 被退回的申請時顯示表單。 */
 export default async function ExpenseDetailPage({

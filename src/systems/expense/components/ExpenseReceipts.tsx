@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, Paperclip, X } from "lucide-react";
 import { useDialogs } from "@/components/ui/DialogProvider";
-import { deleteExpenseAttachment, uploadExpenseAttachment, type ExpenseRequestDto } from "@/lib/actions/expense";
+import { deleteExpenseAttachment, uploadExpenseAttachment, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
 import { actionErrorMessage } from "@/lib/userError";
 
 const sizeLabel = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);

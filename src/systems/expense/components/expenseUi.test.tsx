@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ExpenseTable } from "./expenseUi";
-import type { ExpenseRequestDto } from "@/lib/actions/expense";
+import type { ExpenseRequestDto } from "@/systems/expense/actions/expense";
 
 const row = (over: Partial<ExpenseRequestDto>): ExpenseRequestDto =>
   ({

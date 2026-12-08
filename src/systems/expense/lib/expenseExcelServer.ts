@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { xlsxProblem } from "@/lib/xlsxGuard";
-import { parseExpenseWorkbook, type Grid, type GridCell, type ParsedExpenseExcel } from "@/lib/expenseExcel";
+import { parseExpenseWorkbook, type Grid, type GridCell, type ParsedExpenseExcel } from "@/systems/expense/lib/expenseExcel";
 
 /** 報支單頂多這麼大:一般幾十 KB,超過就不是報支單。 */
 export const MAX_EXPENSE_EXCEL_BYTES = 5 * 1024 * 1024;

@@ -9,9 +9,9 @@ import { accessibleBoardWhere, requireBoardAccess } from "@/lib/boardAccess";
 import { logAudit } from "@/lib/activityLog";
 import { notifyApproval } from "@/lib/notify";
 import { UserError } from "@/lib/userError";
-import { crossCheck, describeParsed } from "@/lib/expenseExcel";
-import { buildProjectOverview, type ProjectOverviewRow } from "@/lib/expenseOverview";
-import { readExpenseExcel } from "@/lib/expenseExcelServer";
+import { crossCheck, describeParsed } from "@/systems/expense/lib/expenseExcel";
+import { buildProjectOverview, type ProjectOverviewRow } from "@/systems/expense/lib/expenseOverview";
+import { readExpenseExcel } from "@/systems/expense/lib/expenseExcelServer";
 import {
   EXPENSE_TYPES,
   EXPENSE_TYPE_CATEGORY,
@@ -34,7 +34,7 @@ import {
   type ExpenseRequestType,
   type ExpenseStepKind,
   type StepDef,
-} from "@/lib/expense";
+} from "@/systems/expense/lib/expense";
 import {
   expenseVisibleWhere,
   describeDefs,
@@ -45,7 +45,7 @@ import {
   resolveLedgerItemId,
   requireExpenseActor,
   requireExpenseAdmin,
-} from "@/lib/expenseServer";
+} from "@/systems/expense/lib/expenseServer";
 
 type Result = { error?: string };
 

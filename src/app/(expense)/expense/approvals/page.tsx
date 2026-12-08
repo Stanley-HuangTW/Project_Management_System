@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { listMyPendingExpenseSignatures } from "@/lib/actions/expense";
-import { ExpenseActions } from "@/components/expense/ExpenseActions";
-import { ExpenseSteps, StatusBadge, money } from "@/components/expense/expenseUi";
+import { listMyPendingExpenseSignatures } from "@/systems/expense/actions/expense";
+import { ExpenseActions } from "@/systems/expense/components/ExpenseActions";
+import { ExpenseSteps, StatusBadge, money } from "@/systems/expense/components/expenseUi";
 
 /** 待我簽核:輪到我這一關的費用申請(前面的關沒簽完的,還輪不到我)。 */
 export default async function ExpenseApprovalsPage() {

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { requireExpenseSession } from "@/lib/expenseServer";
-import { getExpenseSettings } from "@/lib/actions/expense";
-import { ExpenseSettingsForm } from "@/components/expense/ExpenseSettingsForm";
+import { requireExpenseSession } from "@/systems/expense/lib/expenseServer";
+import { getExpenseSettings } from "@/systems/expense/actions/expense";
+import { ExpenseSettingsForm } from "@/systems/expense/components/ExpenseSettingsForm";
 
 /** 簽核設定(管理者):每一種申請要簽哪些關、順序,總經理與他的金額門檻。 */
 export default async function ExpenseSettingsPage() {

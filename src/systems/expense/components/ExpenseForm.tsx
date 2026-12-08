@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDialogs } from "@/components/ui/DialogProvider";
-import { saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type ExpenseRequestDto } from "@/lib/actions/expense";
+import { saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
 import {
   EXPENSE_TYPES,
   EXPENSE_TYPE_LABELS,
   type ExpenseDraftInput,
   type ExpenseRequestType,
-} from "@/lib/expense";
+} from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/lib/userError";
 
 const inputClass =

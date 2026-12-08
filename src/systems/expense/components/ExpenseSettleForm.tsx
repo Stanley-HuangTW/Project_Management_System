@@ -4,8 +4,8 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { FileSpreadsheet, Paperclip } from "lucide-react";
-import { parseExpenseExcel, settleExpenseRequest, uploadExpenseAttachment, type ExpenseExcelImport, type ExpenseRequestDto } from "@/lib/actions/expense";
-import { validateSettlement } from "@/lib/expense";
+import { parseExpenseExcel, settleExpenseRequest, uploadExpenseAttachment, type ExpenseExcelImport, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
+import { validateSettlement } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/lib/userError";
 
 const inputClass =

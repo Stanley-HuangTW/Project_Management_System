@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireExpenseSession } from "@/lib/expenseServer";
-import { getExpenseProjectOverview } from "@/lib/actions/expense";
-import { money } from "@/components/expense/expenseUi";
+import { requireExpenseSession } from "@/systems/expense/lib/expenseServer";
+import { getExpenseProjectOverview } from "@/systems/expense/actions/expense";
+import { money } from "@/systems/expense/components/expenseUi";
 
 /** 專案花費(管理者):每個專案目前花多少錢、已承諾多少、還有多少預算;數字跟專案管理系統的預算頁同一份帳。 */
 export default async function ExpenseProjectsPage() {

@@ -15,7 +15,7 @@ import {
   type ExpenseRequestType,
   type ResolvedStep,
   type StepDef,
-} from "@/lib/expense";
+} from "@/systems/expense/lib/expense";
 
 /**
  * 費用申請系統的存取與資料載入(伺服器端)。不在 "use server" 檔案裡:那裡的匯出都會變成對外的 Server Action。

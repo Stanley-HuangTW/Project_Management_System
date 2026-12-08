@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Check, Circle, Clock, Pencil, X } from "lucide-react";
-import { EXPENSE_STATUS_LABELS, type ExpenseRequestStatus } from "@/lib/expense";
-import type { ExpenseRequestDto } from "@/lib/actions/expense";
+import { EXPENSE_STATUS_LABELS, type ExpenseRequestStatus } from "@/systems/expense/lib/expense";
+import type { ExpenseRequestDto } from "@/systems/expense/actions/expense";
 
 export const money = (n: number) => `${n.toLocaleString("zh-TW")} 元`;
 

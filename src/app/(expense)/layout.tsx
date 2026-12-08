@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { prisma } from "@/lib/prisma";
-import { requireExpenseSession, countPendingExpense } from "@/lib/expenseServer";
+import { requireExpenseSession, countPendingExpense } from "@/systems/expense/lib/expenseServer";
 import { loadSystemAccess } from "@/lib/issueServer";
 import { DialogProvider } from "@/components/ui/DialogProvider";
 import { ImpersonationBanner } from "@/components/sidebar/ImpersonationBanner";
-import { ExpenseSidebar } from "@/components/expense/ExpenseSidebar";
+import { ExpenseSidebar } from "@/systems/expense/components/ExpenseSidebar";
 import { HelpButton } from "@/components/help/HelpButton";
 import { ElementPicker } from "@/components/help/ElementPicker";
 import { ThemeSync } from "@/components/ui/ThemeSync";

@@ -1,5 +1,5 @@
-import { getExpenseFormContext } from "@/lib/actions/expense";
-import { ExpenseForm } from "@/components/expense/ExpenseForm";
+import { getExpenseFormContext } from "@/systems/expense/actions/expense";
+import { ExpenseForm } from "@/systems/expense/components/ExpenseForm";
 
 export default async function NewExpensePage() {
   const context = await getExpenseFormContext();

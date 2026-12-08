@@ -4,7 +4,7 @@ import path from "path";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { requireBoardAccess } from "@/lib/boardAccess";
-import { canViewExpenseReceipt } from "@/lib/expenseServer";
+import { canViewExpenseReceipt } from "@/systems/expense/lib/expenseServer";
 
 const MIME_TYPES: Record<string, string> = {
   ".png": "image/png",
