@@ -11,6 +11,7 @@ import { computeWbsCodes } from "@/shared/lib/wbs";
 import { localeDateTimeWithWeekday, withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 import { describeDueAgainstItem } from "@/lib/riskDueWindow";
+import { taipeiClock } from "@/lib/todoDeadline";
 import { DateChangeHint } from "@/components/ui/DateChangeHint";
 import { ItemTreePicker } from "./ItemTreePicker";
 import {
@@ -97,6 +98,7 @@ export function BoardRisks({
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string | null; input: RiskInput } | null>(null);
   const [showClosed, setShowClosed] = useState(false);
+  const today = taipeiClock(new Date()).date;
   const [source, setSource] = useState<"all" | "manual" | "mantis">("all");
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("content");
   const [detail, setDetail] = useState<{ updates: RiskUpdateRow[]; history: RiskHistoryRow[] }>({
@@ -489,7 +491,16 @@ export function BoardRisks({
                         </span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-neutral-600 dark:text-neutral-300">{risk.dueDate ? withWeekday(risk.dueDate) : "—"}</td>
+                    <td
+                      className={
+                        risk.dueDate && risk.dueDate <= today && !isResolvedRiskStatus(risk.status)
+                          ? "whitespace-nowrap px-3 py-2 font-medium text-red-600 dark:text-red-400"
+                          : "whitespace-nowrap px-3 py-2 text-neutral-600 dark:text-neutral-300"
+                      }
+                      title={risk.dueDate && risk.dueDate <= today && !isResolvedRiskStatus(risk.status) ? "已到期,還沒結案" : undefined}
+                    >
+                      {risk.dueDate ? withWeekday(risk.dueDate) : "—"}
+                    </td>
                     <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                       {risk.permissions.canSetWorkingStatus ? (
                         <select
