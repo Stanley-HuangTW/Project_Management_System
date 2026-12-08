@@ -67,7 +67,7 @@ export function ChatThread({
   /** 從搜尋結果點進來:載到那一則、捲過去、標一下。 */
   jumpToMessageId?: string | null;
   /** 「在對話中討論」帶來的項目:輸入框先帶好 #名稱 與連結,打開就能直接留言(只帶一次)。 */
-  initialRef?: { kind: RefKind; id: string; tab?: ItemDetailTab } | null;
+  initialRef?: { kind: RefKind; id: string; tab?: string } | null;
   onInitialRefUsed?: () => void;
 }) {
   const { subscribe } = useChat();

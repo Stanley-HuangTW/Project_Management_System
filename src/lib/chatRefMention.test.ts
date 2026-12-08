@@ -160,6 +160,18 @@ describe("chatRefParam / parseChatRefParam", () => {
     expect(parseChatRefParam(chatRefParam("item", "it1"))).toEqual({ kind: "item", id: "it1" });
   });
 
+  it("carries the tab the user was on: item tabs for work items, risk tabs for risks / issues / problems", () => {
+    expect(parseChatRefParam(chatRefParam("item", "it1", "checklist"))).toEqual({ kind: "item", id: "it1", tab: "checklist" });
+    expect(parseChatRefParam(chatRefParam("risk", "r1", "todos"))).toEqual({ kind: "risk", id: "r1", tab: "todos" });
+    expect(parseChatRefParam(chatRefParam("issue", "r2", "history"))).toEqual({ kind: "issue", id: "r2", tab: "history" });
+    expect(parseChatRefParam(chatRefParam("mantis", "r3", "updates"))).toEqual({ kind: "mantis", id: "r3", tab: "updates" });
+    // 預設分頁與別種項目的分頁都不帶。
+    expect(chatRefParam("risk", "r1", "content")).toBe("risk:r1");
+    expect(chatRefParam("risk", "r1", "checklist")).toBe("risk:r1");
+    expect(parseChatRefParam("risk:r1:checklist")).toEqual({ kind: "risk", id: "r1" });
+    expect(parseChatRefParam("item:it1:todos")).toEqual({ kind: "item", id: "it1" });
+  });
+
   it("rejects anything that is not a known kind and a plain id (the url is not trusted)", () => {
     expect(parseChatRefParam("nope:abc")).toBeNull();
     expect(parseChatRefParam("item:")).toBeNull();
@@ -273,10 +285,10 @@ describe("工作項引用帶分頁", () => {
     expect(parseChatRefParam("item:it1:updates")).toEqual({ kind: "item", id: "it1" });
   });
 
-  it("風險、議題沒有分頁:帶了就不收", () => {
+  it("風險、議題只認風險視窗的分頁:工作項的分頁名稱當作沒帶", () => {
     expect(chatRefParam("risk", "r1", "checklist")).toBe("risk:r1");
-    expect(parseChatRefParam("risk:r1:checklist")).toBeNull();
-    expect(parseChatRefParam("issue:r1:cost")).toBeNull();
+    expect(parseChatRefParam("risk:r1:checklist")).toEqual({ kind: "risk", id: "r1" });
+    expect(parseChatRefParam("issue:r1:cost")).toEqual({ kind: "issue", id: "r1" });
   });
 
   it("內文的 #名稱 對得上標籤裡帶分頁的連結,點下去是那個分頁的網址", () => {

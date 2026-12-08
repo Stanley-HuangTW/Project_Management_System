@@ -91,10 +91,35 @@ export function normalizeRefTab(tab: string | null | undefined): ItemDetailTab |
   return hit && hit.id !== DEFAULT_REF_TAB ? hit.id : null;
 }
 
+/** 風險、議題、問題的視窗有四個分頁;「在對話中討論」會帶著討論時人在哪個分頁,連結就開到那個分頁。 */
+export const REF_RISK_TABS = [
+  { id: "content", label: "內容與審核" },
+  { id: "updates", label: "進度更新" },
+  { id: "todos", label: "待辦事項" },
+  { id: "history", label: "紀錄" },
+] as const;
+export type RiskDetailTab = (typeof REF_RISK_TABS)[number]["id"];
+
+/** 沒指定分頁時風險視窗開哪一個(網址上不帶 riskTab)。 */
+export const DEFAULT_RISK_TAB: RiskDetailTab = "content";
+
+/** 要帶在網址上的風險分頁:認得的、而且不是預設的才算;其他都是 null。 */
+export function normalizeRiskTab(tab: string | null | undefined): RiskDetailTab | null {
+  const hit = REF_RISK_TABS.find((t) => t.id === tab);
+  return hit && hit.id !== DEFAULT_RISK_TAB ? hit.id : null;
+}
+
+/** 這一類引用能不能指定分頁,指定的話要先經過各自的檢查,回傳可用的分頁代號或 null。 */
+export function normalizeRefTabFor(kind: RefKind, tab: string | null | undefined): string | null {
+  return kind === "item" ? normalizeRefTab(tab) : normalizeRiskTab(tab);
+}
+
 /** 連結卡片上的標籤:「工作項:名稱」;指定了分頁就寫成「工作項(待辦事項):名稱」(名稱永遠在第一個冒號之後,內文的 #名稱 靠它比對)。 */
 export function refLinkLabel(kindLabel: string, name: string, kind: RefKind, tab?: string | null): string {
-  const normalized = kind === "item" ? normalizeRefTab(tab) : null;
-  const tabLabel = normalized ? REF_ITEM_TABS.find((t) => t.id === normalized)?.label : null;
+  const normalized = normalizeRefTabFor(kind, tab);
+  const tabLabel = normalized
+    ? (kind === "item" ? REF_ITEM_TABS : REF_RISK_TABS).find((t) => t.id === normalized)?.label
+    : null;
   return `${kindLabel}${tabLabel ? `(${tabLabel})` : ""}:${name}`;
 }
 
@@ -105,5 +130,6 @@ export function internalRefUrl(ref: { kind: RefKind; boardId: string; id: string
     return `/boards/${ref.boardId}?highlight=${ref.id}${tab ? `&highlightTab=${tab}` : ""}`;
   }
   // 風險、議題帶上自己的 id(risk=…,頁面目前不用它):不然同一則訊息引用兩筆風險會是同一個網址,被當成重複的連結。
-  return `/boards/${ref.boardId}?view=risks&risk=${ref.id}`;
+  const riskTab = normalizeRiskTab(ref.tab);
+  return `/boards/${ref.boardId}?view=risks&risk=${ref.id}${riskTab ? `&riskTab=${riskTab}` : ""}`;
 }

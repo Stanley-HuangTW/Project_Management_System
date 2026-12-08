@@ -85,12 +85,15 @@ export function BoardRisks({
   users,
   currentUserId,
   openRiskId = null,
+  openRiskTab = null,
 }: {
   board: BoardWithData;
   users: UserOption[];
   currentUserId: string;
   /** 連結帶來的:清單讀好之後直接開這一筆(找不到就只是停在清單)。 */
   openRiskId?: string | null;
+  /** 連結帶來的分頁(內容與審核 / 進度更新 / 待辦事項 / 紀錄);沒帶就開「內容與審核」。 */
+  openRiskTab?: string | null;
 }) {
   const { notify, confirm } = useDialogs();
   const [risks, setRisks] = useState<RiskRow[]>([]);
@@ -131,6 +134,7 @@ export function BoardRisks({
     return [...riskRefs, ...items];
   }, [board.groups, board.items, risks]);
   const pendingOpenId = useRef(openRiskId);
+  const pendingOpenTab = useRef(openRiskTab);
 
   useEffect(() => {
     let cancelled = false;
@@ -142,7 +146,7 @@ export function BoardRisks({
         const target = pendingOpenId.current ? rows.find((r) => r.id === pendingOpenId.current) : undefined;
         pendingOpenId.current = null;
         if (target) {
-          setTab("content");
+          setTab(TABS.find((t) => t.key === pendingOpenTab.current)?.key ?? "content");
           setDetail({ updates: [], history: [] });
           setEditing({ id: target.id, input: target });
         }
@@ -595,7 +599,7 @@ export function BoardRisks({
                   </button>
                 ))}
                 <div className="ml-auto self-center pb-1">
-                  <DiscussInChatButton boardId={board.id} kind={riskKindOf({ kind: liveRow.kind, mantisId: liveRow.mantis?.id ?? null })} id={liveRow.id} />
+                  <DiscussInChatButton boardId={board.id} kind={riskKindOf({ kind: liveRow.kind, mantisId: liveRow.mantis?.id ?? null })} id={liveRow.id} tab={tab} />
                 </div>
               </div>
             )}

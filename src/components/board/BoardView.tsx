@@ -54,6 +54,7 @@ export function BoardView({
   highlightTab,
   initialView,
   openRiskId,
+  openRiskTab,
   openAction,
   holidays,
   ownerDefaultPct,
@@ -82,6 +83,8 @@ export function BoardView({
   initialView?: string | null;
   /** ?risk=… 這種連結來的(儀表板、對話、通知):風險分頁一打開就直接開那一筆。 */
   openRiskId?: string | null;
+  /** ?riskTab=… :風險視窗開哪個分頁(對話裡「在對話中討論」帶來的)。 */
+  openRiskTab?: string | null;
   /** ?openAction=import 這種連結來的——側邊欄點了「更多操作」時這塊看板
    *  還沒打開,沒辦法直接呼叫 openAdminAction,先導航過來、掛載後自己開。 */
   openAction?: string | null;
@@ -425,7 +428,7 @@ export function BoardView({
           />
         )}
         {view === "risks" && (
-          <BoardRisks key={openRiskId ?? "none"} board={board} users={users} currentUserId={currentUserId} openRiskId={openRiskId ?? null} />
+          <BoardRisks key={`${openRiskId ?? "none"}:${openRiskTab ?? ""}`} board={board} users={users} currentUserId={currentUserId} openRiskId={openRiskId ?? null} openRiskTab={openRiskTab ?? null} />
         )}
         {view === "issues" && hasMantis && (
           <BoardMantisIssues boardId={board.id} users={users} isAdmin={userRole === "ADMIN"} />

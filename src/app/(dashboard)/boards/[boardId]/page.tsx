@@ -21,10 +21,10 @@ export default async function BoardPage({
   searchParams,
 }: {
   params: Promise<{ boardId: string }>;
-  searchParams: Promise<{ highlight?: string; highlightAt?: string; highlightTab?: string; openAction?: string; view?: string; risk?: string }>;
+  searchParams: Promise<{ highlight?: string; highlightAt?: string; highlightTab?: string; openAction?: string; view?: string; risk?: string; riskTab?: string }>;
 }) {
   const { boardId } = await params;
-  const { highlight, highlightAt, highlightTab, openAction, view, risk } = await searchParams;
+  const { highlight, highlightAt, highlightTab, openAction, view, risk, riskTab } = await searchParams;
 
   // 能同時問的一次問完:以前這一頁有十幾個一個接一個的 await(存取權、外部前置、Mantis、DM 範圍、預算可見、
   // 事件欄、樣機欄、代理人、系統設定、個人設定),每個都是一趟資料庫來回,加起來比最慢的那一個多出好幾倍。
@@ -97,6 +97,7 @@ export default async function BoardPage({
       highlightTab={highlightTab ?? null}
       initialView={view ?? (risk ? "risks" : null)}
       openRiskId={risk ?? null}
+      openRiskTab={riskTab ?? null}
       openAction={openAction ?? null}
       holidays={holidays}
       externalPreds={externalPreds}

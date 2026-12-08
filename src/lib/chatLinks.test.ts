@@ -108,6 +108,17 @@ describe("引用工作項時指定項目視窗的分頁", () => {
     expect(refLinkLabel("風險", "模具延誤", "risk", "checklist")).toBe("風險:模具延誤");
   });
 
+  it("風險、議題、問題:指定分頁就帶 riskTab,預設(內容與審核)與不認得的不帶", () => {
+    expect(internalRefUrl({ kind: "risk", boardId: "b1", id: "r1", tab: "todos" })).toBe("/boards/b1?view=risks&risk=r1&riskTab=todos");
+    expect(internalRefUrl({ kind: "issue", boardId: "b1", id: "r2", tab: "updates" })).toBe("/boards/b1?view=risks&risk=r2&riskTab=updates");
+    expect(internalRefUrl({ kind: "mantis", boardId: "b1", id: "r3", tab: "history" })).toBe("/boards/b1?view=risks&risk=r3&riskTab=history");
+    expect(internalRefUrl({ kind: "risk", boardId: "b1", id: "r1", tab: "content" })).toBe("/boards/b1?view=risks&risk=r1");
+    expect(internalRefUrl({ kind: "risk", boardId: "b1", id: "r1", tab: "nope" })).toBe("/boards/b1?view=risks&risk=r1");
+    expect(normalizeChatLink({ url: internalRefUrl({ kind: "risk", boardId: "b1", id: "r1", tab: "todos" }) })).toMatchObject({ link: { url: "/boards/b1?view=risks&risk=r1&riskTab=todos" } });
+    expect(refLinkLabel("風險", "模具延誤", "risk", "todos")).toBe("風險(待辦事項):模具延誤");
+    expect(refLinkLabel("議題", "良率偏低", "issue", "content")).toBe("議題:良率偏低");
+  });
+
   it("七個分頁的名稱與順序跟項目視窗一致", () => {
     expect(REF_ITEM_TABS.map((t) => t.label)).toEqual(["更新", "檔案", "連結", "活動紀錄", "項目卡片", "待辦事項", "工時與費用"]);
     expect(normalizeRefTab("checklist")).toBe("checklist");
