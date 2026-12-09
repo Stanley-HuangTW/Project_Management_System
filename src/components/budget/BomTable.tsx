@@ -178,6 +178,8 @@ type NodeRowsProps = {
   childEntryIds: Set<string>;
   toggleCollapse: (id: string) => void;
   revealChildEntry: (id: string) => void;
+  /** 取消「新增子項目」按出來的那列空白列(沒有要新增就收起來)。 */
+  hideChildEntry: (id: string) => void;
   onCommit: (draft: BomLineDraft) => Promise<boolean>;
   onDelete: (node: BomLineRow) => void;
   onUploadFile: (lineId: string, columnId: string, file: File) => Promise<boolean>;
@@ -205,6 +207,7 @@ function sameNodeRowsProps(p: NodeRowsProps, n: NodeRowsProps): boolean {
     p.blankKey !== n.blankKey ||
     p.toggleCollapse !== n.toggleCollapse ||
     p.revealChildEntry !== n.revealChildEntry ||
+    p.hideChildEntry !== n.hideChildEntry ||
     p.onCommit !== n.onCommit ||
     p.onDelete !== n.onDelete ||
     p.onUploadFile !== n.onUploadFile ||
@@ -273,6 +276,7 @@ function BomNodeRowsImpl({
   childEntryIds,
   toggleCollapse,
   revealChildEntry,
+  hideChildEntry,
   onCommit,
   onDelete,
   onUploadFile,
@@ -395,6 +399,7 @@ function BomNodeRowsImpl({
             childEntryIds={childEntryIds}
             toggleCollapse={toggleCollapse}
             revealChildEntry={revealChildEntry}
+            hideChildEntry={hideChildEntry}
             onCommit={onCommit}
             onDelete={onDelete}
             onUploadFile={onUploadFile}
@@ -427,6 +432,19 @@ function BomNodeRowsImpl({
           vendorListId="bom-vendors"
           onCommit={onCommit}
           leading={<span className="inline-block w-[18px] shrink-0" />}
+          actions={
+            !node.isAssembly && (
+              <button
+                type="button"
+                data-bom-cancel-child-entry={node.id}
+                title="不新增了,收起這一列"
+                onClick={() => hideChildEntry(node.id)}
+                className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:text-neutral-500 dark:hover:bg-neutral-800"
+              >
+                <X size={13} />
+              </button>
+            )
+          }
         />
       )}
     </>
@@ -728,6 +746,15 @@ export function BomTable({ boardId }: { boardId: string }) {
     });
   }
 
+  function hideChildEntry(id: string) {
+    setChildEntryIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  }
+
   function revealChildEntry(id: string) {
     setChildEntryIds((prev) => new Set(prev).add(id));
     setCollapsedIds((prev) => {
@@ -875,6 +902,7 @@ export function BomTable({ boardId }: { boardId: string }) {
   // 傳給(memo 過的)列元件的函式:身分每次渲染都不變,呼叫時用最新的內容。要放在下面的 early return 之前。
   const stableToggleCollapse = useStableCallback(toggleCollapse);
   const stableRevealChildEntry = useStableCallback(revealChildEntry);
+  const stableHideChildEntry = useStableCallback(hideChildEntry);
   const stableCommit = useStableCallback(commit);
   const stableRemoveLine = useStableCallback(removeLine);
   const stableUploadFile = useStableCallback(uploadFile);
@@ -1439,6 +1467,7 @@ export function BomTable({ boardId }: { boardId: string }) {
                     childEntryIds={childEntryIds}
                     toggleCollapse={stableToggleCollapse}
                     revealChildEntry={stableRevealChildEntry}
+                    hideChildEntry={stableHideChildEntry}
                     onCommit={stableCommit}
                     onDelete={stableRemoveLine}
                     onUploadFile={stableUploadFile}
