@@ -97,22 +97,25 @@ describe("parseBomPaste:ERP 匯出常見的「BOM LEVEL」欄也當階層", () =
 });
 
 describe("parseBomPaste:有問題的列整列略過並說明,其他列照貼", () => {
-  it("沒有名稱、數量不是正數、單價是負的、幣別不對、匯率是 0", () => {
+  it("沒有名稱、數量不是數字或是負的、單價是負的、幣別不對、匯率是 0;數量 0 可以", () => {
     const out = parseBomPaste(
       tsv([
         ["好的", "", "", "1", "10"],
         ["", "廠商", "", "1", "10"],
         ["數量零", "", "", "0", "10"],
         ["數量字", "", "", "abc", "10"],
+        ["數量負", "", "", "-1", "10"],
         ["負價", "", "", "1", "-5"],
         ["壞幣別", "", "", "1", "10", "美金"],
         ["零匯率", "", "", "1", "10", "USD", "0"],
       ])
     );
-    expect(out.rows.map((r) => r.name)).toEqual(["好的"]);
+    expect(out.rows.map((r) => r.name)).toEqual(["好的", "數量零"]);
+    expect(out.rows[1].qty).toBe(0);
     expect(out.warnings).toHaveLength(6);
     expect(out.warnings[0]).toContain("第 2 列沒有名稱");
-    expect(out.warnings[1]).toContain("「數量零」的數量");
+    expect(out.warnings[1]).toContain("「數量字」的數量");
+    expect(out.warnings[2]).toContain("「數量負」的數量");
     expect(out.warnings[3]).toContain("「負價」的單價");
     expect(out.warnings[4]).toContain("幣別");
     expect(out.warnings[5]).toContain("匯率");

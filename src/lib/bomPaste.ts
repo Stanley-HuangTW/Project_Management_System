@@ -189,8 +189,8 @@ export function parseBomPaste(text: string, columns: BomColumnDef[] = []): Parse
     const label = `第 ${sourceRow} 列「${name}」`;
 
     const qtyN = numberOf(cell(raw, "qty"));
-    if (qtyN !== null && (!Number.isFinite(qtyN) || qtyN <= 0)) {
-      warnings.push(`${label}的數量必須是大於 0 的數字,略過。`);
+    if (qtyN !== null && (!Number.isFinite(qtyN) || qtyN < 0)) {
+      warnings.push(`${label}的數量必須是 0 或正數,略過。`);
       continue;
     }
     const priceN = numberOf(cell(raw, "unitPrice"));

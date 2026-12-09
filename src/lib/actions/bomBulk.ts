@@ -141,7 +141,7 @@ export async function bulkEditBomLines(
       break;
     }
     case "qty": {
-      if (!Number.isFinite(field.value) || field.value <= 0) return { error: "數量必須大於 0" };
+      if (!Number.isFinite(field.value) || field.value < 0) return { error: "數量必須是 0 或正數" };
       await prisma.bomLine.updateMany({ where, data: { qty: field.value } });
       changed = selected.length;
       label = "數量";

@@ -410,7 +410,7 @@ export async function upsertBomLine(
 
   const name = draft.name.trim();
   if (!name) return { error: "名稱不可為空" };
-  if (!Number.isFinite(draft.qty) || draft.qty <= 0) return { error: "數量必須大於 0" };
+  if (!Number.isFinite(draft.qty) || draft.qty < 0) return { error: "數量必須是 0 或正數" };
   if (!Number.isFinite(draft.unitPrice) || draft.unitPrice < 0) return { error: "單價必須是 0 或正數" };
   const currency = draft.currency.trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) return { error: "幣別請填三個英文字母,例如 USD" };
@@ -789,7 +789,7 @@ export async function pasteBomLines(
     const currency = r.currency.trim().toUpperCase();
     const fx = currency === "TWD" ? 1 : (r.fxRate ?? rateOf.get(currency) ?? null);
     if (!r.name.trim()) skipped.push(`第 ${r.sourceRow} 列沒有名稱,略過。`);
-    else if (!Number.isFinite(r.qty) || r.qty <= 0) skipped.push(`${label}的數量必須大於 0,略過。`);
+    else if (!Number.isFinite(r.qty) || r.qty < 0) skipped.push(`${label}的數量必須是 0 或正數,略過。`);
     else if (!Number.isFinite(r.unitPrice) || r.unitPrice < 0) skipped.push(`${label}的單價必須是 0 或正數,略過。`);
     else if (!/^[A-Z]{3}$/.test(currency)) skipped.push(`${label}的幣別請填三個英文字母,略過。`);
     else if (fx === null || !Number.isFinite(fx) || fx <= 0) skipped.push(`${label}是外幣(${currency}),沒填匯率、系統設定裡也沒有這個幣別的匯率,略過。`);

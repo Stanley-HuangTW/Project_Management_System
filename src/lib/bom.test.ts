@@ -148,6 +148,21 @@ describe("summariseBom", () => {
     expect(out.nodes[0].extendedTwd).toBe(16.5);
   });
 
+  it("數量 0 的零件不計入;數量 0 的子集連底下的子項目都不計入,其他列照算", () => {
+    const out = summariseBom([
+      line({ id: "a", qty: 2, unitPrice: 100, order: 1 }),
+      line({ id: "zero", qty: 0, unitPrice: 999, order: 2 }),
+      line({ id: "mod", qty: 0, order: 3 }),
+      line({ id: "m1", parentId: "mod", qty: 5, unitPrice: 40, order: 1 }),
+      line({ id: "b", qty: 1, unitPrice: 50, order: 4 }),
+    ]);
+    const byId = new Map(out.nodes.map((n) => [n.id, n]));
+    expect(byId.get("zero")!.extendedTwd).toBe(0);
+    expect(byId.get("mod")!.unitCostTwd).toBe(200); // 子集自己的單價還是底下加總
+    expect(byId.get("mod")!.extendedTwd).toBe(0); // 但乘上 0 台,對上一層沒有貢獻
+    expect(out.unitCostTwd).toBe(250); // 2×100 + 1×50
+  });
+
   it("lineCount 含子集,讓畫面說得出這張表有幾列", () => {
     const out = summariseBom([
       line({ id: "mod", order: 1 }),

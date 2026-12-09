@@ -184,12 +184,23 @@ describe("樣機 BOM Excel 往返", () => {
     expect(rows[2].parentIndex).toBe(0);
   });
 
-  it("數量不是正數的那一列略過,其他列照收", async () => {
+  it("數量填 0 的那一列照收(不計入總價)", async () => {
+    const wb = new ExcelJS.Workbook();
+    // @ts-expect-error - 同上
+    await wb.xlsx.load(await build([block("M3", "EFS", m3EfsLines)]));
+    wb.worksheets[0].getCell(5, 5).value = 0; // 螺絲的數量
+    // @ts-expect-error - 同上
+    const parsed = await parseBomWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
+    expect(parsed.blocks[0].rows.map((r) => r.name)).toContain("螺絲 M3x8");
+    expect(parsed.blocks[0].rows.find((r) => r.name === "螺絲 M3x8")!.qty).toBe(0);
+  });
+
+  it("數量是負的那一列略過,其他列照收", async () => {
     const wb = new ExcelJS.Workbook();
     // @ts-expect-error - 同上
     await wb.xlsx.load(await build([block("M3", "EFS", m3EfsLines)]));
     const ws = wb.worksheets[0];
-    ws.getCell(5, 5).value = 0; // 螺絲的數量
+    ws.getCell(5, 5).value = -1; // 螺絲的數量
     // @ts-expect-error - 同上
     const parsed = await parseBomWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
     expect(parsed.blocks[0].rows.map((r) => r.name)).toEqual(["主機板", "MCU 晶片"]);

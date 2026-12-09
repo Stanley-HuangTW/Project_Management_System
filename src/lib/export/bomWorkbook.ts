@@ -426,8 +426,8 @@ export async function parseBomWorkbook(buffer: Buffer): Promise<ParsedBomWorkboo
     }
 
     const qty = numberOf(row.getCell(QTY_COL).value) ?? 0;
-    if (!Number.isFinite(qty) || qty <= 0) {
-      warnings.push(`「${current.product} / ${current.phaseName}」的「${name}」數量必須大於 0,這一列略過。`);
+    if (!Number.isFinite(qty) || qty < 0) {
+      warnings.push(`「${current.product} / ${current.phaseName}」的「${name}」數量必須是 0 或正數,這一列略過。`);
       continue;
     }
     const unitPrice = numberOf(row.getCell(PRICE_COL).value) ?? 0;

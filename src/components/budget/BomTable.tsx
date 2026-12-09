@@ -235,6 +235,11 @@ function sameNodeRowsProps(p: NodeRowsProps, n: NodeRowsProps): boolean {
   return same(n.node);
 }
 
+/** 數量填 0:允許,但提醒這一項(連同它底下的子項目)不會算進總價。 */
+const ZERO_QTY_NOTICE = (name: string) =>
+  `「${name}」的數量是 0,這一項(連同它底下的子項目)不會算進單台成本與總價。
+要把它算回來,請把數量改成 1 以上。`;
+
 /** 一次先畫幾列、之後每批再多畫幾列。 */
 const ROW_BATCH = 120;
 
@@ -693,8 +698,10 @@ export function BomTable({ boardId }: { boardId: string }) {
     }
   }
 
-  function commit(draft: BomLineDraft): Promise<boolean> {
-    return run(() => upsertBomLine(boardId, product, phaseId, draft), draft.id ? "無法儲存" : "無法新增");
+  async function commit(draft: BomLineDraft): Promise<boolean> {
+    const ok = await run(() => upsertBomLine(boardId, product, phaseId, draft), draft.id ? "無法儲存" : "無法新增");
+    if (ok && draft.qty === 0) await notify(ZERO_QTY_NOTICE(draft.name), { title: "數量是 0" });
+    return ok;
   }
 
   /** 檔案附件欄位:傳一個檔案(傳完整張表重讀)。失敗的原因 run 已經跳出說明。 */

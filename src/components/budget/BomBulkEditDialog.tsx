@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { BOM_COLUMN_TYPE_LABELS, isCustomColumn, isMoneyBlock, type BomColumnDef } from "@/lib/bomColumns";
 import type { BulkEditField } from "@/lib/actions/bomBulk";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
@@ -35,6 +36,7 @@ export function BomBulkEditDialog({
   /** 回傳錯誤說明就留在視窗;null = 成功,視窗關掉。 */
   onApply: (field: BulkEditField) => Promise<string | null>;
 }) {
+  const { notify } = useDialogs();
   const choices: Choice[] = [
     { key: "rename", label: "取代名稱", kind: "rename" },
     { key: "qty", label: "數量", kind: "qty" },
@@ -121,7 +123,12 @@ export function BomBulkEditDialog({
     try {
       const message = await onApply(field);
       if (message) setError(message);
-      else onOpenChange(false);
+      else {
+        onOpenChange(false);
+        if (field.kind === "qty" && field.value === 0) {
+          await notify(`勾選的 ${count} 列數量都設成 0 了,這些項目(連同它們底下的子項目)不會算進單台成本與總價。`, { title: "數量是 0" });
+        }
+      }
     } finally {
       setBusy(false);
     }
@@ -169,7 +176,7 @@ export function BomBulkEditDialog({
       );
     }
     if (choice.kind === "qty") {
-      return <input data-bom-bulk-value value={text} onChange={(e) => setText(e.target.value)} inputMode="decimal" placeholder="數量(大於 0)" className={inputClass} />;
+      return <input data-bom-bulk-value value={text} onChange={(e) => setText(e.target.value)} inputMode="decimal" placeholder="數量(0 或正數)" className={inputClass} />;
     }
     const col = choice.column;
     const disabled = clear;

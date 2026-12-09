@@ -111,8 +111,9 @@ describe("convertPastedCell", () => {
     expect(conv("qty", "1,250")).toEqual({ change: { field: "qty", value: 1250 } });
     expect(conv("unitPrice", "NT$300")).toEqual({ change: { field: "unitPrice", value: 300 } });
     expect(conv("unitPrice", "0")).toEqual({ change: { field: "unitPrice", value: 0 } });
-    expect(conv("qty", "0")).toEqual({ problem: expect.stringContaining("大於 0") });
-    expect(conv("qty", "三個")).toEqual({ problem: expect.stringContaining("大於 0") });
+    expect(conv("qty", "0")).toEqual({ change: { field: "qty", value: 0 } });
+    expect(conv("qty", "-1")).toEqual({ problem: expect.stringContaining("0 或正數") });
+    expect(conv("qty", "三個")).toEqual({ problem: expect.stringContaining("0 或正數") });
     expect(conv("unitPrice", "-5")).toEqual({ problem: expect.stringContaining("0 或正數") });
     expect(conv("qty", "")).toEqual({ skip: "數量" });
     expect(conv("unitPrice", "")).toEqual({ skip: "單價" });

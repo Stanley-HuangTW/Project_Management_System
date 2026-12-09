@@ -114,7 +114,7 @@ export function convertPastedCell(
     case "qty": {
       if (blank) return { skip: label };
       const n = numberOf(raw);
-      return n === null || !Number.isFinite(n) || n <= 0 ? { problem: `「${label}」要是大於 0 的數字` } : { change: { field: "qty", value: n } };
+      return n === null || !Number.isFinite(n) || n < 0 ? { problem: `「${label}」要是 0 或正數` } : { change: { field: "qty", value: n } };
     }
     case "unitPrice": {
       if (ctx.row.isAssembly) return { problem: `有子項目,「${label}」是底下加總算出來的` };
