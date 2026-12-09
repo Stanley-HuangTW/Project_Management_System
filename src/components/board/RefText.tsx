@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { splitMentions, splitRefs, type BodyRef, type MentionCandidate } from "@/lib/mentions";
 import { KIND_CHIP } from "./RefTextarea";
+import { LinkifiedText } from "@/components/ui/LinkifiedText";
 
 /**
  * 內文:「@名字」標成藍色,「#名字」(輸入時選的工作項、風險 / 議題)變成可以點的連結——
@@ -29,7 +30,7 @@ export function RefText({ body, users, refs, boardId, className }: { body: strin
                 {part.text}
               </Link>
             ) : (
-              <span key={`${i}-${j}`}>{part.text}</span>
+              <LinkifiedText key={`${i}-${j}`} text={part.text} />
             )
           )
         )

@@ -1,6 +1,7 @@
 "use client";
 
 import { splitMentions, type MentionCandidate } from "@/lib/mentions";
+import { LinkifiedText } from "@/components/ui/LinkifiedText";
 
 /**
  * A comment body with its @-mentions picked out. Rendered as React nodes
@@ -18,7 +19,7 @@ export function MentionText({ body, users }: { body: string; users: MentionCandi
             {segment.text}
           </span>
         ) : (
-          <span key={i}>{segment.text}</span>
+          <LinkifiedText key={i} text={segment.text} />
         )
       )}
     </p>

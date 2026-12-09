@@ -48,6 +48,7 @@ import type { RefCandidate } from "./RefTextarea";
 import { DiscussInChatButton } from "@/components/chat/DiscussInChatButton";
 import { riskKindOf } from "@/lib/chatRefs";
 import { HScrollPane } from "@/components/ui/HScrollPane";
+import { LinkifiedText } from "@/components/ui/LinkifiedText";
 
 const EMPTY: RiskInput = {
   kind: "RISK",
@@ -710,7 +711,7 @@ export function BoardRisks({
               />
               {mantisRow?.notes && (
                 <pre className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md bg-neutral-50 px-2 py-1 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
-                  {mantisRow.notes}
+                  <LinkifiedText text={mantisRow.notes} />
                 </pre>
               )}
             </label>

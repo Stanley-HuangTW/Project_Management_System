@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { TODO_NOTE_MAX } from "@/lib/todoNote";
+import { LinkifiedText } from "@/components/ui/LinkifiedText";
 
 /**
  * 待辦事項下面的「備註」:記錄處理的狀態、結果。點一下就能改,離開輸入框或按 Ctrl+Enter 存檔。
@@ -42,15 +43,22 @@ export function TodoNote({ todoId, value, onSave }: { todoId: string; value: str
   }
 
   return value ? (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={start}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          start();
+        }
+      }}
       data-todo-note={todoId}
-      title="點一下修改備註"
-      className="mt-0.5 block w-full whitespace-pre-wrap break-words rounded bg-neutral-50 px-2 py-1 text-left text-xs text-neutral-600 hover:bg-neutral-100 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
+      title="點一下修改備註(備註裡的網址可以直接點)"
+      className="mt-0.5 block w-full cursor-pointer whitespace-pre-wrap break-words rounded bg-neutral-50 px-2 py-1 text-left text-xs text-neutral-600 hover:bg-neutral-100 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
     >
-      {value}
-    </button>
+      <LinkifiedText text={value} />
+    </div>
   ) : (
     <button
       type="button"

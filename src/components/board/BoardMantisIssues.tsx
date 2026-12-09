@@ -22,6 +22,7 @@ import { RISK_STATUS_LABELS } from "@/shared/lib/riskRegister";
 import { STATUS_CHIP_CLASS } from "./RiskWorkflow";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { isResolvedRiskStatus } from "@/shared/lib/riskRegister";
+import { LinkifiedText } from "@/components/ui/LinkifiedText";
 import { localeDateTimeWithWeekday, localeDateWithWeekday, withWeekday } from "@/shared/lib/weekdayLabel";
 
 const selectClass =
@@ -281,7 +282,7 @@ export function BoardMantisIssues({
                             <p className="mb-1 text-neutral-400 dark:text-neutral-500">
                               建立於 {formatDay(r.createdAt)}・Mantis 上更新於 {r.updatedAt ? localeDateTimeWithWeekday(r.updatedAt) : "—"}
                             </p>
-                            <p className="whitespace-pre-wrap break-words">{r.descriptionPreview || "(沒有說明)"}</p>
+                            <p className="whitespace-pre-wrap break-words">{r.descriptionPreview ? <LinkifiedText text={r.descriptionPreview} /> : "(沒有說明)"}</p>
                             {r.descriptionPreview.length >= 400 && <p className="mt-1 text-neutral-400">……完整內容請在 Mantis 查看。</p>}
                           </td>
                         </tr>
