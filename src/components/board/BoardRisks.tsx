@@ -44,6 +44,7 @@ import {
 import { WORKING_STATUSES } from "@/lib/riskWorkflow";
 import { ClosureBar, HistoryPanel, ReviewerEditor, STATUS_CHIP_CLASS, UpdatesPanel } from "./RiskWorkflow";
 import { RiskTodosPanel } from "./RiskTodosPanel";
+import { listRiskTodos } from "@/lib/actions/riskTodo";
 import type { RefCandidate } from "./RefTextarea";
 import { DiscussInChatButton } from "@/components/chat/DiscussInChatButton";
 import { riskKindOf } from "@/lib/chatRefs";
@@ -110,6 +111,8 @@ export function BoardRisks({
     history: [],
   });
   const editingId = editing?.id ?? null;
+  // 待辦事項分頁標題上的「完成 / 共幾項」:打開一筆就先讀好,在分頁裡改動時由分頁回報。
+  const [todoStats, setTodoStats] = useState<{ id: string; total: number; done: number } | null>(null);
   // 進度更新裡「#」可以引用的:這個看板的工作項(同名的加 WBS 代號分得開),以及這個看板的風險 / 議題。
   const refCandidates = useMemo<RefCandidate[]>(() => {
     const wbs = new Map<string, string>();
@@ -157,6 +160,17 @@ export function BoardRisks({
       cancelled = true;
     };
   }, [board.id]);
+
+  useEffect(() => {
+    if (!editingId) return;
+    let cancelled = false;
+    void listRiskTodos(editingId).then((rows) => {
+      if (!cancelled) setTodoStats({ id: editingId, total: rows.length, done: rows.filter((t) => t.done).length });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [editingId]);
 
   // 打開既有的一筆時,讀它的進度更新與紀錄。
   useEffect(() => {
@@ -597,6 +611,11 @@ export function BoardRisks({
                   >
                     {t.label}
                     {t.key === "updates" && detail.updates.length > 0 && `(${detail.updates.length})`}
+                    {t.key === "todos" && todoStats?.id === liveRow.id && todoStats.total > 0 && (
+                      <span data-todo-tab-count title={`共 ${todoStats.total} 項,已完成 ${todoStats.done} 項`}>
+                        ({todoStats.done}/{todoStats.total})
+                      </span>
+                    )}
                   </button>
                 ))}
                 <div className="ml-auto self-center pb-1">
@@ -616,7 +635,9 @@ export function BoardRisks({
                 onChanged={refreshAfterAction}
               />
             )}
-            {liveRow && tab === "todos" && <RiskTodosPanel riskId={liveRow.id} />}
+            {liveRow && tab === "todos" && (
+              <RiskTodosPanel riskId={liveRow.id} onStats={(s) => setTodoStats({ id: liveRow.id, ...s })} />
+            )}
             {liveRow && tab === "history" && <HistoryPanel history={detail.history} />}
 
             {(!liveRow || tab === "content") && (

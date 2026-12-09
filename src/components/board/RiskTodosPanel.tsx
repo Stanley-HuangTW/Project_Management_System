@@ -34,7 +34,7 @@ const TONE_CLASS: Record<DeadlineTone, string> = {
  * 風險 / 議題的「待辦事項」:跟工作項的待辦事項(ChecklistTab)同一個樣子——勾完成、可以設期限,
  * 到期前一天、當天、逾期後各提醒一次。對話裡的訊息也可以直接轉成這裡的待辦事項。
  */
-export function RiskTodosPanel({ riskId }: { riskId: string }) {
+export function RiskTodosPanel({ riskId, onStats }: { riskId: string; /** 待辦事項有變動(讀進來、新增、勾選、刪除)就回報:共幾項、完成幾項,給分頁標題顯示。 */ onStats?: (stats: { total: number; done: number }) => void }) {
   const [todos, setTodos] = useState<RiskTodoRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState("");
@@ -50,6 +50,12 @@ export function RiskTodosPanel({ riskId }: { riskId: string }) {
   async function refresh() {
     setTodos(await listRiskTodos(riskId));
   }
+
+  useEffect(() => {
+    if (!loading) onStats?.({ total: todos.length, done: todos.filter((t) => t.done).length });
+    // onStats 每次渲染的身分都不同,只在待辦事項本身變了才回報。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todos, loading]);
 
   useEffect(() => {
     let cancelled = false;
