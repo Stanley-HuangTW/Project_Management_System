@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { TODO_NOTE_MAX } from "@/lib/todoNote";
-import { LinkifiedText } from "@/components/ui/LinkifiedText";
+import { LinkifiedText } from "@/shared/components/ui/LinkifiedText";
 
 /**
  * 待辦事項下面的「備註」:記錄處理的狀態、結果。點一下就能改,離開輸入框或按 Ctrl+Enter 存檔。

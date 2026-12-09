@@ -18,6 +18,7 @@ import {
 import { RISK_KIND_LABELS, RISK_STATUS_LABELS, isResolvedRiskStatus, riskLinkTag, riskScore } from "@/shared/lib/riskRegister";
 import { PRIORITY_OPTIONS } from "@/lib/statusDefaults";
 import { shortWithWeekday, withWeekday } from "@/shared/lib/weekdayLabel";
+import { LinkifiedText } from "@/shared/components/ui/LinkifiedText";
 
 const PRIORITY_COLOR: Record<string, string> = Object.fromEntries(
   PRIORITY_OPTIONS.map((o) => [o.label, o.color])
@@ -146,7 +147,9 @@ function UpdateRows({ updates }: { updates: ItemUpdateLine[] }) {
                 {u.text}
               </a>
             ) : (
-              <span className="break-words">{u.text}</span>
+              <span className="break-words">
+                <LinkifiedText text={u.text} />
+              </span>
             )}
           </li>
         );
@@ -198,7 +201,9 @@ function ChannelMessageList({ messages }: { messages: ChannelMessageLine[] }) {
                 <span className="text-neutral-400 dark:text-neutral-500">
                   {m.authorName} {shortWithWeekday(m.date.slice(5), m.date)} {m.time}
                 </span>
-                <span className="break-words">{m.text}</span>
+                <span className="break-words">
+                  <LinkifiedText text={m.text} />
+                </span>
                 {m.attachments.length > 0 && (
                   <span className="text-neutral-400 dark:text-neutral-500">📎{m.attachments.join("、")}</span>
                 )}
@@ -300,7 +305,9 @@ function RiskDetailList({ risks, weekStart, weekEnd }: { risks: RiskLine[]; week
                   <span className="text-neutral-400 dark:text-neutral-500">
                     {u.authorName} {shortWithWeekday(u.date.slice(5), u.date)}
                   </span>
-                  <span className="break-words">{u.text}</span>
+                  <span className="break-words">
+                <LinkifiedText text={u.text} />
+              </span>
                 </li>
               ))}
               {updates.length === 0 && r.latestUpdate && (

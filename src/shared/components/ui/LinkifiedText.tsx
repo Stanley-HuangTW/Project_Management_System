@@ -1,6 +1,6 @@
 "use client";
 
-import { splitUrls } from "@/lib/linkify";
+import { splitUrls } from "@/shared/lib/linkify";
 
 /**
  * 一段文字,裡面的網址(http / https)畫成可以點的連結,新分頁開啟;其餘照原文。

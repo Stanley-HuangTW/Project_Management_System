@@ -48,7 +48,7 @@ import type { RefCandidate } from "./RefTextarea";
 import { DiscussInChatButton } from "@/components/chat/DiscussInChatButton";
 import { riskKindOf } from "@/lib/chatRefs";
 import { HScrollPane } from "@/components/ui/HScrollPane";
-import { LinkifiedText } from "@/components/ui/LinkifiedText";
+import { LinkifiedText } from "@/shared/components/ui/LinkifiedText";
 
 const EMPTY: RiskInput = {
   kind: "RISK",

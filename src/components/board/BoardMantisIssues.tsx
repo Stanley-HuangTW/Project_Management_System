@@ -22,7 +22,7 @@ import { RISK_STATUS_LABELS } from "@/shared/lib/riskRegister";
 import { STATUS_CHIP_CLASS } from "./RiskWorkflow";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { isResolvedRiskStatus } from "@/shared/lib/riskRegister";
-import { LinkifiedText } from "@/components/ui/LinkifiedText";
+import { LinkifiedText } from "@/shared/components/ui/LinkifiedText";
 import { localeDateTimeWithWeekday, localeDateWithWeekday, withWeekday } from "@/shared/lib/weekdayLabel";
 
 const selectClass =

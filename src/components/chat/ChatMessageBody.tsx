@@ -2,7 +2,7 @@
 
 import { splitMentions, type MentionCandidate } from "@/lib/mentions";
 import { splitRefs } from "@/lib/chatRefMention";
-import { LinkifiedText } from "@/components/ui/LinkifiedText";
+import { LinkifiedText } from "@/shared/components/ui/LinkifiedText";
 
 /**
  * 一則對話訊息的內文:@提到的人畫成藍底,#引用的工作項 / 風險 / 議題畫成可以點的連結(新分頁開到那個項目)。

@@ -7,6 +7,7 @@ import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { DEFAULT_WEEKLY_INFO, reportWeekLabel, type WeeklyInfoOptions, type WeeklyReportData, type WeeklyReportDiff } from "@/lib/weeklyReport";
 import { WeeklyProgramPanel } from "@/components/reports/WeeklyProgramPanel";
 import { withWeekday } from "@/shared/lib/weekdayLabel";
+import { LinkifiedText } from "@/shared/components/ui/LinkifiedText";
 
 export type WeeklyReportRow = {
   weekStart: string;
@@ -219,7 +220,7 @@ export function WeeklyReportView({ reports, today }: { reports: WeeklyReportRow[
             ) : (
               // 舊版格式沒有結構化內容可以拆分頁籤,退回原樣顯示當初存下來的 Markdown。
               <pre className="overflow-x-auto whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-neutral-800 dark:text-neutral-100">
-                {current.markdown}
+                <LinkifiedText text={current.markdown} />
               </pre>
             )}
           </div>

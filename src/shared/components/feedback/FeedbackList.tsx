@@ -10,6 +10,7 @@ import { debugPrompt, elementSummary } from "@/shared/lib/feedbackContext";
 import { manualHref, systemBaseOf } from "@/shared/lib/helpTopics";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { actionErrorMessage } from "@/shared/lib/userError";
+import { LinkifiedText } from "@/shared/components/ui/LinkifiedText";
 
 type Filter = "OPEN" | "RESOLVED" | "ALL";
 
@@ -157,7 +158,9 @@ export function FeedbackList({ rows }: { rows: FeedbackRow[] }) {
                 </span>
               </div>
 
-              <p className="mt-2 whitespace-pre-wrap break-words text-sm text-neutral-800 dark:text-neutral-100">{r.message}</p>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm text-neutral-800 dark:text-neutral-100">
+                <LinkifiedText text={r.message} />
+              </p>
 
               {r.context?.element && (
                 <details data-feedback-element className="mt-2 rounded-md bg-neutral-50 px-3 py-2 text-xs dark:bg-neutral-800">
