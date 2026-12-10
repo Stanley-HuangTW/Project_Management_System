@@ -264,11 +264,11 @@ export async function getLabourSheetView(boardId: string): Promise<LabourSheetVi
 }
 
 /**
- * 把人力表算出來的階段 × 單位人月寫回 LabourPlan 與 Budget。
+ * 把人力表算出來的階段 × 單位人月寫回 LabourPlan 與「估算」(BudgetEstimate)。
  *
- * 人月不再手填,所以每次人力表一動就重算 —— 儀表板的超支通知、專案群組的
- * 彙總、完工預估全部讀 Budget,一份來源才不會彼此打架。只寫有對應到看板
- * 階段列的那些,因為 LabourPlan/Budget 是掛在工作項上的。
+ * 人月不再手填,所以每次人力表一動就重算。人力表是 DM 估的,算出來的金額只放進估算,
+ * **不會直接改核准預算**——要總經理核準(budgetApproval.ts 的 approveBudget),才把估算變成
+ * 核准預算(Budget),儀表板的超支通知、專案群組的彙總、完工預估讀的是核准預算。
  */
 async function syncFromSheet(boardId: string) {
   const [phaseRows, slotRows, rates, units] = await Promise.all([
@@ -323,15 +323,14 @@ async function syncFromSheet(boardId: string) {
     }
 
     if (phase.amount > 0) {
-      await prisma.budget.upsert({
+      await prisma.budgetEstimate.upsert({
         where: { phaseId_category: { phaseId, category: "LABOUR" } },
-        create: { phaseId, category: "LABOUR", amount: Math.round(phase.amount), note: "由人力表計算" },
-        update: { amount: Math.round(phase.amount), note: "由人力表計算" },
+        create: { phaseId, category: "LABOUR", amount: Math.round(phase.amount) },
+        update: { amount: Math.round(phase.amount) },
       });
     } else {
-      // 一個人月都沒排,人力預算就回到「沒有編列」,而不是留一個 0 在那裡
-      // 假裝這個階段核准過 0 元的人力。
-      await prisma.budget.deleteMany({ where: { phaseId, category: "LABOUR" } });
+      // 一個人月都沒排,估算就是「沒有」,而不是留一個 0 在那裡。
+      await prisma.budgetEstimate.deleteMany({ where: { phaseId, category: "LABOUR" } });
     }
   }
 }

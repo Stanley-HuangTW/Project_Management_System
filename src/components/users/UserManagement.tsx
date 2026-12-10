@@ -32,6 +32,7 @@ import {
   listUsers,
   updateUserDiscipline,
   updateUserTimesheetAccess,
+  updateUserBudgetApprover,
   updateUserTimesheetNoApproval,
   updateUserSystemAccess,
   adminResetUserPassword,
@@ -390,6 +391,7 @@ export function UserManagement({
   const [editRole, setEditRole] = useState<UserRole>("MEMBER");
   const [editSupervisorId, setEditSupervisorId] = useState("");
   const [editCanViewAll, setEditCanViewAll] = useState(false);
+  const [editBudgetApprover, setEditBudgetApprover] = useState(false);
   const [editNoApproval, setEditNoApproval] = useState(false);
   const [editPmAccess, setEditPmAccess] = useState(true);
   const [editIssueRole, setEditIssueRole] = useState<IssueRole | "">("");
@@ -492,6 +494,7 @@ export function UserManagement({
     setEditRole(user.role);
     setEditSupervisorId(user.supervisorId ?? "");
     setEditCanViewAll(user.canViewAllTimesheets);
+    setEditBudgetApprover(user.canApproveBudget);
     setEditNoApproval(user.timesheetNoApproval);
     setEditPmAccess(user.pmAccess);
     setEditIssueRole(user.issueRole ?? "");
@@ -513,6 +516,9 @@ export function UserManagement({
       const nextCanViewAll = editRole === "SUPERVISOR" && editCanViewAll;
       if (nextCanViewAll !== editTarget.canViewAllTimesheets) {
         await updateUserTimesheetAccess(editTarget.id, nextCanViewAll);
+      }
+      if (editBudgetApprover !== editTarget.canApproveBudget) {
+        await updateUserBudgetApprover(editTarget.id, editBudgetApprover);
       }
       if (editNoApproval !== editTarget.timesheetNoApproval) {
         await updateUserTimesheetNoApproval(editTarget.id, editNoApproval);
@@ -838,6 +844,21 @@ export function UserManagement({
               工時免審核
               <span className="block text-xs text-neutral-400 dark:text-neutral-500">
                 這個人登記的專案工時與對應專案的會議工時直接生效,不用核准。勾選時,目前待審的也一併視為核准。
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-sm text-neutral-700 dark:text-neutral-200">
+            <input
+              type="checkbox"
+              data-budget-approver
+              checked={editBudgetApprover}
+              onChange={(e) => setEditBudgetApprover(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              預算核準人(總經理)
+              <span className="block text-xs text-neutral-400 dark:text-neutral-500">
+                人力、材料預算是 DM 估的,要他核準才會變成核准預算。可以指定不只一位;有這個身分的人看得到所有看板的預算。
               </span>
             </span>
           </label>

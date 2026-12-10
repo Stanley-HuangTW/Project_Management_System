@@ -8,7 +8,8 @@ import type { GroupRole } from "@prisma/client";
  *   - 管理者、看板擁有者;
  *   - 這塊看板上任一分組的 Team Leader、PMD、PM DM(專案負責人那一層的角色);
  *   - 這塊看板指名「可以看預算的人」(看板分享設定);
- *   - 系統設定裡挑的組織的主管(預設對所有看板有效)。
+ *   - 系統設定裡挑的組織的主管(預設對所有看板有效);
+ *   - 預算核準人(總經理,使用者管理指定):所有看板的預算他都要能看,才核準得了。
  * 其他人一律看不到,包含只是被加進成員名單的人、各職能 DM、QA、一般主管。
  *
  * PM DM 同時還受系統設定「DM 的可見範圍」的預算開關管:那裡把 PM 職能的預算限制打開,PM DM 就看不到
@@ -25,6 +26,8 @@ export type BudgetAccessInput = {
   isNamedViewer: boolean;
   /** 他是系統設定裡「可以看預算的組織」其中一個的主管。 */
   isOrgHead: boolean;
+  /** 他是預算核準人(總經理)。 */
+  isBudgetApprover: boolean;
   /** 系統設定「DM 的可見範圍」把他在這塊看板的預算限制掉了(只對 PM DM 這條路有影響)。 */
   dmScopeHidesBudget: boolean;
 };
@@ -38,7 +41,7 @@ export function withoutItemCosts<T extends { budgetCost: number | null; actualCo
 }
 
 export function canViewBudget(input: BudgetAccessInput): boolean {
-  if (input.isAdmin || input.isBoardOwner || input.isNamedViewer || input.isOrgHead) return true;
+  if (input.isAdmin || input.isBoardOwner || input.isNamedViewer || input.isOrgHead || input.isBudgetApprover) return true;
   const roles = new Set(input.roles.map((r) => r.role));
   if (roles.has("TEAM_LEADER") || roles.has("PMD")) return true;
   if (roles.has("PM_DM")) return !input.dmScopeHidesBudget;

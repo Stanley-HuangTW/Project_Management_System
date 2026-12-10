@@ -2,8 +2,11 @@ import { prisma } from "@/shared/lib/prisma";
 import { bomMaterialBudget, summariseBom, type BomLineInput } from "@/lib/bom";
 
 /**
- * 重算一個階段的材料預算:每個產品的單台 BOM 價 × 樣機計畫裡那個產品在
+ * 重算一個階段的材料預算「估算」:每個產品的單台 BOM 價 × 樣機計畫裡那個產品在
  * 這個階段要幾台,各產品分別算完再加總。
+ *
+ * BOM 是 DM 估的,算出來的金額只放進估算(BudgetEstimate),**不會直接改核准預算**——
+ * 要總經理核準(budgetApproval.ts 的 approveBudget)才把估算變成核准預算。
  *
  * 只要這個階段還有任何一筆 BOM,材料預算就整個由這裡驅動(即使算出來是
  * 0,也是「BOM 說目前是 0」而不是「還沒人設定」)——沒有 BOM 的階段完全
@@ -31,11 +34,9 @@ export async function resyncBomMaterial(boardId: string, phaseId: string): Promi
   });
   if (bomLines.length === 0) {
     // 這個階段現在完全沒有 BOM 了——可能是從沒有過,也可能是剛把最後一筆
-    // 刪光。只清掉「由 BOM 表算出來」的那個殘值,不能不分青紅皂白刪
-    // MATERIAL,不然會把使用者自己手動填的預算也一起沖掉。
-    await prisma.budget.deleteMany({
-      where: { phaseId, category: "MATERIAL", note: "由 BOM 表計算" },
-    });
+    // 刪光。只清掉估算;已經核準的核准預算不動(要等總經理重新核準才會變),
+    // 也不碰使用者自己手動填的預算。
+    await prisma.budgetEstimate.deleteMany({ where: { phaseId, category: "MATERIAL" } });
     return;
   }
 
@@ -74,19 +75,19 @@ export async function resyncBomMaterial(boardId: string, phaseId: string): Promi
   const amount = bomMaterialBudget(perProduct);
 
   // 算出來跟存的一樣就不寫:看預算時每次都會對一次(refreshBomMaterial),不要每次看都改一次資料。
-  const stored = await prisma.budget.findUnique({
+  const stored = await prisma.budgetEstimate.findUnique({
     where: { phaseId_category: { phaseId, category: "MATERIAL" } },
-    select: { amount: true, note: true },
+    select: { amount: true },
   });
   if (amount > 0) {
-    if (stored?.amount === amount && stored.note === "由 BOM 表計算") return;
-    await prisma.budget.upsert({
+    if (stored?.amount === amount) return;
+    await prisma.budgetEstimate.upsert({
       where: { phaseId_category: { phaseId, category: "MATERIAL" } },
-      create: { phaseId, category: "MATERIAL", amount, note: "由 BOM 表計算" },
-      update: { amount, note: "由 BOM 表計算" },
+      create: { phaseId, category: "MATERIAL", amount },
+      update: { amount },
     });
   } else if (stored) {
-    await prisma.budget.deleteMany({ where: { phaseId, category: "MATERIAL" } });
+    await prisma.budgetEstimate.deleteMany({ where: { phaseId, category: "MATERIAL" } });
   }
 }
 

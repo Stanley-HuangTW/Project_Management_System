@@ -116,6 +116,8 @@ model User {
   /// 管理者設定:這個人登記的工時不用核准,直接生效(專案工時與對應專案的會議工時)。
   timesheetNoApproval Boolean @default(false)
   canViewAllTimesheets Boolean @default(false)
+  /// 預算核準人(總經理):人力、材料這類由 DM 估出來的預算,要他核準才會變成核准預算。管理者在使用者管理指定;有這個身分的人看得到所有看板的預算。
+  canApproveBudget Boolean @default(false)
 
   weeklyReports WeeklyReport[]
   oauthCodes    OAuthCode[]
@@ -878,6 +880,7 @@ model BudgetPhase {
   labourPlans LabourPlan[]
   bomLines    BomLine[]
   nreLines    NreLine[]
+  estimates   BudgetEstimate[]
 
   @@index([boardId, order])
 }
@@ -2128,6 +2131,9 @@ model Budget {
   /// 元。
   amount   Int
   note     String?
+  /// 人力、材料這兩類由 DM 估出來的預算,總經理核準的時間與人。沒有 = 還沒核準過(或是這功能之前就有的舊資料,沿用當時的數字)。
+  approvedAt   DateTime?
+  approvedById String?
 
   createdById String?
   createdAt   DateTime @default(now())
@@ -2136,6 +2142,22 @@ model Budget {
   @@unique([phaseId, category])
   @@unique([itemId, category])
   @@unique([programId, category])
+}
+
+/// 人力、材料預算的「估算」:人力規劃表、樣機 BOM 一改就重算寫在這裡,不再直接改核准預算(Budget);
+/// 總經理核準之後,才把估算複製成這個階段的核准預算。
+model BudgetEstimate {
+  id       String       @id @default(cuid())
+  phaseId  String
+  phase    BudgetPhase  @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  /// 只會是 LABOUR 或 MATERIAL。
+  category CostCategory
+  /// 元。
+  amount   Int
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([phaseId, category])
 }
 
 /// 已下單未入帳。

@@ -38,6 +38,9 @@ import { HScrollPane } from "@/components/ui/HScrollPane";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 import { withWeekday } from "@/shared/lib/weekdayLabel";
+import { BudgetApprovalBanner } from "./BudgetApprovalBanner";
+import { approveBudget, getBudgetApproval, type BudgetApprovalState } from "@/lib/actions/budgetApproval";
+import { APPROVAL_LABEL, type ApprovalCategory } from "@/lib/budgetApproval";
 
 /**
  * 預算管控 — 核准多少、花掉多少、承諾出去多少、還剩多少。
@@ -59,14 +62,21 @@ export function BudgetPanel({ scope }: { scope: BudgetScope }) {
     "summary" | "reserve" | "forecast" | "commitments" | "expenses"
   >("summary");
 
-  const reload = useCallback(async () => setView(await getBudgetView(scope)), [scope]);
+  const [approval, setApproval] = useState<BudgetApprovalState | null>(null);
+
+  const reload = useCallback(async () => {
+    const [next, nextApproval] = await Promise.all([getBudgetView(scope), getBudgetApproval(scope)]);
+    setView(next);
+    setApproval(nextApproval);
+  }, [scope]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const result = await getBudgetView(scope);
+      const [result, nextApproval] = await Promise.all([getBudgetView(scope), getBudgetApproval(scope)]);
       if (cancelled) return;
       setView(result);
+      setApproval(nextApproval);
       setLoading(false);
     })();
     return () => {
@@ -104,8 +114,23 @@ export function BudgetPanel({ scope }: { scope: BudgetScope }) {
   const hasNre = view.nre.total > 0;
   const open = view.commitments.filter((c) => !c.settled);
 
+  async function handleApprove(category: ApprovalCategory, phaseId?: string) {
+    if (!approval?.boardId) return;
+    const row = approval.rows.find((r) => r.category === category && (category === "LABOUR" || r.phaseId === phaseId));
+    const what = category === "LABOUR" ? "整個專案的人力預算" : `「${row?.phaseName ?? ""}」階段的材料預算`;
+    const ok = await confirm(
+      `核準${what}?
+核準後,核准預算會改成目前 DM 估出來的數字(${APPROVAL_LABEL[category]}),並記下是誰、什麼時候核準的。`,
+      { title: "核準預算", confirmLabel: "核準" }
+    );
+    if (!ok) return;
+    const boardId = approval.boardId;
+    await run(() => approveBudget(boardId, category, phaseId), "無法核準");
+  }
+
   return (
     <div className="space-y-4">
+      {approval && <BudgetApprovalBanner approval={approval} busy={busy} onApprove={(c, p) => void handleApprove(c, p)} />}
       {view.alert !== "none" && (
         <div
           className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
@@ -232,7 +257,7 @@ export function BudgetPanel({ scope }: { scope: BudgetScope }) {
       </div>
 
       {tab === "summary" && (
-        <CategoryTable view={view} scope={scope} busy={busy} run={run} prompt={prompt} confirm={confirm} />
+        <CategoryTable view={view} scope={scope} busy={busy} run={run} prompt={prompt} confirm={confirm} approval={approval} />
       )}
       {tab === "reserve" && (
         <ReservePanel view={view} scope={scope} busy={busy} run={run} prompt={prompt} />
@@ -750,6 +775,7 @@ function CategoryTable({
   run,
   prompt,
   confirm,
+  approval,
 }: {
   view: BudgetView;
   scope: BudgetScope;
@@ -757,6 +783,7 @@ function CategoryTable({
   run: Runner;
   prompt: Prompt;
   confirm: (message: string, options?: Record<string, unknown>) => Promise<boolean>;
+  approval: BudgetApprovalState | null;
 }) {
   const byCategory = new Map(view.summary.lines.map((l) => [l.category, l]));
   const hasNre = view.nre.total > 0;
@@ -835,12 +862,15 @@ function CategoryTable({
   const budgetCellDetail = (category: CostCategory) => {
     const rows = detail?.budget[category];
     if (!rows || rows.length === 0) return null;
-    const note =
+    const baseNote =
       category === "LABOUR" && view.labourFromPlan
         ? "來自人力規劃表:各單位的人月 × 月薪"
         : category === "MATERIAL" && view.materialFromBom
           ? "來自樣機 BOM:各產品的單台成本 × 樣機計畫排的台數"
           : undefined;
+    // 細項是照 DM 最新的人力表 / BOM 算的;還沒核準的時候,它跟目前的核准預算不是同一個數字,要講清楚。
+    const waiting = (approval?.rows ?? []).some((r) => r.category === category && r.pending);
+    const note = waiting ? `⚠ 下面是 DM 最新的估算,還沒經總經理核準,跟目前的核准預算不同。${baseNote ? ` ${baseNote}` : ""}` : baseNote;
     return <BreakdownList title={`${CATEGORY_LABELS[category]}的核准預算`} note={note} rows={rows} showShare />;
   };
   const budgetTotalDetail = () => {
@@ -1125,6 +1155,20 @@ function CategoryTable({
                     (由樣機 BOM 計算)
                   </span>
                 )}
+                {(category === "LABOUR" || category === "MATERIAL") && (() => {
+                  const pending = (approval?.rows ?? []).filter((r) => r.category === category && r.pending);
+                  if (pending.length === 0) return null;
+                  const estimate = pending.reduce((t, r) => t + r.estimate, 0) + (approval?.rows ?? []).filter((r) => r.category === category && !r.pending).reduce((t, r) => t + r.estimate, 0);
+                  return (
+                    <span
+                      data-approval-pending={category}
+                      title="DM 估的數字跟核准預算不一樣,等總經理核準"
+                      className="ml-1 rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                    >
+                      估算 {formatMoney(estimate)}・待核準
+                    </span>
+                  );
+                })()}
               </td>
               {shownCols.map((key) => {
                 switch (key) {

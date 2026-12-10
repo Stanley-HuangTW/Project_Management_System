@@ -7,6 +7,7 @@ const none: BudgetAccessInput = {
   roles: [],
   isNamedViewer: false,
   isOrgHead: false,
+  isBudgetApprover: false,
   dmScopeHidesBudget: false,
 };
 
@@ -19,6 +20,11 @@ describe("canViewBudget", () => {
   it("lets admins and the board owner in", () => {
     expect(canViewBudget({ ...none, isAdmin: true })).toBe(true);
     expect(canViewBudget({ ...none, isBoardOwner: true })).toBe(true);
+  });
+
+  it("lets the budget approver (總經理) in on any board", () => {
+    expect(canViewBudget({ ...none, isBudgetApprover: true })).toBe(true);
+    expect(canViewBudget({ ...none, isBudgetApprover: true, dmScopeHidesBudget: true })).toBe(true);
   });
 
   it("lets Team Leader and PMD in", () => {

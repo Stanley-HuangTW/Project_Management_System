@@ -31,6 +31,7 @@ export async function listUsers() {
       discipline: true,
       monthlySalary: true,
       canViewAllTimesheets: true,
+      canApproveBudget: true,
       timesheetNoApproval: true,
       pmAccess: true,
       issueRole: true,
@@ -87,6 +88,23 @@ export async function updateUserTimesheetAccess(userId: string, canViewAll: bool
     session.userId,
     `${target.name} ${canViewAll ? "可以檢視全部成員的工時" : "不再能檢視全部成員的工時"}`
   );
+  revalidatePath("/users");
+}
+
+/**
+ * 指定預算核準人(總經理):人力、材料這類 DM 估出來的預算要他核準才會變成核准預算;
+ * 有這個身分的人看得到所有看板的預算。可以指定不只一位。
+ */
+export async function updateUserBudgetApprover(userId: string, canApprove: boolean) {
+  const session = await requireSession();
+  if (session.role !== "ADMIN") {
+    throw new UserError("只有管理員可以指定預算核準人");
+  }
+  const target = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+  if (!target) throw new UserError("找不到使用者");
+
+  await prisma.user.update({ where: { id: userId }, data: { canApproveBudget: canApprove } });
+  await logAudit("SETTINGS", session.userId, `${target.name} ${canApprove ? "成為預算核準人(總經理)" : "不再是預算核準人"}`);
   revalidatePath("/users");
 }
 
