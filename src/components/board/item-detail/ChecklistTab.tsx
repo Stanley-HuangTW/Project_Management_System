@@ -11,11 +11,10 @@ reorderTodoItems,
   setTodoDueDate,
   setTodoInWeeklyReport,
   renameTodoItem,
-  setTodoNote,
   toggleTodoItem,
 } from "@/lib/actions/todo";
 import { AssigneeSelect, reasonText, useAssignableUsers, useSuggestedAssignee } from "../AssigneeSelect";
-import { TodoNote } from "../TodoNote";
+import { TodoNotes } from "../TodoNotes";
 import { TodoTitle } from "../TodoTitle";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { SortableList } from "@/components/ui/SortableList";
@@ -30,9 +29,14 @@ const TONE_CLASS: Record<DeadlineTone, string> = {
   later: "text-neutral-500 dark:text-neutral-400",
 };
 
-export function ChecklistTab({ boardId, itemId }: { boardId: string; itemId: string }) {
+export function ChecklistTab({ boardId, itemId, onStats }: { boardId: string; itemId: string; /** 待辦事項有變動(讀進來、新增、勾選、刪除)就回報完成幾項 / 共幾項,給分頁標題顯示。 */ onStats?: (stats: { done: number; total: number }) => void }) {
   const [todos, setTodos] = useState<Awaited<ReturnType<typeof listTodoItems>>>([]);
   const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (!loading) onStats?.({ done: todos.filter((t) => t.done).length, total: todos.length });
+    // onStats 的身分穩定(useCallback),只在待辦事項本身變了才回報。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todos, loading]);
   const [text, setText] = useState("");
   const { notify } = useDialogs();
   // 這個待辦事項的新增與完成要不要彙整進週報——預設要;新增之後下一個又回到預設。
@@ -107,12 +111,6 @@ export function ChecklistTab({ boardId, itemId }: { boardId: string; itemId: str
     await refresh();
   }
 
-  async function changeNote(todoId: string, note: string | null) {
-    const result = await setTodoNote(boardId, itemId, todoId, note);
-    if (result.error) await notify(result.error, { title: "無法儲存備註" });
-    await refresh();
-  }
-
   async function handleToggle(todoId: string, done: boolean) {
     await toggleTodoItem(boardId, itemId, todoId, done);
     await refresh();
@@ -170,7 +168,7 @@ export function ChecklistTab({ boardId, itemId }: { boardId: string; itemId: str
             />
             <div className="min-w-0 flex-1">
               <TodoTitle todoId={t.id} value={t.text} done={t.done} onSave={(next) => changeTitle(t.id, next)} />
-              <TodoNote todoId={t.id} value={t.note} onSave={(note) => changeNote(t.id, note)} />
+              <TodoNotes target={{ kind: "item", itemId, todoId: t.id }} notes={t.notes} onChanged={refresh} />
             </div>
             <AssigneeSelect value={t.assigneeId ?? ""} users={users} onChange={(v) => void changeAssignee(t.id, v)} data-todo-assignee={t.id} />
             {editingDueId === t.id ? (

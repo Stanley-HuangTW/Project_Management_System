@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Modal } from "@/shared/components/ui/Modal";
 import { DiscussInChatButton } from "@/components/chat/DiscussInChatButton";
 import type { ColumnData, ItemData, UserOption, PredOption } from "@/shared/types/board";
@@ -16,6 +16,7 @@ import { ItemCardTab } from "./item-detail/ItemCardTab";
 import { ChecklistTab } from "./item-detail/ChecklistTab";
 import { CostTab } from "./item-detail/CostTab";
 import { MODAL_HELP } from "@/shared/lib/helpTopics";
+import { getItemTabCounts, type ItemTabCounts } from "@/lib/actions/itemTabCounts";
 
 const TABS = [
   { id: "updates", label: "更新" },
@@ -95,6 +96,52 @@ export function ItemDetailModal({
     if (open) setTab(initialTab);
   }
 
+  // 分頁標題上的數量:打開、換分頁時重讀;分頁裡新增 / 刪除(onChanged)和待辦事項勾選(onStats)立刻跟著變。
+  const itemId = item?.id ?? null;
+  const [counts, setCounts] = useState<{ itemId: string; value: ItemTabCounts } | null>(null);
+  const reloadCounts = useCallback(async () => {
+    if (!itemId) return;
+    try {
+      setCounts({ itemId, value: await getItemTabCounts(itemId) });
+    } catch {
+      // 數量只是方便看,讀不到就不顯示。
+    }
+  }, [itemId]);
+  useEffect(() => {
+    if (!open || !itemId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const value = await getItemTabCounts(itemId);
+        if (!cancelled) setCounts({ itemId, value });
+      } catch {
+        // 數量只是方便看,讀不到就不顯示。
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, tab, itemId]);
+  const current = counts && counts.itemId === itemId ? counts.value : null;
+  const setTodoStats = useCallback(
+    (stats: { done: number; total: number }) => {
+      if (!itemId) return;
+      setCounts((prev) =>
+        prev && prev.itemId === itemId ? { itemId, value: { ...prev.value, todosDone: stats.done, todosTotal: stats.total } } : prev
+      );
+    },
+    [itemId]
+  );
+  /** 這個分頁標題後面接的數量;沒有東西就不顯示。待辦事項寫「完成 / 共幾項」。 */
+  const countOf = (id: TabId): string | null => {
+    if (!current) return null;
+    if (id === "updates") return current.updates > 0 ? String(current.updates) : null;
+    if (id === "files") return current.files > 0 ? String(current.files) : null;
+    if (id === "links") return current.links > 0 ? String(current.links) : null;
+    if (id === "checklist") return current.todosTotal > 0 ? `${current.todosDone}/${current.todosTotal}` : null;
+    return null;
+  };
+
   if (!item) return null;
 
   return (
@@ -112,6 +159,15 @@ export function ItemDetailModal({
             }`}
           >
             {t.label}
+            {countOf(t.id) && (
+              <span
+                data-tab-count={t.id}
+                title={t.id === "checklist" ? `共 ${current?.todosTotal} 項,已完成 ${current?.todosDone} 項` : undefined}
+                className="ml-1 text-xs tabular-nums"
+              >
+                ({countOf(t.id)})
+              </span>
+            )}
           </button>
         ))}
         <div className="ml-auto self-center pb-1">
@@ -119,7 +175,7 @@ export function ItemDetailModal({
         </div>
       </div>
 
-      {tab === "updates" && <UpdatesTab boardId={boardId} itemId={item.id} users={users} currentUserId={currentUserId} userRole={userRole} />}
+      {tab === "updates" && <UpdatesTab boardId={boardId} itemId={item.id} users={users} currentUserId={currentUserId} userRole={userRole} onChanged={reloadCounts} />}
       {tab === "cost" && (
         <CostTab
           itemId={item.id}
@@ -129,8 +185,8 @@ export function ItemDetailModal({
           canEdit={userRole !== "MEMBER"}
         />
       )}
-      {tab === "files" && <FilesTab boardId={boardId} itemId={item.id} />}
-      {tab === "links" && <LinksTab boardId={boardId} itemId={item.id} currentUserId={currentUserId} userRole={userRole} />}
+      {tab === "files" && <FilesTab boardId={boardId} itemId={item.id} onChanged={reloadCounts} />}
+      {tab === "links" && <LinksTab boardId={boardId} itemId={item.id} currentUserId={currentUserId} userRole={userRole} onChanged={reloadCounts} />}
       {tab === "activity" && (
         <ActivityLogTab
           itemId={item.id}
@@ -162,7 +218,7 @@ export function ItemDetailModal({
           onClose={() => onOpenChange(false)}
         />
       )}
-      {tab === "checklist" && <ChecklistTab boardId={boardId} itemId={item.id} />}
+      {tab === "checklist" && <ChecklistTab boardId={boardId} itemId={item.id} onStats={setTodoStats} />}
     </Modal>
   );
 }

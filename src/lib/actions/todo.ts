@@ -7,7 +7,8 @@ import { requireBoardAccess, requireItemBoardAccess } from "@/shared/lib/boardAc
 import { logActivity } from "@/shared/lib/activityLog";
 import { isValidDueDate } from "@/lib/todoDeadline";
 import { assigneeName, suggestItemAssignee } from "@/lib/todoAssigneeServer";
-import { noteForLog, normalizeTodoNote, normalizeTodoText } from "@/lib/todoNote";
+import { normalizeTodoText } from "@/lib/todoNote";
+import { noteRowsByTodo } from "@/lib/todoNoteNames";
 import { mergeOrder } from "@/lib/mergeOrder";
 import { UserError } from "@/shared/lib/userError";
 
@@ -18,7 +19,10 @@ export async function listTodoItems(itemId: string) {
   const session = await requireSession();
   const item = await prisma.item.findUnique({ where: { id: itemId }, select: { boardId: true } });
   if (item) await requireBoardAccess(item.boardId, session);
-  return prisma.todoItem.findMany({ where: { itemId }, orderBy: TODO_ORDER });
+  const rows = await prisma.todoItem.findMany({ where: { itemId }, orderBy: TODO_ORDER, omit: { note: true } });
+  const entries = await prisma.todoNoteEntry.findMany({ where: { todoItemId: { in: rows.map((t) => t.id) } } });
+  const notes = await noteRowsByTodo(entries);
+  return rows.map((todo) => ({ ...todo, notes: notes.get(todo.id) ?? [] }));
 }
 
 export async function addTodoItem(
@@ -142,28 +146,6 @@ export async function renameTodoItem(
 
   await prisma.todoItem.update({ where: { id: todoId }, data: { text: normalized.text } });
   await logActivity(itemId, session.userId, `待辦事項改名:「${existing.text}」→「${normalized.text}」`);
-  revalidatePath(`/boards/${boardId}`);
-  return {};
-}
-
-/** 改(或清空)一個待辦事項的備註——記錄處理狀態、結果。 */
-export async function setTodoNote(
-  /** Not trusted for authorization — see requireItemBoardAccess below. */
-  _boardId: string,
-  itemId: string,
-  todoId: string,
-  rawNote: string | null
-): Promise<{ error?: string }> {
-  const session = await requireSession();
-  const boardId = await requireItemBoardAccess(itemId, session);
-  const normalized = normalizeTodoNote(rawNote);
-  if ("error" in normalized) return normalized;
-  const existing = await prisma.todoItem.findUnique({ where: { id: todoId } });
-  if (!existing || existing.itemId !== itemId) return { error: "待辦事項不存在" };
-  if (existing.note === normalized.note) return {};
-
-  await prisma.todoItem.update({ where: { id: todoId }, data: { note: normalized.note } });
-  await logActivity(itemId, session.userId, `更新待辦事項「${existing.text}」的備註:${noteForLog(normalized.note)}`);
   revalidatePath(`/boards/${boardId}`);
   return {};
 }

@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { Modal } from "@/shared/components/ui/Modal";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
-import { addTodoItem, listTodoItems, setTodoNote } from "@/lib/actions/todo";
-import { addRiskTodo, listRiskTodos, setRiskTodoNote } from "@/lib/actions/riskTodo";
+import { addTodoItem, listTodoItems } from "@/lib/actions/todo";
+import { addRiskTodo, listRiskTodos } from "@/lib/actions/riskTodo";
+import { addTodoNote } from "@/lib/actions/todoNote";
 import { createComment } from "@/lib/actions/comment";
 import { addRiskUpdate } from "@/lib/actions/risk";
 import { isValidDueDate } from "@/lib/todoDeadline";
-import { appendTodoNote } from "@/lib/todoNote";
 import type { ChatMessageDto } from "@/lib/chatTypes";
 import { AssigneeSelect, reasonText, useAssignableUsers, useSuggestedAssignee } from "@/components/board/AssigneeSelect";
 import { BoardRefPicker, REF_KIND_LABELS, type BoardRef, type RefKind } from "./BoardRefPicker";
@@ -30,7 +30,7 @@ const KINDS: RefKind[] = ["item", "risk", "issue", "mantis"];
  * 沒有 @ 就是項目的負責人;工作項沒有負責人就取人員分配 / 工時比例最高的人。可以改。
  * 風險、議題的留言叫「進度更新」。
  * 轉成待辦事項時也可以不新增,改成「更新既有待辦事項的備註」:挑好項目後列出它已有的待辦事項,
- * 選一筆,訊息內容就接在它備註的後面(原本的備註保留)——記錄這件事談到哪、結果是什麼。
+ * 選一筆,訊息內容就**新增成它的一筆備註**(有自己的更新時間,原本的備註保留)——記錄這件事談到哪、結果是什麼。
  * 寫入走原本的 addTodoItem / addRiskTodo / createComment / addRiskUpdate,權限、活動紀錄、通知都跟手動新增一樣。
  */
 export function ConvertMessageDialog({
@@ -52,7 +52,7 @@ export function ConvertMessageDialog({
   const [busy, setBusy] = useState(false);
   /** 待辦事項:新增一筆,或更新既有一筆的備註。 */
   const [action, setAction] = useState<"new" | "note">("new");
-  const [existing, setExisting] = useState<{ id: string; text: string; done: boolean; note: string | null }[] | null>(null);
+  const [existing, setExisting] = useState<{ id: string; text: string; done: boolean; lastNote: string | null }[] | null>(null);
   const [todoId, setTodoId] = useState<string | null>(null);
   const users = useAssignableUsers();
   const assignee = useSuggestedAssignee(picked && mode === "todo" ? { kind: picked.kind === "item" ? "item" : "risk", id: picked.id } : null, text);
@@ -65,8 +65,8 @@ export function ConvertMessageDialog({
     let stale = false;
     const load =
       picked.kind === "item"
-        ? listTodoItems(picked.id).then((rows) => rows.map((r) => ({ id: r.id, text: r.text, done: r.done, note: r.note })))
-        : listRiskTodos(picked.id).then((rows) => rows.map((r) => ({ id: r.id, text: r.text, done: r.done, note: r.note })));
+        ? listTodoItems(picked.id).then((rows) => rows.map((r) => ({ id: r.id, text: r.text, done: r.done, lastNote: r.notes.at(-1)?.text ?? null })))
+        : listRiskTodos(picked.id).then((rows) => rows.map((r) => ({ id: r.id, text: r.text, done: r.done, lastNote: r.notes.at(-1)?.text ?? null })));
     load.then(
       (rows) => !stale && setExisting(rows),
       () => !stale && setExisting([])
@@ -97,14 +97,9 @@ export function ConvertMessageDialog({
     if (updatingNote) {
       const target = existing?.find((t) => t.id === todoId);
       if (!target) return;
-      const next = appendTodoNote(target.note, text);
-      if ("error" in next) {
-        await notify(next.error);
-        return;
-      }
       setBusy(true);
       try {
-        const result = picked.kind === "item" ? await setTodoNote(picked.boardId, picked.id, target.id, next.note) : await setRiskTodoNote(target.id, next.note);
+        const result = await addTodoNote(picked.kind === "item" ? { kind: "item", itemId: picked.id, todoId: target.id } : { kind: "risk", todoId: target.id }, text);
         if (result.error) {
           await notify(result.error);
           return;
@@ -206,14 +201,14 @@ export function ConvertMessageDialog({
                           <input type="radio" name="convert-todo" className="mt-1" checked={todoId === t.id} onChange={() => setTodoId(t.id)} data-convert-existing-todo={t.id} />
                           <span className="min-w-0">
                             <span className={t.done ? "text-neutral-400 line-through dark:text-neutral-500" : ""}>{t.text}</span>
-                            {t.note && <span className="block truncate text-xs text-neutral-500 dark:text-neutral-400">備註:{t.note}</span>}
+                            {t.lastNote && <span className="block truncate text-xs text-neutral-500 dark:text-neutral-400">最新備註:{t.lastNote}</span>}
                           </span>
                         </label>
                       </li>
                     ))}
                   </ul>
                 )}
-                <p className="mt-1 text-[11px] text-neutral-400 dark:text-neutral-500">訊息內容會接在這一筆備註的後面,原本的備註保留。</p>
+                <p className="mt-1 text-[11px] text-neutral-400 dark:text-neutral-500">訊息內容會新增成這一筆待辦事項的一筆備註(記下時間),原本的備註保留。</p>
               </div>
             )}
           </div>

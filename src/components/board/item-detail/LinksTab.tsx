@@ -14,13 +14,17 @@ import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { canManageStructure } from "@/shared/lib/permissions";
 import type { UserRole } from "@prisma/client";
 import { actionErrorMessage } from "@/shared/lib/userError";
+import { useReportCount } from "./useReportCount";
 
 export function LinksTab({
   boardId,
   itemId,
   currentUserId,
   userRole,
+  onChanged,
 }: {
+  /** 連結數變了就通知項目卡片重讀分頁標題上的數量。 */
+  onChanged?: () => void;
   boardId: string;
   itemId: string;
   /** 週報勾選:只有加這個連結的人、主管與管理者可以改。 */
@@ -33,6 +37,7 @@ export function LinksTab({
   const [links, setLinks] = useState<Awaited<ReturnType<typeof listItemLinks>>>([]);
   const [mantis, setMantis] = useState<Record<string, LinkMantisInfo>>({});
   const [loading, setLoading] = useState(false);
+  useReportCount(links.length, loading, onChanged);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [url, setUrl] = useState("");

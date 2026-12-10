@@ -10,12 +10,11 @@ reorderRiskTodos,
   setRiskTodoAssignee,
   setRiskTodoDueDate,
   renameRiskTodo,
-  setRiskTodoNote,
   toggleRiskTodo,
   type RiskTodoRow,
 } from "@/lib/actions/riskTodo";
 import { AssigneeSelect, reasonText, useAssignableUsers, useSuggestedAssignee } from "./AssigneeSelect";
-import { TodoNote } from "./TodoNote";
+import { TodoNotes } from "./TodoNotes";
 import { TodoTitle } from "./TodoTitle";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { SortableList } from "@/components/ui/SortableList";
@@ -109,12 +108,6 @@ export function RiskTodosPanel({ riskId, onStats }: { riskId: string; /** 待辦
     await refresh();
   }
 
-  async function changeNote(todoId: string, note: string | null) {
-    const result = await setRiskTodoNote(todoId, note);
-    if (result.error) await notify(result.error, { title: "無法儲存備註" });
-    await refresh();
-  }
-
   async function handleToggle(todoId: string, done: boolean) {
     const result = await toggleRiskTodo(todoId, done);
     if (result.error) await notify(result.error, { title: "無法更改" });
@@ -155,7 +148,7 @@ export function RiskTodosPanel({ riskId, onStats }: { riskId: string; /** 待辦
             <input type="checkbox" checked={t.done} onChange={(e) => void handleToggle(t.id, e.target.checked)} className="shrink-0" />
             <div className="min-w-0 flex-1">
               <TodoTitle todoId={t.id} value={t.text} done={t.done} onSave={(next) => changeTitle(t.id, next)} />
-              <TodoNote todoId={t.id} value={t.note} onSave={(note) => changeNote(t.id, note)} />
+              <TodoNotes target={{ kind: "risk", todoId: t.id }} notes={t.notes} onChanged={refresh} />
             </div>
             <AssigneeSelect value={t.assigneeId ?? ""} users={users} onChange={(v) => void changeAssignee(t.id, v)} data-todo-assignee={t.id} />
             {editingDueId === t.id ? (

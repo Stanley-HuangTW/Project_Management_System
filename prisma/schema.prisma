@@ -715,8 +715,10 @@ model TodoItem {
   /// 處理者:這個待辦事項要由誰完成。預設是工作項的負責人;沒有負責人就取人員分配 / 工時比例最高的人;
   /// 從對話轉過來、訊息裡有 @ 誰,就是那個人(見 todoAssignee)。有設的話,期限提醒給他(加上新增的人),null = 沒指定。
   assigneeId String?
-  /// 備註:讓使用者記錄這個待辦事項的處理狀態、結果。null = 沒有備註。
+  /// 舊的單一備註(改成多筆備註之前的資料;遷移時已複製成一筆「舊備註」)。新的備註一律寫在 noteEntries,這一欄不再讀寫。
   note      String?
+  /// 備註:可以有很多筆,每筆有自己的更新時間。
+  noteEntries TodoNoteEntry[]
 
   @@index([itemId])
   @@index([dueDate])
@@ -1515,12 +1517,34 @@ model RiskTodo {
   createdById String?
   /// 處理者:預設是風險 / 議題的負責人;對話轉過來、訊息裡有 @ 誰,就是那個人。有設的話,期限提醒給他。
   assigneeId String?
-  /// 備註:讓使用者記錄這個待辦事項的處理狀態、結果。null = 沒有備註。
+  /// 舊的單一備註(改成多筆備註之前的資料;遷移時已複製成一筆「舊備註」)。新的備註一律寫在 noteEntries,這一欄不再讀寫。
   note      String?
+  /// 備註:可以有很多筆,每筆有自己的更新時間。
+  noteEntries TodoNoteEntry[]
 
   @@index([riskId])
   @@index([dueDate])
   @@index([assigneeId])
+}
+
+/// 待辦事項的一筆備註——記錄處理的狀態、結果。一個待辦事項可以有很多筆,每筆有自己的更新時間(改內容時更新)。
+/// 工作項的待辦事項(TodoItem)與風險 / 議題的待辦事項(RiskTodo)共用,兩邊恰好其中一個有值。
+model TodoNoteEntry {
+  id         String    @id @default(cuid())
+  todoItemId String?
+  todoItem   TodoItem? @relation(fields: [todoItemId], references: [id], onDelete: Cascade)
+  riskTodoId String?
+  riskTodo   RiskTodo? @relation(fields: [riskTodoId], references: [id], onDelete: Cascade)
+  text       String
+  /// 寫這一筆的人(顯示用,刪掉帳號就沒有)。
+  authorId   String?
+  /// 從舊的單一備註搬過來的:更新時間不詳,畫面上標「舊備註」。
+  legacy     Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([todoItemId])
+  @@index([riskTodoId])
 }
 
 /// A key for the read-only REST API. Only the hash is stored — a key that

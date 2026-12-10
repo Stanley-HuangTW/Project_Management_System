@@ -7,7 +7,8 @@ import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { attributeAudit } from "@/shared/lib/impersonation";
 import { isValidDueDate } from "@/lib/todoDeadline";
 import { assigneeName, suggestRiskAssignee } from "@/lib/todoAssigneeServer";
-import { noteForLog, normalizeTodoNote, normalizeTodoText } from "@/lib/todoNote";
+import { normalizeTodoText, type TodoNoteRow } from "@/lib/todoNote";
+import { noteRowsByTodo } from "@/lib/todoNoteNames";
 import { mergeOrder } from "@/lib/mergeOrder";
 
 /**
@@ -22,7 +23,8 @@ export type RiskTodoRow = {
   done: boolean;
   dueDate: string | null;
   assigneeId: string | null;
-  note: string | null;
+  /** 備註:可以有很多筆,每筆有自己的更新時間。 */
+  notes: TodoNoteRow[];
   createdAt: string;
 };
 
@@ -39,7 +41,9 @@ export async function listRiskTodos(riskId: string): Promise<RiskTodoRow[]> {
   const found = await accessibleRisk(riskId);
   if (!found) return [];
   const rows = await prisma.riskTodo.findMany({ where: { riskId }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] });
-  return rows.map((t) => ({ id: t.id, text: t.text, done: t.done, dueDate: t.dueDate, assigneeId: t.assigneeId, note: t.note, createdAt: t.createdAt.toISOString() }));
+  const entries = await prisma.todoNoteEntry.findMany({ where: { riskTodoId: { in: rows.map((t) => t.id) } } });
+  const notes = await noteRowsByTodo(entries);
+  return rows.map((t) => ({ id: t.id, text: t.text, done: t.done, dueDate: t.dueDate, assigneeId: t.assigneeId, notes: notes.get(t.id) ?? [], createdAt: t.createdAt.toISOString() }));
 }
 
 /** assigneeId:不給(undefined)就用預設——文字裡 @ 的人、那一筆的負責人;null = 不指定。 */
@@ -164,33 +168,6 @@ export async function renameRiskTodo(todoId: string, rawText: string): Promise<{
         riskId: risk.id,
         boardId: risk.boardId,
         ...attributeAudit(session, session.userId, `「${risk.title}」待辦事項改名:「${todo.text}」→「${normalized.text}」`),
-        category: "RISK",
-      },
-    }),
-  ]);
-  revalidatePath(`/boards/${risk.boardId}`);
-  return {};
-}
-
-/** 改(或清空)備註——記錄這個待辦事項的處理狀態、結果。 */
-export async function setRiskTodoNote(todoId: string, rawNote: string | null): Promise<{ error?: string }> {
-  await requireSession();
-  const normalized = normalizeTodoNote(rawNote);
-  if ("error" in normalized) return normalized;
-  const todo = await prisma.riskTodo.findUnique({ where: { id: todoId } });
-  if (!todo) return { error: "待辦事項不存在" };
-  const found = await accessibleRisk(todo.riskId);
-  if (!found) return { error: "找不到這筆紀錄" };
-  if (todo.note === normalized.note) return {};
-
-  const { session, risk } = found;
-  await prisma.$transaction([
-    prisma.riskTodo.update({ where: { id: todoId }, data: { note: normalized.note } }),
-    prisma.activityLogEntry.create({
-      data: {
-        riskId: risk.id,
-        boardId: risk.boardId,
-        ...attributeAudit(session, session.userId, `「${risk.title}」更新待辦事項「${todo.text}」的備註:${noteForLog(normalized.note)}`),
         category: "RISK",
       },
     }),

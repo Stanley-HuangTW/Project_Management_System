@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { File as FileIcon, Paperclip, Trash2 } from "lucide-react";
 import { deleteAttachment, listAttachments, uploadAttachment } from "@/lib/actions/attachment";
 import { actionErrorMessage } from "@/shared/lib/userError";
+import { useReportCount } from "./useReportCount";
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -11,9 +12,10 @@ function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function FilesTab({ boardId, itemId }: { boardId: string; itemId: string }) {
+export function FilesTab({ boardId, itemId, onChanged }: { boardId: string; itemId: string; /** 檔案數變了就通知項目卡片重讀分頁標題上的數量。 */ onChanged?: () => void }) {
   const [attachments, setAttachments] = useState<Awaited<ReturnType<typeof listAttachments>>>([]);
   const [loading, setLoading] = useState(false);
+  useReportCount(attachments.length, loading, onChanged);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);

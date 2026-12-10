@@ -4,11 +4,12 @@ export const TODO_NOTE_MAX = 1000;
 /** 待辦事項名稱(文字)的長度上限(字),新增與改名都用這個。 */
 export const TODO_TEXT_MAX = 1000;
 
-/** 備註存檔前整理:頭尾空白去掉、空的就是 null(沒有備註)、太長回 error。 */
-export function normalizeTodoNote(raw: string | null): { note: string | null } | { error: string } {
-  const trimmed = (raw ?? "").trim();
-  if (trimmed.length > TODO_NOTE_MAX) return { error: `備註太長了(上限 ${TODO_NOTE_MAX} 字)` };
-  return { note: trimmed || null };
+/** 一筆備註存檔前整理:頭尾空白去掉、空的或太長回 error(一筆備註不能留空,要清掉請刪除這一筆)。 */
+export function normalizeNoteEntry(raw: string | null): { text: string } | { error: string } {
+  const text = (raw ?? "").trim();
+  if (!text) return { error: "請輸入備註的內容" };
+  if (text.length > TODO_NOTE_MAX) return { error: `備註太長了(上限 ${TODO_NOTE_MAX} 字)` };
+  return { text };
 }
 
 /** 改名存檔前整理:換行併成一個空白、頭尾空白去掉;空的或太長回 error(名稱不能留空,要清掉請刪除這一筆)。 */
@@ -19,17 +20,36 @@ export function normalizeTodoText(raw: string): { text: string } | { error: stri
   return { text };
 }
 
-/** 把一段文字接在既有備註的後面(換一行);原本的備註保留。合起來超過上限就回 error。 */
-export function appendTodoNote(existing: string | null, addition: string): { note: string } | { error: string } {
-  const add = addition.trim();
-  if (!add) return { error: "沒有要加進備註的內容" };
-  const note = existing && existing.trim() ? `${existing.trimEnd()}\n${add}` : add;
-  if (note.length > TODO_NOTE_MAX) return { error: `加進去之後備註會超過 ${TODO_NOTE_MAX} 字。請先縮短內容,或到待辦事項那一頁整理原本的備註。` };
-  return { note };
+/** 寫進稽核紀錄的備註摘要:太長的截斷。 */
+export function noteForLog(note: string): string {
+  return note.length > 80 ? `${note.slice(0, 80)}…` : note;
 }
 
-/** 寫進稽核紀錄的備註摘要:太長的截斷。 */
-export function noteForLog(note: string | null): string {
-  if (!note) return "(清空)";
-  return note.length > 80 ? `${note.slice(0, 80)}…` : note;
+/** 畫面上一筆備註(待辦事項的備註可以有很多筆,每筆有自己的更新時間)。 */
+export type TodoNoteRow = {
+  id: string;
+  text: string;
+  authorName: string | null;
+  /** 從舊的單一備註搬過來的:更新時間不詳。 */
+  legacy: boolean;
+  createdAt: string;
+  /** 改過內容才不同於 createdAt。 */
+  updatedAt: string;
+};
+
+/** 資料庫的備註列整理成畫面用的,依建立先後排(舊的在上面、新的在下面)。 */
+export function toNoteRows(
+  entries: { id: string; text: string; authorId: string | null; legacy: boolean; createdAt: Date; updatedAt: Date }[],
+  nameOf: Map<string, string>
+): TodoNoteRow[] {
+  return [...entries]
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+    .map((e) => ({
+      id: e.id,
+      text: e.text,
+      authorName: e.authorId ? (nameOf.get(e.authorId) ?? null) : null,
+      legacy: e.legacy,
+      createdAt: e.createdAt.toISOString(),
+      updatedAt: e.updatedAt.toISOString(),
+    }));
 }

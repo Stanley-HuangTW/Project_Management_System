@@ -11,6 +11,7 @@ import { activeMentionQuery } from "@/lib/mentions";
 import { MentionText } from "./MentionText";
 import { useChat } from "@/components/chat/ChatProvider";
 import { localeDateTimeWithWeekday } from "@/shared/lib/weekdayLabel";
+import { useReportCount } from "./useReportCount";
 
 export function UpdatesTab({
   boardId,
@@ -18,7 +19,10 @@ export function UpdatesTab({
   users,
   currentUserId,
   userRole,
+  onChanged,
 }: {
+  /** 更新的則數變了(送出、別人的即時更新)就通知項目卡片重讀分頁標題上的數量。 */
+  onChanged?: () => void;
   boardId: string;
   itemId: string;
   /** For the @ picker and for highlighting mentions in existing comments. */
@@ -33,6 +37,7 @@ export function UpdatesTab({
   const [inWeekly, setInWeekly] = useState(true);
   const [comments, setComments] = useState<Awaited<ReturnType<typeof listComments>>>([]);
   const [loading, setLoading] = useState(false);
+  useReportCount(comments.length, loading, onChanged);
   const [body, setBody] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
