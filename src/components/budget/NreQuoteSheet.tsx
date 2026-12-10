@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Plus, Trash2, Upload } from "lucide-react";
+import Link from "next/link";
+import { Download, Plus, Receipt, Trash2, Upload } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { HScrollPane } from "@/components/ui/HScrollPane";
 import { formatMoney } from "@/lib/cost";
@@ -251,7 +252,18 @@ function NreRow({
       }}
     >
       <FieldCells category={category} context={context} fields={fields} onChange={setFields} disabled={!canEdit} />
-      <td className="px-1.5 py-1 text-right">
+      <td className="whitespace-nowrap px-1.5 py-1 text-right">
+        {line.amount > 0 && (
+          // 費用申請系統的新增申請頁:帶這一列報價的 id,金額、類別、專案與階段由那邊照資料庫帶入(不信網址上的數字)。
+          <Link
+            href={`/expense/new?nreLineId=${line.id}`}
+            data-nre-expense-apply={line.id}
+            className="mr-1 inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[11px] text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950"
+            title={`用這一列報價(${formatMoney(line.amount)} 元)到費用申請系統新增一筆申請`}
+          >
+            <Receipt size={12} /> 申請
+          </Link>
+        )}
         {canEdit && (
           <button
             type="button"
