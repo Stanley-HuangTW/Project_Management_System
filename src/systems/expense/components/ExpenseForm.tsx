@@ -175,7 +175,7 @@ export function ExpenseForm({ context, initial }: { context: ExpenseFormContext;
             </Field>
           </>
         ) : (
-          <Field label={type === "ID_DESIGN" ? "設計公司 / 廠商" : "廠商"}>
+          <Field label={type === "THIRD_PARTY" ? "委外廠商 / 設計公司 / 認證機構" : "廠商"}>
             <input value={vendor} onChange={(e) => setVendor(e.target.value)} className={inputClass} data-field="vendor" />
           </Field>
         )}

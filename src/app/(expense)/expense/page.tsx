@@ -10,7 +10,7 @@ export default async function ExpenseHomePage() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">我的申請</h1>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">出差、採購、模具、ID 設計的費用申請,依序經 PM、PL、直屬主管(超過門檻再經總經理)簽核;核准後依實際花費核銷。</p>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">樣機製作、物料設備-測試、模具與治具、委外與認證、出差的費用申請,依「簽核設定」的流程依序簽核(預設 PMD → Project Leader → 研發處主管 → 總經理);核准後依實際花費核銷。</p>
         </div>
         <Link href="/expense/new" className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700">
           新增申請

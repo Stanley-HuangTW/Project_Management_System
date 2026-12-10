@@ -120,7 +120,7 @@ describe("describeParsed / crossCheck", () => {
   it("期間沒重疊或地點不同:提醒(不擋)", () => {
     const w = crossCheck(parsed, { type: "TRAVEL", startDate: "2026-12-01", endDate: "2026-12-03", destination: "高雄" });
     expect(w.length).toBe(2);
-    expect(crossCheck(parsed, { type: "PURCHASE", startDate: null, endDate: null, destination: null })).toEqual([]);
+    expect(crossCheck(parsed, { type: "PROTO", startDate: null, endDate: null, destination: null })).toEqual([]);
   });
 });
 

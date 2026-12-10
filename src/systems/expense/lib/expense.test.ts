@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_SUBJECTS,
+  EXPENSE_CATEGORY_INFO,
+  EXPENSE_TYPES,
+  EXPENSE_TYPE_CATEGORY,
+  EXPENSE_TYPE_LABELS,
   canSignNow,
   currentStep,
   defaultStepDefs,
@@ -114,11 +119,23 @@ describe("關卡設定", () => {
     expect(stepDefLabel({ kind: "USER", userId: "u" }, { userName: "李四" })).toBe("李四");
   });
 
-  it("預設是 PMD → Project Leader → 直屬主管 → 總經理(超過 3000)", () => {
-    const d = defaultStepDefs("g1");
-    expect(d.map((s) => s.kind)).toEqual(["ROLE", "ROLE", "SUPERVISOR", "USER"]);
-    expect(d[3]).toMatchObject({ userId: "g1", label: "總經理", amountOver: 3000 });
+  it("預設是 PMD → Project Leader → 研發處主管 → 總經理(每關都簽、沒有金額門檻)", () => {
+    const d = defaultStepDefs("g1", "rd1");
+    expect(d.map((s) => s.kind)).toEqual(["ROLE", "ROLE", "ORG_UNIT", "USER"]);
+    expect(d[2]).toMatchObject({ orgNodeId: "rd1", label: "研發處主管" });
+    expect(d[3]).toMatchObject({ userId: "g1", label: "總經理" });
+    expect(d.every((s) => s.amountOver === undefined)).toBe(true);
     expect((defaultStepDefs(null)[3] as { userId: string }).userId).toBe("");
+    expect((defaultStepDefs(null)[2] as { orgNodeId: string }).orgNodeId).toBe("");
+  });
+
+  it("A–E 五類各有名稱、預算類別與會計科目;F 人力費用只列出不能申請", () => {
+    expect(EXPENSE_TYPES).toEqual(["PROTO", "EQUIPMENT", "TOOLING", "THIRD_PARTY", "TRAVEL"]);
+    expect(EXPENSE_TYPE_LABELS.PROTO).toBe("A 樣機製作 (Proto Plan)");
+    expect(EXPENSE_TYPE_LABELS.TRAVEL).toBe("E 出差費用 (Travel Expenses)");
+    expect(EXPENSE_CATEGORY_INFO.MANPOWER.code).toBe("F");
+    expect(EXPENSE_TYPES.map((t) => EXPENSE_TYPE_CATEGORY[t])).toEqual(["MATERIAL", "OTHER", "TOOLING", "OUTSOURCING", "TRAVEL"]);
+    for (const t of EXPENSE_TYPES) expect(DEFAULT_SUBJECTS[t].length).toBeGreaterThan(0);
   });
 
   it("舊版固定關卡換成新設定:PM → PMD、PL → Project Leader、GM → 總經理(門檻照舊)", () => {
@@ -193,7 +210,7 @@ describe("單號", () => {
 
 describe("validateExpenseInput", () => {
   const base: ExpenseDraftInput = {
-    type: "PURCHASE",
+    type: "PROTO",
     boardId: "b",
     groupId: null,
     itemId: null,

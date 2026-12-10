@@ -63,18 +63,40 @@ export async function loadGmUserId(): Promise<string | null> {
 }
 
 /**
- * 每一種申請的關卡設定。優先讀新的設定(stepDefs);還沒存過新設定、只有舊版固定關卡的,換成新的格式
- * (舊的「總經理」換成指定人員,用原本設定的總經理與門檻);什麼都沒有就用預設。
+ * 預設簽核流程:管理者在設定頁存過的用存的;沒存過就用內建的(PMD → Project Leader → 研發處主管 → 總經理),
+ * 總經理用系統設定裡指定的人、研發處用名稱叫「研發處」的組織單位(找不到就留空,送審時會提醒指定)。
  */
-export async function loadTypeDefs(): Promise<Record<ExpenseRequestType, StepDef[]>> {
-  const [rows, gmUserId] = await Promise.all([prisma.expenseTypeConfig.findMany(), loadGmUserId()]);
-  const out = {} as Record<ExpenseRequestType, StepDef[]>;
+export async function loadDefaultDefs(): Promise<StepDef[]> {
+  const setting = await prisma.expenseSetting.findUnique({ where: { id: "global" }, select: { gmUserId: true, defaultStepDefs: true } });
+  if (setting?.defaultStepDefs !== null && setting?.defaultStepDefs !== undefined) return normalizeStepDefs(setting.defaultStepDefs);
+  const rd = await prisma.orgNode.findFirst({ where: { name: "研發處" }, select: { id: true } });
+  return defaultStepDefs(setting?.gmUserId ?? null, rd?.id ?? null);
+}
+
+/**
+ * 每一類申請的簽核設定:followDefault = 沿用預設流程;ownSteps = 這一類自己的流程(沒沿用時才生效,沿用時留著備用)。
+ * 自己的流程優先讀新的設定(stepDefs);只有舊版固定關卡的換成新格式(舊的「總經理」換成指定人員,用原本的總經理與門檻);
+ * 什麼都沒有就是預設流程的複本。
+ */
+export async function loadTypeConfigs(): Promise<Record<ExpenseRequestType, { followDefault: boolean; ownSteps: StepDef[] }>> {
+  const [rows, gmUserId, defaults] = await Promise.all([prisma.expenseTypeConfig.findMany(), loadGmUserId(), loadDefaultDefs()]);
+  const out = {} as Record<ExpenseRequestType, { followDefault: boolean; ownSteps: StepDef[] }>;
   for (const type of EXPENSE_TYPES) {
     const row = rows.find((r) => r.type === type);
-    if (row?.stepDefs !== null && row?.stepDefs !== undefined) out[type] = normalizeStepDefs(row.stepDefs);
-    else if (row) out[type] = legacyStepDefs(row.steps, row.gmThreshold, gmUserId);
-    else out[type] = defaultStepDefs(gmUserId);
+    let ownSteps: StepDef[];
+    if (row?.stepDefs !== null && row?.stepDefs !== undefined) ownSteps = normalizeStepDefs(row.stepDefs);
+    else if (row && row.steps.length > 0) ownSteps = legacyStepDefs(row.steps, row.gmThreshold, gmUserId);
+    else ownSteps = defaults.map((d) => ({ ...d }));
+    out[type] = { followDefault: row?.followDefault ?? true, ownSteps };
   }
+  return out;
+}
+
+/** 每一種申請實際要簽的關卡:沿用預設的用預設流程,不沿用的用自己的。 */
+export async function loadTypeDefs(): Promise<Record<ExpenseRequestType, StepDef[]>> {
+  const [configs, defaults] = await Promise.all([loadTypeConfigs(), loadDefaultDefs()]);
+  const out = {} as Record<ExpenseRequestType, StepDef[]>;
+  for (const type of EXPENSE_TYPES) out[type] = configs[type].followDefault ? defaults : configs[type].ownSteps;
   return out;
 }
 

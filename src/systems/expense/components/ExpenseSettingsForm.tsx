@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, RotateCcw, X } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { saveExpenseSettings, type ExpenseSettingsDto } from "@/systems/expense/actions/expense";
-import { DEFAULT_SUBJECTS, defaultStepDefs, MAX_SUBJECTS_PER_TYPE, MAX_SUPERVISOR_LEVEL, stepDefLabel, type StepDef } from "@/systems/expense/lib/expense";
+import { defaultStepDefs, MAX_SUBJECTS_PER_TYPE, MAX_SUPERVISOR_LEVEL, stepDefLabel, type StepDef } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/shared/lib/userError";
 
 const inputClass =
@@ -28,53 +28,219 @@ function withKind(old: StepDef, kind: StepDef["kind"]): StepDef {
   return { kind, userId: "", ...common };
 }
 
+type Lists = Pick<ExpenseSettingsDto, "orgUnits" | "users" | "roles">;
+
 /**
- * 每一種申請的簽核關卡:一關一列,誰來簽可以選專案角色、組織單位的主管、申請人往上第幾階主管、或指定一個人;
+ * 一份簽核流程:一關一列,誰來簽可以選專案角色、組織單位的主管、申請人往上第幾階主管、或指定一個人;
  * 每一關可以自己取名、設「金額超過多少元才需要簽」(不設就是一律要簽);用箭頭調順序、新增、刪除。
+ * 預設流程與「不沿用預設」的類別自己的流程都用這個。
+ */
+function StepListEditor({ steps, onChange, lists }: { steps: StepDef[]; onChange: (next: StepDef[]) => void; lists: Lists }) {
+  const orgById = new Map(lists.orgUnits.map((o) => [o.id, o]));
+  const userById = new Map(lists.users.map((u) => [u.id, u.name]));
+  const patch = (n: number, next: StepDef) => onChange(steps.map((s, k) => (k === n ? next : s)));
+  function move(n: number, dir: -1 | 1) {
+    const to = n + dir;
+    if (to < 0 || to >= steps.length) return;
+    const next = [...steps];
+    [next[n], next[to]] = [next[to], next[n]];
+    onChange(next);
+  }
+  return (
+    <div>
+      <ol className="mb-2 space-y-2">
+        {steps.map((s, n) => {
+          const auto = stepDefLabel(s, {
+            orgName: s.kind === "ORG_UNIT" ? orgById.get(s.orgNodeId)?.name : null,
+            userName: s.kind === "USER" ? userById.get(s.userId) : null,
+          });
+          return (
+            <li key={n} data-step-kind={s.kind} className="flex flex-wrap items-center gap-2 rounded-md bg-neutral-50 p-2 dark:bg-neutral-800">
+              <span className="w-5 shrink-0 text-right text-xs text-neutral-400">{n + 1}</span>
+              <select value={s.kind} onChange={(e) => patch(n, withKind(s, e.target.value as StepDef["kind"]))} className={inputClass} data-field="kind" aria-label="誰來簽(種類)">
+                {KIND_OPTIONS.map((o) => (
+                  <option key={o.kind} value={o.kind}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              {s.kind === "ROLE" && (
+                <select value={s.role} onChange={(e) => patch(n, { ...s, role: e.target.value as typeof s.role })} className={inputClass} data-field="role" aria-label="專案角色">
+                  {lists.roles.map((r) => (
+                    <option key={r.role} value={r.role}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {s.kind === "ORG_UNIT" && (
+                <select value={s.orgNodeId} onChange={(e) => patch(n, { ...s, orgNodeId: e.target.value })} className={inputClass} data-field="org" aria-label="組織單位">
+                  <option value="">(選組織單位)</option>
+                  {lists.orgUnits.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                      {o.headName ? `(主管:${o.headName})` : "(還沒有主管)"}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {s.kind === "SUPERVISOR" && (
+                <select value={s.level ?? 1} onChange={(e) => patch(n, { ...s, level: Number(e.target.value) })} className={inputClass} data-field="level" aria-label="第幾階主管">
+                  {LEVEL_LABELS.slice(0, MAX_SUPERVISOR_LEVEL).map((label, k) => (
+                    <option key={k} value={k + 1}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {s.kind === "USER" && (
+                <select value={s.userId} onChange={(e) => patch(n, { ...s, userId: e.target.value })} className={inputClass} data-field="user" aria-label="指定人員">
+                  <option value="">(選人)</option>
+                  {lists.users.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <input
+                value={s.label ?? ""}
+                onChange={(e) => patch(n, { ...s, label: e.target.value })}
+                maxLength={40}
+                placeholder={`名稱(預設:${auto})`}
+                className={`${inputClass} w-44`}
+                data-field="label"
+                aria-label="這一關的名稱"
+              />
+              <label className="flex items-center gap-1 text-xs text-neutral-600 dark:text-neutral-300">
+                金額超過
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={s.amountOver ?? ""}
+                  onChange={(e) => patch(n, { ...s, amountOver: e.target.value === "" ? null : Number(e.target.value) })}
+                  placeholder="不限"
+                  className={`${inputClass} w-24 text-right`}
+                  data-field="amountOver"
+                />
+                元才簽
+              </label>
+              <span className="ml-auto flex gap-1">
+                <button type="button" disabled={n === 0} onClick={() => move(n, -1)} aria-label="上移" className="rounded p-1 text-neutral-400 hover:bg-neutral-200 disabled:opacity-30 dark:hover:bg-neutral-700">
+                  <ArrowUp size={13} />
+                </button>
+                <button type="button" disabled={n === steps.length - 1} onClick={() => move(n, 1)} aria-label="下移" className="rounded p-1 text-neutral-400 hover:bg-neutral-200 disabled:opacity-30 dark:hover:bg-neutral-700">
+                  <ArrowDown size={13} />
+                </button>
+                <button type="button" onClick={() => onChange(steps.filter((_, k) => k !== n))} aria-label="刪除這一關" data-step-remove className="rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
+                  <X size={13} />
+                </button>
+              </span>
+            </li>
+          );
+        })}
+        {steps.length === 0 && <li className="text-sm text-neutral-400">不需要簽核(送出就核准)。</li>}
+      </ol>
+      <button
+        type="button"
+        onClick={() => onChange([...steps, { kind: "ROLE", role: "PMD", label: undefined, amountOver: null }])}
+        data-step-add
+        className="flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 text-xs text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800"
+      >
+        <Plus size={12} /> 新增一關
+      </button>
+    </div>
+  );
+}
+
+/** 會計科目:一個個小標籤,可以刪;下面輸入名稱按「加入」(或 Enter)新增。 */
+function SubjectsEditor({ subjects, onChange, draft, onDraft }: { subjects: string[]; onChange: (next: string[]) => void; draft: string; onDraft: (v: string) => void }) {
+  function add() {
+    const name = draft.trim().slice(0, 40);
+    if (!name) return;
+    if (!subjects.includes(name) && subjects.length < MAX_SUBJECTS_PER_TYPE) onChange([...subjects, name]);
+    onDraft("");
+  }
+  return (
+    <div>
+      <ul className="mb-1.5 flex flex-wrap gap-1.5">
+        {subjects.map((name) => (
+          <li key={name} className="flex items-center gap-1 rounded-full bg-neutral-100 py-0.5 pl-2.5 pr-1 text-xs text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200" data-subject={name}>
+            {name}
+            <button type="button" aria-label={`刪除科目「${name}」`} onClick={() => onChange(subjects.filter((x) => x !== name))} className="rounded-full p-0.5 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
+              <X size={11} />
+            </button>
+          </li>
+        ))}
+        {subjects.length === 0 && <li className="text-xs text-red-500">至少要有一個會計科目</li>}
+      </ul>
+      <div className="flex gap-1.5">
+        <input
+          value={draft}
+          onChange={(e) => onDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+          maxLength={40}
+          placeholder="新增會計科目"
+          className={`${inputClass} w-44`}
+          data-field="newSubject"
+        />
+        <button type="button" onClick={add} data-subject-add className="flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-xs text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800">
+          <Plus size={12} /> 加入
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 簽核設定:上面是「預設簽核流程」(各類別沿用);下面是 A–E 各類別的表格 ——
+ * NRE Category / Detail / 會計科目(可新增、刪除)/ 是否沿用預設流程(不沿用才另外編自己的人員與順序)。F 人力費用只列出。
  */
 export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }) {
   const router = useRouter();
   const { notify } = useDialogs();
   const [busy, setBusy] = useState(false);
-  const [types, setTypes] = useState(initial.types.map((t) => ({ type: t.type, label: t.label, steps: t.steps, subjects: t.subjects })));
+  const [defaultSteps, setDefaultSteps] = useState<StepDef[]>(initial.defaultSteps);
+  const [types, setTypes] = useState(initial.types);
   // 每一類「新增會計科目」輸入框裡正在打的字。
-  const [newSubject, setNewSubject] = useState<Record<string, string>>({});
-  const orgById = new Map(initial.orgUnits.map((o) => [o.id, o]));
-  const userById = new Map(initial.users.map((u) => [u.id, u.name]));
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const lists: Lists = { orgUnits: initial.orgUnits, users: initial.users, roles: initial.roles };
 
-  function update(i: number, fn: (steps: StepDef[]) => StepDef[]) {
-    setTypes((prev) => prev.map((t, idx) => (idx === i ? { ...t, steps: fn(t.steps) } : t)));
-  }
-  const patch = (i: number, n: number, next: StepDef) => update(i, (steps) => steps.map((s, k) => (k === n ? next : s)));
-  function move(i: number, n: number, dir: -1 | 1) {
-    update(i, (steps) => {
-      const to = n + dir;
-      if (to < 0 || to >= steps.length) return steps;
-      const next = [...steps];
-      [next[n], next[to]] = [next[to], next[n]];
-      return next;
-    });
-  }
+  const patchType = (i: number, p: Partial<(typeof types)[number]>) => setTypes((prev) => prev.map((t, idx) => (idx === i ? { ...t, ...p } : t)));
 
-  const setSubjects = (i: number, fn: (subjects: string[]) => string[]) => setTypes((prev) => prev.map((t, idx) => (idx === i ? { ...t, subjects: fn(t.subjects) } : t)));
-  function addSubject(i: number) {
-    const name = (newSubject[types[i].type] ?? "").trim().slice(0, 40);
-    if (!name) return;
-    setSubjects(i, (subjects) => (subjects.includes(name) || subjects.length >= MAX_SUBJECTS_PER_TYPE ? subjects : [...subjects, name]));
-    setNewSubject((prev) => ({ ...prev, [types[i].type]: "" }));
+  function resetDefault() {
+    const gm = defaultSteps.find((s) => s.kind === "USER");
+    const rd = initial.orgUnits.find((o) => o.name === "研發處");
+    setDefaultSteps(defaultStepDefs(gm && gm.kind === "USER" ? gm.userId || null : null, rd?.id ?? null));
   }
 
   async function save() {
-    for (const t of types) {
-      if (t.subjects.length === 0) return void (await notify(`${t.label}至少要有一個會計科目`, { title: "無法儲存" }));
-      for (const [n, s] of t.steps.entries()) {
-        if (s.kind === "ORG_UNIT" && !s.orgNodeId) return void (await notify(`${t.label}的第 ${n + 1} 關還沒有選組織單位`, { title: "無法儲存" }));
-        if (s.kind === "USER" && !s.userId) return void (await notify(`${t.label}的第 ${n + 1} 關還沒有選人`, { title: "無法儲存" }));
+    const problems = (name: string, steps: StepDef[]) => {
+      for (const [n, s] of steps.entries()) {
+        if (s.kind === "ORG_UNIT" && !s.orgNodeId) return `${name}的第 ${n + 1} 關還沒有選組織單位`;
+        if (s.kind === "USER" && !s.userId) return `${name}的第 ${n + 1} 關還沒有選人`;
       }
+      return null;
+    };
+    const defaultProblem = problems("預設簽核流程", defaultSteps);
+    if (defaultProblem) return void (await notify(defaultProblem, { title: "無法儲存" }));
+    for (const t of types) {
+      if (t.subjects.length === 0) return void (await notify(`${t.code} ${t.label}至少要有一個會計科目`, { title: "無法儲存" }));
+      const own = t.followDefault ? null : problems(`${t.code} ${t.label}`, t.steps);
+      if (own) return void (await notify(own, { title: "無法儲存" }));
     }
     setBusy(true);
     try {
-      const result = await saveExpenseSettings({ types: types.map((t) => ({ type: t.type, steps: t.steps, subjects: t.subjects })) });
+      const result = await saveExpenseSettings({
+        defaultSteps,
+        types: types.map((t) => ({ type: t.type, followDefault: t.followDefault, steps: t.steps, subjects: t.subjects })),
+      });
       if (result.error) {
         await notify(result.error, { title: "無法儲存" });
         return;
@@ -90,166 +256,84 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
 
   return (
     <div className="space-y-4" data-expense-settings>
-      {types.map((t, i) => (
-        <section key={t.type} data-setting-type={t.type} className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">{t.label}</h2>
-            <button
-              type="button"
-              onClick={() => update(i, () => defaultStepDefs(null))}
-              className="flex items-center gap-1 text-xs text-neutral-500 hover:text-blue-600 dark:text-neutral-400"
-              title="改回預設的四關:PMD → Project Leader → 直屬主管 → 總經理(要再選總經理是誰)"
-            >
-              <RotateCcw size={12} /> 還原預設
-            </button>
-          </div>
-          <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">要簽的關卡(依序,一關簽完才輪到下一關;任何一關退回整張就退回):</p>
-          <ol className="mb-3 space-y-2">
-            {t.steps.map((s, n) => {
-              const auto = stepDefLabel(s, {
-                orgName: s.kind === "ORG_UNIT" ? orgById.get(s.orgNodeId)?.name : null,
-                userName: s.kind === "USER" ? userById.get(s.userId) : null,
-              });
-              return (
-                <li key={n} data-step-kind={s.kind} className="flex flex-wrap items-center gap-2 rounded-md bg-neutral-50 p-2 dark:bg-neutral-800">
-                  <span className="w-5 shrink-0 text-right text-xs text-neutral-400">{n + 1}</span>
-                  <select value={s.kind} onChange={(e) => patch(i, n, withKind(s, e.target.value as StepDef["kind"]))} className={inputClass} data-field="kind" aria-label="誰來簽(種類)">
-                    {KIND_OPTIONS.map((o) => (
-                      <option key={o.kind} value={o.kind}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                  {s.kind === "ROLE" && (
-                    <select value={s.role} onChange={(e) => patch(i, n, { ...s, role: e.target.value as typeof s.role })} className={inputClass} data-field="role" aria-label="專案角色">
-                      {initial.roles.map((r) => (
-                        <option key={r.role} value={r.role}>
-                          {r.label}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {s.kind === "ORG_UNIT" && (
-                    <select value={s.orgNodeId} onChange={(e) => patch(i, n, { ...s, orgNodeId: e.target.value })} className={inputClass} data-field="org" aria-label="組織單位">
-                      <option value="">(選組織單位)</option>
-                      {initial.orgUnits.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.name}
-                          {o.headName ? `(主管:${o.headName})` : "(還沒有主管)"}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {s.kind === "SUPERVISOR" && (
-                    <select value={s.level ?? 1} onChange={(e) => patch(i, n, { ...s, level: Number(e.target.value) })} className={inputClass} data-field="level" aria-label="第幾階主管">
-                      {LEVEL_LABELS.slice(0, MAX_SUPERVISOR_LEVEL).map((label, k) => (
-                        <option key={k} value={k + 1}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {s.kind === "USER" && (
-                    <select value={s.userId} onChange={(e) => patch(i, n, { ...s, userId: e.target.value })} className={inputClass} data-field="user" aria-label="指定人員">
-                      <option value="">(選人)</option>
-                      {initial.users.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <input
-                    value={s.label ?? ""}
-                    onChange={(e) => patch(i, n, { ...s, label: e.target.value })}
-                    maxLength={40}
-                    placeholder={`名稱(預設:${auto})`}
-                    className={`${inputClass} w-52`}
-                    data-field="label"
-                    aria-label="這一關的名稱"
-                  />
-                  <label className="flex items-center gap-1 text-xs text-neutral-600 dark:text-neutral-300">
-                    金額超過
-                    <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={s.amountOver ?? ""}
-                      onChange={(e) => patch(i, n, { ...s, amountOver: e.target.value === "" ? null : Number(e.target.value) })}
-                      placeholder="不限"
-                      className={`${inputClass} w-24 text-right`}
-                      data-field="amountOver"
-                    />
-                    元才簽
-                  </label>
-                  <span className="ml-auto flex gap-1">
-                    <button type="button" disabled={n === 0} onClick={() => move(i, n, -1)} aria-label="上移" className="rounded p-1 text-neutral-400 hover:bg-neutral-200 disabled:opacity-30 dark:hover:bg-neutral-700">
-                      <ArrowUp size={13} />
-                    </button>
-                    <button type="button" disabled={n === t.steps.length - 1} onClick={() => move(i, n, 1)} aria-label="下移" className="rounded p-1 text-neutral-400 hover:bg-neutral-200 disabled:opacity-30 dark:hover:bg-neutral-700">
-                      <ArrowDown size={13} />
-                    </button>
-                    <button type="button" onClick={() => update(i, (steps) => steps.filter((_, k) => k !== n))} aria-label="刪除這一關" data-step-remove className="rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
-                      <X size={13} />
-                    </button>
-                  </span>
-                </li>
-              );
-            })}
-            {t.steps.length === 0 && <li className="text-sm text-neutral-400">不需要簽核(送出就核准)。</li>}
-          </ol>
+      <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900" data-setting-default>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">預設簽核流程</h2>
           <button
             type="button"
-            onClick={() => update(i, (steps) => [...steps, { kind: "ROLE", role: "PMD", label: undefined, amountOver: null }])}
-            data-step-add
-            className="flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 text-xs text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            onClick={resetDefault}
+            className="flex items-center gap-1 text-xs text-neutral-500 hover:text-blue-600 dark:text-neutral-400"
+            title="改回內建的四關:PMD → Project Leader → 研發處主管 → 總經理(指定人員)"
           >
-            <Plus size={12} /> 新增一關
+            <RotateCcw size={12} /> 還原內建預設
           </button>
+        </div>
+        <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">下面各類別勾「沿用預設」的,都照這個流程依序簽核(一關簽完才輪到下一關,任何一關退回整張就退回)。改這裡,所有沿用的類別一起跟著改。</p>
+        <StepListEditor steps={defaultSteps} onChange={setDefaultSteps} lists={lists} />
+      </section>
 
-          <div className="mt-4 border-t border-neutral-100 pt-3 dark:border-neutral-700" data-setting-subjects={t.type}>
-            <div className="mb-1 flex items-center justify-between">
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">會計科目(申請與核銷明細的下拉選單,對應公司 ERP 的科目;可以列多個):</p>
-              <button type="button" onClick={() => setSubjects(i, () => [...DEFAULT_SUBJECTS[t.type]])} className="flex items-center gap-1 text-xs text-neutral-500 hover:text-blue-600 dark:text-neutral-400" title="改回預設的科目清單">
-                <RotateCcw size={12} /> 還原預設
-              </button>
-            </div>
-            <ul className="mb-2 flex flex-wrap gap-1.5">
-              {t.subjects.map((name) => (
-                <li key={name} className="flex items-center gap-1 rounded-full bg-neutral-100 py-0.5 pl-2.5 pr-1 text-xs text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200" data-subject={name}>
-                  {name}
-                  <button type="button" aria-label={`刪除科目「${name}」`} onClick={() => setSubjects(i, (subjects) => subjects.filter((x) => x !== name))} className="rounded-full p-0.5 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
-                    <X size={11} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="flex gap-2">
-              <input
-                value={newSubject[t.type] ?? ""}
-                onChange={(e) => setNewSubject((prev) => ({ ...prev, [t.type]: e.target.value }))}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addSubject(i);
-                  }
-                }}
-                maxLength={40}
-                placeholder="新增科目,例如:交通"
-                className={`${inputClass} w-52`}
-                data-field="newSubject"
-              />
-              <button type="button" onClick={() => addSubject(i)} data-subject-add className="flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 text-xs text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800">
-                <Plus size={12} /> 加入
-              </button>
-            </div>
-            <p className="mt-1 text-[11px] text-neutral-400 dark:text-neutral-500">刪掉的科目只是不能再選;已送出的申請上原本的科目不受影響。</p>
-          </div>
-        </section>
-      ))}
+      <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
+        <table className="w-full min-w-[960px] text-sm" data-setting-table>
+          <thead className="bg-neutral-50 text-xs text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+            <tr>
+              <th className="w-56 px-3 py-2 text-left font-medium">NRE Category</th>
+              <th className="w-64 px-3 py-2 text-left font-medium">Detail</th>
+              <th className="px-3 py-2 text-left font-medium">會計科目</th>
+              <th className="w-40 px-3 py-2 text-left font-medium">簽核流程</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-100 dark:divide-neutral-700">
+            {types.map((t, i) => (
+              <Fragment key={t.type}>
+                <tr data-setting-type={t.type} className="align-top">
+                  <td className="px-3 py-3 font-medium text-neutral-900 dark:text-neutral-100">
+                    <span className="mr-1.5 inline-block rounded bg-blue-100 px-1.5 text-xs text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">{t.code}</span>
+                    {t.label}
+                  </td>
+                  <td className="px-3 py-3 text-xs text-neutral-600 dark:text-neutral-300">{t.detail}</td>
+                  <td className="px-3 py-3">
+                    <SubjectsEditor
+                      subjects={t.subjects}
+                      onChange={(next) => patchType(i, { subjects: next })}
+                      draft={drafts[t.type] ?? ""}
+                      onDraft={(v) => setDrafts((prev) => ({ ...prev, [t.type]: v }))}
+                    />
+                  </td>
+                  <td className="px-3 py-3">
+                    <label className="flex items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-200">
+                      <input type="checkbox" checked={t.followDefault} onChange={(e) => patchType(i, { followDefault: e.target.checked })} data-field="followDefault" />
+                      沿用預設流程
+                    </label>
+                    {!t.followDefault && <span className="mt-1 block text-[11px] text-amber-700 dark:text-amber-400">自己的流程(見下方)</span>}
+                  </td>
+                </tr>
+                {!t.followDefault && (
+                  <tr data-setting-own-flow={t.type} className="bg-neutral-50/60 dark:bg-neutral-800/30">
+                    <td colSpan={4} className="px-3 py-3">
+                      <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">
+                        {t.code} {t.label} 自己的簽核人員與順序:
+                      </p>
+                      <StepListEditor steps={t.steps} onChange={(next) => patchType(i, { steps: next })} lists={lists} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            ))}
+            <tr data-setting-type="MANPOWER" className="align-top bg-neutral-50/60 text-neutral-400 dark:bg-neutral-800/30">
+              <td className="px-3 py-3 font-medium">
+                <span className="mr-1.5 inline-block rounded bg-neutral-200 px-1.5 text-xs text-neutral-600 dark:bg-neutral-700 dark:text-neutral-300">{initial.manpower.code}</span>
+                {initial.manpower.label}
+              </td>
+              <td className="px-3 py-3 text-xs">{initial.manpower.detail}</td>
+              <td className="px-3 py-3 text-xs">—</td>
+              <td className="px-3 py-3 text-xs">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <p className="text-xs text-neutral-500 dark:text-neutral-400">
-        專案角色是這個專案(申請上選了階段就是那個階段)「分組角色設定」裡掛了那個角色的人;組織單位是它的主管,加上組織架構圖上勾了「可代簽」的副主管(任何一位簽了就算);申請人自己就是那一關、或申請人沒有那一階主管的,那一關自動略過。
+        專案角色是這個專案(申請上選了階段就是那個階段)「分組角色設定」裡掛了那個角色的人;組織單位是它的主管,加上組織架構圖上勾了「可代簽」的副主管(任何一位簽了就算);申請人自己就是那一關、或申請人沒有那一階主管的,那一關自動略過。會計科目刪掉只是不能再選,已送出的申請上原本的科目不受影響。
       </p>
 
       <button type="button" disabled={busy} onClick={() => void save()} data-expense-settings-save className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40">

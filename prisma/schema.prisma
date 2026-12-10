@@ -2993,11 +2993,15 @@ model IssueMantisConnection {
 // 第三個系統(專案管理系統、ISSUE TRACKER 之外):出差、採購、模具、ID 設計的費用申請,依序簽核,
 // 核准後申請人再核銷實際費用,寫進專案管理系統的 Commitment / Expense,預算頁就看得到。
 
+/// 費用申請的類別(畫面上 A–F 的 NRE Category):
+///   PROTO = A 樣機製作(Proto Plan,以前的「採購」)、EQUIPMENT = B 物料設備-測試、TOOLING = C 模具與治具、
+///   THIRD_PARTY = D 委外與認證(以前的「ID 設計」)、TRAVEL = E 出差費用。F 人力費用由專案管理的人力表預估,不在這裡申請。
 enum ExpenseRequestType {
   TRAVEL
-  PURCHASE
+  PROTO
   TOOLING
-  ID_DESIGN
+  THIRD_PARTY
+  EQUIPMENT
 }
 
 enum ExpenseRequestStatus {
@@ -3039,6 +3043,8 @@ model ExpenseTypeConfig {
   stepDefs    Json?
   /// 申請金額(台幣)超過這個數字才需要總經理那一關。
   gmThreshold Int                @default(3000)
+  /// true = 這一類沿用「預設簽核流程」(ExpenseSetting.defaultStepDefs);false = 用自己的 stepDefs。
+  followDefault Boolean            @default(true)
   /// 這一類申請可以選的會計科目名稱(字串陣列,依序);沒有設定就用預設清單。
   subjects    Json?
   updatedAt   DateTime           @updatedAt
@@ -3049,6 +3055,8 @@ model ExpenseSetting {
   id        String   @id @default("global")
   gmUserId  String?
   gmUser    User?    @relation(fields: [gmUserId], references: [id], onDelete: SetNull)
+  /// 預設簽核流程(沒有存過就用程式內建的:PMD → Project Leader → 研發處主管 → 總經理)。
+  defaultStepDefs Json?
   updatedAt DateTime @updatedAt
 }
 

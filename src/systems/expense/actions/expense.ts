@@ -13,6 +13,7 @@ import { crossCheck, describeParsed, suggestLinesFromExcel } from "@/systems/exp
 import { buildProjectOverview, type ProjectOverviewRow } from "@/systems/expense/lib/expenseOverview";
 import { readExpenseExcel } from "@/systems/expense/lib/expenseExcelServer";
 import {
+  EXPENSE_CATEGORY_INFO,
   EXPENSE_TYPES,
   EXPENSE_TYPE_CATEGORY,
   EXPENSE_TYPE_LABELS,
@@ -45,7 +46,9 @@ import {
 import {
   expenseVisibleWhere,
   describeDefs,
+  loadDefaultDefs,
   loadStepNames,
+  loadTypeConfigs,
   loadTypeDefs,
   loadTypeSubjects,
   resolveSteps,
@@ -720,8 +723,12 @@ export async function getExpenseProjectOverview(): Promise<ProjectOverviewRow[]>
 // ───────────────────────── 簽核設定(管理者) ─────────────────────────
 
 export type ExpenseSettingsDto = {
-  /** 每一種申請的關卡(依序)。 */
-  types: { type: ExpenseRequestType; label: string; steps: StepDef[]; subjects: string[] }[];
+  /** 預設簽核流程(依序):各類別勾「沿用預設」就用它。 */
+  defaultSteps: StepDef[];
+  /** A–E 各類別:名稱、說明、會計科目、是否沿用預設流程、自己的流程。 */
+  types: { type: ExpenseRequestType; code: string; label: string; detail: string; followDefault: boolean; steps: StepDef[]; subjects: string[] }[];
+  /** F 人力費用:只列出,不能在這裡申請(由專案管理的人力表預估審核)。 */
+  manpower: { code: string; label: string; detail: string };
   /** 設定時可以選的:組織單位(含主管名字)、人員、專案角色。 */
   orgUnits: { id: string; name: string; headName: string | null }[];
   users: { id: string; name: string }[];
@@ -730,14 +737,26 @@ export type ExpenseSettingsDto = {
 
 export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
   await requireExpenseAdmin();
-  const [defs, subjects, users, orgs] = await Promise.all([
-    loadTypeDefs(),
+  const [defaultSteps, configs, subjects, users, orgs] = await Promise.all([
+    loadDefaultDefs(),
+    loadTypeConfigs(),
     loadTypeSubjects(),
     prisma.user.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.orgNode.findMany({ select: { id: true, name: true, head: { select: { name: true } } }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
   ]);
+  const info = EXPENSE_CATEGORY_INFO;
   return {
-    types: EXPENSE_TYPES.map((type) => ({ type, label: EXPENSE_TYPE_LABELS[type], steps: defs[type], subjects: subjects[type] })),
+    defaultSteps,
+    types: EXPENSE_TYPES.map((type) => ({
+      type,
+      code: info[type].code,
+      label: info[type].name,
+      detail: info[type].detail,
+      followDefault: configs[type].followDefault,
+      steps: configs[type].ownSteps,
+      subjects: subjects[type],
+    })),
+    manpower: { code: info.MANPOWER.code, label: info.MANPOWER.name, detail: info.MANPOWER.detail },
     orgUnits: orgs.map((o) => ({ id: o.id, name: o.name, headName: o.head?.name ?? null })),
     users,
     roles: EXPENSE_ROLES.map((role) => ({ role, label: ROLE_STEP_LABELS[role] })),
@@ -746,23 +765,36 @@ export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
 
 const MAX_STEPS_PER_TYPE = 10;
 
-export async function saveExpenseSettings(input: { types: { type: ExpenseRequestType; steps: StepDef[]; subjects: string[] }[] }): Promise<Result> {
+export async function saveExpenseSettings(input: {
+  defaultSteps: StepDef[];
+  types: { type: ExpenseRequestType; followDefault: boolean; steps: StepDef[]; subjects: string[] }[];
+}): Promise<Result> {
   const session = await requireExpenseAdmin();
-  const rows: { type: ExpenseRequestType; steps: StepDef[]; subjects: string[] }[] = [];
+  const checkSteps = (name: string, raw: unknown): { steps: StepDef[]; error?: string } => {
+    const list = Array.isArray(raw) ? raw : [];
+    const steps = normalizeStepDefs(list);
+    if (steps.length !== list.length) return { steps, error: `${name}有幾關的設定看不懂(組織單位或人員還沒選?),請重新選擇` };
+    if (steps.length > MAX_STEPS_PER_TYPE) return { steps, error: `${name}最多 ${MAX_STEPS_PER_TYPE} 關` };
+    return { steps };
+  };
+  const def = checkSteps("預設簽核流程", input.defaultSteps);
+  if (def.error) return { error: def.error };
+
+  const rows: { type: ExpenseRequestType; followDefault: boolean; steps: StepDef[]; subjects: string[] }[] = [];
   for (const t of input.types) {
     if (!EXPENSE_TYPES.includes(t.type)) return { error: "不認得的申請類型" };
     const name = EXPENSE_TYPE_LABELS[t.type];
-    const raw = Array.isArray(t.steps) ? t.steps : [];
-    const steps = normalizeStepDefs(raw);
-    if (steps.length !== raw.length) return { error: `${name}有幾關的設定看不懂,請重新選擇` };
-    if (steps.length > MAX_STEPS_PER_TYPE) return { error: `${name}最多 ${MAX_STEPS_PER_TYPE} 關` };
+    const followDefault = t.followDefault !== false;
+    // 沿用預設的類別不存自己的流程(以前存的留著備用,取消沿用時可以接著用)。
+    const own = followDefault ? { steps: [] as StepDef[] } : checkSteps(name, t.steps);
+    if (own.error) return { error: own.error };
     const subjects = normalizeSubjects(t.subjects);
     if (subjects.length === 0) return { error: `${name}至少要有一個會計科目,不然申請人沒有科目可以選` };
     if (subjects.length > MAX_SUBJECTS_PER_TYPE) return { error: `${name}的會計科目最多 ${MAX_SUBJECTS_PER_TYPE} 個` };
-    rows.push({ type: t.type, steps, subjects });
+    rows.push({ type: t.type, followDefault, steps: own.steps, subjects });
   }
   // 引用到的組織單位、人員要真的存在;指定人員一定要選人。
-  const allDefs = rows.flatMap((r) => r.steps);
+  const allDefs = [...def.steps, ...rows.flatMap((r) => r.steps)];
   const orgIds = [...new Set(allDefs.flatMap((d) => (d.kind === "ORG_UNIT" ? [d.orgNodeId] : [])))];
   const userIds = [...new Set(allDefs.flatMap((d) => (d.kind === "USER" ? [d.userId] : [])))];
   if (userIds.includes("")) return { error: "有「指定人員」的關卡還沒有選人" };
@@ -773,22 +805,29 @@ export async function saveExpenseSettings(input: { types: { type: ExpenseRequest
   if (orgs.length !== orgIds.length) return { error: "有關卡選的組織單位已經不存在,請重新選擇" };
   if (users.length !== userIds.length) return { error: "有關卡指定的人員已經不存在,請重新選擇" };
 
-  await prisma.$transaction(
-    rows.map((r) =>
+  const json = (steps: StepDef[]) => steps as unknown as Prisma.InputJsonValue;
+  await prisma.$transaction([
+    prisma.expenseSetting.upsert({
+      where: { id: "global" },
+      create: { id: "global", defaultStepDefs: json(def.steps) },
+      update: { defaultStepDefs: json(def.steps) },
+    }),
+    ...rows.map((r) =>
       prisma.expenseTypeConfig.upsert({
         where: { type: r.type },
-        create: { type: r.type, steps: [], stepDefs: r.steps as unknown as Prisma.InputJsonValue, subjects: r.subjects },
-        update: { steps: [], stepDefs: r.steps as unknown as Prisma.InputJsonValue, subjects: r.subjects },
+        create: { type: r.type, steps: [], followDefault: r.followDefault, subjects: r.subjects, ...(r.followDefault ? {} : { stepDefs: json(r.steps) }) },
+        update: { steps: [], followDefault: r.followDefault, subjects: r.subjects, ...(r.followDefault ? {} : { stepDefs: json(r.steps) }) },
       })
-    )
-  );
+    ),
+  ]);
   const names = await loadStepNames(allDefs);
   const describe = (d: StepDef) =>
     `${stepDefLabel(d, { orgName: d.kind === "ORG_UNIT" ? names.orgName.get(d.orgNodeId) : null, userName: d.kind === "USER" ? names.userName.get(d.userId) : null })}${d.amountOver !== null && d.amountOver !== undefined ? `(超過 ${d.amountOver} 元)` : ""}`;
+  const flow = (steps: StepDef[]) => steps.map(describe).join(" → ") || "不需簽核";
   await logAudit(
     "SETTINGS",
     session.userId,
-    `更新費用申請系統的簽核設定:${rows.map((r) => `${EXPENSE_TYPE_LABELS[r.type]}「${r.steps.map(describe).join(" → ") || "不需簽核"}」,會計科目:${r.subjects.join("、")}`).join(";")}`
+    `更新費用申請系統的簽核設定:預設流程「${flow(def.steps)}」;${rows.map((r) => `${EXPENSE_TYPE_LABELS[r.type]}${r.followDefault ? "沿用預設" : `自己的流程「${flow(r.steps)}」`},會計科目:${r.subjects.join("、")}`).join(";")}`
   );
   revalidatePath("/expense/settings");
   return {};

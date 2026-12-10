@@ -12,25 +12,34 @@
 import type { CostCategory } from "@prisma/client";
 import type { GroupRole } from "@prisma/client";
 
-export type ExpenseRequestType = "TRAVEL" | "PURCHASE" | "TOOLING" | "ID_DESIGN";
+/** 申請類別(畫面上的 A–E):樣機製作、物料設備-測試、模具與治具、委外與認證、出差費用。 */
+export type ExpenseRequestType = "PROTO" | "EQUIPMENT" | "TOOLING" | "THIRD_PARTY" | "TRAVEL";
 /** 關卡的種類。PM / PL / GM 是舊版固定關卡(以前送出的申請上還有),新的設定只用 ROLE / ORG_UNIT / SUPERVISOR / USER。 */
 export type ExpenseStepKind = "PM" | "PL" | "SUPERVISOR" | "GM" | "ROLE" | "ORG_UNIT" | "USER";
 export type ExpenseRequestStatus = "DRAFT" | "PENDING" | "APPROVED" | "REJECTED" | "CANCELED" | "SETTLING" | "SETTLED";
 
-export const EXPENSE_TYPES: ExpenseRequestType[] = ["TRAVEL", "PURCHASE", "TOOLING", "ID_DESIGN"];
-export const EXPENSE_TYPE_LABELS: Record<ExpenseRequestType, string> = {
-  TRAVEL: "出差申請",
-  PURCHASE: "採購申請",
-  TOOLING: "模具申請",
-  ID_DESIGN: "ID 設計申請",
+export const EXPENSE_TYPES: ExpenseRequestType[] = ["PROTO", "EQUIPMENT", "TOOLING", "THIRD_PARTY", "TRAVEL"];
+
+/** 各類別的名稱(中文 + 英文)與說明;F 人力費用由專案管理的人力表預估,在設定表格只列出、不能在這裡申請。 */
+export const EXPENSE_CATEGORY_INFO: Record<ExpenseRequestType | "MANPOWER", { code: string; name: string; detail: string }> = {
+  PROTO: { code: "A", name: "樣機製作 (Proto Plan)", detail: "開發階段樣品製作相關費用,如:物料、PCB 製作、機台模型購買、客製件單體 / 模具費用。" },
+  EQUIPMENT: { code: "B", name: "物料設備-測試 (Material & Equipment / 雜費)", detail: "RD 測試用設備與材料、競品(工程分析 / 拆解研究)、市場宣傳 / 文宣費用、工廠生產用設備 / 治具。" },
+  TOOLING: { code: "C", name: "模具與治具 (Tooling)", detail: "模具廠商費用(開模 / 開模相關治具)。" },
+  THIRD_PARTY: { code: "D", name: "委外與認證 (3rd Party Services)", detail: "委外設計費用(勞務費 / NRE)、委外認證費用。" },
+  TRAVEL: { code: "E", name: "出差費用 (Travel Expenses)", detail: "國內外出差相關費用。" },
+  MANPOWER: { code: "F", name: "人力費用 (Manpower)", detail: "內部員工開發時程預估:依專案管理的人力表預估審核,不在這裡申請。" },
 };
+
+/** 畫面上的類別名稱:「A 樣機製作 (Proto Plan)」。 */
+export const EXPENSE_TYPE_LABELS = Object.fromEntries(EXPENSE_TYPES.map((t) => [t, `${EXPENSE_CATEGORY_INFO[t].code} ${EXPENSE_CATEGORY_INFO[t].name}`])) as Record<ExpenseRequestType, string>;
 
 /** 申請類型入帳的費用類別(跟專案管理系統預算頁的類別一致)。 */
 export const EXPENSE_TYPE_CATEGORY: Record<ExpenseRequestType, CostCategory> = {
-  TRAVEL: "TRAVEL",
-  PURCHASE: "MATERIAL",
+  PROTO: "MATERIAL",
+  EQUIPMENT: "OTHER",
   TOOLING: "TOOLING",
-  ID_DESIGN: "OUTSOURCING",
+  THIRD_PARTY: "OUTSOURCING",
+  TRAVEL: "TRAVEL",
 };
 
 /** 舊版固定關卡的稱呼:以前送出、沒有存關卡名稱的申請用這個顯示。 */
@@ -103,13 +112,17 @@ export function stepDefLabel(def: StepDef, names: { orgName?: string | null; use
   }
 }
 
-/** 沒有設定的類型就用預設:PMD → Project Leader → 直屬主管 → 總經理(超過 3000 元才簽)。gmUserId 是總經理(沒有就留空,送審時會提醒指定)。 */
-export function defaultStepDefs(gmUserId: string | null): StepDef[] {
+/**
+ * 內建的預設簽核流程:PMD → Project Leader → 研發處主管 → 總經理(指定人員),依序、每一關都簽。
+ * gmUserId 是總經理、rdOrgNodeId 是「研發處」這個組織單位(找不到就留空,送審時會提醒指定)。
+ * 管理者可以在設定頁改這份預設,各類別沿用它。
+ */
+export function defaultStepDefs(gmUserId: string | null, rdOrgNodeId: string | null = null): StepDef[] {
   return [
     { kind: "ROLE", role: "PMD" },
     { kind: "ROLE", role: "TEAM_LEADER" },
-    { kind: "SUPERVISOR", level: 1 },
-    { kind: "USER", userId: gmUserId ?? "", label: "總經理", amountOver: DEFAULT_GM_THRESHOLD },
+    { kind: "ORG_UNIT", orgNodeId: rdOrgNodeId ?? "", label: "研發處主管" },
+    { kind: "USER", userId: gmUserId ?? "", label: "總經理" },
   ];
 }
 
@@ -265,10 +278,11 @@ export const MAX_SUBJECTS_PER_TYPE = 50;
 
 /** 沒有設定時各類申請的會計科目清單。 */
 export const DEFAULT_SUBJECTS: Record<ExpenseRequestType, string[]> = {
+  PROTO: ["物料", "PCB 製作", "機台模型購買", "客製件單體 / 模具費用"],
+  EQUIPMENT: ["RD 測試用設備", "RD 測試用材料", "競品工程分析 / 拆解研究", "市場宣傳 / 文宣費用", "工廠生產用設備 / 治具"],
+  TOOLING: ["模具廠商費用(開模)", "開模相關治具"],
+  THIRD_PARTY: ["委外設計費用(勞務費 / NRE)", "委外認證費用"],
   TRAVEL: ["交通", "住宿", "伙食", "加油", "其他"],
-  PURCHASE: ["材料", "零件", "耗材", "其他"],
-  TOOLING: ["模具", "治具", "試模", "其他"],
-  ID_DESIGN: ["設計費", "打樣", "其他"],
 };
 
 /** 整理會計科目清單:去空白、同名只留一個、太長的截掉;不是陣列就回空陣列。 */
