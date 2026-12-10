@@ -34,11 +34,11 @@ const kinds = (p: ReturnType<typeof plan>) => p.steps.map((s) => s.label);
 const standard = () => [PMD(), TL(), BOSS(), GM()];
 
 describe("planSteps", () => {
-  it("依序 PMD → Team Leader → 直屬主管 → 總經理;超過 3000 才有總經理", () => {
-    expect(kinds(plan(5000, standard()))).toEqual(["PMD", "Team Leader", "直屬主管", "總經理"]);
+  it("依序 PMD → Project Leader → 直屬主管 → 總經理;超過 3000 才有總經理", () => {
+    expect(kinds(plan(5000, standard()))).toEqual(["PMD", "Project Leader", "直屬主管", "總經理"]);
     expect(kinds(plan(3001, standard()))).toContain("總經理");
     const low = plan(3000, standard());
-    expect(kinds(low)).toEqual(["PMD", "Team Leader", "直屬主管"]);
+    expect(kinds(low)).toEqual(["PMD", "Project Leader", "直屬主管"]);
     expect(low.skipped[0].label).toBe("總經理");
   });
 
@@ -67,7 +67,7 @@ describe("planSteps", () => {
 
   it("關卡編號從 1 連續排,略過的不留空號", () => {
     const r = plan(100, [PMD(["me"]), TL(), BOSS()]);
-    expect(r.steps.map((s) => [s.order, s.label])).toEqual([[1, "Team Leader"], [2, "直屬主管"]]);
+    expect(r.steps.map((s) => [s.order, s.label])).toEqual([[1, "Project Leader"], [2, "直屬主管"]]);
   });
 
   it("專案沒人擔任角色、單位沒有主管、沒指定人員:送不出去,並說明是哪一關", () => {
@@ -90,10 +90,10 @@ describe("planSteps", () => {
     expect(r.steps[0].approverIds).toEqual(["pm2"]);
   });
 
-  it("同一個人又是 PMD 又是 Team Leader:只簽一次", () => {
+  it("同一個人又是 PMD 又是 Project Leader:只簽一次", () => {
     const r = plan(100, [PMD(["x"]), TL(["x"]), BOSS()]);
     expect(kinds(r)).toEqual(["PMD", "直屬主管"]);
-    expect(r.skipped.some((s) => s.label === "Team Leader")).toBe(true);
+    expect(r.skipped.some((s) => s.label === "Project Leader")).toBe(true);
   });
 
   it("全部略過 = 不需要簽核", () => {
@@ -114,14 +114,14 @@ describe("關卡設定", () => {
     expect(stepDefLabel({ kind: "USER", userId: "u" }, { userName: "李四" })).toBe("李四");
   });
 
-  it("預設是 PMD → Team Leader → 直屬主管 → 總經理(超過 3000)", () => {
+  it("預設是 PMD → Project Leader → 直屬主管 → 總經理(超過 3000)", () => {
     const d = defaultStepDefs("g1");
     expect(d.map((s) => s.kind)).toEqual(["ROLE", "ROLE", "SUPERVISOR", "USER"]);
     expect(d[3]).toMatchObject({ userId: "g1", label: "總經理", amountOver: 3000 });
     expect((defaultStepDefs(null)[3] as { userId: string }).userId).toBe("");
   });
 
-  it("舊版固定關卡換成新設定:PM → PMD、PL → Team Leader、GM → 總經理(門檻照舊)", () => {
+  it("舊版固定關卡換成新設定:PM → PMD、PL → Project Leader、GM → 總經理(門檻照舊)", () => {
     const d = legacyStepDefs(["PL", "PM", "SUPERVISOR", "GM"], 8000, "g1");
     expect(d).toEqual([
       { kind: "ROLE", role: "TEAM_LEADER" },

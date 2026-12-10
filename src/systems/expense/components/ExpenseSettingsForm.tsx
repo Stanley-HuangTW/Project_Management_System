@@ -98,7 +98,7 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
               type="button"
               onClick={() => update(i, () => defaultStepDefs(null))}
               className="flex items-center gap-1 text-xs text-neutral-500 hover:text-blue-600 dark:text-neutral-400"
-              title="改回預設的四關:PMD → Team Leader → 直屬主管 → 總經理(要再選總經理是誰)"
+              title="改回預設的四關:PMD → Project Leader → 直屬主管 → 總經理(要再選總經理是誰)"
             >
               <RotateCcw size={12} /> 還原預設
             </button>

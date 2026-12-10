@@ -149,7 +149,7 @@ export function ExpenseForm({ context, initial }: { context: ExpenseFormContext;
             ))}
           </select>
         </Field>
-        <Field label="階段" hint="選了階段,就由那個階段的 PMD、Team Leader 簽核;不選就看整個專案。">
+        <Field label="階段" hint="選了階段,就由那個階段的 PMD、Project Leader 簽核;不選就看整個專案。">
           <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className={inputClass} data-field="group">
             <option value="">(整個專案)</option>
             {board?.groups.map((g) => (

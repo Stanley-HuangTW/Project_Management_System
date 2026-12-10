@@ -3,7 +3,7 @@
  *
  * 簽核是「依序」的:一關簽完才輪到下一關,任何一關退回整張就退回。每一種申請要簽哪些關、順序,都可以在
  * 費用申請系統的設定頁調整,而且每一關的「誰來簽」不是寫死的:
- *   - 專案角色:這個專案(階段)上掛了某個角色的人(PMD、Team Leader、各職能 DM、PMM…);
+ *   - 專案角色:這個專案(階段)上掛了某個角色的人(PMD、Project Leader、各職能 DM、PMM…);
  *   - 組織單位:選一個組織單位,由它的主管(與可代簽的副主管)簽;
  *   - 直屬主管:申請人往上第幾階主管;
  *   - 指定人員:指定某一個人(例如總經理)。
@@ -36,7 +36,7 @@ export const EXPENSE_TYPE_CATEGORY: Record<ExpenseRequestType, CostCategory> = {
 /** 舊版固定關卡的稱呼:以前送出、沒有存關卡名稱的申請用這個顯示。 */
 export const EXPENSE_STEP_LABELS: Record<ExpenseStepKind, string> = {
   PM: "Project Manager(PMD)",
-  PL: "Project Leader(Team Leader)",
+  PL: "Project Leader",
   SUPERVISOR: "直屬主管",
   GM: "總經理",
   ROLE: "專案角色",
@@ -62,7 +62,7 @@ export const EXPENSE_STATUS_LABELS: Record<ExpenseRequestStatus, string> = {
 
 /** 專案角色在簽核關卡上的稱呼(設定頁的下拉與預設名稱)。 */
 export const ROLE_STEP_LABELS: Record<GroupRole, string> = {
-  TEAM_LEADER: "Team Leader",
+  TEAM_LEADER: "Project Leader",
   PMD: "PMD",
   SW_DM: "SW DM",
   HW_DM: "EE DM",
@@ -103,7 +103,7 @@ export function stepDefLabel(def: StepDef, names: { orgName?: string | null; use
   }
 }
 
-/** 沒有設定的類型就用預設:PMD → Team Leader → 直屬主管 → 總經理(超過 3000 元才簽)。gmUserId 是總經理(沒有就留空,送審時會提醒指定)。 */
+/** 沒有設定的類型就用預設:PMD → Project Leader → 直屬主管 → 總經理(超過 3000 元才簽)。gmUserId 是總經理(沒有就留空,送審時會提醒指定)。 */
 export function defaultStepDefs(gmUserId: string | null): StepDef[] {
   return [
     { kind: "ROLE", role: "PMD" },
@@ -181,7 +181,7 @@ function problemOf(step: ResolvedStep): string {
  * - 設了「金額超過 N 元才簽」而這張沒超過,略過。
  * - 沒有人能簽:直屬主管(申請人頭上沒有那一階)略過;專案角色 / 組織單位 / 指定人員沒有人,送不出去(不然會讓申請繞過那一關)。
  * - 能簽的人只有申請人自己,略過(自己不簽自己);有別人在就留下別人。
- * - 這一關的人已經是前面某一關唯一的簽核人,略過(同一個人又是 PMD 又是 Team Leader,不用簽兩次)。
+ * - 這一關的人已經是前面某一關唯一的簽核人,略過(同一個人又是 PMD 又是 Project Leader,不用簽兩次)。
  * 全部略過 = 不需要簽核,送出就核准。
  */
 export function planSteps(args: { steps: ResolvedStep[]; amount: number; applicantId: string }): StepPlan {
