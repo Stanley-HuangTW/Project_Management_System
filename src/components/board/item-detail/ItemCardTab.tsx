@@ -42,6 +42,7 @@ import type { UndoResult } from "@/lib/editHistory";
 import type { ColumnData, ItemData, UserOption, PredOption } from "@/shared/types/board";
 import { actionErrorMessage, knownErrorMessage } from "@/shared/lib/userError";
 import { withWeekday } from "@/shared/lib/weekdayLabel";
+import { getItemRights, type ItemRights } from "@/lib/actions/itemRights";
 
 export function ItemCardTab({
   boardId,
@@ -149,8 +150,24 @@ export function ItemCardTab({
   // 改天數的那一欄(一般看板是 Days、一律自動計算的看板是手動天數):打字時在同一欄即時預覽 Start / Finish。
   const durationInputColumnId = useDurationInputColumnId(boardId);
   const runSave = useRecordedCellSave();
-  const canEditStructure = canManageStructure(userRole);
-  const canModifySchedule = canModifyItemSchedule(userRole, item.createdById, currentUserId);
+  // 分組角色(Team Leader / DM)給的權利:伺服器擋的規則一樣(getItemRights);讀回來之前先照全站角色。
+  const [rights, setRights] = useState<ItemRights | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void getItemRights(item.id)
+      .then((r) => {
+        if (!cancelled) setRights(r);
+      })
+      .catch(() => {
+        // 讀不到就維持只看全站角色:最壞是少開放一點,不會多開放。
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [item.id]);
+  const canEditStructure = canManageStructure(userRole) || rights?.canStructure === true;
+  const canModifySchedule = canModifyItemSchedule(userRole, item.createdById, currentUserId, rights?.hasScheduleRole === true);
+  const isAssignedToGroupDiscipline = rights?.isAssignedToGroupDiscipline === true;
   const personColumnIds = columns.filter((c) => c.type === "PERSON").map((c) => c.id);
   const isAssignedToUser = isItemAssignedToUser(item, personColumnIds, currentUserId);
   const lock = lockedScheduleFields?.get(item.id);
@@ -295,7 +312,7 @@ export function ItemCardTab({
           (col.id === ganttEndColumnId && lock?.endLocked) ||
           (col.id === ganttDurationColumnId && lock?.daysLocked);
         const canEdit =
-          canEditCellValue(userRole, col.type, col.id === progressColumnId, isAssignedToUser) &&
+          canEditCellValue(userRole, col.type, col.id === progressColumnId, isAssignedToUser, isAssignedToGroupDiscipline) &&
           (!isScheduleColumn || canModifySchedule) &&
           !isLockedField;
         // 完成日被「必須完成於」釘住時,日期欄鎖住的原因是這條約束,不是前置依賴。
@@ -478,7 +495,7 @@ export function ItemCardTab({
       })}
       <ItemProtoUnitsField
         itemId={item.id}
-        canEdit={canEditCellValue(userRole, "STATUS", false, isAssignedToUser)}
+        canEdit={canEditCellValue(userRole, "STATUS", false, isAssignedToUser, isAssignedToGroupDiscipline)}
         className="flex items-center justify-between border-b border-neutral-100 px-4 py-2.5 dark:border-neutral-700"
         labelClassName="text-neutral-400 dark:text-neutral-500"
       />
