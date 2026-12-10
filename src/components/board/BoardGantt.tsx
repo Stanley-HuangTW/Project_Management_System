@@ -66,7 +66,7 @@ import {
   manualScheduleHint as buildManualScheduleHint,
   type DateRange,
 } from "@/lib/gantt";
-import { countDaysInRange, endFromStartAndDays } from "@/shared/lib/workday";
+import { countDaysInRange } from "@/shared/lib/workday";
 import { dragLabel } from "@/lib/ganttDragLabel";
 import { withWeekday } from "@/shared/lib/weekdayLabel";
 import {
@@ -97,7 +97,6 @@ type ArrowMenuState = {
 };
 import { computeWbsCodes, computeAncestorIds, compareNumericText } from "@/shared/lib/wbs";
 import { resizeItemBar, moveItemBar } from "@/lib/actions/ganttResize";
-import { previewDragCascade } from "@/lib/actions/predecessorSchedule";
 import { previewGanttLink, setGanttLink } from "@/lib/actions/ganttLink";
 import {
   lagToKeepDates,
@@ -108,8 +107,7 @@ import {
   RELATIONSHIP_NAMES,
   type LinkEdge,
 } from "@/lib/ganttLink";
-import type { CascadedItem, ConstraintConflict } from "@/lib/predecessorLink";
-import { describeAncestorWarnings, describeCascade, describeConflicts } from "@/lib/cascadeText";
+import { describeCascade, describeConflicts } from "@/lib/cascadeText";
 import type { BoardMemory } from "@/shared/lib/uiPrefs";
 import { getStatusOptions } from "@/shared/types/column";
 import { computeVisibleItemIds, itemMatchesSearch, type ActiveFilter } from "@/lib/filter";
@@ -2675,33 +2673,6 @@ const GanttRowActions = memo(function GanttRowActions({
   );
 });
 
-/** Builds the confirm-dialog text for a Gantt drag: the day range before and
- *  after, and the resulting change in Days — shown before any drag (resize
- *  or whole-bar move) is actually applied. For a whole-bar move, `fixedDays`
- *  is the Days value the move is known to preserve exactly — passing it
- *  skips re-deriving a business-day count from the raw dates, which can
- *  disagree with the stored Days value when the (unmoved) Start itself
- *  falls on a non-working day. */
-function describeScheduleChange(
-  oldStart: Date,
-  oldEnd: Date,
-  newStart: Date,
-  newEnd: Date,
-  mode: GanttDurationMode,
-  holidays: Set<string>,
-  fixedDays?: number
-): string {
-  const oldDays = fixedDays ?? countDaysInRange(oldStart, oldEnd, mode, holidays);
-  const newDays = fixedDays ?? countDaysInRange(newStart, newEnd, mode, holidays);
-  const delta = (newDays ?? 0) - (oldDays ?? 0);
-  const deltaLabel = delta === 0 ? "天數不變" : delta > 0 ? `增加 ${delta} 天` : `減少 ${Math.abs(delta)} 天`;
-  return [
-    `開始日期:${withWeekday(toIsoDate(oldStart))} → ${withWeekday(toIsoDate(newStart))}`,
-    `結束日期:${withWeekday(toIsoDate(oldEnd))} → ${withWeekday(toIsoDate(newEnd))}`,
-    `天數:${oldDays ?? "-"} → ${newDays ?? "-"}(${deltaLabel})`,
-  ].join("\n");
-}
-
 function GanttBar({
   boardId,
   item,
@@ -2775,7 +2746,7 @@ function GanttBar({
     offsetPx: number;
   } | null>(null);
 
-  const { confirm, notify } = useDialogs();
+  const { notify } = useDialogs();
   const history = useEditHistory();
 
   const canResizeStart = canEdit && !startLocked && !daysLocked;
@@ -2839,31 +2810,6 @@ function GanttBar({
           durationDays: fixedDurationDays,
         })
       : null;
-
-  /** Confirms a drag, spelling out both this item's change and every item the
-   *  Pred/Link chain would carry along with it. A failed preview must not
-   *  block the drag — the list is just left out. */
-  async function confirmScheduleChange(summary: string, newStart: Date, newEnd: Date): Promise<boolean> {
-    let cascaded: CascadedItem[] = [];
-    let conflicts: ConstraintConflict[] = [];
-    let ancestorWarnings: string[] = [];
-    try {
-      ({ cascaded, conflicts, ancestorWarnings } = await previewDragCascade(boardId, item.id, toIsoDate(newStart), toIsoDate(newEnd)));
-    } catch {
-      cascaded = [];
-      conflicts = [];
-      ancestorWarnings = [];
-    }
-    const message = [
-      summary,
-      ...describeCascade(cascaded),
-      ...describeConflicts(conflicts),
-      ...describeAncestorWarnings(ancestorWarnings),
-      "",
-      "確定要套用這個時程調整嗎?",
-    ].join("\n");
-    return confirm(message, { title: "調整時程" });
-  }
 
   /** 搬移/拉長成功之後登記到「上一步 / 下一步」。還原是用同一個 action 把那一側的日期寫回去,
    *  Days 與依賴項目的日期由排程連動重新推導。還原前先確認那一側的日期還是當初改完的值。 */
@@ -2947,17 +2893,7 @@ function GanttBar({
       const newStartIndex = Math.max(0, Math.min(current.originStartIndex + deltaIndex, days.length - 1 - span));
       const newStartDate = days[newStartIndex];
       if (!newStartDate || newStartIndex === current.originStartIndex) return;
-      const newEndDate = endFromStartAndDays(newStartDate, fixedDurationDays, durationMode, holidaySet);
-      const message = describeScheduleChange(
-        range.start,
-        range.end,
-        newStartDate,
-        newEndDate,
-        durationMode,
-        holidaySet,
-        fixedDurationDays
-      );
-      if (!(await confirmScheduleChange(message, newStartDate, newEndDate))) return;
+      // 拖曳放開就直接套用,不再跳確認視窗;改錯了用「上一步」還原。
       try {
         await moveItemBar(boardId, item.id, toIsoDate(newStartDate));
         recordScheduleEdit("move", toIsoDate(range.start), toIsoDate(newStartDate));
@@ -2976,11 +2912,7 @@ function GanttBar({
     if (newIndex === originalIndex) return;
     const newDate = days[newIndex];
     if (!newDate) return;
-    const newStart = current.edge === "start" ? newDate : range.start;
-    const newEnd = current.edge === "end" ? newDate : range.end;
-    const message = describeScheduleChange(range.start, range.end, newStart, newEnd, durationMode, holidaySet);
-    if (!(await confirmScheduleChange(message, newStart, newEnd))) return;
-
+    // 拖曳放開就直接套用,不再跳確認視窗;改錯了用「上一步」還原。
     try {
       await resizeItemBar(boardId, item.id, current.edge, toIsoDate(newDate));
       recordScheduleEdit(
