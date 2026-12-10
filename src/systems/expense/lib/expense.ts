@@ -30,6 +30,26 @@ export const EXPENSE_CATEGORY_INFO: Record<ExpenseRequestType | "MANPOWER", { co
   MANPOWER: { code: "F", name: "人力費用 (Manpower)", detail: "內部員工開發時程預估:依專案管理的人力表預估審核,不在這裡申請。" },
 };
 
+/**
+ * 專案管理系統 NRE 報價單的類別 → 費用申請類型。研發人力工時是 F 人力費用(由人力表預估審核,不能在這裡申請),所以是 null。
+ * 驗證與認證、委託開發都歸 D 委外與認證。
+ */
+export const NRE_TO_EXPENSE_TYPE: Record<string, ExpenseRequestType | null> = {
+  PROTOTYPE: "PROTO",
+  TOOLING: "TOOLING",
+  COMMISSIONED: "THIRD_PARTY",
+  CERTIFICATION: "THIRD_PARTY",
+  LABOUR: null,
+};
+
+/** 從 NRE 帶過來時,明細預先選哪個會計科目(要在該類別的科目清單裡才採用,不在就留空請申請人選)。 */
+export const NRE_SUBJECT_HINT: Record<string, string> = {
+  PROTOTYPE: "物料",
+  TOOLING: "模具廠商費用(開模)",
+  COMMISSIONED: "委外設計費用(勞務費 / NRE)",
+  CERTIFICATION: "委外認證費用",
+};
+
 /** 畫面上的類別名稱:「A 樣機製作 (Proto Plan)」。 */
 export const EXPENSE_TYPE_LABELS = Object.fromEntries(EXPENSE_TYPES.map((t) => [t, `${EXPENSE_CATEGORY_INFO[t].code} ${EXPENSE_CATEGORY_INFO[t].name}`])) as Record<ExpenseRequestType, string>;
 
@@ -351,6 +371,8 @@ export type ExpenseDraftInput = {
   costDate: string;
   destination: string | null;
   vendor: string | null;
+  /** 從專案管理系統 NRE 報價單帶來的那一列報價 id(只有新增時有意義)。 */
+  nreLineId?: string | null;
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;

@@ -5,6 +5,8 @@ import {
   EXPENSE_TYPES,
   EXPENSE_TYPE_CATEGORY,
   EXPENSE_TYPE_LABELS,
+  NRE_SUBJECT_HINT,
+  NRE_TO_EXPENSE_TYPE,
   canSignNow,
   currentStep,
   defaultStepDefs,
@@ -258,6 +260,22 @@ describe("validateSettlement", () => {
     expect(validateSettlement(5000, { ...ok, actualAmount: 0 })).toContain("實際金額");
     expect(validateSettlement(5000, { ...ok, actualAmount: 10.5 })).toContain("實際金額");
     expect(validateSettlement(5000, { ...ok, actualDate: "12/12" })).toContain("日期");
+  });
+});
+
+describe("NRE 報價單 → 費用申請", () => {
+  it("打樣 → A、模具 → C、委託開發與認證 → D、研發人力(F)不能申請", () => {
+    expect(NRE_TO_EXPENSE_TYPE.PROTOTYPE).toBe("PROTO");
+    expect(NRE_TO_EXPENSE_TYPE.TOOLING).toBe("TOOLING");
+    expect(NRE_TO_EXPENSE_TYPE.COMMISSIONED).toBe("THIRD_PARTY");
+    expect(NRE_TO_EXPENSE_TYPE.CERTIFICATION).toBe("THIRD_PARTY");
+    expect(NRE_TO_EXPENSE_TYPE.LABOUR).toBeNull();
+  });
+  it("預選的會計科目都在對應類別的預設清單裡", () => {
+    for (const [cat, subject] of Object.entries(NRE_SUBJECT_HINT)) {
+      const type = NRE_TO_EXPENSE_TYPE[cat];
+      expect(type && DEFAULT_SUBJECTS[type]).toContain(subject);
+    }
   });
 });
 

@@ -3086,6 +3086,8 @@ model ExpenseRequest {
   amount  Int
   /// 預估明細(申請時填):[{ subject, amount, note? }],一列一個會計科目。
   lines   Json?
+  /// 從專案管理系統 NRE 報價單的「申請」帶過來的:那一列報價(NreLine)的 id。沒有外鍵(兩個系統各管各的資料表);只有專案的 PMD / Project Leader 能建立這種申請。
+  nreLineId String?
   /// "YYYY-MM-DD":出差 / 使用的期間。
   startDate String?
   endDate   String?

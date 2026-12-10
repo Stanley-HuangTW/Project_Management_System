@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
-import { saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
+import { saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type ExpenseNrePrefill, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
 import {
   EXPENSE_TYPES,
   EXPENSE_TYPE_LABELS,
@@ -30,25 +30,31 @@ function Field({ label, hint, required, children }: { label: string; hint?: stri
 }
 
 /** 新增 / 修改費用申請。存草稿,或直接送出(依這一種申請的設定逐關簽核)。 */
-export function ExpenseForm({ context, initial }: { context: ExpenseFormContext; initial?: ExpenseRequestDto }) {
+export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFormContext; initial?: ExpenseRequestDto; prefill?: ExpenseNrePrefill }) {
   const router = useRouter();
   const { notify, confirm } = useDialogs();
   const today = new Date().toISOString().slice(0, 10);
   const [busy, setBusy] = useState(false);
-  const [type, setType] = useState<ExpenseRequestType>(initial?.type ?? "TRAVEL");
-  const [boardId, setBoardId] = useState(initial?.boardId ?? context.boards[0]?.id ?? "");
-  const [groupId, setGroupId] = useState(initial?.groupId ?? "");
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [purpose, setPurpose] = useState(initial?.purpose ?? "");
+  const [type, setType] = useState<ExpenseRequestType>(initial?.type ?? prefill?.type ?? "TRAVEL");
+  const [boardId, setBoardId] = useState(initial?.boardId ?? prefill?.boardId ?? context.boards[0]?.id ?? "");
+  const [groupId, setGroupId] = useState(initial?.groupId ?? prefill?.groupId ?? "");
+  const [title, setTitle] = useState(initial?.title ?? prefill?.title ?? "");
+  const [purpose, setPurpose] = useState(initial?.purpose ?? prefill?.purpose ?? "");
   // 預估明細:舊的申請沒有明細,就把原本的金額放成一列(科目請申請人補選)。
   const [lines, setLines] = useState<DraftLine[]>(
-    initial ? (initial.lines.length > 0 ? toDraftLines(initial.lines) : [{ subject: "", amount: String(initial.amount), note: "" }]) : [{ subject: "", amount: "", note: "" }]
+    initial
+      ? initial.lines.length > 0
+        ? toDraftLines(initial.lines)
+        : [{ subject: "", amount: String(initial.amount), note: "" }]
+      : prefill
+        ? toDraftLines(prefill.lines)
+        : [{ subject: "", amount: "", note: "" }]
   );
-  const [costDate, setCostDate] = useState(initial?.costDate ?? today);
+  const [costDate, setCostDate] = useState(initial?.costDate ?? prefill?.costDate ?? today);
   const [startDate, setStartDate] = useState(initial?.startDate ?? "");
   const [endDate, setEndDate] = useState(initial?.endDate ?? "");
   const [destination, setDestination] = useState(initial?.destination ?? "");
-  const [vendor, setVendor] = useState(initial?.vendor ?? "");
+  const [vendor, setVendor] = useState(initial?.vendor ?? prefill?.vendor ?? "");
 
   const board = context.boards.find((b) => b.id === boardId);
   const amountNum = draftTotal(lines);
@@ -63,7 +69,8 @@ export function ExpenseForm({ context, initial }: { context: ExpenseFormContext;
       type,
       boardId,
       groupId: groupId || null,
-      itemId: initial?.itemId ?? null,
+      itemId: initial?.itemId ?? prefill?.itemId ?? null,
+      nreLineId: initial ? null : (prefill?.nreLineId ?? null),
       title,
       purpose,
       lines: fromDraftLines(lines),
@@ -111,6 +118,11 @@ export function ExpenseForm({ context, initial }: { context: ExpenseFormContext;
       }}
       className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900"
     >
+      {prefill && !initial && (
+        <p className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200" data-expense-nre-source>
+          已從「{prefill.sourceLabel}」帶入專案、階段、類型、金額與說明,可以再修改(金額由下面的明細加總)。
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="申請類型" required>
           <select

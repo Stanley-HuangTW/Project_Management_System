@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import type { CostCategory, GroupRole, Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { accessibleBoardWhere, requireBoardAccess } from "@/shared/lib/boardAccess";
+import { canViewBudgetOn } from "@/lib/budgetAccessServer";
 import { logAudit } from "@/shared/lib/activityLog";
 import { notifyApproval } from "@/shared/lib/notify";
 import { UserError } from "@/shared/lib/userError";
@@ -18,6 +19,8 @@ import {
   EXPENSE_TYPE_CATEGORY,
   EXPENSE_TYPE_LABELS,
   MAX_SUBJECTS_PER_TYPE,
+  NRE_SUBJECT_HINT,
+  NRE_TO_EXPENSE_TYPE,
   canSignNow,
   currentStep,
   describeLines,
@@ -318,6 +321,70 @@ function clean(input: ExpenseDraftInput): ExpenseDraftInput {
   };
 }
 
+/** 專案的 PMD / Project Leader(或管理者)才能從 NRE 報價單提出費用申請;而且要看得到這個專案的預算金額。回傳 null = 可以。 */
+async function nreRequesterProblem(session: { userId: string; role: string }, boardId: string): Promise<string | null> {
+  const asSession = session as Parameters<typeof canViewBudgetOn>[1];
+  if (!(await canViewBudgetOn(boardId, asSession))) return "你看不到這個專案的預算金額,不能從 NRE 報價單提出申請";
+  if (session.role === "ADMIN") return null;
+  const held = await prisma.groupRoleAssignment.count({ where: { userId: session.userId, role: { in: ["PMD", "TEAM_LEADER"] }, group: { boardId } } });
+  return held > 0 ? null : "只有這個專案的 PMD 或 Project Leader 可以從 NRE 報價單提出費用申請";
+}
+
+export type ExpenseNrePrefill = {
+  nreLineId: string;
+  type: ExpenseRequestType;
+  boardId: string;
+  groupId: string | null;
+  itemId: string | null;
+  title: string;
+  purpose: string;
+  vendor: string;
+  costDate: string;
+  lines: ExpenseLine[];
+  /** 這筆報價的來源說明,表單上方顯示:「NRE 報價單:打樣與樣品 · EVT1」。 */
+  sourceLabel: string;
+};
+
+/**
+ * 專案管理系統 NRE 報價單每一列的「申請」連到 /expense/new?nreLineId=…:在伺服器端用 id 查那一列報價,預填新增申請表
+ * (專案、階段、類型、金額、說明),申請人可以再改。不信網址上的任何數字。
+ * 看不到那個專案、看不到預算金額、找不到報價,都當一般的空白申請(不透露報價存不存在);專案成員但不是 PMD / Project Leader、
+ * 或是研發人力(F,不能申請)會給一句說明。
+ */
+export async function getExpenseNrePrefill(nreLineId: string): Promise<{ prefill?: ExpenseNrePrefill; notice?: string }> {
+  const session = await requireExpenseActor();
+  const line = await prisma.nreLine.findUnique({
+    where: { id: nreLineId },
+    select: { id: true, boardId: true, phaseId: true, category: true, description: true, basis: true, vendor: true, amount: true, startDate: true, note: true, phase: { select: { name: true, itemId: true } } },
+  });
+  if (!line) return {};
+  const board = await prisma.board.findFirst({ where: { id: line.boardId, ...accessibleBoardWhere(session) }, select: { id: true } });
+  if (!board || !(await canViewBudgetOn(line.boardId, session))) return {};
+  const problem = await nreRequesterProblem(session, line.boardId);
+  if (problem) return { notice: problem };
+  const type = NRE_TO_EXPENSE_TYPE[line.category];
+  if (!type) return { notice: "研發人力工時(F 人力費用)由專案管理的人力表預估審核,不在費用申請裡申請" };
+  const item = line.phase?.itemId ? await prisma.item.findFirst({ where: { id: line.phase.itemId, boardId: line.boardId, deletedAt: null }, select: { id: true, groupId: true } }) : null;
+  const subjects = (await loadTypeSubjects())[type];
+  const hint = NRE_SUBJECT_HINT[line.category];
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    prefill: {
+      nreLineId: line.id,
+      type,
+      boardId: line.boardId,
+      groupId: item?.groupId ?? null,
+      itemId: item?.id ?? null,
+      title: line.description.slice(0, 200),
+      purpose: [line.basis, line.note].filter((v): v is string => !!v && !!v.trim()).join("\n"),
+      vendor: line.vendor ?? "",
+      costDate: line.startDate ?? today,
+      lines: [{ subject: hint && subjects.includes(hint) ? hint : "", amount: line.amount }],
+      sourceLabel: `NRE 報價單 · ${line.phase?.name ?? "整個專案"} · ${line.description}`,
+    },
+  };
+}
+
 /** 存草稿:新增(id = null)或修改自己的草稿 / 被退回的申請(被退回的改過就變回草稿,簽核重來)。 */
 export async function saveExpenseDraft(id: string | null, raw: ExpenseDraftInput): Promise<Result & { id?: string }> {
   const session = await requireExpenseActor();
@@ -326,6 +393,14 @@ export async function saveExpenseDraft(id: string | null, raw: ExpenseDraftInput
   if (invalid) return { error: invalid };
   const badLines = validateLines(input.lines, { allowed: (await loadTypeSubjects())[input.type] });
   if (badLines) return { error: badLines };
+  // 從 NRE 報價單帶來的新申請:那一列報價要真的在這個專案裡,而且申請人要是這個專案的 PMD / Project Leader。
+  const nreLineId = !id && raw.nreLineId ? raw.nreLineId : null;
+  if (nreLineId) {
+    const nre = await prisma.nreLine.findUnique({ where: { id: nreLineId }, select: { boardId: true } });
+    if (!nre || nre.boardId !== input.boardId) return { error: "找不到這一列 NRE 報價,或它不在你選的專案裡" };
+    const problem = await nreRequesterProblem(session, input.boardId);
+    if (problem) return { error: problem };
+  }
   await requireBoardAccess(input.boardId, session);
   if (input.groupId) {
     const group = await prisma.group.findFirst({ where: { id: input.groupId, boardId: input.boardId }, select: { id: true } });
@@ -352,7 +427,7 @@ export async function saveExpenseDraft(id: string | null, raw: ExpenseDraftInput
     vendor: input.vendor,
   };
   if (!id) {
-    const created = await prisma.expenseRequest.create({ data: { ...data, applicantId: session.userId } });
+    const created = await prisma.expenseRequest.create({ data: { ...data, applicantId: session.userId, nreLineId } });
     revalidatePath("/expense");
     return { id: created.id };
   }
