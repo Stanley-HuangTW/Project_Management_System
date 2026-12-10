@@ -44,6 +44,37 @@ const API_BASE = () => (process.env.GOOGLE_CALENDAR_API_BASE || "https://www.goo
 /** 一次最多抓進來幾個行程;也是一次最多匯入的上限。 */
 const MAX_EVENTS = 500;
 
+/** 連 Google 失敗(連不上、逾時、Google 暫時出錯 5xx / 429)時最多試幾次、每次最多等多久。 */
+const GOOGLE_FETCH_ATTEMPTS = 3;
+const GOOGLE_FETCH_TIMEOUT_MS = 10_000;
+
+/**
+ * 呼叫 Google Calendar API。剛授權完的第一次呼叫最容易碰到「連不上」(第一次連 www.googleapis.com 要多做 DNS 與
+ * TLS、公司網路偶爾逾時),放著不管就是使用者看到失敗、重新整理一次才好——所以暫時性的失敗在伺服器這邊自己重試,
+ * 不要丟給使用者。401 / 403 這類「重試也一樣」的不重試。
+ */
+async function fetchGoogle(url: URL, token: string): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= GOOGLE_FETCH_ATTEMPTS; attempt++) {
+    try {
+      const response = await fetch(url, {
+        headers: { authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
+      });
+      if ((response.status >= 500 || response.status === 429) && attempt < GOOGLE_FETCH_ATTEMPTS) {
+        await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
+        continue;
+      }
+      return response;
+    } catch (err) {
+      lastError = err;
+      if (attempt < GOOGLE_FETCH_ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
+    }
+  }
+  throw lastError;
+}
+
 /**
  * 抓 from 到 to(含頭尾,台灣時間)的 Google 日曆行程——一週、一個月或自訂的區間,區間長度的上限見 validateCalendarRange。
  *
@@ -69,7 +100,7 @@ export async function fetchGoogleCalendarRange(from: string, to: string): Promis
 
   let response: Response;
   try {
-    response = await fetch(url, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
+    response = await fetchGoogle(url, token);
   } catch {
     return { status: "error", message: "連不上 Google,請稍後再試" };
   }

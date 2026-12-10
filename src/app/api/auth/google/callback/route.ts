@@ -9,6 +9,7 @@ import {
   GOOGLE_TOKEN_COOKIE,
   GOOGLE_RETURN_TO_COOKIE,
   googleRedirectUri,
+  googleTokenUrl,
   isSafeReturnPath,
 } from "@/lib/googleAuth";
 
@@ -71,7 +72,7 @@ export async function GET(request: NextRequest) {
   // 伺服器連不上 Google(公司內網常見)時 fetch 會直接丟例外——不接住就是一個空白的 500 頁。
   let tokenRes: Response;
   try {
-    tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+    tokenRes = await fetch(googleTokenUrl(), {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({

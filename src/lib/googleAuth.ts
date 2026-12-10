@@ -12,6 +12,13 @@ export const GOOGLE_CALENDAR_STATE_PREFIX = "cal:";
 /** 日曆授權暫存在瀏覽器多久(Google 的 token 本來就一小時)。 */
 export const GOOGLE_CALENDAR_TOKEN_MAX_AGE_SECONDS = 3600;
 
+/**
+ * Google 的授權頁與換 token 的網址。正式環境用 Google 的;測試用假的 Google 時(整條授權流程在瀏覽器裡走一遍)
+ * 可以用 GOOGLE_AUTH_URL、GOOGLE_TOKEN_URL 換掉(日曆 API 的位址是 GOOGLE_CALENDAR_API_BASE)。
+ */
+export const googleAuthUrl = () => process.env.GOOGLE_AUTH_URL || "https://accounts.google.com/o/oauth2/v2/auth";
+export const googleTokenUrl = () => process.env.GOOGLE_TOKEN_URL || "https://oauth2.googleapis.com/token";
+
 export function googleRedirectUri(): string {
   const baseUrl = process.env.APP_BASE_URL ?? "http://localhost:3000";
   return `${baseUrl}/api/auth/google/callback`;

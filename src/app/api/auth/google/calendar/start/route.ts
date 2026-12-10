@@ -6,6 +6,7 @@ import {
   GOOGLE_CALENDAR_STATE_PREFIX,
   GOOGLE_RETURN_TO_COOKIE,
   GOOGLE_STATE_COOKIE,
+  googleAuthUrl,
   googleRedirectUri,
   isSafeReturnPath,
 } from "@/lib/googleAuth";
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   if (!clientId) return new NextResponse("伺服器尚未設定 GOOGLE_CLIENT_ID", { status: 500 });
 
   const state = `${GOOGLE_CALENDAR_STATE_PREFIX}${randomUUID()}`;
-  const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  const authUrl = new URL(googleAuthUrl());
   authUrl.searchParams.set("client_id", clientId);
   authUrl.searchParams.set("redirect_uri", googleRedirectUri());
   authUrl.searchParams.set("response_type", "code");
