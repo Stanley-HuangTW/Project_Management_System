@@ -3034,7 +3034,18 @@ function GanttBar({
           className="pointer-events-none absolute top-1/2 z-30 -translate-y-1/2 whitespace-nowrap rounded bg-neutral-900 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-white shadow dark:bg-neutral-100 dark:text-neutral-900"
           style={dragDelta.side === "left" ? { right: "100%", marginRight: 8 } : { left: "100%", marginLeft: 8 }}
         >
-          {dragDelta.text}
+          <span className="sr-only">{dragDelta.text}</span>
+          <div aria-hidden="true" className="space-y-0.5">
+            <p className="font-semibold">{dragDelta.summary}</p>
+            {dragDelta.rows.map((row) => (
+              <p key={row.label} data-drag-row={row.label} className="flex items-baseline gap-1.5">
+                <span className="w-14 shrink-0 opacity-70">{row.label}</span>
+                <span className="opacity-70">{row.before}</span>
+                <span className="opacity-70">→</span>
+                <span className={row.changed ? "font-semibold text-amber-300 dark:text-amber-600" : ""}>{row.after}</span>
+              </p>
+            ))}
+          </div>
         </div>
       )}
       {canLink && onLinkDragStart && (
