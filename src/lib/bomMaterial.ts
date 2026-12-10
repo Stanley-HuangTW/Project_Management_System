@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/lib/prisma";
 import { bomMaterialBudget, summariseBom, type BomLineInput } from "@/lib/bom";
+import { notifyBudgetApprovalNeeded } from "@/lib/budgetApprovalNotify";
 
 /**
  * 重算一個階段的材料預算「估算」:每個產品的單台 BOM 價 × 樣機計畫裡那個產品在
@@ -88,6 +89,18 @@ export async function resyncBomMaterial(boardId: string, phaseId: string): Promi
     });
   } else if (stored) {
     await prisma.budgetEstimate.deleteMany({ where: { phaseId, category: "MATERIAL" } });
+  } else {
+    return;
+  }
+
+  // 估算變了:跟核准預算不一樣的話,通知預算核準人。
+  const approved = await prisma.budget.findUnique({
+    where: { phaseId_category: { phaseId, category: "MATERIAL" } },
+    select: { amount: true },
+  });
+  if ((approved?.amount ?? 0) !== amount) {
+    const phase = await prisma.budgetPhase.findUnique({ where: { id: phaseId }, select: { name: true } });
+    await notifyBudgetApprovalNeeded(boardId, "MATERIAL", phase?.name);
   }
 }
 

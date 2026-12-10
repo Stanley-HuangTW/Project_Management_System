@@ -30,6 +30,7 @@ import {
   type SlotRow,
 } from "@/lib/labourSheet";
 import { UserError } from "@/shared/lib/userError";
+import { notifyBudgetApprovalNeeded } from "@/lib/budgetApprovalNotify";
 
 export type LabourSheetView = {
   boardName: string;
@@ -305,8 +306,19 @@ async function syncFromSheet(boardId: string) {
    * 看板上同一列 —— 對應那一欄只用來比「估的 vs 實際花的」,不再決定數字
    * 存在哪裡。
    */
+  const [oldEstimates, approvedLabour] = await Promise.all([
+    prisma.budgetEstimate.findMany({ where: { category: "LABOUR", phase: { boardId } }, select: { phaseId: true, amount: true } }),
+    prisma.budget.findMany({ where: { category: "LABOUR", phase: { boardId } }, select: { phaseId: true, amount: true } }),
+  ]);
+  const oldEstimateOf = new Map(oldEstimates.map((e) => [e.phaseId, e.amount]));
+  const approvedOf = new Map(approvedLabour.map((b) => [b.phaseId, b.amount]));
+  /** 這一次有哪個階段的人力估算變了、而且跟核准預算不一樣——有的話通知預算核準人。 */
+  let needsApproval = false;
+
   for (const phase of byPhase) {
     const phaseId = phase.phaseId;
+    const newEstimate = phase.amount > 0 ? Math.round(phase.amount) : 0;
+    if (newEstimate !== (oldEstimateOf.get(phaseId) ?? 0) && newEstimate !== (approvedOf.get(phaseId) ?? 0)) needsApproval = true;
     await prisma.labourPlan.deleteMany({ where: { phaseId } });
 
     const cells = phase.byDiscipline.filter((d) => d.personMonths > 0);
@@ -333,6 +345,8 @@ async function syncFromSheet(boardId: string) {
       await prisma.budgetEstimate.deleteMany({ where: { phaseId, category: "LABOUR" } });
     }
   }
+
+  if (needsApproval) await notifyBudgetApprovalNeeded(boardId, "LABOUR");
 }
 
 // ---- 預算階段 ----
