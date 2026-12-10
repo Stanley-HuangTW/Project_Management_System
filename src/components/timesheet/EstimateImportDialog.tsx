@@ -13,6 +13,7 @@ import { MAX_CALENDAR_RANGE_DAYS, calendarScopeRange, validateCalendarRange, typ
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
+import { defaultImportSelection } from "@/lib/timesheetEstimate";
 
 const WEEKDAY_LABELS = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 const inputClass =
@@ -42,6 +43,7 @@ export function EstimateImportDialog({
   onClose,
   weekStart,
   today,
+  initialRange = null,
   onImported,
 }: {
   open: boolean;
@@ -49,6 +51,11 @@ export function EstimateImportDialog({
   /** 行事曆正在看的那一週的週一。 */
   weekStart: string;
   today: string;
+  /**
+   * 從日期欄位的「匯入這天」或「匯入本週預估」進來:直接指定範圍(單日或整週),可匯入的預設全部勾選
+   * (使用者明確選了這天 / 這週,今天以後的也勾);沒給(上方的「匯入預估」)就是每週、只勾今天以前的。
+   */
+  initialRange?: { from: string; to: string } | null;
   onImported: () => void;
 }) {
   const { notify } = useDialogs();
@@ -65,11 +72,17 @@ export function EstimateImportDialog({
   useEffect(() => {
     if (!open) return;
     /* eslint-disable react-hooks/set-state-in-effect */
-    setScope("week");
-    setCustomFrom(weekStart);
-    setCustomTo(calendarScopeRange("week", weekStart).to);
+    if (initialRange) {
+      setScope("range");
+      setCustomFrom(initialRange.from);
+      setCustomTo(initialRange.to);
+    } else {
+      setScope("week");
+      setCustomFrom(weekStart);
+      setCustomTo(calendarScopeRange("week", weekStart).to);
+    }
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [open, weekStart]);
+  }, [open, weekStart, initialRange]);
 
   const range = scope === "range" ? { from: customFrom, to: customTo } : calendarScopeRange(scope, weekStart);
   const rangeError = validateCalendarRange(range.from, range.to);
@@ -86,7 +99,7 @@ export function EstimateImportDialog({
         if (cancelled) return;
         setResult(r);
         if (r.status === "ok") {
-          setSelected(new Set(r.rows.filter((x) => x.state === "new" && x.date <= today).map((x) => x.key)));
+          setSelected(defaultImportSelection(r.rows, today, initialRange !== null));
           setHoursText({});
         }
       } catch (err) {
@@ -96,7 +109,8 @@ export function EstimateImportDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, range.from, range.to, rangeError, reloadKey, today]);
+    // initialRange 只決定預設勾選;換區間時整份重讀,所以也要跟著。
+  }, [open, range.from, range.to, rangeError, reloadKey, today, initialRange]);
 
   const rows = useMemo(() => (!rangeError && result?.status === "ok" ? result.rows : []), [result, rangeError]);
   const importable = rows.filter((r) => r.state === "new");
@@ -155,7 +169,10 @@ export function EstimateImportDialog({
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
           列出指派給你的工作項<b>每一天的預估</b>(配置比例 × 每日工時,只在工作項起訖之間的工作日)。勾選要匯入的;
           <b>實際時數預設就是預估</b>,可以直接改成你實際花的時間,匯入後工時會記著原預估,並排顯示預估與實際。
-          今天以後的日子預設不勾;這一天這個工作項已經登記過的不能重複匯入。
+          今天以後的日子預設不勾(從日期欄位的「匯入這天」、「匯入本週預估」進來的,可匯入的全部預設勾選);這一天這個工作項已經登記過的不能重複匯入。
+        </p>
+        <p data-import-source-note className="rounded-md bg-neutral-50 px-2 py-1 text-[11px] text-neutral-500 dark:bg-neutral-800/60 dark:text-neutral-400">
+          匯入的是<b>工作項預估</b>(甘特圖上指派給你的);日曆日期底下的「人力表」預估是預算頁排的投入比例,另外估的,不會被匯入、也不會跟工作項預估相加。
         </p>
 
         <div className="flex flex-wrap items-center gap-2">

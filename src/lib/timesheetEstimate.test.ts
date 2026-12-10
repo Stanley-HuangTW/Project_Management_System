@@ -10,6 +10,9 @@ import {
   sumHours,
   type ActualEntry,
   type EstimateWeek,
+  type DayHours,
+  dayEstimateOf,
+  defaultImportSelection,
 } from "./timesheetEstimate";
 
 // 2026-10-12 是週一。
@@ -244,5 +247,55 @@ describe("estimateImportRows(從工作項預估匯入工時的清單)", () => {
   it("預估太小(< 0.25 小時)的不列", () => {
     const tiny = [{ ...week.projects[0], items: [{ ...week.projects[0].items[0], hours: { "2026-10-12": 0.16, "2026-10-13": 0.25 } }] }];
     expect(estimateImportRows(tiny, WEEK).map((r) => r.date)).toEqual(["2026-10-13"]);
+  });
+});
+
+describe("dayEstimateOf(日曆某一天欄位上的預估分項)", () => {
+  const project = (boardName: string, labour: DayHours, items: [string, string, DayHours][]) => ({
+    boardId: boardName,
+    boardName,
+    slotLabels: [],
+    labour,
+    items: items.map(([itemId, itemName, hours]) => ({ itemId, itemName, allocationPct: 0, startDate: "2026-12-07", endDate: "2026-12-11", hours })),
+  });
+
+  it("人力表與工作項分開算,工作項預估列出是哪幾個工作項、各幾小時,大的在前", () => {
+    const d = dayEstimateOf(
+      [
+        project("M3", { "2026-12-08": 5.6 }, [["a", "韌體", { "2026-12-08": 0.5 }], ["b", "驅動", { "2026-12-08": 0.38 }]]),
+        project("充電站", {}, [["c", "測試", { "2026-12-08": 0.5 }, ], ["d", "別天的", { "2026-12-09": 3 }]]),
+      ],
+      "2026-12-08"
+    );
+    expect(d.labour).toBe(5.6);
+    expect(d.work).toBe(1.38);
+    // 一樣大的照名稱排(韌體、測試都是 0.5);沒有預估的那天的工作項不列。
+    expect(d.items.map((i) => [i.itemName, i.hours, i.boardName])).toEqual([
+      ["測試", 0.5, "充電站"],
+      ["韌體", 0.5, "M3"],
+      ["驅動", 0.38, "M3"],
+    ]);
+  });
+
+  it("只有人力表、或什麼都沒有的一天", () => {
+    expect(dayEstimateOf([project("M3", { "2026-12-08": 4 }, [])], "2026-12-08")).toEqual({ labour: 4, work: 0, items: [] });
+    expect(dayEstimateOf([], "2026-12-08")).toEqual({ labour: 0, work: 0, items: [] });
+  });
+});
+
+describe("defaultImportSelection(匯入預估視窗預設勾哪些)", () => {
+  const rows = [
+    { key: "a|2026-12-09", date: "2026-12-09", state: "new" as const },
+    { key: "b|2026-12-10", date: "2026-12-10", state: "new" as const },
+    { key: "c|2026-12-11", date: "2026-12-11", state: "new" as const },
+    { key: "d|2026-12-10", date: "2026-12-10", state: "logged" as const },
+  ];
+
+  it("從上方「匯入預估」進來:只勾今天以前(含今天)還沒登記的", () => {
+    expect([...defaultImportSelection(rows, "2026-12-10", false)].sort()).toEqual(["a|2026-12-09", "b|2026-12-10"]);
+  });
+
+  it("從日期欄位的「匯入這天」、「匯入本週預估」進來:明確選了範圍,今天以後的也勾;已登記的一律不勾", () => {
+    expect([...defaultImportSelection(rows, "2026-12-10", true)].sort()).toEqual(["a|2026-12-09", "b|2026-12-10", "c|2026-12-11"]);
   });
 });

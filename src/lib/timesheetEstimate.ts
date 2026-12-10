@@ -326,3 +326,30 @@ export function estimateImportRows(projects: EstimateProject[], days: string[]):
       a.itemName.localeCompare(b.itemName, "zh-TW")
   );
 }
+
+/** 日曆某一天欄位上的預估:人力表、工作項各幾小時,以及工作項預估是哪幾個工作項各幾小時(大的在前,一樣大的照名稱)。 */
+export type DayEstimate = {
+  labour: number;
+  work: number;
+  items: { itemId: string; itemName: string; boardName: string; hours: number }[];
+};
+
+export function dayEstimateOf(projects: EstimateProject[], date: string): DayEstimate {
+  const items = projects
+    .flatMap((p) => p.items.map((i) => ({ itemId: i.itemId, itemName: i.itemName, boardName: p.boardName, hours: round2(i.hours[date] ?? 0) })))
+    .filter((i) => i.hours > 0)
+    .sort((a, b) => b.hours - a.hours || a.itemName.localeCompare(b.itemName, "zh-TW"));
+  return {
+    labour: round2(projects.reduce((s, p) => s + (p.labour[date] ?? 0), 0)),
+    work: round2(items.reduce((s, i) => s + i.hours, 0)),
+    items,
+  };
+}
+
+/**
+ * 匯入預估視窗開啟時預設勾哪些:還沒登記的(new)。從日期欄位的「匯入這天」、「匯入本週預估」進來(指定了範圍)
+ * 的,使用者明確選了這天 / 這週,今天以後的也勾;從上方「匯入預估」進來的,今天以後的日子還沒發生,不勾。
+ */
+export function defaultImportSelection(rows: { key: string; date: string; state: "new" | "logged" }[], today: string, rangeChosen: boolean): Set<string> {
+  return new Set(rows.filter((r) => r.state === "new" && (rangeChosen || r.date <= today)).map((r) => r.key));
+}

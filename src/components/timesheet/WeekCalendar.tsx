@@ -15,6 +15,7 @@ import {
 } from "@/lib/calendarLayout";
 import { MINUTES_PER_DAY, formatMinute } from "@/shared/lib/timeOfDay";
 import { dayTotalHours, type CalendarEvent } from "./timesheetEvents";
+import type { DayEstimate } from "@/lib/timesheetEstimate";
 
 const WEEKDAY_LABELS = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 const GRID_HEIGHT = 24 * HOUR_PX;
@@ -48,6 +49,9 @@ function eventClass(e: CalendarEvent): string {
   return e.status === "PENDING" ? `${tone} border-dashed opacity-75` : tone;
 }
 
+/** 日期欄位上最多直接列幾個工作項;更多的收成「另外 N 項」(滑過去看全部)。 */
+const MAX_LISTED_ITEMS = 3;
+
 type DragState = {
   key: string;
   mode: "move" | "resize";
@@ -72,6 +76,7 @@ export function WeekCalendar({
   today,
   busy,
   estimateByDay,
+  onImportEstimate,
   onCreate,
   onOpen,
   onMove,
@@ -81,8 +86,10 @@ export function WeekCalendar({
   events: CalendarEvent[];
   today: string;
   busy: boolean;
-  /** 每天的預估小時(人力表、工作項),顯示在日期底下;沒給就不顯示。 */
-  estimateByDay?: Record<string, { labour: number; work: number }>;
+  /** 每天的預估小時(人力表、工作項,以及工作項預估是哪幾個工作項各幾小時),顯示在日期底下;沒給就不顯示。 */
+  estimateByDay?: Record<string, DayEstimate>;
+  /** 從日期欄位上的「匯入」匯入預估:from~to 是要匯入的範圍(單日,或整週)。沒給就沒有這個按鈕。 */
+  onImportEstimate?: (from: string, to: string) => void;
   onCreate: (slot: { date: string; startMinute: number | null; hours: number }) => void;
   onOpen: (event: CalendarEvent) => void;
   onMove: (event: CalendarEvent, to: { date: string; startMinute: number }) => void;
@@ -244,10 +251,38 @@ export function WeekCalendar({
                       </div>
                       {(estimateByDay?.[date]?.labour || estimateByDay?.[date]?.work) ? (
                         <div
-                          className="text-[10px] tabular-nums text-neutral-400 dark:text-neutral-500"
-                          title={`預估:人力表 ${fmt(estimateByDay[date].labour)} 小時、工作項 ${fmt(estimateByDay[date].work)} 小時(詳見下方「預估對照」)`}
+                          data-day-estimate={date}
+                          className="mt-0.5 text-[10px] tabular-nums text-neutral-400 dark:text-neutral-500"
+                          title="預估有兩份:人力表(預算頁排的投入比例)與工作項(甘特圖上指派給你的比例),各自估的,不會互相相加;「匯入預估」匯入的是工作項預估。詳見下方「預估對照」。"
                         >
-                          預估 {fmt(estimateByDay[date].labour || estimateByDay[date].work)}
+                          {estimateByDay[date].labour > 0 && <div>人力表 {fmt(estimateByDay[date].labour)}</div>}
+                          {estimateByDay[date].work > 0 && (
+                            <div data-day-estimate-work={date}>
+                              工作項 {fmt(estimateByDay[date].work)}
+                              {estimateByDay[date].items.slice(0, MAX_LISTED_ITEMS).map((item) => (
+                                <div key={item.itemId} className="truncate pl-1.5 text-neutral-500 dark:text-neutral-400" title={`${item.boardName}・${item.itemName} ${fmt(item.hours)} 小時`}>
+                                  ・{item.itemName} {fmt(item.hours)}
+                                </div>
+                              ))}
+                              {estimateByDay[date].items.length > MAX_LISTED_ITEMS && (
+                                <div className="pl-1.5" title={estimateByDay[date].items.slice(MAX_LISTED_ITEMS).map((i) => `${i.itemName} ${fmt(i.hours)}`).join("、")}>
+                                  ・另外 {estimateByDay[date].items.length - MAX_LISTED_ITEMS} 項
+                                </div>
+                              )}
+                              {onImportEstimate && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  data-import-day-estimate={date}
+                                  onClick={() => onImportEstimate(date, date)}
+                                  className="mt-0.5 flex items-center gap-0.5 rounded border border-blue-300 px-1 text-[10px] text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950"
+                                  title="把這一天的工作項預估匯入成工時(實際時數預設就是預估,匯入前、後都可以改)"
+                                >
+                                  匯入這天
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       ) : null}
                     </div>

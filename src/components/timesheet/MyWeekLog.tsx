@@ -26,8 +26,8 @@ import { EstimateImportDialog } from "./EstimateImportDialog";
 import { EstimatePanel } from "./EstimatePanel";
 import { WeekCalendar } from "./WeekCalendar";
 import { getMyEstimates } from "@/lib/actions/timesheetEstimate";
-import type { EstimateWeek } from "@/lib/timesheetEstimate";
 import { dayTotalHours, eventsOfWeek, moveEventInWeek, type CalendarEvent } from "./timesheetEvents";
+import { dayEstimateOf, type DayEstimate, type EstimateWeek } from "@/lib/timesheetEstimate";
 import { actionErrorMessage, knownErrorMessage } from "@/shared/lib/userError";
 import { withWeekday } from "@/shared/lib/weekdayLabel";
 
@@ -48,6 +48,8 @@ export function MyWeekLog({ today }: { today: string }) {
   const [templatePrefill, setTemplatePrefill] = useState<TemplatePrefill | null>(null);
   const [gcalOpen, setGcalOpen] = useState(false);
   const [estimateImportOpen, setEstimateImportOpen] = useState(false);
+  /** 從某一天 / 這一週的快速入口打開匯入預估:指定範圍、可匯入的全部預設勾選;從上方「匯入預估」打開就是 null。 */
+  const [estimateImportRange, setEstimateImportRange] = useState<{ from: string; to: string } | null>(null);
   const [estimates, setEstimates] = useState<{ weekStart: string; data: EstimateWeek | { error: string } } | null>(null);
 
   // 從 Google 授權頁回來:回到原本看的那一週,成功就重新打開匯入視窗,失敗說一聲。
@@ -120,13 +122,8 @@ export function MyWeekLog({ today }: { today: string }) {
   const weekEstimate = estimates && estimates.weekStart === weekStart ? estimates.data : null;
   const estimateByDay = useMemo(() => {
     if (!weekEstimate || "error" in weekEstimate) return undefined;
-    const out: Record<string, { labour: number; work: number }> = {};
-    for (const d of days) {
-      out[d] = {
-        labour: weekEstimate.projects.reduce((s, p) => s + (p.labour[d] ?? 0), 0),
-        work: weekEstimate.projects.reduce((s, p) => s + p.items.reduce((t, i) => t + (i.hours[d] ?? 0), 0), 0),
-      };
-    }
+    const out: Record<string, DayEstimate> = {};
+    for (const d of days) out[d] = dayEstimateOf(weekEstimate.projects, d);
     return out;
   }, [weekEstimate, days]);
   const currentWeekStart = weekRangeOf(today).weekStart;
@@ -400,11 +397,27 @@ export function MyWeekLog({ today }: { today: string }) {
         <button
           type="button"
           disabled={busy}
-          onClick={() => setEstimateImportOpen(true)}
+          onClick={() => {
+            setEstimateImportRange(null);
+            setEstimateImportOpen(true);
+          }}
           className="flex items-center gap-1 rounded-md border border-blue-300 px-2.5 py-1 text-xs text-blue-700 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950"
           title="用指派給你的工作項的每日預估當工時,實際時數預設就是預估,可以再改成實際花的時間"
         >
           <ListChecks size={13} /> 匯入預估
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          data-import-week-estimate
+          onClick={() => {
+            setEstimateImportRange({ from: weekStart, to: weekEnd });
+            setEstimateImportOpen(true);
+          }}
+          className="flex items-center gap-1 rounded-md border border-blue-300 px-2.5 py-1 text-xs text-blue-700 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950"
+          title="直接匯入這一週(含還沒到的日子)的工作項預估,可匯入的預設全部勾選;實際時數預設就是預估,匯入前、後都可以改"
+        >
+          <ListChecks size={13} /> 匯入本週預估
         </button>
         <button
           type="button"
@@ -430,6 +443,10 @@ export function MyWeekLog({ today }: { today: string }) {
             today={today}
             busy={busy}
             estimateByDay={estimateByDay}
+            onImportEstimate={(from, to) => {
+              setEstimateImportRange({ from, to });
+              setEstimateImportOpen(true);
+            }}
             onCreate={(slot) => setDialog({ mode: "new", ...slot })}
             onOpen={(event) => setDialog({ mode: "edit", event })}
             onMove={(event, to) => changeOnCalendar(event, { ...to, hours: event.hours })}
@@ -466,6 +483,7 @@ export function MyWeekLog({ today }: { today: string }) {
         onClose={() => setEstimateImportOpen(false)}
         weekStart={weekStart}
         today={today}
+        initialRange={estimateImportRange}
         onImported={reload}
       />
       <GoogleCalendarDialog
