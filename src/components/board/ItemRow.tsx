@@ -679,7 +679,8 @@ export function ItemRow({
               col.type,
               col.id === progressColumnId,
               isAssignedToCurrentUser,
-              isAssignedToGroupDiscipline
+              isAssignedToGroupDiscipline,
+              hasGroupScheduleRole
             ) &&
             (!isScheduleColumn || canModifySchedule) &&
             !isLockedField;
@@ -789,7 +790,7 @@ export function ItemRow({
         })}
         <ItemProtoUnitCell
           itemId={item.id}
-          canEdit={canEditCellValue(userRole, "STATUS", false, isAssignedToCurrentUser, isAssignedToGroupDiscipline)}
+          canEdit={canEditCellValue(userRole, "STATUS", false, isAssignedToCurrentUser, isAssignedToGroupDiscipline, hasGroupScheduleRole)}
         />
         <ItemEventCells itemId={item.id} />
       </div>

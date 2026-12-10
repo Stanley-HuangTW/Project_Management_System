@@ -77,7 +77,7 @@ export async function upsertAssignmentFor(
 
   if (session.role === "SUPERVISOR" && userId !== session.userId) {
     if (!(await subordinateIdsOf(session.userId)).has(userId) && !(await isLeaderOfItemGroup(itemId, session.userId))) {
-      throw new UserError("主管只能將任務指派給自己或自己團隊的成員(這個分組的 Team Leader 可以指派給任何人)");
+      throw new UserError("主管只能將任務指派給自己或自己團隊的成員(這個分組的 Project Leader 可以指派給任何人)");
     }
   }
 

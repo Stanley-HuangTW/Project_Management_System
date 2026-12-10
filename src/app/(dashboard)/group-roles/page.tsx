@@ -68,8 +68,8 @@ export default async function GroupRolesSettingsPage() {
       <h1 className="mb-1 text-lg font-semibold text-neutral-900 dark:text-neutral-100">分組角色設定</h1>
       <p className="mb-4 text-sm text-neutral-400 dark:text-neutral-500">
         {isAdmin
-          ? "設定 Team Leader(專案負責人)/ SW-HW-ME-QA DM / PMM / PMD,決定誰能調整時程或管理項目。每個看板先設「看板角色」,底下的分組預設沿用;分組可以逐一角色改成自己的。"
-          : "你是下面這些分組的 Team Leader(專案負責人):可以從公司人員裡指定這個專案的 DM 與各職能的 member。Team Leader / PMM / PMD 由管理者設定。"}
+          ? "設定 Project Leader(專案負責人)/ SW-HW-ME-QA DM / PMM / PMD,決定誰能調整時程或管理項目。每個看板先設「看板角色」,底下的分組預設沿用;分組可以逐一角色改成自己的。"
+          : "你是下面這些分組的 Project Leader(專案負責人):可以從公司人員裡指定這個專案的 DM 與各職能的 member。Project Leader / PMM / PMD 由管理者設定。"}
       </p>
       <GroupRolesPage boards={boards} users={assignees} leaderOnly={!isAdmin} leaderBoardIds={ledBoards ?? []} />
     </div>

@@ -28,7 +28,7 @@ async function denyGroupSetup(
   if (!group || group.boardId !== boardId) return "找不到這個分組";
   if (session.role === "ADMIN") return null;
   if (leaderAllowed && (await isGroupLeader(session.userId, groupId))) return null;
-  return leaderAllowed ? "權限不足:僅管理者或這個分組的 Team Leader 可以設定" : "權限不足:這個角色僅管理者可以設定";
+  return leaderAllowed ? "權限不足:僅管理者或這個分組的 Project Leader 可以設定" : "權限不足:這個角色僅管理者可以設定";
 }
 
 /**
@@ -101,7 +101,7 @@ export async function setBoardRoleAssignments(boardId: string, role: GroupRole, 
     const board = await prisma.board.findUnique({ where: { id: boardId }, select: { ownerId: true } });
     const leaderMay = LEADER_ASSIGNABLE_ROLES.includes(role) && (await isBoardLeader(session.userId, boardId));
     if (board?.ownerId !== session.userId && !leaderMay) {
-      return { error: "權限不足:僅看板擁有者或管理者可以設定看板角色(Team Leader 只能指定各職能的 DM)" };
+      return { error: "權限不足:僅看板擁有者或管理者可以設定看板角色(Project Leader 只能指定各職能的 DM)" };
     }
   }
 
@@ -222,7 +222,7 @@ async function denyBoardSetup(session: SessionPayload, boardId: string, leaderAl
 export async function setBoardMembers(boardId: string, discipline: GroupDiscipline, userIds: string[]): Promise<{ error?: string }> {
   const session = await requireSession();
   await requireBoardAccess(boardId, session);
-  const denied = await denyBoardSetup(session, boardId, true, "權限不足:僅看板擁有者、管理者或這個看板的 Team Leader 可以設定看板的實作成員");
+  const denied = await denyBoardSetup(session, boardId, true, "權限不足:僅看板擁有者、管理者或這個看板的 Project Leader 可以設定看板的實作成員");
   if (denied) return { error: denied };
 
   await prisma.$transaction(async (tx) => {

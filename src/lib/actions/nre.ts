@@ -196,7 +196,7 @@ async function requireBoardEdit(boardId: string) {
   if (!board) return { error: "找不到這個看板" as const };
   await requireBoardAccess(boardId, session);
   if (!(await boardEditRight(boardId, session))) {
-    return { error: "權限不足:只有管理者、專案建立者與該分組的 Team Leader 可以編輯預算與報價單" as const };
+    return { error: "權限不足:只有管理者、專案建立者與該分組的 Project Leader 可以編輯預算與報價單" as const };
   }
   return { session, board };
 }

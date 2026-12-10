@@ -98,7 +98,8 @@ export async function upsertCellValue(
       column.type,
       column.id === board?.progressColumnId,
       isAssignedToUser,
-      isAssignedToGroupDiscipline
+      isAssignedToGroupDiscipline,
+      groupRole?.access.hasScheduleRole ?? false
     )
   ) {
     return { error: "權限不足:你只能編輯自己被指派或負責項目的狀態與進度欄位" };

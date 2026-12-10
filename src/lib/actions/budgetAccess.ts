@@ -57,7 +57,7 @@ export type BudgetViewerInfo = {
   inherent: { owner: string | null; roles: { role: string; names: string[] }[] };
 };
 
-const ROLE_NAME: Record<string, string> = { TEAM_LEADER: "Team Leader", PMD: "PMD", PM_DM: "PM DM" };
+const ROLE_NAME: Record<string, string> = { TEAM_LEADER: "Project Leader", PMD: "PMD", PM_DM: "PM DM" };
 
 export async function listBoardBudgetViewers(boardId: string): Promise<BudgetViewerInfo> {
   const session = await requireSession();

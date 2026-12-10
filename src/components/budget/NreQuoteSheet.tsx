@@ -589,7 +589,7 @@ export function NreQuoteSheet({ phaseId }: { phaseId: string }) {
 
       {!sheet.canEdit && (
         <p className="rounded-md border border-dashed border-neutral-300 p-2 text-xs text-neutral-500 dark:border-neutral-600 dark:text-neutral-400">
-          你只能查看。只有管理者、專案建立者與該分組的 Team Leader 可以編輯報價單。
+          你只能查看。只有管理者、專案建立者與該分組的 Project Leader 可以編輯報價單。
         </p>
       )}
 

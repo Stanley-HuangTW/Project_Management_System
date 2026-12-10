@@ -1037,7 +1037,8 @@ export function BoardGantt({
       "STATUS",
       false,
       isItemAssignedToUser(item, personColumnIds, currentUserId),
-      !!groupTeamUserIds && groupTeamUserIds.size > 0 && isItemAssignedToTeam(item, personColumnIds, groupTeamUserIds)
+      !!groupTeamUserIds && groupTeamUserIds.size > 0 && isItemAssignedToTeam(item, personColumnIds, groupTeamUserIds),
+      myGroupAccessByGroupId.get(item.groupId)?.hasScheduleRole ?? false
     );
   }
 
@@ -2786,7 +2787,7 @@ function GanttBar({
   // as the handle's hover title. Permission is checked first since it's the
   // more fundamental reason when both apply.
   function blockedReason(field: "start" | "end" | "move"): string | null {
-    if (!canEdit) return "權限不足:僅建立者、分組的Team Leader/PMD或管理者可以調整此項目的時程";
+    if (!canEdit) return "權限不足:僅建立者、分組的Project Leader/PMD或管理者可以調整此項目的時程";
     const locked = field === "start" ? startLocked || daysLocked : field === "end" ? endLocked || daysLocked : startLocked || endLocked;
     if (!locked) return null;
     if (lockCause) return lockCause;

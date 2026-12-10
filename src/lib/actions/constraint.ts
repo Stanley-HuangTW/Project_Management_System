@@ -56,7 +56,7 @@ export async function setItemConstraint(
 
   const groupRole = await loadGroupRoleContext(item.groupId, session.userId);
   if (!canModifyItemSchedule(session.role, item.createdById, session.userId, groupRole.access.hasScheduleRole)) {
-    return { error: "權限不足:僅建立者、分組的Team Leader/PMD或管理者可以設定日期約束" };
+    return { error: "權限不足:僅建立者、分組的Project Leader/PMD或管理者可以設定日期約束" };
   }
   // A type with no date would silently do nothing on every later recompute.
   if (type && !source) return { error: "請一併選擇約束日期" };

@@ -312,7 +312,7 @@ export function ItemCardTab({
           (col.id === ganttEndColumnId && lock?.endLocked) ||
           (col.id === ganttDurationColumnId && lock?.daysLocked);
         const canEdit =
-          canEditCellValue(userRole, col.type, col.id === progressColumnId, isAssignedToUser, isAssignedToGroupDiscipline) &&
+          canEditCellValue(userRole, col.type, col.id === progressColumnId, isAssignedToUser, isAssignedToGroupDiscipline, rights?.hasScheduleRole === true) &&
           (!isScheduleColumn || canModifySchedule) &&
           !isLockedField;
         // 完成日被「必須完成於」釘住時,日期欄鎖住的原因是這條約束,不是前置依賴。
@@ -495,7 +495,7 @@ export function ItemCardTab({
       })}
       <ItemProtoUnitsField
         itemId={item.id}
-        canEdit={canEditCellValue(userRole, "STATUS", false, isAssignedToUser, isAssignedToGroupDiscipline)}
+        canEdit={canEditCellValue(userRole, "STATUS", false, isAssignedToUser, isAssignedToGroupDiscipline, rights?.hasScheduleRole === true)}
         className="flex items-center justify-between border-b border-neutral-100 px-4 py-2.5 dark:border-neutral-700"
         labelClassName="text-neutral-400 dark:text-neutral-500"
       />

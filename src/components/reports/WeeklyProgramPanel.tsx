@@ -25,7 +25,7 @@ const PRIORITY_COLOR: Record<string, string> = Object.fromEntries(
 );
 
 const ROLE_LABEL: Record<PersonSection["role"], string> = {
-  TEAM_LEADER: "Team Leader",
+  TEAM_LEADER: "Project Leader",
   DM: "DM",
   MEMBER: "成員",
   PMM: "PMM",

@@ -55,7 +55,7 @@ async function loadGanttEditContext(itemId: string, session: SessionPayload) {
   }
   const groupRole = await loadGroupRoleContext(item.groupId, session.userId);
   if (!canModifyItemSchedule(session.role, item.createdById, session.userId, groupRole.access.hasScheduleRole)) {
-    throw new UserError("權限不足:僅建立者、分組的Team Leader/PMD或管理者可以調整此項目的時程");
+    throw new UserError("權限不足:僅建立者、分組的Project Leader/PMD或管理者可以調整此項目的時程");
   }
 
   const [linkColumn, typeColumn, boardItems] = await Promise.all([

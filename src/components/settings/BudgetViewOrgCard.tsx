@@ -52,7 +52,7 @@ export function BudgetViewOrgCard({
       <p className="mb-1 text-sm font-medium text-neutral-900 dark:text-neutral-100">預算可見範圍</p>
       <p className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
         看得到看板<b>不等於</b>看得到預算金額(階段預算、NRE 報價單、樣機 BOM、人力規劃彙總、成本與 EVM、預算警示)。
-        預算只給:管理者、看板擁有者、看板上的 <b>Team Leader、PMD、PM DM</b>、各看板「看板分享設定」裡指名的人,
+        預算只給:管理者、看板擁有者、看板上的 <b>Project Leader、PMD、PM DM</b>、各看板「看板分享設定」裡指名的人,
         以及下面勾選的組織的<b>主管</b>(對所有看板有效)。其他人——包含只是被加進成員名單的人、各職能 DM、QA——看不到金額。
       </p>
 

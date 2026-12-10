@@ -26,15 +26,20 @@ export function requireStructureAccess(role: UserRole) {
  * progress column, and only on items assigned to them (via a Gantt
  * Assignment or a PERSON-column value naming them) — not any item on the
  * board. ADMIN and SUPERVISOR can edit any cell.
+ *
+ * 專案負責人那一層(這個分組的 Team Leader / PMD,hasGroupScheduleRole)在自己的分組裡,
+ * 每個項目的每個欄位都能改,不必是被指派的人。排程欄位另外受鎖定與 canModifyItemSchedule 管。
  */
 export function canEditCellValue(
   role: UserRole,
   columnType: ColumnType,
   isProgressColumn: boolean,
   isAssignedToUser: boolean,
-  isAssignedToGroupDiscipline: boolean = false
+  isAssignedToGroupDiscipline: boolean = false,
+  hasGroupScheduleRole: boolean = false
 ): boolean {
   if (canManageStructure(role)) return true;
+  if (hasGroupScheduleRole) return true;
   if (columnType !== "STATUS" && !isProgressColumn) return false;
   return isAssignedToUser || isAssignedToGroupDiscipline;
 }

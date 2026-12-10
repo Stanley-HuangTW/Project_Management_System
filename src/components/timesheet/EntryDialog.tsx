@@ -297,7 +297,7 @@ function EntryForm({
             emptyLabel="不屬於專案"
             placeholder="對應專案"
             className={`${inputClass} mt-1 w-full`}
-            title="對應專案的工時要由專案分組的 Team Leader / PMD、同部門 DM 或直屬主管核准,才會計入那個專案的成本"
+            title="對應專案的工時要由專案分組的 Project Leader / PMD、同部門 DM 或直屬主管核准,才會計入那個專案的成本"
           />
         </label>
       )}

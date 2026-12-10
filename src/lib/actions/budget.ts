@@ -700,7 +700,7 @@ export async function requireBudgetAdmin(scope: BudgetScope) {
   const resolved = await resolveScope(scope, session);
   if (!resolved) throw new UserError("找不到這個預算範圍");
   if (!(await canEditBudget(scope, session))) {
-    throw new UserError("權限不足:只有管理者、專案建立者與該分組的 Team Leader 可以編輯預算");
+    throw new UserError("權限不足:只有管理者、專案建立者與該分組的 Project Leader 可以編輯預算");
   }
   return { session, resolved };
 }

@@ -58,7 +58,7 @@ export function personInScope(scope: GroupScope | undefined, personId: string): 
 
 /** 標題上寫「你是:…」用的角色稱呼。 */
 export const PROJECT_ROLE_LABELS: Record<GroupRole, string> = {
-  TEAM_LEADER: "Team Leader(專案負責人)",
+  TEAM_LEADER: "Project Leader(專案負責人)",
   PMD: "PMD(專案 PM)",
   SW_DM: "SW DM",
   HW_DM: "EE DM",

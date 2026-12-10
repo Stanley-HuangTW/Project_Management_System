@@ -180,7 +180,7 @@ export function BoardSharingModal({
       {visibility === "RESTRICTED" && (
         <div>
           <p className="mb-2 text-xs text-neutral-400 dark:text-neutral-500">
-            這個看板底下任何分組有角色(Team Leader/DM/QA...)或是 SW/EE/ME/QA 實作成員的人,不用加進下面的名單也一律看得到——這裡只管理額外再加的人。
+            這個看板底下任何分組有角色(Project Leader/DM/QA...)或是 SW/EE/ME/QA 實作成員的人,不用加進下面的名單也一律看得到——這裡只管理額外再加的人。
           </p>
           <div className="mb-2 flex items-center gap-2">
             <UserSelect users={nonMembers} value={addUserId} onChange={setAddUserId} placeholder="選擇要新增的成員" className="flex-1 rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-2 py-1.5 text-sm outline-none focus:border-blue-500" />

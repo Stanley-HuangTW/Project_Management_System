@@ -211,7 +211,7 @@ async function requireGateEditor(gateId: string) {
   if (!gate) throw new UserError("找不到這個閘門");
   await requireBoardAccess(gate.boardId, session);
   if (!(await canEditGateSetup(session, gate.boardId, gate.createdById))) {
-    throw new UserError("權限不足:只有管理者、主管、這塊看板的 Team Leader / PMD,或建立這個閘門的人可以修改閘門");
+    throw new UserError("權限不足:只有管理者、主管、這塊看板的 Project Leader / PMD,或建立這個閘門的人可以修改閘門");
   }
   return { session, boardId: gate.boardId };
 }
@@ -336,7 +336,7 @@ export async function setCriterionApprovers(criterionId: string, userIds: string
   if (!criterion) return { error: "找不到這個條件" };
   await requireBoardAccess(criterion.gate.boardId, session);
   if (!(await canEditGateSetup(session, criterion.gate.boardId, criterion.gate.createdById))) {
-    throw new UserError("權限不足:只有管理者、主管、這塊看板的 Team Leader / PMD,或建立這個閘門的人可以修改閘門");
+    throw new UserError("權限不足:只有管理者、主管、這塊看板的 Project Leader / PMD,或建立這個閘門的人可以修改閘門");
   }
   if (criterion.gate.status === "PASSED" || criterion.gate.status === "WAIVED") {
     return { error: "這個閘門已經放行,條件不能再改。要重新審查請先退回待審。" };
@@ -423,7 +423,7 @@ export async function deleteCriterion(criterionId: string): Promise<{ error?: st
   if (!criterion) return { error: "找不到這個條件" };
   await requireBoardAccess(criterion.gate.boardId, session);
   if (!(await canEditGateSetup(session, criterion.gate.boardId, criterion.gate.createdById))) {
-    throw new UserError("權限不足:只有管理者、主管、這塊看板的 Team Leader / PMD,或建立這個閘門的人可以修改閘門");
+    throw new UserError("權限不足:只有管理者、主管、這塊看板的 Project Leader / PMD,或建立這個閘門的人可以修改閘門");
   }
 
   await prisma.gateCriterion.delete({ where: { id: criterionId } });

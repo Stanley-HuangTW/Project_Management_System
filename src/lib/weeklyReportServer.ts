@@ -396,7 +396,7 @@ async function gatherPersonSections(
   for (const tl of roles.filter((r) => r.role === "TEAM_LEADER")) {
     const info = groupInfo.get(tl.groupId);
     if (!info) continue;
-    out.push(personSection(tl.userId, tl.user.name, "TEAM_LEADER", "Team Leader", info));
+    out.push(personSection(tl.userId, tl.user.name, "TEAM_LEADER", "Project Leader", info));
   }
 
   // PMM(行銷 PM)在權限上只是名冊,但週報一樣要看得到他名下的工作項(逾期、這週完成、接下來幾天)——

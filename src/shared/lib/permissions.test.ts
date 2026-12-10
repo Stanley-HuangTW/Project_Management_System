@@ -46,6 +46,14 @@ describe("canEditCellValue", () => {
     expect(canEditCellValue("SUPERVISOR", "PERSON", false, false)).toBe(true);
   });
 
+  it("a group's Team Leader / PMD (hasGroupScheduleRole) can edit any column of any item in that group", () => {
+    expect(canEditCellValue("MEMBER", "TEXT", false, false, false, true)).toBe(true);
+    expect(canEditCellValue("MEMBER", "PERSON", false, false, false, true)).toBe(true);
+    expect(canEditCellValue("MEMBER", "NUMBER", true, false, false, true)).toBe(true);
+    // 沒有這個角色就照舊:非狀態欄位不能改。
+    expect(canEditCellValue("MEMBER", "TEXT", false, true, true, false)).toBe(false);
+  });
+
   it("MEMBER can edit a STATUS column only when assigned (directly or via group discipline)", () => {
     expect(canEditCellValue("MEMBER", "STATUS", false, true, false)).toBe(true);
     expect(canEditCellValue("MEMBER", "STATUS", false, false, true)).toBe(true);

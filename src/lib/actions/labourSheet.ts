@@ -106,7 +106,7 @@ export async function requireScheduleAdmin(boardId: string) {
   await requireBoardAccess(boardId, session);
   const access = await loadBoardRoleAccess(boardId, session);
   if (!access.hasScheduleRole) {
-    throw new UserError("權限不足:只有管理者、專案建立者與該分組的 Team Leader/PMD 可以異動時程規劃(階段/里程碑)");
+    throw new UserError("權限不足:只有管理者、專案建立者與該分組的 Project Leader/PMD 可以異動時程規劃(階段/里程碑)");
   }
   return session;
 }
@@ -117,7 +117,7 @@ async function requireSlotAdmin(boardId: string, discipline: string) {
   await requireBoardAccess(boardId, session);
   const access = await loadBoardRoleAccess(boardId, session);
   if (!canEditLabourSlot(access, discipline)) {
-    throw new UserError("權限不足:只有管理者與該單位的 DM(或該分組的 Team Leader/PMD)可以編輯這個名額");
+    throw new UserError("權限不足:只有管理者與該單位的 DM(或該分組的 Project Leader/PMD)可以編輯這個名額");
   }
   return session;
 }

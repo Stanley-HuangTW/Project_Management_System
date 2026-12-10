@@ -14,7 +14,7 @@ export type ApproverReason = "PMD" | "TEAM_LEADER" | "DM" | "SUPERVISOR" | "ADMI
 
 export const APPROVER_REASON_LABELS: Record<ApproverReason, string> = {
   PMD: "PMD",
-  TEAM_LEADER: "Team Leader",
+  TEAM_LEADER: "Project Leader",
   DM: "部門 DM",
   SUPERVISOR: "直屬主管",
   ADMIN: "管理者",

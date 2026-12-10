@@ -59,7 +59,7 @@ export function DmScopeCard({ initial }: { initial: DmScopeSettings }) {
       <p className="mb-1 text-sm font-medium text-neutral-900 dark:text-neutral-100">DM 的可見範圍</p>
       <p className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
         預設都不勾:DM 跟以前一樣看得到整塊看板。勾了之後,那個職能的 DM(在「分組角色設定」指定的)只看得到跟自己職能相關的內容。
-        管理者、看板建立者、Team Leader、PMD 不受影響;同時是好幾個職能的 DM,每個職能都勾了才限制。
+        管理者、看板建立者、Project Leader、PMD 不受影響;同時是好幾個職能的 DM,每個職能都勾了才限制。
         只要有任何一個職能勾了「工作項」,在看板上沒有任何分組角色的一般成員也只看得到指派給自己的工作項。
       </p>
 

@@ -8,7 +8,7 @@ import { executeHandover, previewHandover, type HandoverPreview } from "@/lib/ac
 import { knownErrorMessage } from "@/shared/lib/userError";
 
 const ROLE_LABELS: Record<string, string> = {
-  TEAM_LEADER: "Team Leader",
+  TEAM_LEADER: "Project Leader",
   SW_DM: "SW DM",
   HW_DM: "HW DM",
   ME_DM: "ME DM",

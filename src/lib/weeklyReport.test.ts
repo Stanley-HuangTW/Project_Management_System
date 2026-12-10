@@ -640,7 +640,7 @@ describe("Markdown", () => {
         userId: "u-lead",
         userName: "Jason Huang",
         role: "TEAM_LEADER",
-        discipline: "Team Leader",
+        discipline: "Project Leader",
         programName: "M3",
         groupName: "M3",
         boardName: "M3專案",
@@ -650,8 +650,8 @@ describe("Markdown", () => {
       },
     ];
     const md = renderWeeklyReportMarkdown(data, noDiff);
-    expect(md).toContain("#### Team Leader");
-    expect(md).toContain("**[Team Leader] Jason Huang**");
+    expect(md).toContain("#### Project Leader");
+    expect(md).toContain("**[Project Leader] Jason Huang**");
     expect(md).toContain("**這週已完成(1)**");
   });
 

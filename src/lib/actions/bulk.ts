@@ -92,7 +92,8 @@ export async function bulkSetCellValue(
         column.type,
         columnId === board?.progressColumnId,
         assignedToUser,
-        assignedToTeam
+        assignedToTeam,
+        groupRole.access.hasScheduleRole
       )
     ) {
       noPermission++;

@@ -36,7 +36,7 @@ async function loadEditableItem(itemId: string) {
   const assigned = isItemAssignedToUser(item, personColumnIds, session.userId);
   const groupRole = await loadGroupRoleContext(item.groupId, session.userId);
   const assignedToDiscipline = groupRole ? isItemAssignedToTeam(item, personColumnIds, groupRole.teamUserIds) : false;
-  if (!canEditCellValue(session.role, "STATUS", false, assigned, assignedToDiscipline)) {
+  if (!canEditCellValue(session.role, "STATUS", false, assigned, assignedToDiscipline, groupRole?.access.hasScheduleRole ?? false)) {
     return { error: "權限不足:你只能編輯自己被指派或負責項目的「使用樣機」" };
   }
   return { session, boardId, item };

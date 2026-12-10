@@ -31,7 +31,7 @@ async function guard(boardId: string) {
   const session = await requireSession();
   await requireBoardAccess(boardId, session);
   if (!(await canEditBoardBudget(boardId, session))) {
-    throw new UserError("權限不足:只有管理者、專案建立者與該分組的 Team Leader 可以編輯樣機 BOM");
+    throw new UserError("權限不足:只有管理者、專案建立者與該分組的 Project Leader 可以編輯樣機 BOM");
   }
   return session;
 }

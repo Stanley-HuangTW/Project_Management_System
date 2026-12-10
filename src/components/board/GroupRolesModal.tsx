@@ -39,7 +39,7 @@ export type GroupRolesData = {
 };
 
 export const ROLE_LABELS: Record<GroupRole, string> = {
-  TEAM_LEADER: "Team Leader",
+  TEAM_LEADER: "Project Leader",
   SW_DM: "SW DM",
   HW_DM: "EE DM",
   ME_DM: "ME DM",
@@ -283,12 +283,12 @@ export function GroupRolesModal({
           <h3 className="mb-1 text-sm font-semibold text-neutral-800 dark:text-neutral-100">角色</h3>
           <p className="mb-2 text-xs text-neutral-400 dark:text-neutral-500">
             {boardMode
-              ? "設在這裡的角色,這個看板的每個分組預設都沿用(Team Leader 就是這個專案的負責人)。分組如果自己改過某個角色,就以分組的為準,不受這裡影響;分組可以在「分組角色設定」逐一角色改回沿用看板。"
+              ? "設在這裡的角色,這個看板的每個分組預設都沿用(Project Leader 就是這個專案的負責人)。分組如果自己改過某個角色,就以分組的為準,不受這裡影響;分組可以在「分組角色設定」逐一角色改回沿用看板。"
               : "每個角色旁邊勾「沿用看板」,名單就跟看板設定的一樣、看板改了也跟著改;取消勾選才能在這個分組另外挑人。"}
-            Team Leader 與 PMD(專案 PM)可調整分組任何項目的時程(拖曳甘特圖、改起訖日)。
+            Project Leader 與 PMD(專案 PM)可調整分組任何項目的時程(拖曳甘特圖、改起訖日)。
             SW/EE/ME/QA DM 可在分組新增/指派項目、管理各自領域成員的進度,範圍僅限該分組。
             PMM(行銷 PM)不授予額外權限,週報的「依職能的工作項」會獨立列出他名下的工作項。
-            DM 的人選預設只列該部門的人,Team Leader / PMM / PMD 則是任一部門任一人。
+            DM 的人選預設只列該部門的人,Project Leader / PMM / PMD 則是任一部門任一人。
           </p>
           <div className="space-y-2">
             {ROLES.map((role) => {

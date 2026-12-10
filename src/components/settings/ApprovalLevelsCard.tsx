@@ -91,7 +91,7 @@ export function ApprovalLevelsCard({ initial }: { initial: { leave: number; time
         </select>
       </label>
       <p className="mt-2 text-[11px] text-neutral-400 dark:text-neutral-500">
-        工時還有 Team Leader、PMD、部門 DM 這幾條路:他們任一位同意就算核准,不受這個設定影響;這裡管的是「靠主管核准」那一條。
+        工時還有 Project Leader、PMD、部門 DM 這幾條路:他們任一位同意就算核准,不受這個設定影響;這裡管的是「靠主管核准」那一條。
       </p>
     </div>
   );
