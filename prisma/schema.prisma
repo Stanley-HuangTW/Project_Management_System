@@ -222,6 +222,7 @@ model Resource {
 model Board {
   id         String          @id @default(cuid())
   expenseRequests ExpenseRequest[]
+  expenseBudgetRequests ExpenseBudgetRequest[]
   name       String
   ownerId    String
   owner      User            @relation(fields: [ownerId], references: [id])
@@ -3143,6 +3144,50 @@ model ExpenseApprovalStep {
   comment     String           @default("")
   decidedById String?
   decidedBy   User?            @relation("ExpenseStepDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt   DateTime?
+
+  @@unique([requestId, order])
+}
+
+/// 費用申請的第 1 階段「專案預算申請單」:PMD / Project Leader 把整案的預估(NRE 報價、人力表人力、BOM 材料)打包,
+/// 依預設簽核流程請老闆同意;最後一關核准時才把這些帶入專案的核准預算。送出當下的內容存成快照(lines),核准時要跟現況一致。
+model ExpenseBudgetRequest {
+  id          String               @id @default(cuid())
+  /// 單號(畫面上寫 EB-0001)。
+  number      Int                  @unique @default(autoincrement())
+  status      ExpenseRequestStatus @default(PENDING)
+  boardId     String
+  board       Board                @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  applicantId String?
+  /// 申請人寫的說明。
+  note        String               @default("")
+  /// 送出當下的明細快照:[{ source: NRE | LABOUR | MATERIAL, nreLineId, phaseId, phaseName, label, description, vendor, amount, previous }]。
+  lines       Json
+  /// 這張單帶入核准預算的增減合計(各列 金額 − 之前已核准的 的總和)。
+  total       Int
+  submittedAt DateTime             @default(now())
+  decidedAt   DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  steps ExpenseBudgetStep[]
+
+  @@index([boardId, status])
+  @@index([status])
+}
+
+/// 預算申請單的一關簽核(結構同 ExpenseApprovalStep)。
+model ExpenseBudgetStep {
+  id          String                @id @default(cuid())
+  requestId   String
+  request     ExpenseBudgetRequest  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  order       Int
+  kind        ExpenseStepKind
+  label       String                @default("")
+  approverIds String[]
+  decision    ExpenseDecision?
+  comment     String                @default("")
+  decidedById String?
   decidedAt   DateTime?
 
   @@unique([requestId, order])

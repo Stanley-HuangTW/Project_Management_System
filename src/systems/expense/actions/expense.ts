@@ -54,6 +54,7 @@ import {
   loadStepNames,
   pendingSettlementIdsFor,
   resolveSettlementApprovers,
+  nreRequesterProblem,
   loadTypeConfigs,
   loadTypeDefs,
   loadTypeSubjects,
@@ -337,15 +338,6 @@ function clean(input: ExpenseDraftInput): ExpenseDraftInput {
     // 申請金額就是明細的加總,不信畫面送來的數字。
     amount: sumLines(normalizeLines(input.lines)),
   };
-}
-
-/** 專案的 PMD / Project Leader(或管理者)才能從 NRE 報價單提出費用申請;而且要看得到這個專案的預算金額。回傳 null = 可以。 */
-async function nreRequesterProblem(session: { userId: string; role: string }, boardId: string): Promise<string | null> {
-  const asSession = session as Parameters<typeof canViewBudgetOn>[1];
-  if (!(await canViewBudgetOn(boardId, asSession))) return "你看不到這個專案的預算金額,不能從 NRE 報價單提出申請";
-  if (session.role === "ADMIN") return null;
-  const held = await prisma.groupRoleAssignment.count({ where: { userId: session.userId, role: { in: ["PMD", "TEAM_LEADER"] }, group: { boardId } } });
-  return held > 0 ? null : "只有這個專案的 PMD 或 Project Leader 可以從 NRE 報價單提出費用申請";
 }
 
 export type ExpenseNrePrefill = {

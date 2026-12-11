@@ -20,6 +20,39 @@ export function StatusBadge({ status }: { status: ExpenseRequestStatus }) {
   return <span className={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium ${STATUS_CLASS[status]}`}>{EXPENSE_STATUS_LABELS[status]}</span>;
 }
 
+/**
+ * 簽核進度:每一關一個小標籤,用顏色加圖示標出狀態 —— 已簽(綠、勾)、退回(紅、叉)、現在簽核中(琥珀、時鐘)、還沒輪到(灰、空圈)。
+ * 游標移上去看簽核人與時間。列表與預算申請單共用。
+ */
+export function StepProgress({ steps, status }: { steps: ExpenseRequestDto["steps"]; status: ExpenseRequestStatus }) {
+  if (steps.length === 0) return <span className="text-xs text-neutral-400">{status === "APPROVED" ? "不需要簽核" : "—"}</span>;
+  const currentOrder = status === "PENDING" ? steps.find((s) => s.decision === null)?.order : undefined;
+  return (
+    <ol className="flex flex-wrap items-center gap-1" data-step-progress>
+      {steps.map((s) => {
+        const state = s.decision === "APPROVED" ? "approved" : s.decision === "REJECTED" ? "rejected" : s.order === currentOrder ? "current" : "waiting";
+        const name = s.label?.trim() || s.kindLabel;
+        const tone =
+          state === "approved"
+            ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200"
+            : state === "rejected"
+              ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200"
+              : state === "current"
+                ? "bg-amber-100 text-amber-800 ring-1 ring-amber-300 dark:bg-amber-900/40 dark:text-amber-200 dark:ring-amber-700"
+                : "bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400";
+        const word = state === "approved" ? "已簽" : state === "rejected" ? "退回" : state === "current" ? "簽核中" : "待簽";
+        const who = s.decision ? `${s.decidedByName ?? "—"}${s.decidedAt ? ` ${s.decidedAt.slice(0, 16).replace("T", " ")}` : ""}` : `等 ${s.approverNames.join("、")}`;
+        return (
+          <li key={s.order} data-step-state={state} title={`第 ${s.order} 關 ${name}:${word}(${who})`} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium ${tone}`}>
+            {state === "approved" ? <Check size={11} /> : state === "rejected" ? <X size={11} /> : state === "current" ? <Clock size={11} /> : <Circle size={10} />}
+            {name}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** 申請單列表(我的申請、全部申請、待我簽核共用)。 */
 export function ExpenseTable({ rows, showApplicant = false, empty }: { rows: ExpenseRequestDto[]; showApplicant?: boolean; empty: string }) {
   if (rows.length === 0) {
@@ -73,7 +106,9 @@ export function ExpenseTable({ rows, showApplicant = false, empty }: { rows: Exp
                   <StatusBadge status={r.status} />
                 )}
               </td>
-              <td className="px-3 py-2 text-xs text-neutral-500 dark:text-neutral-400">{r.progress || "—"}</td>
+              <td className="px-3 py-2">
+                <StepProgress steps={r.steps ?? []} status={r.status} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -83,7 +118,7 @@ export function ExpenseTable({ rows, showApplicant = false, empty }: { rows: Exp
 }
 
 /** 簽核紀錄:依序每一關,誰簽了、什麼時候、說了什麼;還沒簽的標出輪到誰。 */
-export function ExpenseSteps({ request }: { request: ExpenseRequestDto }) {
+export function ExpenseSteps({ request }: { request: Pick<ExpenseRequestDto, "steps" | "status"> }) {
   if (request.steps.length === 0) {
     return <p className="text-sm text-neutral-400">{request.status === "APPROVED" ? "這張申請不需要簽核(每一關都略過了)。" : "還沒送審。"}</p>;
   }

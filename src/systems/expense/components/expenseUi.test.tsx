@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ExpenseStages, ExpenseTable } from "./expenseUi";
+import { ExpenseStages, ExpenseTable, StepProgress } from "./expenseUi";
 import type { ExpenseRequestDto } from "@/systems/expense/actions/expense";
 
 const row = (over: Partial<ExpenseRequestDto>): ExpenseRequestDto =>
@@ -46,6 +46,21 @@ describe("申請單列表的狀態欄", () => {
   it("單號與名稱仍然連到申請單(不帶 edit)", () => {
     const out = html([row({})]);
     expect(out).toContain('href="/expense/r1"');
+  });
+});
+
+describe("簽核進度", () => {
+  const step = (order: number, label: string, decision: "APPROVED" | "REJECTED" | null) => ({ order, kind: "ROLE" as const, kindLabel: label, label, approverIds: [], approverNames: ["王大明"], decision, comment: "", decidedByName: decision ? "王大明" : null, decidedAt: decision ? "2026-12-11T09:00:00.000Z" : null });
+  it("每一關一個標籤:已簽、現在輪到、待簽各有狀態", () => {
+    const out = renderToStaticMarkup(<StepProgress status="PENDING" steps={[step(1, "PMD", "APPROVED"), step(2, "Project Leader", null), step(3, "總經理", null)]} />);
+    expect(out).toContain('data-step-state="approved"');
+    expect(out).toContain('data-step-state="current"');
+    expect(out).toContain('data-step-state="waiting"');
+    expect(out).toContain("Project Leader");
+  });
+  it("退回標紅;沒有關卡的核准寫不需要簽核", () => {
+    expect(renderToStaticMarkup(<StepProgress status="REJECTED" steps={[step(1, "PMD", "REJECTED")]} />)).toContain('data-step-state="rejected"');
+    expect(renderToStaticMarkup(<StepProgress status="APPROVED" steps={[]} />)).toContain("不需要簽核");
   });
 });
 

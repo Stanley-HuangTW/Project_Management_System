@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardCheck, FilePlus2, FolderKanban, LifeBuoy, ListChecks, ListTree, PiggyBank, Receipt, Settings2 } from "lucide-react";
+import { ClipboardCheck, FilePlus2, Landmark, FolderKanban, LifeBuoy, ListChecks, ListTree, PiggyBank, Receipt, Settings2 } from "lucide-react";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { NotificationBell } from "@/shared/components/notifications/NotificationBell";
 import { ProfileModal } from "@/shared/components/sidebar/ProfileModal";
@@ -51,6 +51,9 @@ export function ExpenseSidebar({
         </Link>
         <Link href="/expense/new" className={link(pathname === "/expense/new")} data-testid="expense-new-link">
           <FilePlus2 size={15} /> <span className="whitespace-nowrap">新增申請</span>
+        </Link>
+        <Link href="/expense/budget" className={link(pathname.startsWith("/expense/budget"))} data-testid="expense-budget-link">
+          <Landmark size={15} /> <span className="whitespace-nowrap">預算申請</span>
         </Link>
         <Link href="/expense/approvals" className={link(pathname.startsWith("/expense/approvals"))} data-testid="expense-approvals-link">
           <ClipboardCheck size={15} /> <span className="whitespace-nowrap">待我簽核</span>

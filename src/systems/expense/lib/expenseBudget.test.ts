@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { budgetLinesTotal, budgetSnapshotProblem, buildBudgetLines, normalizeBudgetLines, type BudgetBuildInput } from "./expenseBudget";
+
+const phases = [
+  { id: "p1", name: "EVT1" },
+  { id: "p2", name: "EVT2" },
+];
+const base: BudgetBuildInput = { phases, nreLines: [], estimates: [], budgets: [] };
+
+describe("buildBudgetLines", () => {
+  it("NRE 報價:還沒帶入的列出全額;已帶入且沒變的不列;改了金額的列出差額", () => {
+    const r = buildBudgetLines({
+      ...base,
+      nreLines: [
+        { id: "a", phaseId: "p1", category: "PROTOTYPE", description: "PCB 打樣", vendor: null, amount: 100_000, appliedAmount: null },
+        { id: "b", phaseId: "p1", category: "TOOLING", description: "外殼鋼模", vendor: "甲廠", amount: 500_000, appliedAmount: 500_000 },
+        { id: "c", phaseId: "p2", category: "CERTIFICATION", description: "CE", vendor: null, amount: 300_000, appliedAmount: 200_000 },
+      ],
+    });
+    expect(r.lines.map((l) => [l.nreLineId, l.amount, l.previous, l.label])).toEqual([
+      ["a", 100_000, 0, "A 打樣與樣品"],
+      ["c", 300_000, 200_000, "D 驗證與認證"],
+    ]);
+    expect(budgetLinesTotal(r.lines)).toBe(200_000);
+  });
+
+  it("涵蓋整個專案的委託開發沒有階段:不列、說明原因", () => {
+    const r = buildBudgetLines({ ...base, nreLines: [{ id: "x", phaseId: null, category: "COMMISSIONED", description: "整案委外", vendor: null, amount: 1_000_000, appliedAmount: null }] });
+    expect(r.lines).toEqual([]);
+    expect(r.skipped[0].description).toBe("整案委外");
+  });
+
+  it("人力 / BOM 估算:跟已核準的不一樣才列;已核準的 = 核准預算 − 已帶入的報價", () => {
+    const r = buildBudgetLines({
+      ...base,
+      nreLines: [{ id: "n", phaseId: "p1", category: "LABOUR", description: "外部工時", vendor: null, amount: 100, appliedAmount: 100 }],
+      estimates: [
+        { phaseId: "p1", category: "LABOUR", amount: 1000 },
+        { phaseId: "p2", category: "LABOUR", amount: 500 },
+        { phaseId: "p1", category: "MATERIAL", amount: 800 },
+      ],
+      budgets: [
+        { phaseId: "p1", category: "LABOUR", amount: 1100, note: "由人力表計算" },
+        { phaseId: "p1", category: "MATERIAL", amount: 300, note: "由 BOM 表計算" },
+      ],
+    });
+    expect(r.lines.map((l) => [l.source, l.phaseName, l.amount, l.previous])).toEqual([
+      ["MATERIAL", "EVT1", 800, 300],
+      ["LABOUR", "EVT2", 500, 0],
+    ]);
+  });
+
+  it("手填的核准預算(備註不是「由…計算」)不算已核準的估算", () => {
+    const r = buildBudgetLines({ ...base, estimates: [{ phaseId: "p1", category: "LABOUR", amount: 1000 }], budgets: [{ phaseId: "p1", category: "LABOUR", amount: 1000, note: null }] });
+    expect(r.lines[0].previous).toBe(0);
+  });
+});
+
+describe("budgetSnapshotProblem", () => {
+  const line = { source: "NRE" as const, nreLineId: "a", phaseId: "p1", phaseName: "EVT1", label: "A 打樣與樣品", description: "PCB", vendor: null, amount: 100, previous: 0 };
+  it("一樣就沒問題", () => {
+    expect(budgetSnapshotProblem([line], [{ ...line }])).toBeNull();
+  });
+  it("金額變了、多了、少了都要擋", () => {
+    expect(budgetSnapshotProblem([line], [{ ...line, amount: 120 }])).toContain("變動");
+    expect(budgetSnapshotProblem([line], [])).toContain("重新送出");
+    expect(budgetSnapshotProblem([], [line])).toContain("多了");
+  });
+});
+
+describe("normalizeBudgetLines", () => {
+  it("格式不對的列丟掉", () => {
+    expect(normalizeBudgetLines([{ source: "NRE", phaseId: "p", amount: 1, previous: 0 }, { source: "X" }, null])).toHaveLength(1);
+    expect(normalizeBudgetLines("x")).toEqual([]);
+  });
+});

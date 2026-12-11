@@ -4,6 +4,7 @@ import { getSession, requireSession } from "@/shared/lib/session";
 import type { SessionPayload } from "@/shared/lib/jwt";
 import { UserError } from "@/shared/lib/userError";
 import { managerChain } from "@/shared/lib/approvalLevels";
+import { canViewBudgetOn } from "@/lib/budgetAccessServer";
 import {
   DEFAULT_SUBJECTS,
   EXPENSE_TYPES,
@@ -57,6 +58,17 @@ export async function getExpenseActor(): Promise<SessionPayload | null> {
   const session = await getSession();
   if (!session || !(await canUseExpense(session))) return null;
   return session;
+}
+
+/**
+ * 專案的 PMD / Project Leader(或管理者)才能從專案管理系統的 NRE 報價單提出費用申請、專案預算申請單;
+ * 而且要看得到這個專案的預算金額。回傳 null = 可以,否則是不能的原因。
+ */
+export async function nreRequesterProblem(session: { userId: string; role: string }, boardId: string): Promise<string | null> {
+  if (!(await canViewBudgetOn(boardId, session as SessionPayload))) return "你看不到這個專案的預算金額,不能從 NRE 報價單提出申請";
+  if (session.role === "ADMIN") return null;
+  const held = await prisma.groupRoleAssignment.count({ where: { userId: session.userId, role: { in: ["PMD", "TEAM_LEADER"] }, group: { boardId } } });
+  return held > 0 ? null : "只有這個專案的 PMD 或 Project Leader 可以從 NRE 報價單提出申請";
 }
 
 export async function loadGmUserId(): Promise<string | null> {
@@ -193,9 +205,18 @@ export async function pendingSettlementIdsFor(userId: string): Promise<string[]>
   return rows.map((r) => r.id);
 }
 
+/** 輪到我簽的專案預算申請單。 */
+export async function pendingBudgetIdsFor(userId: string): Promise<string[]> {
+  const rows = await prisma.expenseBudgetRequest.findMany({
+    where: { status: "PENDING", steps: { some: { approverIds: { has: userId }, decision: null } } },
+    select: { id: true, status: true, steps: { select: { order: true, kind: true, approverIds: true, decision: true } } },
+  });
+  return rows.filter((r) => currentStep(r.steps)?.approverIds.includes(userId)).map((r) => r.id);
+}
+
 export async function countPendingExpense(userId: string): Promise<number> {
-  const [steps, settlements] = await Promise.all([pendingExpenseIdsFor(userId), pendingSettlementIdsFor(userId)]);
-  return steps.length + settlements.length;
+  const [steps, settlements, budgets] = await Promise.all([pendingExpenseIdsFor(userId), pendingSettlementIdsFor(userId), pendingBudgetIdsFor(userId)]);
+  return steps.length + settlements.length + budgets.length;
 }
 
 /**
