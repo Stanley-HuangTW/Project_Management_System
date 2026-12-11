@@ -9,11 +9,12 @@ import {
   googleRedirectUri,
   isSafeReturnPath,
 } from "@/lib/googleAuth";
+import { appUrl } from "@/shared/lib/appUrl";
 
 export async function GET(request: NextRequest) {
   const session = await getSession();
   if (!session) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(appUrl("/login"));
   }
   try {
     requireBoardAdmin(session.role);

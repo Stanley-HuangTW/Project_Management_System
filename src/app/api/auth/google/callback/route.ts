@@ -12,6 +12,7 @@ import {
   googleTokenUrl,
   isSafeReturnPath,
 } from "@/lib/googleAuth";
+import { appUrl } from "@/shared/lib/appUrl";
 
 // Token lifetime is capped short since it's only meant to be used once, for
 // the single Google Sheet fetch the user is about to retry — not persisted.
@@ -36,7 +37,10 @@ export async function GET(request: NextRequest) {
       if (reason === "token" && detail?.startsWith("redirect_uri_mismatch")) query.set("googleAuthUri", googleRedirectUri());
       console.error(`[google-oauth] ${isCalendar ? "calendar" : "sheets"} 授權失敗:${reason}${detail ? ` (${detail.slice(0, 160)})` : ""}`);
     }
-    const res = NextResponse.redirect(new URL(`${target}?${query}`, request.url));
+    // 轉回去的網址用系統設定的 APP_BASE_URL,不能用 request.url:經過反向代理(Caddy)時 request.url 是內部的
+    // https://localhost:3000,瀏覽器會被轉到使用者自己電腦的 localhost,出現 ERR_SSL_PROTOCOL_ERROR——授權其實已成功,
+    // 重新整理才看得到日曆,就是這個原因。
+    const res = NextResponse.redirect(appUrl(`${target}?${query}`));
     res.cookies.delete(GOOGLE_STATE_COOKIE);
     res.cookies.delete(GOOGLE_RETURN_TO_COOKIE);
     return res;

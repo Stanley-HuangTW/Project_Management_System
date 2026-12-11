@@ -10,11 +10,12 @@ import {
   googleRedirectUri,
   isSafeReturnPath,
 } from "@/lib/googleAuth";
+import { appUrl } from "@/shared/lib/appUrl";
 
 /** 連結 Google 日曆(唯讀)。任何登入的人都能連自己的日曆——跟匯入 Google Sheet 那條不同,不限管理者。 */
 export async function GET(request: NextRequest) {
   const session = await getSession();
-  if (!session) return NextResponse.redirect(new URL("/login", request.url));
+  if (!session) return NextResponse.redirect(appUrl("/login"));
 
   const clientId = process.env.GOOGLE_CLIENT_ID;
   if (!clientId) return new NextResponse("伺服器尚未設定 GOOGLE_CLIENT_ID", { status: 500 });

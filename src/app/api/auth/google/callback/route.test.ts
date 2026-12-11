@@ -46,6 +46,16 @@ describe("Google 授權回呼(日曆)", () => {
     expect(res.headers.get("set-cookie")).toContain("google_calendar_token=tok");
   });
 
+  it("經過反向代理時 request.url 是內部的 https://localhost:3000:轉回去仍然用 APP_BASE_URL(不然瀏覽器被轉去使用者自己電腦的 localhost)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ access_token: "tok", expires_in: 3599 }), { status: 200 })));
+    const cookie = Object.entries(CAL_COOKIES).map(([k, v]) => `${k}=${v}`).join("; ");
+    const res = await GET(new NextRequest("https://localhost:3000/api/auth/google/callback?code=c&state=cal:abc", { headers: { cookie } }));
+    expect(res.headers.get("location")).toBe(`${BASE}/timesheet?googleCalendarAuth=success`);
+    // 失敗的轉址也一樣。
+    const failed = await GET(new NextRequest("https://localhost:3000/api/auth/google/callback?error=access_denied&state=cal:abc", { headers: { cookie } }));
+    expect(new URL(failed.headers.get("location")!).origin).toBe(BASE);
+  });
+
   it("沒登入:原因是 session", async () => {
     getSession.mockResolvedValue(null);
     const { params } = redirectOf(await call("code=c&state=cal:abc", CAL_COOKIES));
