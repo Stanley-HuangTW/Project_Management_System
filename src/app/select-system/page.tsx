@@ -47,7 +47,7 @@ export default async function SelectSystemPage() {
           >
             <Receipt className="mb-3 text-amber-600" size={28} />
             <div className="text-base font-semibold text-neutral-900 dark:text-neutral-100">費用申請系統</div>
-            <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">出差、採購、模具、ID 設計的費用申請與簽核、核銷。</p>
+            <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">專案預算申請、樣機 / 設備 / 模具 / 委外 / 出差的費用申請與簽核、核銷。</p>
           </Link>
         </div>
         <form action={logout} className="mt-6">

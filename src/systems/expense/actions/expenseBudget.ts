@@ -94,7 +94,8 @@ export async function listExpenseBudgetRequests(scope: "mine" | "all" = "mine"):
   const session = await requireExpenseActor();
   if (scope === "all" && session.role !== "ADMIN") throw new UserError("權限不足:只有管理者可以看所有人的預算申請");
   const rows = await prisma.expenseBudgetRequest.findMany({
-    where: scope === "all" ? {} : { applicantId: session.userId },
+    // "mine" = 跟我有關的:我申請的、輪到我簽(或簽過)的。
+    where: scope === "all" ? {} : visibleWhere(session),
     orderBy: { number: "desc" },
     include,
     take: 200,

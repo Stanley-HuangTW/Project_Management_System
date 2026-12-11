@@ -9,8 +9,8 @@
 | 畫面元件 | `src/systems/expense/components/` |
 | 純邏輯 + 讀資料庫的 helper | `src/systems/expense/lib/`(`expense.ts` 是純函式:簽核關卡規劃、驗證;`expenseServer.ts` 讀資料庫) |
 | Server Actions | `src/systems/expense/actions/expense.ts` |
-| 路由(Next 規定要在 `src/app`) | `src/app/(expense)/expense/*`:申請、新增、簽核、全部、專案花費總覽、設定 |
-| 資料表 | `prisma/schema.prisma` 裡的 `Expense*`(`ExpenseRequest`、`ExpenseApprovalStep`、`ExpenseTypeConfig`、`ExpenseSetting`)與 `ExpenseStepKind` 等列舉 |
+| 路由(Next 規定要在 `src/app`) | `src/app/(expense)/expense/*`:申請、新增、簽核、全部、專案花費總覽、設定、預算申請(`budget/*`) |
+| 資料表 | `prisma/schema.prisma` 裡的 `Expense*`(`ExpenseRequest`、`ExpenseApprovalStep`、`ExpenseTypeConfig`、`ExpenseSetting`、`ExpenseBudgetRequest`、`ExpenseBudgetStep`)與 `ExpenseStepKind` 等列舉 |
 | 使用手冊 | `docs/使用手冊.md` 第 24 章(改了要重建 PDF) |
 
 ## 邊界規則(`npm run lint` 會檢查)
@@ -23,8 +23,11 @@
 ## 這個系統的重點
 
 - 進入權限:`pmAccess` 或管理者(ADMIN)。管理者就是費用申請系統管理者。
-- **簽核關卡可設定**:每一類申請(出差 / 採購 / 模具 / ID 設計)有自己的關卡清單 `StepDef`,可選專案角色、組織單位主管、申請人的第 N 階主管、指定人員,每關可設「金額超過 N 元才簽」。規劃邏輯是 `planSteps`(純函式,有測試)。舊的 PM/PL/直屬主管/總經理設定由 `legacyStepDefs` 自動轉換,別拿掉。
-- 最後一關核准 → 在專案預算記一筆「已承諾」(`bookCommitment`);申請人核銷 → 記實際支出並結清承諾。這兩步會**寫專案管理的預算資料表**(`Commitment`、`Expense`),動到要連預算頁一起驗證。
+- **三階段**:① 專案預算申請單(`/expense/budget`,PMD / Project Leader 把整案 NRE 報價 + 人力表 + BOM 估算請老闆同意,最後一關核准時呼叫專案管理的 `applyApprovedBudget` 帶入核准預算);② 各項費用發生前的申請(預估,核准記「已承諾」);③ 核銷(已發生,記「實際支出」;實際超過預估要最後一關的簽核人再次同意,狀態 `SETTLING`)。
+- **申請類別 A–E**:`PROTO` 樣機製作、`EQUIPMENT` 物料設備-測試、`TOOLING` 模具與治具、`THIRD_PARTY` 委外與認證、`TRAVEL` 出差;F 人力費用由人力表預估,不能在費用申請裡申請。每類有自己的會計科目清單(設定頁維護,預設是會計提供的 63 / 16 開頭科目)。
+- **簽核關卡可設定**:有一份「預設簽核流程」(預設 PMD → Project Leader → 研發處主管 → 總經理),各類別預設沿用,取消沿用才自己編。每一關是 `StepDef`,可選專案角色、組織單位主管、申請人的第 N 階主管、指定人員,每關可設「金額超過 N 元才簽」。規劃邏輯是 `planSteps`(純函式,有測試)。舊的 PM/PL/直屬主管/總經理設定由 `legacyStepDefs` 自動轉換,別拿掉。
+- 最後一關核准 → 在專案預算記一筆「已承諾」(`bookCommitment`);申請人核銷 → 記實際支出並結清承諾(`bookSettlement`)。這兩步與預算申請單的帶入都會**寫專案管理的預算資料表**(`Commitment`、`Expense`、`Budget`),動到要連預算頁一起驗證。
+- 從專案管理 NRE 報價單「申請」來的(`/expense/new?nreLineId=`、`/expense/budget/new?boardId=`):一律在伺服器端重新讀資料,不信網址上的數字;只有該專案的 PMD / Project Leader(管理者)、看得到預算金額的人能用。
 - ERP 報支單 Excel 匯入只**預填**,按「核銷」才真的寫入。
 - 管理者的專案花費總覽(`/expense/projects`)只算費用類別,不含人力,跟預算頁同一份帳。
 

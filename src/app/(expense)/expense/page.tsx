@@ -2,7 +2,7 @@ import Link from "next/link";
 import { listExpenseRequests } from "@/systems/expense/actions/expense";
 import { ExpenseTable } from "@/systems/expense/components/expenseUi";
 
-/** 我的申請:自己送出的出差、採購、模具、ID 設計申請與目前的簽核進度。 */
+/** 我的申請:自己送出的費用申請(A 樣機製作、B 物料設備-測試、C 模具與治具、D 委外與認證、E 出差)與目前的簽核進度。 */
 export default async function ExpenseHomePage() {
   const rows = await listExpenseRequests("mine");
   return (
