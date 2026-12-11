@@ -126,25 +126,26 @@ export function TodoNotes({ target, notes, onChanged }: { target: TodoNoteTarget
           <div
             key={note.id}
             data-todo-note={note.id}
-            className="group/note rounded bg-neutral-50 px-2 py-1 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300"
+            className="group/note flex items-start gap-2 rounded bg-neutral-50 px-2 py-1 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300"
           >
-            <div className="flex items-center gap-1.5 text-[10px] text-neutral-400 dark:text-neutral-500">
-              <span data-todo-note-time={note.id}>
-                {note.legacy ? "舊備註(更新時間不詳)" : `${localeDateTimeWithWeekday(note.updatedAt)}${wasEdited(note) ? "(已修改)" : ""}`}
-              </span>
-              {note.authorName && <span>・{note.authorName}</span>}
-              <span className="ml-auto flex gap-0.5 opacity-0 group-hover/note:opacity-100 focus-within:opacity-100">
-                <button type="button" aria-label="修改這筆備註" title="修改" onClick={() => startEdit(note)} className="rounded p-0.5 hover:bg-neutral-200 hover:text-neutral-700 dark:hover:bg-neutral-700">
-                  <Pencil size={11} />
-                </button>
-                <button type="button" aria-label="刪除這筆備註" title="刪除" onClick={() => void remove(note)} className="rounded p-0.5 hover:bg-neutral-200 hover:text-red-600 dark:hover:bg-neutral-700">
-                  <Trash2 size={11} />
-                </button>
-              </span>
-            </div>
-            <p className="whitespace-pre-wrap break-words">
+            {/* 備註內容在前、佔滿左邊;更新時間與寫的人放在內容後面(右邊),兩行疊著,不跟內容擠在同一行。 */}
+            <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">
               <LinkifiedText text={note.text} />
             </p>
+            <div className="shrink-0 text-right text-[10px] leading-snug text-neutral-400 dark:text-neutral-500">
+              <div data-todo-note-time={note.id}>
+                {note.legacy ? "舊備註(更新時間不詳)" : `${localeDateTimeWithWeekday(note.updatedAt)}${wasEdited(note) ? "(已修改)" : ""}`}
+              </div>
+              {note.authorName && <div data-todo-note-author={note.id}>{note.authorName}</div>}
+            </div>
+            <span className="flex shrink-0 gap-0.5 text-neutral-400 opacity-0 group-hover/note:opacity-100 focus-within:opacity-100 dark:text-neutral-500">
+              <button type="button" aria-label="修改這筆備註" title="修改" onClick={() => startEdit(note)} className="rounded p-0.5 hover:bg-neutral-200 hover:text-neutral-700 dark:hover:bg-neutral-700">
+                <Pencil size={11} />
+              </button>
+              <button type="button" aria-label="刪除這筆備註" title="刪除" onClick={() => void remove(note)} className="rounded p-0.5 hover:bg-neutral-200 hover:text-red-600 dark:hover:bg-neutral-700">
+                <Trash2 size={11} />
+              </button>
+            </span>
           </div>
         )
       )}
