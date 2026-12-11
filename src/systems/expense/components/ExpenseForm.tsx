@@ -7,6 +7,7 @@ import { saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type E
 import {
   EXPENSE_TYPES,
   EXPENSE_TYPE_LABELS,
+  SUBJECT_HINTS,
   type ExpenseDraftInput,
   type ExpenseRequestType,
 } from "@/systems/expense/lib/expense";
@@ -197,6 +198,11 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
           預估費用明細(台幣,元)<span className="ml-0.5 text-red-500">*</span>
         </span>
         <p className="mb-2 text-[11px] text-neutral-400 dark:text-neutral-500">一個會計科目一列,可以列多筆;申請金額是各列加總。這是預估,核准後費用還沒發生,之後向 ERP 請款時再依實際花費核銷。</p>
+        {SUBJECT_HINTS[type] && (
+          <p className="mb-2 rounded-md bg-neutral-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400" data-subject-hint>
+            {SUBJECT_HINTS[type]}
+          </p>
+        )}
         <ExpenseLinesEditor lines={lines} onChange={setLines} subjects={subjects} total={amountNum} totalLabel="預估合計(申請金額)" />
       </div>
       <Field label="事由 / 說明">

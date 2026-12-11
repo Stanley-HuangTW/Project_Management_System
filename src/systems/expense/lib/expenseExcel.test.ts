@@ -135,6 +135,19 @@ describe("suggestLinesFromExcel", () => {
       { subject: "交通", amount: 1045 },
     ]);
   });
+  it("科目有會計代碼:忽略代碼比名稱;國內 / 國外分不出來的歸其他", () => {
+    const coded = ["6313-02 國外旅費-住宿費", "6313-07 國內旅費-住宿費", "6313-03 國外旅費-日支費", "6320 交際費"];
+    const parsed = { totalTwd: 3000, lines: [
+      { date: "", item: "住宿費用", description: "", amountTwd: 1000 },
+      { date: "", item: "交際費", description: "", amountTwd: 500 },
+      { date: "", item: "日支費", description: "", amountTwd: 1500 },
+    ] };
+    expect(suggestLinesFromExcel(parsed, coded)).toEqual([
+      { subject: "其他", amount: 1000 },
+      { subject: "6320 交際費", amount: 500 },
+      { subject: "6313-03 國外旅費-日支費", amount: 1500 },
+    ]);
+  });
   it("明細加起來跟總額對不上:整筆總額放一列其他", () => {
     expect(suggestLinesFromExcel({ totalTwd: 5000, lines: [{ date: "", item: "交通費", description: "", amountTwd: 100 }] }, subjects)).toEqual([{ subject: "其他", amount: 5000 }]);
     expect(suggestLinesFromExcel({ totalTwd: 5000, lines: [] }, subjects)).toEqual([{ subject: "其他", amount: 5000 }]);

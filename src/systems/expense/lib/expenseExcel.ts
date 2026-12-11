@@ -233,9 +233,19 @@ export function crossCheck(
 
 const OTHER_SUBJECT = "其他";
 
+const stripCode = (subject: string) => subject.replace(/^\d[\d-]*\s*/, "");
+function subjectMatches(item: string, subject: string): boolean {
+  const name = stripCode(subject).replace(/\s/g, "");
+  if (name && (item.includes(name) || name.includes(item))) return true;
+  return stripCode(subject)
+    .split(/[-/ ]+/)
+    .filter((t) => t.length >= 2)
+    .some((t) => item.includes(t));
+}
+
 /**
  * 把報支單的明細對到這一類申請的會計科目,給核銷表單預先填好「實際明細」:
- * 項目名稱跟科目名稱相同或互相包含(「高鐵」不會對到「交通」,只有名稱真的有重疊才對)就算同一個科目,對不到的歸「其他」,同科目合併。
+ * 項目名稱跟科目名稱(不含代碼)有重疊(「高鐵」不會對到「交通」,只有名稱真的有重疊才對)、而且只對到一個科目,就算同一個科目;對不到或分不出來的歸「其他」,同科目合併。
  * 明細讀不出來、或明細加起來跟表單總額對不上(有外幣沒換算…),就整筆總額放一列「其他」,不要猜。
  */
 export function suggestLinesFromExcel(parsed: Pick<ParsedExpenseExcel, "totalTwd" | "lines">, subjects: string[]): { subject: string; amount: number }[] {
@@ -245,8 +255,9 @@ export function suggestLinesFromExcel(parsed: Pick<ParsedExpenseExcel, "totalTwd
   const bySubject = new Map<string, number>();
   for (const l of priced) {
     const item = l.item.replace(/\s/g, "");
-    const hit = item ? subjects.find((s) => item.includes(s) || s.includes(item)) : undefined;
-    const subject = hit ?? OTHER_SUBJECT;
+    // 科目名稱前面的代碼(6313-02)不比對;名稱用「-」「/」切成幾段,項目名稱含其中一段就算沾到。只有恰好沾到一個科目才採用(國內 / 國外的住宿費這種分不出來的歸「其他」)。
+    const hits = item ? subjects.filter((s) => subjectMatches(item, s)) : [];
+    const subject = hits.length === 1 ? hits[0] : OTHER_SUBJECT;
     bySubject.set(subject, (bySubject.get(subject) ?? 0) + Math.round(l.amountTwd ?? 0));
   }
   return [...bySubject].map(([subject, amount]) => ({ subject, amount }));

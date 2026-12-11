@@ -44,10 +44,7 @@ export const NRE_TO_EXPENSE_TYPE: Record<string, ExpenseRequestType | null> = {
 
 /** 從 NRE 帶過來時,明細預先選哪個會計科目(要在該類別的科目清單裡才採用,不在就留空請申請人選)。 */
 export const NRE_SUBJECT_HINT: Record<string, string> = {
-  PROTOTYPE: "物料",
-  TOOLING: "模具廠商費用(開模)",
-  COMMISSIONED: "委外設計費用(勞務費 / NRE)",
-  CERTIFICATION: "委外認證費用",
+  PROTOTYPE: "6360 材料費",
 };
 
 /** 畫面上的類別名稱:「A 樣機製作 (Proto Plan)」。 */
@@ -296,13 +293,37 @@ export type ExpenseLine = { subject: string; amount: number; note?: string };
 export const MAX_EXPENSE_LINES = 30;
 export const MAX_SUBJECTS_PER_TYPE = 50;
 
-/** 沒有設定時各類申請的會計科目清單。 */
+/**
+ * 沒有設定時各類申請的會計科目清單:會計提供的研發費用科目(63 開頭)與常用的資本化設備科目(16 開頭),是經常用到的,
+ * 實際用哪個仍視狀況;生產(5 開頭)、業務行銷(61 開頭)、管理費用(62 開頭)的科目有需要再到設定頁新增。
+ */
 export const DEFAULT_SUBJECTS: Record<ExpenseRequestType, string[]> = {
-  PROTO: ["物料", "PCB 製作", "機台模型購買", "客製件單體 / 模具費用"],
-  EQUIPMENT: ["RD 測試用設備", "RD 測試用材料", "競品工程分析 / 拆解研究", "市場宣傳 / 文宣費用", "工廠生產用設備 / 治具"],
-  TOOLING: ["模具廠商費用(開模)", "開模相關治具"],
-  THIRD_PARTY: ["委外設計費用(勞務費 / NRE)", "委外認證費用"],
-  TRAVEL: ["交通", "住宿", "伙食", "加油", "其他"],
+  PROTO: ["6360 材料費", "6326 雜項購置", "1681 研發測試用設備成本", "1636 模具設備成本"],
+  EQUIPMENT: ["6360 材料費", "6117 廣告費", "6326 雜項購置", "1681 研發測試用設備成本", "1661 試驗設備成本"],
+  TOOLING: ["1636 模具設備成本", "6326 雜項購置"],
+  THIRD_PARTY: ["6390-01 勞務費(申報扣繳)", "6390-02 勞務費(非申報扣繳)", "委外認證費用"],
+  TRAVEL: [
+    "6313-01 國外旅費-交通費",
+    "6313-02 國外旅費-住宿費",
+    "6313-03 國外旅費-日支費",
+    "6313-04 國外旅費-其他",
+    "6313-06 國內旅費-交通費",
+    "6313-07 國內旅費-住宿費",
+    "6313-08 國內旅費-日支費",
+    "6313-09 國內旅費-其他",
+    "6315 郵電費",
+    "6319-03 保險費-旅平險",
+    "6320 交際費",
+  ],
+};
+
+/** 設備、模具、材料類的申請,在明細上方提示怎麼選資本化或費用化的科目(會計的大原則,實際仍以會計說明為準)。 */
+const CAPITALIZATION_HINT =
+  "選科目的大原則:耐用超過 2 年、單項 8 萬元以上(或單項不到 8 萬但整批超過 8 萬)→ 資本化,選 16 開頭的設備成本(1636 模具設備成本、1661 試驗設備成本、1681 研發測試用設備成本);耐用 2 年以上但不超過 8 萬元 → 費用化 6326 雜項購置;耐用不到 2 年 → 6360 材料費。公司內部領用機器測試 / DEMO:PVT 資本化(耐用 2 年),PRE-PVT 費用化(雜項購置)。實際科目仍視狀況,以會計說明為準。";
+export const SUBJECT_HINTS: Partial<Record<ExpenseRequestType, string>> = {
+  PROTO: CAPITALIZATION_HINT,
+  EQUIPMENT: CAPITALIZATION_HINT,
+  TOOLING: CAPITALIZATION_HINT,
 };
 
 /** 整理會計科目清單:去空白、同名只留一個、太長的截掉;不是陣列就回空陣列。 */
