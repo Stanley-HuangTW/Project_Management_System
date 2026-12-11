@@ -43,7 +43,7 @@ export default async function ExpenseDetailPage({
           <StatusBadge status={request.status} />
         </div>
         <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          {request.typeLabel} · 預估 {money(request.amount)}{request.actualAmount !== null ? ` · 已發生 ${money(request.actualAmount)}` : ""}
+          {request.typeLabel} · 預估 {money(request.amount)}{request.status === "SETTLED" && request.actualAmount !== null ? ` · 已發生 ${money(request.actualAmount)}` : ""}
         </p>
       </div>
 

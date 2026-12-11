@@ -61,7 +61,7 @@ export function ExpenseTable({ rows, showApplicant = false, empty }: { rows: Exp
               </td>
               {showApplicant && <td className="whitespace-nowrap px-3 py-2 text-neutral-600 dark:text-neutral-300">{r.applicantName ?? "—"}</td>}
               <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-neutral-900 dark:text-neutral-100">{money(r.amount)}</td>
-              <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-300">{r.actualAmount === null ? "—" : money(r.actualAmount)}</td>
+              <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-300">{r.status !== "SETTLED" || r.actualAmount === null ? "—" : money(r.actualAmount)}</td>
               <td className="px-3 py-2">
                 {r.canEdit ? (
                   // 草稿 / 被退回的申請(自己的):點狀態直接進到修改畫面。
@@ -185,6 +185,9 @@ export function ExpenseStages({ request: r }: { request: ExpenseRequestDto }) {
         ? "簽核中:還沒核准。"
         : "還沒核准。";
   const diff = settled ? (r.actualAmount ?? 0) - r.amount : 0;
+  // 核銷超過預估、等老闆再次同意:實際明細已經填了,但還沒記進預算。
+  const waiting = r.status === "SETTLING" && r.actualAmount !== null;
+  const rejected = r.status === "APPROVED" && !!r.settleComment;
   return (
     <div className="grid gap-4 md:grid-cols-2" data-expense-stages>
       <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900" data-stage="estimate">
@@ -206,9 +209,29 @@ export function ExpenseStages({ request: r }: { request: ExpenseRequestDto }) {
             <LinesTable lines={r.actualLines} total={r.actualAmount ?? 0} totalLabel="實際合計" />
             {diff !== 0 && <p className={`mt-2 text-xs ${diff > 0 ? "text-red-600" : "text-green-700"}`}>比預估的{diff > 0 ? "多" : "少"} {Math.abs(diff).toLocaleString("zh-TW")} 元</p>}
             {r.settlementNote && <p className="mt-2 whitespace-pre-wrap break-words text-xs text-neutral-500 dark:text-neutral-400">說明:{r.settlementNote}</p>}
+            {r.settleDecidedByName && diff > 0 && (
+              <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400" data-settle-reapproved>
+                超過預估的部分已由 {r.settleDecidedByName} 再次同意{r.settleDecidedAt ? `(${r.settleDecidedAt.slice(0, 16).replace("T", " ")})` : ""}{r.settleComment ? `:${r.settleComment}` : ""}
+              </p>
+            )}
+          </>
+        ) : waiting ? (
+          <>
+            <p className="mb-2 text-xs text-amber-700 dark:text-amber-400" data-settle-waiting>
+              核銷中:實際 {money(r.actualAmount ?? 0)} 超過核准的預估 {money(r.amount)},等 {r.settleApproverNames.join("、")} 再次同意後才記成已發生。
+            </p>
+            <LinesTable lines={r.actualLines} total={r.actualAmount ?? 0} totalLabel="實際合計(待同意)" />
+            {r.settlementNote && <p className="mt-2 whitespace-pre-wrap break-words text-xs text-neutral-500 dark:text-neutral-400">說明:{r.settlementNote}</p>}
           </>
         ) : (
-          <p className="mt-1 text-xs text-neutral-400 dark:text-neutral-500">尚未發生。向公司 ERP 請款(讀 ERP 報支單 Excel 或手動建立核銷)之後,這裡會顯示實際發生的明細。</p>
+          <>
+            {rejected && (
+              <p className="mb-1 text-xs text-red-600 dark:text-red-400" data-settle-rejected>
+                上次核銷超過預估,被{r.settleDecidedByName ?? "老闆"}退回:{r.settleComment}
+              </p>
+            )}
+            <p className="mt-1 text-xs text-neutral-400 dark:text-neutral-500">尚未發生。向公司 ERP 請款(讀 ERP 報支單 Excel 或手動建立核銷)之後,這裡會顯示實際發生的明細。</p>
+          </>
         )}
       </section>
     </div>

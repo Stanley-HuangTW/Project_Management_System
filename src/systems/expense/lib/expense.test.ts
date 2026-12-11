@@ -9,6 +9,8 @@ import {
   NRE_TO_EXPENSE_TYPE,
   canSignNow,
   currentStep,
+  needsReapproval,
+  pickSettlementApprovers,
   defaultStepDefs,
   describeLines,
   formatExpenseNumber,
@@ -260,6 +262,23 @@ describe("validateSettlement", () => {
     expect(validateSettlement(5000, { ...ok, actualAmount: 0 })).toContain("實際金額");
     expect(validateSettlement(5000, { ...ok, actualAmount: 10.5 })).toContain("實際金額");
     expect(validateSettlement(5000, { ...ok, actualDate: "12/12" })).toContain("日期");
+  });
+});
+
+describe("核銷超過預估要再次同意", () => {
+  it("只有實際比核准的高才要", () => {
+    expect(needsReapproval(5000, 5001)).toBe(true);
+    expect(needsReapproval(5000, 5000)).toBe(false);
+    expect(needsReapproval(5000, 4000)).toBe(false);
+  });
+  it("再次同意的人 = 最後一關的簽核人(不含申請人)", () => {
+    expect(pickSettlementApprovers({ lastStepApproverIds: ["gm", "gm2"], fallbackIds: ["x"], applicantId: "me" })).toEqual(["gm", "gm2"]);
+    expect(pickSettlementApprovers({ lastStepApproverIds: ["me", "gm"], fallbackIds: [], applicantId: "me" })).toEqual(["gm"]);
+  });
+  it("最後一關只有申請人、或沒有關卡:用預設流程指定的總經理;都沒有就空(直接成立)", () => {
+    expect(pickSettlementApprovers({ lastStepApproverIds: ["me"], fallbackIds: ["gm"], applicantId: "me" })).toEqual(["gm"]);
+    expect(pickSettlementApprovers({ lastStepApproverIds: [], fallbackIds: ["gm"], applicantId: "me" })).toEqual(["gm"]);
+    expect(pickSettlementApprovers({ lastStepApproverIds: [], fallbackIds: ["me"], applicantId: "me" })).toEqual([]);
   });
 });
 

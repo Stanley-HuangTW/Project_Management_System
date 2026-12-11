@@ -18,9 +18,13 @@ export function ExpenseSettleForm({ request, subjects }: { request: ExpenseReque
   const { confirm, notify } = useDialogs();
   const [busy, setBusy] = useState(false);
   // 實際明細預先帶入預估的明細(改金額、增減列即可);舊的申請沒有明細就放一列「其他」。
-  const [lines, setLines] = useState<DraftLine[]>(request.lines.length > 0 ? toDraftLines(request.lines) : [{ subject: "其他", amount: String(request.amount), note: "" }]);
-  const [date, setDate] = useState(request.costDate);
-  const [note, setNote] = useState("");
+  // 上次核銷超過預估被退回的,實際明細、日期、說明帶回來接著改。
+  const redo = request.actualLines.length > 0;
+  const [lines, setLines] = useState<DraftLine[]>(
+    redo ? toDraftLines(request.actualLines) : request.lines.length > 0 ? toDraftLines(request.lines) : [{ subject: "其他", amount: String(request.amount), note: "" }]
+  );
+  const [date, setDate] = useState(redo && request.actualDate ? request.actualDate : request.costDate);
+  const [note, setNote] = useState(redo ? request.settlementNote : "");
   const [files, setFiles] = useState<File[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const excelInput = useRef<HTMLInputElement>(null);
@@ -62,7 +66,7 @@ export function ExpenseSettleForm({ request, subjects }: { request: ExpenseReque
       return;
     }
     const ok = await confirm(
-      `確定核銷 ${request.numberLabel}「${request.title}」:實際 ${actual.toLocaleString("zh-TW")} 元(核准 ${request.amount.toLocaleString("zh-TW")} 元)。核銷後會記進專案的預算,不能再改。`,
+      `確定核銷 ${request.numberLabel}「${request.title}」:實際 ${actual.toLocaleString("zh-TW")} 元(核准 ${request.amount.toLocaleString("zh-TW")} 元)。${actual > request.amount ? "實際超過核准的預估,要老闆再次同意後才會記進專案預算。" : "核銷後會記進專案的預算,不能再改。"}`,
       { title: "核銷", confirmLabel: "核銷" }
     );
     if (!ok) return;
@@ -71,6 +75,11 @@ export function ExpenseSettleForm({ request, subjects }: { request: ExpenseReque
       const result = await settleExpenseRequest(request.id, { actualAmount: actual, actualDate: date, note, lines: fromDraftLines(lines) });
       if (result.error) {
         await notify(result.error, { title: "無法核銷" });
+        return;
+      }
+      if (result.pending) {
+        await notify("實際金額超過核准的預估,已送出請老闆再次同意。同意、記進預算後,請到這張申請單的「核銷憑證」上傳憑證(ERP 報支單 Excel 也請一起補上)。", { title: "等再次同意" });
+        router.refresh();
         return;
       }
       // 核銷已經成立;憑證一個一個傳,沒傳成功的可以在申請單頁補上傳。
@@ -95,8 +104,13 @@ export function ExpenseSettleForm({ request, subjects }: { request: ExpenseReque
   return (
     <section className="rounded-lg border border-blue-200 bg-blue-50/40 p-4 dark:border-blue-900 dark:bg-blue-950/20" data-expense-settle>
       <h2 className="mb-1 text-sm font-semibold text-neutral-800 dark:text-neutral-100">核銷實際費用</h2>
+      {request.settleComment && (
+        <p className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300" data-settle-rejected-notice>
+          上次核銷超過預估,被{request.settleDecidedByName ?? "老闆"}退回:{request.settleComment}。明細、日期、說明已帶回來,修改後可以重新核銷。
+        </p>
+      )}
       <p className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
-        申請已核准:預估 {request.amount.toLocaleString("zh-TW")} 元(費用還沒發生,先算進專案預算的「已承諾」)。向公司 ERP 請款、費用實際發生後,依實際明細與日期核銷,就會改記成「已發生」;實際比核准的多,要寫原因。
+        申請已核准:預估 {request.amount.toLocaleString("zh-TW")} 元(費用還沒發生,先算進專案預算的「已承諾」)。向公司 ERP 請款、費用實際發生後,依實際明細與日期核銷,就會改記成「已發生」;實際比核准的多,要寫原因,而且要老闆再次同意才會記進預算。
       </p>
       <div className="mb-3">
         <button type="button" disabled={busy} onClick={() => excelInput.current?.click()} data-settle-import className="flex items-center gap-1.5 rounded-md border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:bg-neutral-900 dark:text-blue-300 dark:hover:bg-blue-950/40">

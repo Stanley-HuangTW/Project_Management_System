@@ -3110,6 +3110,12 @@ model ExpenseRequest {
   actualLines    Json?
   actualDate     String?
   settlementNote String    @default("")
+  /// 核銷的實際金額超過核准的預估時,要老闆再次同意:狀態是 SETTLING,這幾個人(最後一關的簽核人)其中一位簽了才算;
+  /// 退回的原因記在 settleComment,最後一位決定的人與時間記在 settleDecidedById / settleDecidedAt。
+  settleApproverIds String[] @default([])
+  settleComment     String   @default("")
+  settleDecidedById String?
+  settleDecidedAt   DateTime?
   settledAt      DateTime?
   expenseId      String?   @unique
   expense        Expense?  @relation(fields: [expenseId], references: [id], onDelete: SetNull)

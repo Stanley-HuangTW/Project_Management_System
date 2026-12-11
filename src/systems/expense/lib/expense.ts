@@ -85,7 +85,7 @@ export const EXPENSE_STATUS_LABELS: Record<ExpenseRequestStatus, string> = {
   APPROVED: "已核准・尚未發生",
   REJECTED: "已退回",
   CANCELED: "已撤回",
-  SETTLING: "核銷中",
+  SETTLING: "核銷中・超過預估,等再次同意",
   SETTLED: "已請款・費用已發生",
 };
 
@@ -396,6 +396,19 @@ export function validateExpenseInput(input: ExpenseDraftInput): string | null {
 }
 
 /** actualAmount 是 lines 的加總(核銷時由加總覆蓋)。 */
+/** 核銷的實際金額比核准的預估高,要老闆再次同意(沒超過、或比預估少,不用)。 */
+export const needsReapproval = (approvedAmount: number, actualAmount: number): boolean => actualAmount > approvedAmount;
+
+/**
+ * 核銷超過預估時,誰來再次同意:這張申請最後一關的簽核人(預設流程是總經理);最後一關只有申請人自己、或這張沒有簽核關卡,
+ * 就用預設流程裡指定的總經理。申請人不簽自己的核銷。都沒有人就回空陣列(沒有別人能簽,核銷直接成立)。
+ */
+export function pickSettlementApprovers(args: { lastStepApproverIds: string[]; fallbackIds: string[]; applicantId: string | null }): string[] {
+  const others = (ids: string[]) => [...new Set(ids)].filter((id) => id !== args.applicantId);
+  const fromLast = others(args.lastStepApproverIds);
+  return fromLast.length > 0 ? fromLast : others(args.fallbackIds);
+}
+
 export type SettlementInput = { actualAmount: number; actualDate: string; note: string; lines: ExpenseLine[] };
 
 /**

@@ -61,6 +61,18 @@ describe("費用的兩個階段", () => {
     expect(out).toContain("尚未發生。向公司 ERP 請款");
   });
 
+  it("核銷超過預估、等老闆再次同意:顯示待同意的明細,還不算已發生", () => {
+    const out = stages({ status: "SETTLING", actualAmount: 3500, actualDate: "2026-12-12", actualLines: [{ subject: "交通", amount: 3500 }], settleApproverNames: ["陳總"], settleComment: "" });
+    expect(out).toContain("等 陳總 再次同意");
+    expect(out).toContain("實際合計(待同意)");
+    expect(out).not.toContain("費用已經發生");
+  });
+
+  it("再次同意被退回:顯示原因", () => {
+    const out = stages({ status: "APPROVED", settleComment: "請補說明", settleDecidedByName: "陳總" });
+    expect(out).toContain("被陳總退回:請補說明");
+  });
+
   it("已核銷:已發生列出實際明細與差額", () => {
     const out = stages({ status: "SETTLED", actualAmount: 3500, actualDate: "2026-12-12", actualLines: [{ subject: "交通", amount: 1500 }, { subject: "住宿", amount: 2000 }] });
     expect(out).toContain("費用已經發生");

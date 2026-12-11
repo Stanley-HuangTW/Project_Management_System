@@ -24,6 +24,7 @@ import {
   canSignNow,
   currentStep,
   describeLines,
+  needsReapproval,
   formatExpenseNumber,
   normalizeLines,
   normalizeStepDefs,
@@ -51,6 +52,8 @@ import {
   describeDefs,
   loadDefaultDefs,
   loadStepNames,
+  pendingSettlementIdsFor,
+  resolveSettlementApprovers,
   loadTypeConfigs,
   loadTypeDefs,
   loadTypeSubjects,
@@ -144,6 +147,15 @@ export type ExpenseRequestDto = {
   actualDate: string | null;
   settlementNote: string;
   settledAt: string | null;
+  /** 核銷超過預估、等再次同意:等誰、(退回時的)原因、最後一位決定的人與時間。 */
+  settleApproverNames: string[];
+  settleComment: string;
+  settleDecidedByName: string | null;
+  settleDecidedAt: string | null;
+  /** 看的這個人現在能對「核銷超過預估」按同意 / 退回。 */
+  canSignSettlement: boolean;
+  /** 申請人可以撤回「核銷中」的核銷。 */
+  canWithdrawSettlement: boolean;
   /** 預算裡有沒有這張申請的「已承諾」(核准後、核銷前)。 */
   committed: boolean;
   /** 核銷的憑證(附件)。 */
@@ -178,7 +190,7 @@ async function toDtos(
   rows: Awaited<ReturnType<typeof prisma.expenseRequest.findMany<{ include: typeof requestInclude }>>>,
   viewer: { userId: string; role: string }
 ): Promise<ExpenseRequestDto[]> {
-  const ids = [...new Set(rows.flatMap((r) => r.steps.flatMap((s) => s.approverIds)))];
+  const ids = [...new Set(rows.flatMap((r) => [...r.steps.flatMap((s) => s.approverIds), ...r.settleApproverIds, ...(r.settleDecidedById ? [r.settleDecidedById] : [])]))];
   const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
   const nameOf = new Map(users.map((u) => [u.id, u.name]));
   const isAdmin = viewer.role === "ADMIN";
@@ -230,7 +242,13 @@ async function toDtos(
       actualDate: r.actualDate,
       settlementNote: r.settlementNote,
       settledAt: r.settledAt?.toISOString() ?? null,
-      committed: !!r.commitmentId && status === "APPROVED",
+      settleApproverNames: r.settleApproverIds.map((id) => nameOf.get(id) ?? "(已刪除的帳號)"),
+      settleComment: r.settleComment,
+      settleDecidedByName: r.settleDecidedById ? (nameOf.get(r.settleDecidedById) ?? "(已刪除的帳號)") : null,
+      settleDecidedAt: r.settleDecidedAt?.toISOString() ?? null,
+      canSignSettlement: status === "SETTLING" && r.settleApproverIds.includes(viewer.userId),
+      canWithdrawSettlement: mine && status === "SETTLING",
+      committed: !!r.commitmentId && (status === "APPROVED" || status === "SETTLING"),
       attachments: r.expense?.attachments ?? [],
       canAttach: (mine || isAdmin) && status === "SETTLED",
       steps,
@@ -273,7 +291,7 @@ export async function getExpenseSubjects(type: ExpenseRequestType): Promise<stri
 /** 輪到我簽的申請單。 */
 export async function listMyPendingExpenseSignatures(): Promise<ExpenseRequestDto[]> {
   const session = await requireExpenseActor();
-  const ids = await pendingExpenseIdsFor(session.userId);
+  const ids = [...(await pendingExpenseIdsFor(session.userId)), ...(await pendingSettlementIdsFor(session.userId))];
   if (ids.length === 0) return [];
   const rows = await prisma.expenseRequest.findMany({ where: { id: { in: ids } }, orderBy: { submittedAt: "asc" }, include: requestInclude });
   return toDtos(rows, session);
@@ -590,11 +608,59 @@ export async function cancelExpenseRequest(id: string): Promise<Result> {
 }
 
 /**
- * 核銷:核准之後,申請人填實際發生的金額與日期(預先帶入申請的數字)。
- * 同一步把預算裡那一筆「已承諾」結清、記一筆「實際支出」,所以錢不會同時出現兩次、也不會兩邊都沒有。
- * 實際比核准的多,要寫原因。核銷後申請單變成「已核銷」。
+ * 把核銷記進預算:建一筆「實際支出」、結清那一筆「已承諾」、申請單變成「已核銷」。錢不會同時算兩次、也不會兩邊都沒有。
+ * 申請人自己核銷(沒超過預估),或老闆再次同意之後,都走這一段。
  */
-export async function settleExpenseRequest(id: string, input: SettlementInput): Promise<Result> {
+async function bookSettlement(
+  tx: Prisma.TransactionClient,
+  req: { id: string; number: number; title: string; boardId: string; groupId: string | null; itemId: string | null; category: CostCategory; vendor: string | null; commitmentId: string | null; applicantId: string | null },
+  data: { actualAmount: number; actualLines: ExpenseLine[]; actualDate: string; note: string },
+  extra: Prisma.ExpenseRequestUncheckedUpdateInput = {}
+): Promise<Result> {
+  const commitment = req.commitmentId ? await tx.commitment.findUnique({ where: { id: req.commitmentId } }) : null;
+  const itemId = commitment?.itemId ?? (await resolveLedgerItemId(req, tx));
+  if (!itemId) return { error: NO_LEDGER_ITEM };
+  const expense = await tx.expense.create({
+    data: {
+      itemId,
+      category: req.category,
+      amount: data.actualAmount,
+      currency: "TWD",
+      originalAmount: data.actualAmount,
+      fxRate: 1,
+      date: data.actualDate,
+      vendor: req.vendor,
+      note: `費用申請 ${formatExpenseNumber(req.number)}「${req.title}」核銷(已發生)${breakdown(data.actualLines)}${data.note ? `;${data.note}` : ""}`,
+      commitmentId: commitment?.id ?? null,
+      createdById: req.applicantId,
+    },
+  });
+  if (commitment && !commitment.settled) {
+    await tx.commitment.update({ where: { id: commitment.id }, data: { settled: true, settledAt: new Date() } });
+  }
+  await tx.expenseRequest.update({
+    where: { id: req.id },
+    data: {
+      status: "SETTLED",
+      actualAmount: data.actualAmount,
+      actualLines: data.actualLines as unknown as Prisma.InputJsonValue,
+      actualDate: data.actualDate,
+      settlementNote: data.note,
+      settledAt: new Date(),
+      expenseId: expense.id,
+      ...extra,
+    },
+  });
+  return {};
+}
+
+/**
+ * 核銷:核准之後,申請人填實際發生的明細與日期(預先帶入預估的數字)。
+ * - 實際沒有超過核准的預估:同一步把預算裡那一筆「已承諾」結清、記一筆「實際支出」,申請單變成「已核銷」。
+ * - 實際比核准的高:要老闆(最後一關的簽核人)再次同意,申請單變成「核銷中」,還沒記進預算;同意後才記、退回就回到「已核准」讓申請人改。
+ *   實際比核准的多,一樣要在說明寫明原因。
+ */
+export async function settleExpenseRequest(id: string, input: SettlementInput): Promise<Result & { pending?: boolean }> {
   const session = await requireExpenseActor();
   // 實際金額就是實際明細的加總,不信畫面送來的數字。
   const actualLines = normalizeLines(input.lines);
@@ -604,53 +670,131 @@ export async function settleExpenseRequest(id: string, input: SettlementInput): 
   if (badLines) return { error: badLines };
 
   const result = await prisma.$transaction(
-    async (tx): Promise<Result & { req?: { number: number; title: string; boardId: string; amount: number } }> => {
+    async (tx): Promise<Result & { req?: { number: number; title: string; boardId: string; amount: number }; waiting?: string[] }> => {
       await tx.$queryRaw`SELECT id FROM "ExpenseRequest" WHERE id = ${id} FOR UPDATE`;
-      const req = await tx.expenseRequest.findUnique({ where: { id } });
+      const req = await tx.expenseRequest.findUnique({ where: { id }, include: { steps: { select: { order: true, approverIds: true } } } });
       if (!req) return { error: "找不到這張申請單" };
       if (req.applicantId !== session.userId) return { error: "權限不足:只有申請人可以核銷" };
       if (req.status !== "APPROVED") return { error: "只有已核准、還沒核銷的申請可以核銷" };
       const invalid = validateSettlement(req.amount, { actualAmount, actualDate: input.actualDate, note, lines: actualLines });
       if (invalid) return { error: invalid };
-      const commitment = req.commitmentId ? await tx.commitment.findUnique({ where: { id: req.commitmentId } }) : null;
-      const itemId = commitment?.itemId ?? (await resolveLedgerItemId(req, tx));
-      if (!itemId) return { error: NO_LEDGER_ITEM };
+      const info = { number: req.number, title: req.title, boardId: req.boardId, amount: req.amount };
 
-      const expense = await tx.expense.create({
-        data: {
-          itemId,
-          category: req.category,
-          amount: actualAmount,
-          currency: "TWD",
-          originalAmount: actualAmount,
-          fxRate: 1,
-          date: input.actualDate,
-          vendor: req.vendor,
-          note: `費用申請 ${formatExpenseNumber(req.number)}「${req.title}」核銷(已發生)${breakdown(actualLines)}${note ? `;${note}` : ""}`,
-          commitmentId: commitment?.id ?? null,
-          createdById: session.userId,
-        },
-      });
-      if (commitment && !commitment.settled) {
-        await tx.commitment.update({ where: { id: commitment.id }, data: { settled: true, settledAt: new Date() } });
+      if (needsReapproval(req.amount, actualAmount)) {
+        const approvers = await resolveSettlementApprovers(req);
+        if (approvers.length > 0) {
+          await tx.expenseRequest.update({
+            where: { id },
+            data: {
+              status: "SETTLING",
+              actualAmount,
+              actualLines: actualLines as unknown as Prisma.InputJsonValue,
+              actualDate: input.actualDate,
+              settlementNote: note,
+              settleApproverIds: approvers,
+              settleComment: "",
+              settleDecidedById: null,
+              settleDecidedAt: null,
+            },
+          });
+          return { req: info, waiting: approvers };
+        }
       }
-      await tx.expenseRequest.update({
-        where: { id },
-        data: { status: "SETTLED", actualAmount, actualLines: actualLines as unknown as Prisma.InputJsonValue, actualDate: input.actualDate, settlementNote: note, settledAt: new Date(), expenseId: expense.id },
-      });
-      return { req: { number: req.number, title: req.title, boardId: req.boardId, amount: req.amount } };
+      const booked = await bookSettlement(tx, req, { actualAmount, actualLines, actualDate: input.actualDate, note }, { settleApproverIds: [], settleComment: "" });
+      return booked.error ? booked : { req: info };
     },
     { timeout: 15_000 }
   );
   if (result.error || !result.req) return { error: result.error };
-  await logAudit(
-    "COST",
-    session.userId,
-    `核銷費用申請 ${formatExpenseNumber(result.req.number)}「${result.req.title}」:核准 ${result.req.amount} → 實際 ${actualAmount} 元`,
-    result.req.boardId
-  );
+  const label = `${formatExpenseNumber(result.req.number)}「${result.req.title}」`;
+  if (result.waiting) {
+    await logAudit("COST", session.userId, `送出費用申請 ${label} 的核銷:核准 ${result.req.amount} → 實際 ${actualAmount} 元,超過預估,等再次同意`, result.req.boardId);
+    await notifyApproval({
+      userIds: result.waiting,
+      actorId: session.userId,
+      message: `${session.name}的費用申請 ${label} 核銷實際 ${actualAmount.toLocaleString("zh-TW")} 元,超過核准的 ${result.req.amount.toLocaleString("zh-TW")} 元,等你再次同意`,
+      link: `/expense/${id}`,
+    });
+    revalidatePath("/expense");
+    revalidatePath(`/expense/${id}`);
+    revalidatePath("/expense/approvals");
+    return { pending: true };
+  }
+  await logAudit("COST", session.userId, `核銷費用申請 ${label}:核准 ${result.req.amount} → 實際 ${actualAmount} 元`, result.req.boardId);
   revalidatePath("/expense");
   revalidatePath(`/expense/${id}`);
+  revalidatePath("/dashboard");
+  return {};
+}
+
+/** 申請人撤回「核銷中」的核銷(還沒人同意前):回到「已核准」,可以重新核銷。 */
+export async function withdrawExpenseSettlement(id: string): Promise<Result> {
+  const session = await requireExpenseActor();
+  const req = await prisma.expenseRequest.findUnique({ where: { id }, select: { applicantId: true, status: true, number: true, title: true, boardId: true } });
+  if (!req) return { error: "找不到這張申請單" };
+  if (req.applicantId !== session.userId) return { error: "權限不足:只有申請人可以撤回核銷" };
+  if (req.status !== "SETTLING") return { error: "這張申請現在不是核銷中" };
+  await prisma.expenseRequest.update({ where: { id }, data: { status: "APPROVED", settleApproverIds: [], settleComment: "" } });
+  await logAudit("COST", session.userId, `撤回費用申請 ${formatExpenseNumber(req.number)}「${req.title}」的核銷`, req.boardId);
+  revalidatePath("/expense");
+  revalidatePath(`/expense/${id}`);
+  revalidatePath("/expense/approvals");
+  return {};
+}
+
+/**
+ * 老闆再次同意核銷超過預估的部分:核准 = 記進預算的「實際支出」(申請單變成「已核銷」);
+ * 退回(要寫原因)= 回到「已核准」,申請人看得到原因,可以修改實際明細或補說明後重新核銷。
+ */
+export async function decideExpenseSettlement(id: string, decision: "APPROVED" | "REJECTED", comment = ""): Promise<Result> {
+  const session = await requireExpenseActor();
+  const reason = comment.trim();
+  if (decision === "REJECTED" && !reason) return { error: "退回要寫原因,申請人才知道要補什麼" };
+  if (reason.length > 4000) return { error: "內容太長了(上限 4000 字)" };
+
+  const result = await prisma.$transaction(
+    async (tx): Promise<Result & { req?: { number: number; title: string; boardId: string; applicantId: string | null; actualAmount: number } }> => {
+      await tx.$queryRaw`SELECT id FROM "ExpenseRequest" WHERE id = ${id} FOR UPDATE`;
+      const req = await tx.expenseRequest.findUnique({ where: { id } });
+      if (!req) return { error: "找不到這張申請單" };
+      if (req.status !== "SETTLING" || !req.settleApproverIds.includes(session.userId)) return { error: "現在還沒輪到你簽,或這張已經處理過了" };
+      const actualAmount = req.actualAmount ?? 0;
+      const info = { number: req.number, title: req.title, boardId: req.boardId, applicantId: req.applicantId, actualAmount };
+      const decided = { settleComment: reason, settleDecidedById: session.userId, settleDecidedAt: new Date() };
+      if (decision === "REJECTED") {
+        await tx.expenseRequest.update({ where: { id }, data: { status: "APPROVED", settleApproverIds: [], ...decided } });
+        return { req: info };
+      }
+      const booked = await bookSettlement(
+        tx,
+        req,
+        { actualAmount, actualLines: normalizeLines(req.actualLines), actualDate: req.actualDate ?? new Date().toISOString().slice(0, 10), note: req.settlementNote },
+        decided
+      );
+      return booked.error ? booked : { req: info };
+    },
+    { timeout: 15_000 }
+  );
+  if (result.error || !result.req) return { error: result.error };
+  const label = `${formatExpenseNumber(result.req.number)}「${result.req.title}」`;
+  await logAudit(
+    "APPROVAL",
+    session.userId,
+    `${decision === "APPROVED" ? "再次同意" : "退回"}費用申請 ${label} 的核銷(實際 ${result.req.actualAmount} 元,超過預估)${reason ? `:${reason}` : ""}`,
+    result.req.boardId
+  );
+  await notifyApproval({
+    userIds: result.req.applicantId ? [result.req.applicantId] : [],
+    actorId: session.userId,
+    message:
+      decision === "APPROVED"
+        ? `${session.name}同意了你的費用申請 ${label} 的核銷(實際 ${result.req.actualAmount.toLocaleString("zh-TW")} 元),已記進專案預算`
+        : `${session.name}退回了你的費用申請 ${label} 的核銷:${reason}`,
+    link: `/expense/${id}`,
+  });
+  revalidatePath("/expense");
+  revalidatePath(`/expense/${id}`);
+  revalidatePath("/expense/approvals");
   revalidatePath("/dashboard");
   return {};
 }

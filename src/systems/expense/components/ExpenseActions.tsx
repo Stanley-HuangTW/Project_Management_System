@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
-import { cancelExpenseRequest, decideExpenseRequest, deleteExpenseRequest, submitExpenseRequest, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
+import { cancelExpenseRequest, decideExpenseRequest, decideExpenseSettlement, deleteExpenseRequest, submitExpenseRequest, withdrawExpenseSettlement, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
 import { actionErrorMessage } from "@/shared/lib/userError";
 
 const primary = "rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40";
@@ -51,8 +51,50 @@ export function ExpenseActions({ request, compact = false, redirectAfterDelete =
     await run(() => decideExpenseRequest(request.id, decision, note), decision === "APPROVED" ? "無法核准" : "無法退回");
   }
 
+  /** 老闆再次同意:核銷的實際金額超過核准的預估。 */
+  async function signSettlement(decision: "APPROVED" | "REJECTED") {
+    const actual = request.actualAmount ?? 0;
+    const note = await prompt(
+      decision === "APPROVED"
+        ? `同意 ${request.numberLabel}「${request.title}」核銷:實際 ${actual.toLocaleString("zh-TW")} 元,超過核准的 ${request.amount.toLocaleString("zh-TW")} 元。同意後會記進專案預算的「實際支出」。要附備註的話寫在這裡,可以留空。`
+        : `退回 ${request.numberLabel}「${request.title}」的核銷(實際 ${actual.toLocaleString("zh-TW")} 元,超過核准的 ${request.amount.toLocaleString("zh-TW")} 元),請寫下原因(申請人會收到通知,可以修改後重新核銷)。`,
+      {
+        title: decision === "APPROVED" ? "同意核銷" : "退回核銷",
+        placeholder: decision === "APPROVED" ? "備註(選填)" : "原因",
+        required: decision === "REJECTED",
+        confirmLabel: decision === "APPROVED" ? "同意" : "退回",
+      }
+    );
+    if (note === null) return;
+    await run(() => decideExpenseSettlement(request.id, decision, note), decision === "APPROVED" ? "無法同意" : "無法退回");
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-2" data-expense-actions>
+      {request.canSignSettlement && (
+        <>
+          <button type="button" disabled={busy} onClick={() => void signSettlement("APPROVED")} data-settle-approve className={approve}>
+            同意核銷
+          </button>
+          <button type="button" disabled={busy} onClick={() => void signSettlement("REJECTED")} data-settle-reject className={danger}>
+            退回核銷
+          </button>
+        </>
+      )}
+      {!compact && request.canWithdrawSettlement && (
+        <button
+          type="button"
+          disabled={busy}
+          data-settle-withdraw
+          className={plain}
+          onClick={async () => {
+            const ok = await confirm(`確定撤回 ${request.numberLabel}「${request.title}」的核銷嗎?會回到「已核准」,可以修改後重新核銷。`, { title: "撤回核銷", confirmLabel: "撤回" });
+            if (ok) await run(() => withdrawExpenseSettlement(request.id), "無法撤回");
+          }}
+        >
+          撤回核銷
+        </button>
+      )}
       {request.canSign && (
         <>
           <button type="button" disabled={busy} onClick={() => void sign("APPROVED")} data-expense-approve className={approve}>

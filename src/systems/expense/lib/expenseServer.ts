@@ -13,6 +13,7 @@ import {
   legacyStepDefs,
   normalizeStepDefs,
   normalizeSubjects,
+  pickSettlementApprovers,
   stepDefLabel,
   type ExpenseRequestType,
   type ResolvedStep,
@@ -182,8 +183,30 @@ export async function pendingExpenseIdsFor(userId: string): Promise<string[]> {
   return rows.filter((r) => currentStep(r.steps)?.approverIds.includes(userId)).map((r) => r.id);
 }
 
+/** 核銷超過預估、等我再次同意的申請。 */
+export async function pendingSettlementIdsFor(userId: string): Promise<string[]> {
+  const rows = await prisma.expenseRequest.findMany({
+    where: { status: "SETTLING", settleApproverIds: { has: userId } },
+    orderBy: { updatedAt: "asc" },
+    select: { id: true },
+  });
+  return rows.map((r) => r.id);
+}
+
 export async function countPendingExpense(userId: string): Promise<number> {
-  return (await pendingExpenseIdsFor(userId)).length;
+  const [steps, settlements] = await Promise.all([pendingExpenseIdsFor(userId), pendingSettlementIdsFor(userId)]);
+  return steps.length + settlements.length;
+}
+
+/**
+ * 核銷超過預估時再次同意的人:這張申請最後一關的簽核人;沒有就用預設流程裡指定的總經理(最後一個有選人的「指定人員」關卡)。
+ * 申請人不簽自己的核銷。回傳空陣列 = 沒有別人能簽。
+ */
+export async function resolveSettlementApprovers(req: { applicantId: string | null; steps: { order: number; approverIds: string[] }[] }): Promise<string[]> {
+  const last = [...req.steps].sort((a, b) => b.order - a.order)[0];
+  const defaults = await loadDefaultDefs();
+  const gm = [...defaults].reverse().find((d) => d.kind === "USER" && d.userId);
+  return pickSettlementApprovers({ lastStepApproverIds: last?.approverIds ?? [], fallbackIds: gm && gm.kind === "USER" ? [gm.userId] : [], applicantId: req.applicantId });
 }
 
 /**
@@ -209,7 +232,7 @@ export async function resolveLedgerItemId(
 /** 我看得到的申請:自己申請的、有我在簽核名單上的、管理者看全部。 */
 export function expenseVisibleWhere(viewer: { userId: string; role: string }) {
   if (viewer.role === "ADMIN") return {};
-  return { OR: [{ applicantId: viewer.userId }, { steps: { some: { approverIds: { has: viewer.userId } } } }] };
+  return { OR: [{ applicantId: viewer.userId }, { steps: { some: { approverIds: { has: viewer.userId } } } }, { settleApproverIds: { has: viewer.userId } }] };
 }
 
 /**
