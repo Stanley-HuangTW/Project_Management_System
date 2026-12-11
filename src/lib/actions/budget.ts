@@ -28,6 +28,7 @@ import { logAudit } from "@/shared/lib/activityLog";
 import { toMoney, fxExposure, isBaseCurrency } from "@/lib/currency";
 import { effectiveRateMap, loadSlotRates } from "@/lib/labourRate";
 import { refreshBomMaterial } from "@/lib/bomMaterial";
+import { NRE_NOTE } from "@/lib/budgetApply";
 import { nreByCostCategory, planNreApply, planNreUnapply, NRE_COST_CATEGORY, WHOLE_PROJECT_LABEL, type NreApplyPlan } from "@/lib/nre";
 import { buildLabourSheet } from "@/lib/labourSheet";
 import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
@@ -739,7 +740,6 @@ export async function setBudget(
   return {};
 }
 
-const NRE_NOTE = "由 NRE 報價單帶入";
 
 /**
  * 帶入的共同部分:從這個階段「還沒帶入」的報價列裡,挑出要帶入的(指定哪幾筆,或指定哪幾類的全部),
