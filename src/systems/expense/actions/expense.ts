@@ -29,9 +29,11 @@ import {
   normalizeLines,
   normalizeStepDefs,
   normalizeSubjects,
+  subjectKeys,
   sumLines,
   validateLines,
   type ExpenseLine,
+  type SubjectDef,
   stepDefLabel,
   stepDisplayLabel,
   EXPENSE_ROLES,
@@ -286,7 +288,7 @@ export async function getExpenseRequest(id: string): Promise<ExpenseRequestDto |
 }
 
 /** 一類申請可以選的會計科目(核銷表單用)。 */
-export async function getExpenseSubjects(type: ExpenseRequestType): Promise<string[]> {
+export async function getExpenseSubjects(type: ExpenseRequestType): Promise<SubjectDef[]> {
   await requireExpenseActor();
   return (await loadTypeSubjects())[type] ?? [];
 }
@@ -305,7 +307,7 @@ export type ExpenseFormContext = {
   /** 每一種申請要簽哪些關(名稱與「超過多少元才簽」):表單上預告簽核流程用。 */
   flows: Record<ExpenseRequestType, { label: string; amountOver: number | null }[]>;
   /** 每一類申請可以選的會計科目(管理者在設定頁維護)。 */
-  subjects: Record<ExpenseRequestType, string[]>;
+  subjects: Record<ExpenseRequestType, SubjectDef[]>;
 };
 
 /** 新增申請時能選的專案(自己看得到的看板)與它們的階段(分組)。 */
@@ -391,7 +393,7 @@ export async function getExpenseNrePrefill(nreLineId: string): Promise<{ prefill
       purpose: [line.basis, line.note].filter((v): v is string => !!v && !!v.trim()).join("\n"),
       vendor: line.vendor ?? "",
       costDate: line.startDate ?? today,
-      lines: [{ subject: hint && subjects.includes(hint) ? hint : "", amount: line.amount }],
+      lines: [{ subject: hint && subjectKeys(subjects).includes(hint) ? hint : "", amount: line.amount }],
       sourceLabel: `NRE 報價單 · ${line.phase?.name ?? "整個專案"} · ${line.description}`,
     },
   };
@@ -403,7 +405,7 @@ export async function saveExpenseDraft(id: string | null, raw: ExpenseDraftInput
   const input = clean(raw);
   const invalid = validateExpenseInput(input);
   if (invalid) return { error: invalid };
-  const badLines = validateLines(input.lines, { allowed: (await loadTypeSubjects())[input.type] });
+  const badLines = validateLines(input.lines, { allowed: subjectKeys((await loadTypeSubjects())[input.type]) });
   if (badLines) return { error: badLines };
   // 從 NRE 報價單帶來的新申請:那一列報價要真的在這個專案裡,而且申請人要是這個專案的 PMD / Project Leader。
   const nreLineId = !id && raw.nreLineId ? raw.nreLineId : null;
@@ -480,7 +482,7 @@ export async function submitExpenseRequest(id: string): Promise<Result & { statu
     vendor: req.vendor,
   });
   if (invalid) return { error: invalid };
-  const badLines = validateLines(normalizeLines(req.lines), { allowed: (await loadTypeSubjects())[req.type] });
+  const badLines = validateLines(normalizeLines(req.lines), { allowed: subjectKeys((await loadTypeSubjects())[req.type]) });
   if (badLines) return { error: badLines };
 
   const defs = (await loadTypeDefs())[req.type];
@@ -868,7 +870,7 @@ export async function parseExpenseExcel(requestId: string, formData: FormData): 
     where: { id: requestId },
     select: { applicantId: true, status: true, type: true, startDate: true, endDate: true, destination: true },
   });
-  const subjects = req ? (await loadTypeSubjects())[req.type] : [];
+  const subjects = req ? subjectKeys((await loadTypeSubjects())[req.type]) : [];
   if (!req) return { error: "找不到這張申請單" };
   if (req.applicantId !== session.userId) return { error: "權限不足:只有申請人可以匯入" };
   if (req.status !== "APPROVED") return { error: "只有已核准、還沒核銷的申請可以匯入" };
@@ -941,7 +943,7 @@ export type ExpenseSettingsDto = {
   /** 預設簽核流程(依序):各類別勾「沿用預設」就用它。 */
   defaultSteps: StepDef[];
   /** A–E 各類別:名稱、說明、會計科目、是否沿用預設流程、自己的流程。 */
-  types: { type: ExpenseRequestType; code: string; label: string; detail: string; followDefault: boolean; steps: StepDef[]; subjects: string[] }[];
+  types: { type: ExpenseRequestType; code: string; label: string; detail: string; followDefault: boolean; steps: StepDef[]; subjects: SubjectDef[] }[];
   /** 專案花費總覽誰看得到:這些專案角色的人看自己專案的;這些組織單位的主管與指定的人看全部。 */
   spendView: { roles: GroupRole[]; orgIds: string[]; userIds: string[] };
   /** F 人力費用:只列出,不能在這裡申請(由專案管理的人力表預估審核)。 */
@@ -986,7 +988,7 @@ const MAX_STEPS_PER_TYPE = 10;
 export async function saveExpenseSettings(input: {
   spendView: { roles: GroupRole[]; orgIds: string[]; userIds: string[] };
   defaultSteps: StepDef[];
-  types: { type: ExpenseRequestType; followDefault: boolean; steps: StepDef[]; subjects: string[] }[];
+  types: { type: ExpenseRequestType; followDefault: boolean; steps: StepDef[]; subjects: SubjectDef[] }[];
 }): Promise<Result> {
   const session = await requireExpenseAdmin();
   const spendRoles = [...new Set((input.spendView?.roles ?? []).filter((r) => EXPENSE_ROLES.includes(r)))];
@@ -1008,7 +1010,7 @@ export async function saveExpenseSettings(input: {
   const def = checkSteps("預設簽核流程", input.defaultSteps);
   if (def.error) return { error: def.error };
 
-  const rows: { type: ExpenseRequestType; followDefault: boolean; steps: StepDef[]; subjects: string[] }[] = [];
+  const rows: { type: ExpenseRequestType; followDefault: boolean; steps: StepDef[]; subjects: SubjectDef[] }[] = [];
   for (const t of input.types) {
     if (!EXPENSE_TYPES.includes(t.type)) return { error: "不認得的申請類型" };
     const name = EXPENSE_TYPE_LABELS[t.type];
@@ -1043,8 +1045,8 @@ export async function saveExpenseSettings(input: {
     ...rows.map((r) =>
       prisma.expenseTypeConfig.upsert({
         where: { type: r.type },
-        create: { type: r.type, steps: [], followDefault: r.followDefault, subjects: r.subjects, ...(r.followDefault ? {} : { stepDefs: json(r.steps) }) },
-        update: { steps: [], followDefault: r.followDefault, subjects: r.subjects, ...(r.followDefault ? {} : { stepDefs: json(r.steps) }) },
+        create: { type: r.type, steps: [], followDefault: r.followDefault, subjects: r.subjects as unknown as Prisma.InputJsonValue, ...(r.followDefault ? {} : { stepDefs: json(r.steps) }) },
+        update: { steps: [], followDefault: r.followDefault, subjects: r.subjects as unknown as Prisma.InputJsonValue, ...(r.followDefault ? {} : { stepDefs: json(r.steps) }) },
       })
     ),
   ]);
@@ -1055,7 +1057,7 @@ export async function saveExpenseSettings(input: {
   await logAudit(
     "SETTINGS",
     session.userId,
-    `更新費用申請系統的簽核設定:專案花費可見範圍(角色 ${spendRoles.join("、") || "無"};單位 ${spendOrgIds.length} 個;指定 ${spendUserIds.length} 人);預設流程「${flow(def.steps)}」;${rows.map((r) => `${EXPENSE_TYPE_LABELS[r.type]}${r.followDefault ? "沿用預設" : `自己的流程「${flow(r.steps)}」`},會計科目:${r.subjects.join("、")}`).join(";")}`
+    `更新費用申請系統的簽核設定:專案花費可見範圍(角色 ${spendRoles.join("、") || "無"};單位 ${spendOrgIds.length} 個;指定 ${spendUserIds.length} 人);預設流程「${flow(def.steps)}」;${rows.map((r) => `${EXPENSE_TYPE_LABELS[r.type]}${r.followDefault ? "沿用預設" : `自己的流程「${flow(r.steps)}」`},會計科目:${subjectKeys(r.subjects).join("、")}`).join(";")}`
   );
   revalidatePath("/expense/settings");
   return {};

@@ -7,7 +7,7 @@ import { managerChain } from "@/shared/lib/approvalLevels";
 import { canViewBudgetOn } from "@/lib/budgetAccessServer";
 import { DEFAULT_SPEND_VIEW, spendScope, type SpendScope, type SpendViewConfig } from "@/systems/expense/lib/expenseSpend";
 import {
-  DEFAULT_SUBJECTS,
+  defaultSubjectDefs,
   EXPENSE_TYPES,
   MAX_SUPERVISOR_LEVEL,
   currentStep,
@@ -19,6 +19,7 @@ import {
   stepDefLabel,
   type ExpenseRequestType,
   type ResolvedStep,
+  type SubjectDef,
   type StepDef,
 } from "@/systems/expense/lib/expense";
 
@@ -115,12 +116,12 @@ export async function loadTypeDefs(): Promise<Record<ExpenseRequestType, StepDef
 }
 
 /** 每一類申請可以選的會計科目:設定頁存過的用設定的(空的也算設定),沒存過的用預設清單。 */
-export async function loadTypeSubjects(): Promise<Record<ExpenseRequestType, string[]>> {
+export async function loadTypeSubjects(): Promise<Record<ExpenseRequestType, SubjectDef[]>> {
   const rows = await prisma.expenseTypeConfig.findMany({ select: { type: true, subjects: true } });
-  const out = {} as Record<ExpenseRequestType, string[]>;
+  const out = {} as Record<ExpenseRequestType, SubjectDef[]>;
   for (const type of EXPENSE_TYPES) {
     const row = rows.find((r) => r.type === type);
-    out[type] = row?.subjects !== null && row?.subjects !== undefined ? normalizeSubjects(row.subjects) : [...DEFAULT_SUBJECTS[type]];
+    out[type] = row?.subjects !== null && row?.subjects !== undefined ? normalizeSubjects(row.subjects) : defaultSubjectDefs(type);
   }
   return out;
 }

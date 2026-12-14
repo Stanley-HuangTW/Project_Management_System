@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { FileSpreadsheet, Paperclip } from "lucide-react";
 import { parseExpenseExcel, settleExpenseRequest, uploadExpenseAttachment, type ExpenseExcelImport, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
-import { validateSettlement } from "@/systems/expense/lib/expense";
+import { validateSettlement, type SubjectDef } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { ExpenseLinesEditor, draftTotal, fromDraftLines, toDraftLines, type DraftLine } from "@/systems/expense/components/ExpenseLinesEditor";
 
@@ -13,7 +13,7 @@ const inputClass =
   "w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
 
 /** 核銷:已核准的申請,申請人填實際發生的金額與日期(預先帶入申請的數字),按下去就記進預算的「實際支出」。 */
-export function ExpenseSettleForm({ request, subjects }: { request: ExpenseRequestDto; subjects: string[] }) {
+export function ExpenseSettleForm({ request, subjects }: { request: ExpenseRequestDto; subjects: SubjectDef[] }) {
   const router = useRouter();
   const { confirm, notify } = useDialogs();
   const [busy, setBusy] = useState(false);

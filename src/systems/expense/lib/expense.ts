@@ -341,13 +341,50 @@ export function joinSubject(code: string, name: string): string {
   return c && n ? `${c} ${n}` : c || n;
 }
 
-/** 整理會計科目清單:去空白、同名只留一個、太長的截掉;不是陣列就回空陣列。 */
-export function normalizeSubjects(input: unknown): string[] {
+/** 一個會計科目:會計代碼、科目名稱、備註(給申請人看的提示,例如什麼情況選這個科目)。申請明細上存的科目是「代碼 名稱」一個字串(subjectKey)。 */
+export type SubjectDef = { code: string; name: string; note: string };
+
+export const subjectKey = (d: Pick<SubjectDef, "code" | "name">): string => joinSubject(d.code, d.name);
+export const subjectKeys = (defs: SubjectDef[]): string[] => defs.map(subjectKey);
+
+/** 預設科目的備註(會計提供的資本化 / 費用化大原則與扣繳說明)。 */
+export const DEFAULT_SUBJECT_NOTES: Record<string, string> = {
+  "6360 材料費": "耐用年限不及 2 年的費用化項目(樣機物料、PCB 製作、測試用材料等)",
+  "6326 雜項購置": "耐用年限 2 年以上、單項金額不超過 8 萬元的費用化項目",
+  "1636 模具設備成本": "資本化:耐用超過 2 年,單項 8 萬元以上(或單項不到 8 萬但整批超過 8 萬)",
+  "1661 試驗設備成本": "資本化:耐用超過 2 年,單項 8 萬元以上(或單項不到 8 萬但整批超過 8 萬)",
+  "1681 研發測試用設備成本": "資本化:耐用超過 2 年,單項 8 萬元以上(或單項不到 8 萬但整批超過 8 萬)",
+  "6117 廣告費": "市場宣傳 / 文宣費用",
+  "6390-01 勞務費(申報扣繳)": "委外設計勞務費,需申報扣繳",
+  "6390-02 勞務費(非申報扣繳)": "委外設計勞務費,免申報扣繳",
+};
+
+/** 沒有設定時某一類申請的會計科目(含備註)。 */
+export function defaultSubjectDefs(type: ExpenseRequestType): SubjectDef[] {
+  return DEFAULT_SUBJECTS[type].map((s) => ({ ...splitSubject(s), note: DEFAULT_SUBJECT_NOTES[s] ?? "" }));
+}
+
+/**
+ * 整理會計科目清單(資料庫裡存的或設定頁送來的):舊的存法是「代碼 名稱」字串,新的是 { code, name, note };
+ * 去空白、代碼與名稱都空的丟掉、同一個科目(代碼 + 名稱)只留一個、太長的截掉;不是陣列就回空陣列。
+ */
+export function normalizeSubjects(input: unknown): SubjectDef[] {
   if (!Array.isArray(input)) return [];
-  const out: string[] = [];
+  const out: SubjectDef[] = [];
+  const seen = new Set<string>();
   for (const v of input) {
-    const name = typeof v === "string" ? v.trim().slice(0, 40) : "";
-    if (name && !out.includes(name)) out.push(name);
+    let def: SubjectDef | null = null;
+    if (typeof v === "string") def = { ...splitSubject(v.slice(0, 40)), note: "" };
+    else if (v && typeof v === "object") {
+      const o = v as Record<string, unknown>;
+      const str = (x: unknown, max: number) => (typeof x === "string" ? x.trim().slice(0, max) : "");
+      def = { code: str(o.code, 12), name: str(o.name, 27), note: str(o.note, 200) };
+    }
+    if (!def) continue;
+    const key = subjectKey(def);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(def);
   }
   return out.slice(0, MAX_SUBJECTS_PER_TYPE);
 }

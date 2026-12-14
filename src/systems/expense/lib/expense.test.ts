@@ -18,6 +18,8 @@ import {
   normalizeLines,
   normalizeStepDefs,
   normalizeSubjects,
+  defaultSubjectDefs,
+  subjectKeys,
   planSteps,
   progressText,
   stepDefLabel,
@@ -317,8 +319,24 @@ describe("會計代碼與科目名稱", () => {
 
 describe("會計科目與明細", () => {
   it("科目清單去空白、去重複、不是陣列就空", () => {
-    expect(normalizeSubjects([" 交通 ", "住宿", "交通", "", 5])).toEqual(["交通", "住宿"]);
+    expect(normalizeSubjects([" 交通 ", "住宿", "交通", "", 5])).toEqual([
+      { code: "", name: "交通", note: "" },
+      { code: "", name: "住宿", note: "" },
+    ]);
     expect(normalizeSubjects(null)).toEqual([]);
+  });
+  it("科目:舊的字串存法與新的物件(代碼、名稱、備註)都讀得進來,key 是「代碼 名稱」", () => {
+    const defs = normalizeSubjects(["6360 材料費", { code: " 6326 ", name: "雜項購置", note: " 耐用 2 年以上 " }, { code: "6326", name: "雜項購置", note: "重複" }, { code: "", name: "", note: "空的" }]);
+    expect(defs).toEqual([
+      { code: "6360", name: "材料費", note: "" },
+      { code: "6326", name: "雜項購置", note: "耐用 2 年以上" },
+    ]);
+    expect(subjectKeys(defs)).toEqual(["6360 材料費", "6326 雜項購置"]);
+  });
+  it("預設科目有備註,key 跟 DEFAULT_SUBJECTS 一樣", () => {
+    const defs = defaultSubjectDefs("PROTO");
+    expect(subjectKeys(defs)).toEqual(DEFAULT_SUBJECTS.PROTO);
+    expect(defs.find((d) => d.code === "6360")?.note).toContain("2 年");
   });
   it("明細:格式不對的丟掉、金額取整數、可加總", () => {
     const lines = normalizeLines([{ subject: " 交通 ", amount: 1000.4, note: " 高鐵 " }, { subject: "住宿", amount: 2000 }, { amount: 5 }, "x"]);

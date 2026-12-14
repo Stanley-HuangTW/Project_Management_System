@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import type { ExpenseLine } from "@/systems/expense/lib/expense";
+import { subjectKey, type ExpenseLine, type SubjectDef } from "@/systems/expense/lib/expense";
 
 const inputClass =
   "rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
@@ -33,7 +33,7 @@ export function ExpenseLinesEditor({
 }: {
   lines: DraftLine[];
   onChange: (next: DraftLine[]) => void;
-  subjects: string[];
+  subjects: SubjectDef[];
   total: number;
   totalLabel: string;
 }) {
@@ -43,20 +43,25 @@ export function ExpenseLinesEditor({
       <ul className="space-y-1.5">
         {lines.map((l, i) => (
           <li key={i} className="flex flex-wrap items-center gap-2" data-expense-line={i}>
-            <select value={l.subject} onChange={(e) => patch(i, { subject: e.target.value })} className={`${inputClass} w-36`} data-line="subject" aria-label="會計科目">
+            <select value={l.subject} onChange={(e) => patch(i, { subject: e.target.value })} className={`${inputClass} w-56`} data-line="subject" aria-label="會計科目">
               <option value="">(選會計科目)</option>
-              {l.subject && !subjects.includes(l.subject) && <option value={l.subject}>{l.subject}</option>}
+              {l.subject && !subjects.some((s) => subjectKey(s) === l.subject) && <option value={l.subject}>{l.subject}</option>}
               {subjects.map((s) => (
-                <option key={s} value={s}>
-                  {s}
+                <option key={subjectKey(s)} value={subjectKey(s)}>
+                  {subjectKey(s)}
                 </option>
               ))}
             </select>
             <input type="number" min={1} step={1} value={l.amount} onChange={(e) => patch(i, { amount: e.target.value })} placeholder="金額" className={`${inputClass} w-32 text-right`} data-line="amount" aria-label="金額(台幣,元)" />
-            <input value={l.note} onChange={(e) => patch(i, { note: e.target.value })} maxLength={200} placeholder="備註(選填)" className={`${inputClass} min-w-[8rem] flex-1`} data-line="note" aria-label="備註" />
+            <input value={l.note} onChange={(e) => patch(i, { note: e.target.value })} maxLength={200} placeholder="細部資訊(品名、用途、數量…)" className={`${inputClass} min-w-[12rem] flex-[2]`} data-line="note" aria-label="細部資訊" />
             <button type="button" onClick={() => onChange(lines.filter((_, k) => k !== i))} aria-label="刪除這一列" data-line-remove className="rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
               <X size={14} />
             </button>
+            {subjects.find((s) => subjectKey(s) === l.subject)?.note && (
+              <p className="w-full pl-1 text-[11px] text-neutral-400 dark:text-neutral-500" data-line-hint>
+                {subjects.find((s) => subjectKey(s) === l.subject)?.note}
+              </p>
+            )}
           </li>
         ))}
       </ul>

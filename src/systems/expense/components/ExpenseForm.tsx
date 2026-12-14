@@ -8,6 +8,7 @@ import {
   EXPENSE_TYPES,
   EXPENSE_TYPE_LABELS,
   SUBJECT_HINTS,
+  subjectKeys,
   type ExpenseDraftInput,
   type ExpenseRequestType,
 } from "@/systems/expense/lib/expense";
@@ -132,7 +133,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
               const next = e.target.value as ExpenseRequestType;
               setType(next);
               // 換類型:不在新類型清單裡的科目清掉,請重新選。
-              setLines((prev) => prev.map((l) => (l.subject && !context.subjects[next].includes(l.subject) ? { ...l, subject: "" } : l)));
+              setLines((prev) => prev.map((l) => (l.subject && !subjectKeys(context.subjects[next]).includes(l.subject) ? { ...l, subject: "" } : l)));
             }}
             disabled={!!initial && initial.status !== "DRAFT"} className={inputClass} data-field="type">
             {EXPENSE_TYPES.map((t) => (
@@ -197,7 +198,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
         <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">
           預估費用明細(台幣,元)<span className="ml-0.5 text-red-500">*</span>
         </span>
-        <p className="mb-2 text-[11px] text-neutral-400 dark:text-neutral-500">一個會計科目一列,可以列多筆;申請金額是各列加總。這是預估,核准後費用還沒發生,之後向 ERP 請款時再依實際花費核銷。</p>
+        <p className="mb-2 text-[11px] text-neutral-400 dark:text-neutral-500">一個會計科目一列,可以列多筆;選了科目後在右邊的欄位寫這筆費用的細部資訊(品名、用途、數量…);申請金額是各列加總。這是預估,核准後費用還沒發生,之後向 ERP 請款時再依實際花費核銷。</p>
         {SUBJECT_HINTS[type] && (
           <p className="mb-2 rounded-md bg-neutral-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400" data-subject-hint>
             {SUBJECT_HINTS[type]}
