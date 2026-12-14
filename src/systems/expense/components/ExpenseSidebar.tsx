@@ -18,6 +18,7 @@ export function ExpenseSidebar({
   canSwitchToPm,
   canSwitchToIssues,
   pendingApprovals = 0,
+  canViewSpend = false,
 }: {
   userName: string;
   isAdmin: boolean;
@@ -27,6 +28,8 @@ export function ExpenseSidebar({
   canSwitchToIssues: boolean;
   /** 輪到我簽的申請有幾張。 */
   pendingApprovals?: number;
+  /** 看得到專案花費總覽(管理者、總經理,或管理者在設定頁指定的角色 / 單位主管 / 人)。 */
+  canViewSpend?: boolean;
 }) {
   const pathname = usePathname();
   const [profileOpen, setProfileOpen] = useState(false);
@@ -63,13 +66,15 @@ export function ExpenseSidebar({
             </span>
           )}
         </Link>
+        {canViewSpend && (
+          <Link href="/expense/projects" className={link(pathname.startsWith("/expense/projects"))} data-testid="expense-projects-link">
+            <PiggyBank size={15} /> <span className="whitespace-nowrap">專案花費</span>
+          </Link>
+        )}
         {isAdmin && (
           <>
             <Link href="/expense/all" className={link(pathname.startsWith("/expense/all"))} data-testid="expense-all-link">
               <ListTree size={15} /> <span className="whitespace-nowrap">全部申請</span>
-            </Link>
-            <Link href="/expense/projects" className={link(pathname.startsWith("/expense/projects"))} data-testid="expense-projects-link">
-              <PiggyBank size={15} /> <span className="whitespace-nowrap">專案花費</span>
             </Link>
             <Link href="/expense/settings" className={link(pathname.startsWith("/expense/settings"))} data-testid="expense-settings-link">
               <Settings2 size={15} /> <span className="whitespace-nowrap">簽核設定</span>

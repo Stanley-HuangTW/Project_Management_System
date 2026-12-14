@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireExpenseSession } from "@/systems/expense/lib/expenseServer";
+import { requireExpenseSession, spendScopeFor } from "@/systems/expense/lib/expenseServer";
+import { canViewAnySpend } from "@/systems/expense/lib/expenseSpend";
 import { getExpenseProjectOverview } from "@/systems/expense/actions/expense";
 import { money } from "@/systems/expense/components/expenseUi";
 
-/** 專案花費(管理者):每個專案目前花多少錢、已承諾多少、還有多少預算;數字跟專案管理系統的預算頁同一份帳。 */
+/** 專案花費:每個專案目前花多少錢、已承諾多少、還有多少預算;數字跟專案管理系統的預算頁同一份帳。管理者與總經理看全部,其他人看管理者在設定頁指定的(預設是自己擔任 PMD / Project Leader 的專案)。 */
 export default async function ExpenseProjectsPage() {
   const session = await requireExpenseSession();
-  if (session.role !== "ADMIN") redirect("/expense");
+  const scope = await spendScopeFor(session);
+  if (!canViewAnySpend(scope)) redirect("/expense");
+  const isAdmin = session.role === "ADMIN";
   const rows = await getExpenseProjectOverview();
   const sum = (pick: (r: (typeof rows)[number]) => number) => rows.reduce((t, r) => t + pick(r), 0);
   return (
@@ -51,10 +54,14 @@ export default async function ExpenseProjectsPage() {
                     {r.pendingCount > 0 ? `${r.pendingCount} 件 / ${money(r.pendingAmount)}` : "—"}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right text-xs">
-                    <Link href={`/expense/all?board=${r.boardId}`} className="text-blue-700 hover:underline dark:text-blue-400">
-                      申請
-                    </Link>
-                    <span className="mx-1 text-neutral-300">·</span>
+                    {isAdmin && (
+                      <>
+                        <Link href={`/expense/all?board=${r.boardId}`} className="text-blue-700 hover:underline dark:text-blue-400">
+                          申請
+                        </Link>
+                        <span className="mx-1 text-neutral-300">·</span>
+                      </>
+                    )}
                     <Link href={`/boards/${r.boardId}?view=budget`} className="text-blue-700 hover:underline dark:text-blue-400">
                       預算頁
                     </Link>

@@ -230,6 +230,7 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
   const [busy, setBusy] = useState(false);
   const [defaultSteps, setDefaultSteps] = useState<StepDef[]>(initial.defaultSteps);
   const [types, setTypes] = useState(initial.types);
+  const [spendView, setSpendView] = useState(initial.spendView);
   const lists: Lists = { orgUnits: initial.orgUnits, users: initial.users, roles: initial.roles };
 
   const patchType = (i: number, p: Partial<(typeof types)[number]>) => setTypes((prev) => prev.map((t, idx) => (idx === i ? { ...t, ...p } : t)));
@@ -260,6 +261,7 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
     setBusy(true);
     try {
       const result = await saveExpenseSettings({
+        spendView,
         defaultSteps,
         types: types.map((t) => ({ type: t.type, followDefault: t.followDefault, steps: t.steps, subjects: t.subjects })),
       });
@@ -348,6 +350,82 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
           </tbody>
         </table>
       </div>
+
+      <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900" data-setting-spend-view>
+        <h2 className="mb-1 text-sm font-semibold text-neutral-800 dark:text-neutral-100">專案花費誰看得到</h2>
+        <p className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
+          「專案花費」總覽(各專案的核准預算、已核准・尚未發生、已發生、剩餘)。**管理者與總經理**(預設簽核流程最後一個指定人員)看得到全部專案;下面可以再指定:
+        </p>
+        <div className="grid gap-4 md:grid-cols-3">
+          <div>
+            <p className="mb-1 text-xs font-medium text-neutral-700 dark:text-neutral-200">專案角色(看自己擔任角色的專案)</p>
+            <ul className="space-y-1">
+              {initial.roles.map((r) => (
+                <li key={r.role}>
+                  <label className="flex items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-200">
+                    <input
+                      type="checkbox"
+                      checked={spendView.roles.includes(r.role)}
+                      onChange={(e) => setSpendView((v) => ({ ...v, roles: e.target.checked ? [...v.roles, r.role] : v.roles.filter((x) => x !== r.role) }))}
+                      data-spend-role={r.role}
+                    />
+                    {r.label}
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <p className="mb-1 text-xs font-medium text-neutral-700 dark:text-neutral-200">組織單位主管(看全部專案,含可代簽的副主管)</p>
+            <ul className="max-h-48 space-y-1 overflow-y-auto">
+              {initial.orgUnits.map((o) => (
+                <li key={o.id}>
+                  <label className="flex items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-200">
+                    <input
+                      type="checkbox"
+                      checked={spendView.orgIds.includes(o.id)}
+                      onChange={(e) => setSpendView((v) => ({ ...v, orgIds: e.target.checked ? [...v.orgIds, o.id] : v.orgIds.filter((x) => x !== o.id) }))}
+                      data-spend-org={o.id}
+                    />
+                    {o.name}
+                    <span className="text-neutral-400">{o.headName ? `(主管:${o.headName})` : "(還沒有主管)"}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <p className="mb-1 text-xs font-medium text-neutral-700 dark:text-neutral-200">指定的人(看全部專案)</p>
+            <ul className="mb-1.5 flex flex-wrap gap-1.5">
+              {spendView.userIds.map((id) => (
+                <li key={id} className="flex items-center gap-1 rounded-full bg-neutral-100 py-0.5 pl-2.5 pr-1 text-xs text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200" data-spend-user={id}>
+                  {initial.users.find((u) => u.id === id)?.name ?? "(已刪除的帳號)"}
+                  <button type="button" aria-label="移除" onClick={() => setSpendView((v) => ({ ...v, userIds: v.userIds.filter((x) => x !== id) }))} className="rounded-full p-0.5 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
+                    <X size={11} />
+                  </button>
+                </li>
+              ))}
+              {spendView.userIds.length === 0 && <li className="text-xs text-neutral-400">還沒有指定</li>}
+            </ul>
+            <select
+              value=""
+              onChange={(e) => e.target.value && setSpendView((v) => (v.userIds.includes(e.target.value) ? v : { ...v, userIds: [...v.userIds, e.target.value] }))}
+              className={`${inputClass} w-44`}
+              aria-label="加入有權限的人"
+              data-field="spendUser"
+            >
+              <option value="">(加入一個人)</option>
+              {initial.users
+                .filter((u) => !spendView.userIds.includes(u.id))
+                .map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+        </div>
+      </section>
 
       <p className="text-xs text-neutral-500 dark:text-neutral-400">
         專案角色是這個專案(申請上選了階段就是那個階段)「分組角色設定」裡掛了那個角色的人;組織單位是它的主管,加上組織架構圖上勾了「可代簽」的副主管(任何一位簽了就算);申請人自己就是那一關、或申請人沒有那一階主管的,那一關自動略過。會計科目刪掉只是不能再選,已送出的申請上原本的科目不受影響。

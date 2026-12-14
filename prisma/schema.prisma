@@ -3058,6 +3058,11 @@ model ExpenseSetting {
   gmUser    User?    @relation(fields: [gmUserId], references: [id], onDelete: SetNull)
   /// 預設簽核流程(沒有存過就用程式內建的:PMD → Project Leader → 研發處主管 → 總經理)。
   defaultStepDefs Json?
+  /// 專案花費總覽誰看得到(管理者一定看得到):擔任這些專案角色的人看自己專案的;這些組織單位的主管(含可代簽的副主管)與指定的人看全部。
+  /// 總經理(預設簽核流程最後一個指定人員)也看得到全部。
+  spendViewRoles   GroupRole[] @default([PMD, TEAM_LEADER])
+  spendViewOrgIds  String[]    @default([])
+  spendViewUserIds String[]    @default([])
   updatedAt DateTime @updatedAt
 }
 

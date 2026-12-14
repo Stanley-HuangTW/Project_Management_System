@@ -5,6 +5,7 @@ import type { SessionPayload } from "@/shared/lib/jwt";
 import { UserError } from "@/shared/lib/userError";
 import { managerChain } from "@/shared/lib/approvalLevels";
 import { canViewBudgetOn } from "@/lib/budgetAccessServer";
+import { DEFAULT_SPEND_VIEW, spendScope, type SpendScope, type SpendViewConfig } from "@/systems/expense/lib/expenseSpend";
 import {
   DEFAULT_SUBJECTS,
   EXPENSE_TYPES,
@@ -203,6 +204,33 @@ export async function pendingSettlementIdsFor(userId: string): Promise<string[]>
     select: { id: true },
   });
   return rows.map((r) => r.id);
+}
+
+/** 專案花費總覽誰看得到:管理者在設定頁存的;沒存過就用預設(PMD 與 Project Leader 看自己專案的)。 */
+export async function loadSpendViewConfig(): Promise<SpendViewConfig> {
+  const row = await prisma.expenseSetting.findUnique({ where: { id: "global" }, select: { spendViewRoles: true, spendViewOrgIds: true, spendViewUserIds: true } });
+  return row ? { roles: row.spendViewRoles, orgIds: row.spendViewOrgIds, userIds: row.spendViewUserIds } : DEFAULT_SPEND_VIEW;
+}
+
+/** 這個人在專案花費總覽能看哪些專案(全部或指定的幾個)。總經理 = 預設簽核流程最後一個指定人員。 */
+export async function spendScopeFor(session: { userId: string; role: string }): Promise<SpendScope> {
+  if (session.role === "ADMIN") return { all: true };
+  const [config, defaults, heads, deputies, held] = await Promise.all([
+    loadSpendViewConfig(),
+    loadDefaultDefs(),
+    prisma.orgNode.findMany({ where: { headId: session.userId }, select: { id: true } }),
+    prisma.orgRole.findMany({ where: { userId: session.userId, canApprove: true }, select: { nodeId: true } }),
+    prisma.groupRoleAssignment.findMany({ where: { userId: session.userId }, select: { role: true, group: { select: { boardId: true } } } }),
+  ]);
+  const gm = [...defaults].reverse().find((d) => d.kind === "USER" && d.userId);
+  return spendScope({
+    isAdmin: false,
+    userId: session.userId,
+    gmUserId: gm && gm.kind === "USER" ? gm.userId : null,
+    config,
+    leadsOrgIds: [...heads.map((h) => h.id), ...deputies.map((d) => d.nodeId)],
+    heldRoles: held.map((h) => ({ boardId: h.group.boardId, role: h.role })),
+  });
 }
 
 /** 輪到我簽的專案預算申請單。 */

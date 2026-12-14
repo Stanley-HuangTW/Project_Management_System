@@ -55,6 +55,8 @@ import {
   pendingSettlementIdsFor,
   resolveSettlementApprovers,
   nreRequesterProblem,
+  loadSpendViewConfig,
+  spendScopeFor,
   loadTypeConfigs,
   loadTypeDefs,
   loadTypeSubjects,
@@ -908,9 +910,11 @@ export async function deleteExpenseRequest(id: string): Promise<Result> {
  * 核准預算、已承諾(未結清的訂單 / 核准後還沒核銷的申請)、實際支出;只算費用類別,不含人力。
  */
 export async function getExpenseProjectOverview(): Promise<ProjectOverviewRow[]> {
-  await requireExpenseAdmin();
+  const session = await requireExpenseActor();
+  const scope = await spendScopeFor(session);
+  if (!scope.all && scope.boardIds.length === 0) throw new UserError("權限不足:你沒有可以看專案花費的專案");
   const [boards, budgets, commitments, expenses, requests] = await Promise.all([
-    prisma.board.findMany({ where: { deletedAt: null }, select: { id: true, name: true } }),
+    prisma.board.findMany({ where: { deletedAt: null, ...(scope.all ? {} : { id: { in: scope.boardIds } }) }, select: { id: true, name: true } }),
     prisma.budget.findMany({
       where: { category: { not: "LABOUR" }, OR: [{ phaseId: { not: null } }, { itemId: { not: null } }] },
       select: { amount: true, phase: { select: { boardId: true } }, item: { select: { boardId: true } } },
@@ -938,6 +942,8 @@ export type ExpenseSettingsDto = {
   defaultSteps: StepDef[];
   /** A–E 各類別:名稱、說明、會計科目、是否沿用預設流程、自己的流程。 */
   types: { type: ExpenseRequestType; code: string; label: string; detail: string; followDefault: boolean; steps: StepDef[]; subjects: string[] }[];
+  /** 專案花費總覽誰看得到:這些專案角色的人看自己專案的;這些組織單位的主管與指定的人看全部。 */
+  spendView: { roles: GroupRole[]; orgIds: string[]; userIds: string[] };
   /** F 人力費用:只列出,不能在這裡申請(由專案管理的人力表預估審核)。 */
   manpower: { code: string; label: string; detail: string };
   /** 設定時可以選的:組織單位(含主管名字)、人員、專案角色。 */
@@ -957,6 +963,7 @@ export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
   ]);
   const info = EXPENSE_CATEGORY_INFO;
   return {
+    spendView: await loadSpendViewConfig(),
     defaultSteps,
     types: EXPENSE_TYPES.map((type) => ({
       type,
@@ -977,10 +984,20 @@ export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
 const MAX_STEPS_PER_TYPE = 10;
 
 export async function saveExpenseSettings(input: {
+  spendView: { roles: GroupRole[]; orgIds: string[]; userIds: string[] };
   defaultSteps: StepDef[];
   types: { type: ExpenseRequestType; followDefault: boolean; steps: StepDef[]; subjects: string[] }[];
 }): Promise<Result> {
   const session = await requireExpenseAdmin();
+  const spendRoles = [...new Set((input.spendView?.roles ?? []).filter((r) => EXPENSE_ROLES.includes(r)))];
+  const spendOrgIds = [...new Set((input.spendView?.orgIds ?? []).filter((v) => typeof v === "string" && v))];
+  const spendUserIds = [...new Set((input.spendView?.userIds ?? []).filter((v) => typeof v === "string" && v))];
+  const [spendOrgs, spendUsers] = await Promise.all([
+    spendOrgIds.length ? prisma.orgNode.count({ where: { id: { in: spendOrgIds } } }) : 0,
+    spendUserIds.length ? prisma.user.count({ where: { id: { in: spendUserIds } } }) : 0,
+  ]);
+  if (spendOrgs !== spendOrgIds.length) return { error: "專案花費可見範圍裡選的組織單位已經不存在,請重新選擇" };
+  if (spendUsers !== spendUserIds.length) return { error: "專案花費可見範圍裡選的人員已經不存在,請重新選擇" };
   const checkSteps = (name: string, raw: unknown): { steps: StepDef[]; error?: string } => {
     const list = Array.isArray(raw) ? raw : [];
     const steps = normalizeStepDefs(list);
@@ -1020,8 +1037,8 @@ export async function saveExpenseSettings(input: {
   await prisma.$transaction([
     prisma.expenseSetting.upsert({
       where: { id: "global" },
-      create: { id: "global", defaultStepDefs: json(def.steps) },
-      update: { defaultStepDefs: json(def.steps) },
+      create: { id: "global", defaultStepDefs: json(def.steps), spendViewRoles: spendRoles, spendViewOrgIds: spendOrgIds, spendViewUserIds: spendUserIds },
+      update: { defaultStepDefs: json(def.steps), spendViewRoles: spendRoles, spendViewOrgIds: spendOrgIds, spendViewUserIds: spendUserIds },
     }),
     ...rows.map((r) =>
       prisma.expenseTypeConfig.upsert({
@@ -1038,7 +1055,7 @@ export async function saveExpenseSettings(input: {
   await logAudit(
     "SETTINGS",
     session.userId,
-    `更新費用申請系統的簽核設定:預設流程「${flow(def.steps)}」;${rows.map((r) => `${EXPENSE_TYPE_LABELS[r.type]}${r.followDefault ? "沿用預設" : `自己的流程「${flow(r.steps)}」`},會計科目:${r.subjects.join("、")}`).join(";")}`
+    `更新費用申請系統的簽核設定:專案花費可見範圍(角色 ${spendRoles.join("、") || "無"};單位 ${spendOrgIds.length} 個;指定 ${spendUserIds.length} 人);預設流程「${flow(def.steps)}」;${rows.map((r) => `${EXPENSE_TYPE_LABELS[r.type]}${r.followDefault ? "沿用預設" : `自己的流程「${flow(r.steps)}」`},會計科目:${r.subjects.join("、")}`).join(";")}`
   );
   revalidatePath("/expense/settings");
   return {};
