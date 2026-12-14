@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, RotateCcw, X } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { saveExpenseSettings, type ExpenseSettingsDto } from "@/systems/expense/actions/expense";
-import { defaultStepDefs, MAX_SUBJECTS_PER_TYPE, MAX_SUPERVISOR_LEVEL, stepDefLabel, type StepDef } from "@/systems/expense/lib/expense";
+import { defaultStepDefs, joinSubject, MAX_SUBJECTS_PER_TYPE, MAX_SUPERVISOR_LEVEL, splitSubject, stepDefLabel, type StepDef } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/shared/lib/userError";
 
 const inputClass =
@@ -154,43 +154,65 @@ function StepListEditor({ steps, onChange, lists }: { steps: StepDef[]; onChange
   );
 }
 
-/** 會計科目:一個個小標籤,可以刪;下面輸入名稱按「加入」(或 Enter)新增。 */
-function SubjectsEditor({ subjects, onChange, draft, onDraft }: { subjects: string[]; onChange: (next: string[]) => void; draft: string; onDraft: (v: string) => void }) {
+/**
+ * 會計科目:每個科目一列,「會計代碼」(粗體、主要看這個)與「科目名稱」分開兩個欄位,都可以直接改;✕ 刪除;
+ * 最下面一列填代碼與名稱按「加入」(或 Enter)新增。存起來仍是「代碼 名稱」一個字串,舊的申請與下拉選單不受影響
+ * (改掉或刪掉的科目只是不能再選,已送出的申請上原本的科目不變;還在草稿裡的要重新選)。
+ */
+function SubjectsEditor({ subjects, onChange }: { subjects: string[]; onChange: (next: string[]) => void }) {
+  const [newCode, setNewCode] = useState("");
+  const [newName, setNewName] = useState("");
+  const edit = (i: number, part: "code" | "name", value: string) => {
+    const cur = splitSubject(subjects[i]);
+    onChange(subjects.map((s, k) => (k === i ? joinSubject(part === "code" ? value : cur.code, part === "name" ? value : cur.name) : s)));
+  };
   function add() {
-    const name = draft.trim().slice(0, 40);
-    if (!name) return;
-    if (!subjects.includes(name) && subjects.length < MAX_SUBJECTS_PER_TYPE) onChange([...subjects, name]);
-    onDraft("");
+    const joined = joinSubject(newCode, newName).slice(0, 40);
+    if (!joined) return;
+    if (!subjects.includes(joined) && subjects.length < MAX_SUBJECTS_PER_TYPE) onChange([...subjects, joined]);
+    setNewCode("");
+    setNewName("");
   }
+  const codeClass = `${inputClass} w-24 font-mono font-semibold`;
   return (
-    <div>
-      <ul className="mb-1.5 flex flex-wrap gap-1.5">
-        {subjects.map((name) => (
-          <li key={name} className="flex items-center gap-1 rounded-full bg-neutral-100 py-0.5 pl-2.5 pr-1 text-xs text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200" data-subject={name}>
-            {name}
-            <button type="button" aria-label={`刪除科目「${name}」`} onClick={() => onChange(subjects.filter((x) => x !== name))} className="rounded-full p-0.5 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
-              <X size={11} />
-            </button>
-          </li>
-        ))}
+    <div data-subjects-editor>
+      <ul className="mb-1.5 space-y-1">
+        {subjects.map((subject, i) => {
+          const { code, name } = splitSubject(subject);
+          return (
+            <li key={i} className="flex items-center gap-1.5" data-subject={subject}>
+              <input value={code} onChange={(e) => edit(i, "code", e.target.value)} maxLength={12} placeholder="代碼" className={codeClass} aria-label="會計代碼" data-field="subjectCode" />
+              <input value={name} onChange={(e) => edit(i, "name", e.target.value)} maxLength={27} placeholder="科目名稱" className={`${inputClass} min-w-0 flex-1 text-neutral-500 dark:text-neutral-400`} aria-label="科目名稱" data-field="subjectName" />
+              <button type="button" aria-label={`刪除科目「${subject}」`} onClick={() => onChange(subjects.filter((_, k) => k !== i))} className="rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
+                <X size={13} />
+              </button>
+            </li>
+          );
+        })}
         {subjects.length === 0 && <li className="text-xs text-red-500">至少要有一個會計科目</li>}
       </ul>
-      <div className="flex gap-1.5">
+      <div className="flex items-center gap-1.5">
         <input
-          value={draft}
-          onChange={(e) => onDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              add();
-            }
-          }}
-          maxLength={40}
-          placeholder="新增會計科目"
-          className={`${inputClass} w-44`}
-          data-field="newSubject"
+          value={newCode}
+          onChange={(e) => setNewCode(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())}
+          maxLength={12}
+          placeholder="新增:代碼"
+          className={codeClass}
+          aria-label="新增會計代碼"
+          data-field="newSubjectCode"
         />
-        <button type="button" onClick={add} data-subject-add className="flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-xs text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800">
+        <input
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())}
+          maxLength={27}
+          placeholder="科目名稱"
+          className={`${inputClass} min-w-0 flex-1`}
+          aria-label="新增科目名稱"
+          data-field="newSubjectName"
+        />
+        <button type="button" onClick={add} data-subject-add className="flex shrink-0 items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-xs text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800">
           <Plus size={12} /> 加入
         </button>
       </div>
@@ -208,8 +230,6 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
   const [busy, setBusy] = useState(false);
   const [defaultSteps, setDefaultSteps] = useState<StepDef[]>(initial.defaultSteps);
   const [types, setTypes] = useState(initial.types);
-  // 每一類「新增會計科目」輸入框裡正在打的字。
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const lists: Lists = { orgUnits: initial.orgUnits, users: initial.users, roles: initial.roles };
 
   const patchType = (i: number, p: Partial<(typeof types)[number]>) => setTypes((prev) => prev.map((t, idx) => (idx === i ? { ...t, ...p } : t)));
@@ -232,6 +252,8 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
     if (defaultProblem) return void (await notify(defaultProblem, { title: "無法儲存" }));
     for (const t of types) {
       if (t.subjects.length === 0) return void (await notify(`${t.code} ${t.label}至少要有一個會計科目`, { title: "無法儲存" }));
+      if (t.subjects.some((x) => !x.trim())) return void (await notify(`${t.code} ${t.label}有會計科目是空白的,請填代碼或名稱,或把那一列刪掉`, { title: "無法儲存" }));
+      if (new Set(t.subjects).size !== t.subjects.length) return void (await notify(`${t.code} ${t.label}有重複的會計科目`, { title: "無法儲存" }));
       const own = t.followDefault ? null : problems(`${t.code} ${t.label}`, t.steps);
       if (own) return void (await notify(own, { title: "無法儲存" }));
     }
@@ -292,12 +314,7 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
                   </td>
                   <td className="px-3 py-3 text-xs text-neutral-600 dark:text-neutral-300">{t.detail}</td>
                   <td className="px-3 py-3">
-                    <SubjectsEditor
-                      subjects={t.subjects}
-                      onChange={(next) => patchType(i, { subjects: next })}
-                      draft={drafts[t.type] ?? ""}
-                      onDraft={(v) => setDrafts((prev) => ({ ...prev, [t.type]: v }))}
-                    />
+                    <SubjectsEditor subjects={t.subjects} onChange={(next) => patchType(i, { subjects: next })} />
                   </td>
                   <td className="px-3 py-3">
                     <label className="flex items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-200">

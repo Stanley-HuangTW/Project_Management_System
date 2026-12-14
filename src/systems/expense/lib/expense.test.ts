@@ -22,6 +22,8 @@ import {
   progressText,
   stepDefLabel,
   stepDisplayLabel,
+  splitSubject,
+  joinSubject,
   sumLines,
   validateExpenseInput,
   validateLines,
@@ -295,6 +297,21 @@ describe("NRE 報價單 → 費用申請", () => {
       const type = NRE_TO_EXPENSE_TYPE[cat];
       expect(type && DEFAULT_SUBJECTS[type]).toContain(subject);
     }
+  });
+});
+
+describe("會計代碼與科目名稱", () => {
+  it("拆開:有代碼的拆成代碼 + 名稱,沒有代碼的代碼是空的", () => {
+    expect(splitSubject("6360 材料費")).toEqual({ code: "6360", name: "材料費" });
+    expect(splitSubject("6313-02 國外旅費-住宿費")).toEqual({ code: "6313-02", name: "國外旅費-住宿費" });
+    expect(splitSubject("委外認證費用")).toEqual({ code: "", name: "委外認證費用" });
+    expect(splitSubject("6320")).toEqual({ code: "6320", name: "" });
+  });
+  it("合起來:代碼在前;跟拆開互為反向", () => {
+    expect(joinSubject(" 6360 ", " 材料費 ")).toBe("6360 材料費");
+    expect(joinSubject("", "委外認證費用")).toBe("委外認證費用");
+    expect(joinSubject("6320", "")).toBe("6320");
+    for (const s of ["6390-01 勞務費(申報扣繳)", "委外認證費用"]) expect(joinSubject(splitSubject(s).code, splitSubject(s).name)).toBe(s);
   });
 });
 

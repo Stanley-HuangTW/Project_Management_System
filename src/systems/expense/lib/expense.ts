@@ -326,6 +326,21 @@ export const SUBJECT_HINTS: Partial<Record<ExpenseRequestType, string>> = {
   TOOLING: CAPITALIZATION_HINT,
 };
 
+/** 會計科目字串「6360 材料費」拆成會計代碼與科目名稱;沒有代碼(例如「委外認證費用」)代碼就是空的。存的仍是一個字串,舊的申請與下拉選單不受影響。 */
+export function splitSubject(subject: string): { code: string; name: string } {
+  const s = subject.trim();
+  if (/^\d[\d-]*$/.test(s)) return { code: s, name: "" };
+  const m = s.match(/^(\d[\d-]*)\s+(.+)$/);
+  return m ? { code: m[1], name: m[2] } : { code: "", name: s };
+}
+
+/** 會計代碼與科目名稱合成一個科目字串(代碼在前);代碼空白就只有名稱。 */
+export function joinSubject(code: string, name: string): string {
+  const c = code.trim();
+  const n = name.trim();
+  return c && n ? `${c} ${n}` : c || n;
+}
+
 /** 整理會計科目清單:去空白、同名只留一個、太長的截掉;不是陣列就回空陣列。 */
 export function normalizeSubjects(input: unknown): string[] {
   if (!Array.isArray(input)) return [];
