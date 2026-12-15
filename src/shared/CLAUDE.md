@@ -10,6 +10,8 @@ src/shared/
   types/       共用的資料型別
 ```
 
+會計科目(代碼 / 名稱 / 備註 / 預算類別)的純邏輯在 `lib/expenseSubjects.ts`、讀設定頁清單的在 `lib/expenseSubjectsServer.ts`:費用申請系統與專案管理系統的 NRE 報價單共用。
+
 ## 邊界規則(`npm run lint` 會檢查)
 
 - **`src/shared` 只能引用 `src/shared`。** 不能引用任何系統(`src/systems/**`),也不能引用還沒拆出來的專案管理(`src/lib`、`src/components`、`src/types`、`src/app`)。

@@ -83,7 +83,8 @@ export type BudgetBuildInput = {
   labourBreakdown?: LabourBreakdownInput;
 };
 
-const NRE_CODE: Record<NreCategoryKey, string> = { PROTOTYPE: "A", TOOLING: "C", COMMISSIONED: "D", CERTIFICATION: "D", LABOUR: "F" };
+/** NRE 報價單類別 → 費用申請的 A–F。用 Record<string, string>:專案管理新增類別(EQUIPMENT、TRAVEL)前後的型別都能過。 */
+const NRE_CODE: Record<string, string> = { PROTOTYPE: "A", EQUIPMENT: "B", TOOLING: "C", COMMISSIONED: "D", CERTIFICATION: "D", TRAVEL: "E", LABOUR: "F" };
 
 export const lineDelta = (l: Pick<BudgetLine, "amount" | "previous">): number => l.amount - l.previous;
 export const budgetLinesTotal = (lines: BudgetLine[]): number => lines.reduce((t, l) => t + lineDelta(l), 0);

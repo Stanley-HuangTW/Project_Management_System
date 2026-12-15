@@ -5,16 +5,15 @@ import type { SessionPayload } from "@/shared/lib/jwt";
 import { UserError } from "@/shared/lib/userError";
 import { managerChain } from "@/shared/lib/approvalLevels";
 import { canViewBudgetOn } from "@/lib/budgetAccessServer";
+import { loadAllSubjectDefs } from "@/shared/lib/expenseSubjectsServer";
 import { DEFAULT_SPEND_VIEW, spendScope, type SpendScope, type SpendViewConfig } from "@/systems/expense/lib/expenseSpend";
 import {
-  defaultSubjectDefs,
   EXPENSE_TYPES,
   MAX_SUPERVISOR_LEVEL,
   currentStep,
   defaultStepDefs,
   legacyStepDefs,
   normalizeStepDefs,
-  normalizeSubjects,
   pickSettlementApprovers,
   stepDefLabel,
   type ExpenseRequestType,
@@ -115,16 +114,8 @@ export async function loadTypeDefs(): Promise<Record<ExpenseRequestType, StepDef
   return out;
 }
 
-/** 每一類申請可以選的會計科目:設定頁存過的用設定的(空的也算設定),沒存過的用預設清單。 */
-export async function loadTypeSubjects(): Promise<Record<ExpenseRequestType, SubjectDef[]>> {
-  const rows = await prisma.expenseTypeConfig.findMany({ select: { type: true, subjects: true } });
-  const out = {} as Record<ExpenseRequestType, SubjectDef[]>;
-  for (const type of EXPENSE_TYPES) {
-    const row = rows.find((r) => r.type === type);
-    out[type] = row?.subjects !== null && row?.subjects !== undefined ? normalizeSubjects(row.subjects) : defaultSubjectDefs(type);
-  }
-  return out;
-}
+/** 每一類申請可以選的會計科目:設定頁存的用設定的,沒存過用預設清單(讀取邏輯放在 src/shared,專案管理系統的 NRE 報價單也用)。 */
+export const loadTypeSubjects: () => Promise<Record<ExpenseRequestType, SubjectDef[]>> = loadAllSubjectDefs;
 
 /** 一批關卡設定用到的組織單位、人員名稱:給自動取名與設定頁用。 */
 export async function loadStepNames(defs: StepDef[]): Promise<{ orgName: Map<string, string>; userName: Map<string, string> }> {
