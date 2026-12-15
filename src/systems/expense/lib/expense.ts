@@ -342,7 +342,19 @@ export function joinSubject(code: string, name: string): string {
 }
 
 /** 一個會計科目:會計代碼、科目名稱、備註(給申請人看的提示,例如什麼情況選這個科目)。申請明細上存的科目是「代碼 名稱」一個字串(subjectKey)。 */
-export type SubjectDef = { code: string; name: string; note: string };
+export type SubjectDef = { code: string; name: string; note: string; /** 這個科目記進專案預算的哪個類別;沒填就用申請類別的預設(例如 D 委外與認證預設記「委外」,委外認證費用要記「驗證與認證」)。 */ category?: SpendCategory };
+
+/** 專案預算的費用類別(不含人力:人力成本由核准工時自動算)。 */
+export type SpendCategory = "MATERIAL" | "TOOLING" | "OUTSOURCING" | "CERTIFICATION" | "TRAVEL" | "OTHER";
+export const SPEND_CATEGORIES: SpendCategory[] = ["MATERIAL", "TOOLING", "CERTIFICATION", "OUTSOURCING", "TRAVEL", "OTHER"];
+export const SPEND_CATEGORY_LABELS: Record<SpendCategory, string> = {
+  MATERIAL: "材料",
+  TOOLING: "模具與治具",
+  CERTIFICATION: "驗證與認證",
+  OUTSOURCING: "委託開發(委外)",
+  TRAVEL: "差旅",
+  OTHER: "其他",
+};
 
 export const subjectKey = (d: Pick<SubjectDef, "code" | "name">): string => joinSubject(d.code, d.name);
 export const subjectKeys = (defs: SubjectDef[]): string[] => defs.map(subjectKey);
@@ -357,11 +369,15 @@ export const DEFAULT_SUBJECT_NOTES: Record<string, string> = {
   "6117 廣告費": "市場宣傳 / 文宣費用",
   "6390-01 勞務費(申報扣繳)": "委外設計勞務費,需申報扣繳",
   "6390-02 勞務費(非申報扣繳)": "委外設計勞務費,免申報扣繳",
+  委外認證費用: "委外認證費用:預算記在「驗證與認證」類別",
 };
+
+/** 預設科目記進預算的類別(跟申請類別的預設不同的才列)。 */
+export const DEFAULT_SUBJECT_CATEGORIES: Record<string, SpendCategory> = { 委外認證費用: "CERTIFICATION" };
 
 /** 沒有設定時某一類申請的會計科目(含備註)。 */
 export function defaultSubjectDefs(type: ExpenseRequestType): SubjectDef[] {
-  return DEFAULT_SUBJECTS[type].map((s) => ({ ...splitSubject(s), note: DEFAULT_SUBJECT_NOTES[s] ?? "" }));
+  return DEFAULT_SUBJECTS[type].map((s) => ({ ...splitSubject(s), note: DEFAULT_SUBJECT_NOTES[s] ?? "", ...(DEFAULT_SUBJECT_CATEGORIES[s] ? { category: DEFAULT_SUBJECT_CATEGORIES[s] } : {}) }));
 }
 
 /**
@@ -374,11 +390,12 @@ export function normalizeSubjects(input: unknown): SubjectDef[] {
   const seen = new Set<string>();
   for (const v of input) {
     let def: SubjectDef | null = null;
-    if (typeof v === "string") def = { ...splitSubject(v.slice(0, 40)), note: "" };
+    if (typeof v === "string") def = { ...splitSubject(v.slice(0, 40)), note: "", ...(DEFAULT_SUBJECT_CATEGORIES[v.trim()] ? { category: DEFAULT_SUBJECT_CATEGORIES[v.trim()] } : {}) };
     else if (v && typeof v === "object") {
       const o = v as Record<string, unknown>;
       const str = (x: unknown, max: number) => (typeof x === "string" ? x.trim().slice(0, max) : "");
-      def = { code: str(o.code, 12), name: str(o.name, 27), note: str(o.note, 200) };
+      const category = SPEND_CATEGORIES.includes(o.category as SpendCategory) ? (o.category as SpendCategory) : undefined;
+      def = { code: str(o.code, 12), name: str(o.name, 27), note: str(o.note, 200), ...(category ? { category } : {}) };
     }
     if (!def) continue;
     const key = subjectKey(def);
@@ -387,6 +404,18 @@ export function normalizeSubjects(input: unknown): SubjectDef[] {
     out.push(def);
   }
   return out.slice(0, MAX_SUBJECTS_PER_TYPE);
+}
+
+/**
+ * 這張申請記進預算的費用類別:每一列的科目有指定預算類別就用它,沒有就用申請類別的預設;
+ * 所有列都得是同一個類別(一張申請在預算裡只記一個類別),不一樣就回錯誤,請申請人分成兩張。
+ */
+export function resolveRequestCategory(type: ExpenseRequestType, subjects: string[], defs: SubjectDef[]): { category: SpendCategory } | { error: string } {
+  const found = new Set<SpendCategory>();
+  for (const s of subjects) found.add(defs.find((d) => subjectKey(d) === s)?.category ?? (EXPENSE_TYPE_CATEGORY[type] as SpendCategory));
+  if (found.size === 0) found.add(EXPENSE_TYPE_CATEGORY[type] as SpendCategory);
+  if (found.size > 1) return { error: `這張申請的科目分屬不同的預算類別(${[...found].map((c) => SPEND_CATEGORY_LABELS[c]).join("、")}),請分成兩張申請` };
+  return { category: [...found][0] };
 }
 
 /** 整理明細(資料庫裡存的或畫面送來的):格式不對的整列丟掉,金額四捨五入成整數,科目與備註去空白。 */
@@ -446,6 +475,8 @@ export type ExpenseDraftInput = {
   vendor: string | null;
   /** 從專案管理系統 NRE 報價單帶來的那一列報價 id(只有新增時有意義)。 */
   nreLineId?: string | null;
+  /** 費用算在專案的哪個預算階段(BudgetPhase id);沒選就不歸到特定階段。 */
+  phaseId?: string | null;
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;

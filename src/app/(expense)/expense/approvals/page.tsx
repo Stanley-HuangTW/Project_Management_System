@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { listMyPendingExpenseSignatures } from "@/systems/expense/actions/expense";
+import { getExpenseBudgetCheck, listMyPendingExpenseSignatures } from "@/systems/expense/actions/expense";
+import { PhaseBudgetPanel } from "@/systems/expense/components/PhaseBudgetPanel";
 import { listMyPendingBudgetSignatures } from "@/systems/expense/actions/expenseBudget";
 import { ExpenseBudgetActions } from "@/systems/expense/components/ExpenseBudgetActions";
 import { ExpenseActions } from "@/systems/expense/components/ExpenseActions";
@@ -8,6 +9,8 @@ import { ExpenseSteps, StatusBadge, money } from "@/systems/expense/components/e
 /** 待我簽核:輪到我這一關的費用申請(前面的關沒簽完的,還輪不到我)。 */
 export default async function ExpenseApprovalsPage() {
   const [rows, budgets] = await Promise.all([listMyPendingExpenseSignatures(), listMyPendingBudgetSignatures()]);
+  // 每張要簽的申請,在它的預算階段 × 類別上的預算對照(超過會標紅,簽核的人看得到)。
+  const checks = new Map((await Promise.all(rows.map(async (r) => [r.id, await getExpenseBudgetCheck(r.id)] as const))).flatMap(([id, c]) => (c ? [[id, c] as const] : [])));
   return (
     <div className="mx-auto max-w-3xl p-4 md:p-6" data-expense-approvals>
       <h1 className="mb-1 text-lg font-semibold text-neutral-900 dark:text-neutral-100">待我簽核</h1>
@@ -52,6 +55,17 @@ export default async function ExpenseApprovalsPage() {
                 {r.groupName ? ` / ${r.groupName}` : ""} · 費用產生日 {r.costDate}
               </p>
               {r.purpose && <p className="mb-2 whitespace-pre-wrap text-sm text-neutral-700 dark:text-neutral-200">{r.purpose}</p>}
+              {checks.get(r.id) && (
+                <div className="mb-3">
+                  <PhaseBudgetPanel
+                    phaseName={checks.get(r.id)!.phaseName}
+                    categoryLabel={checks.get(r.id)!.categoryLabel}
+                    check={checks.get(r.id)!.check}
+                    warning={checks.get(r.id)!.warning}
+                    linked={checks.get(r.id)!.linked}
+                  />
+                </div>
+              )}
               <div className="mb-3">
                 <ExpenseSteps request={r} />
               </div>

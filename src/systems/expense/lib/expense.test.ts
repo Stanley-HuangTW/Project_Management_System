@@ -20,6 +20,7 @@ import {
   normalizeSubjects,
   defaultSubjectDefs,
   subjectKeys,
+  resolveRequestCategory,
   planSteps,
   progressText,
   stepDefLabel,
@@ -299,6 +300,26 @@ describe("NRE 報價單 → 費用申請", () => {
       const type = NRE_TO_EXPENSE_TYPE[cat];
       expect(type && DEFAULT_SUBJECTS[type]).toContain(subject);
     }
+  });
+});
+
+describe("申請記進預算的類別", () => {
+  const defs = defaultSubjectDefs("THIRD_PARTY");
+  it("D 的委外認證費用記驗證與認證,委外設計記委外", () => {
+    expect(resolveRequestCategory("THIRD_PARTY", ["委外認證費用"], defs)).toEqual({ category: "CERTIFICATION" });
+    expect(resolveRequestCategory("THIRD_PARTY", ["6390-01 勞務費(申報扣繳)"], defs)).toEqual({ category: "OUTSOURCING" });
+  });
+  it("同一張混了兩個預算類別要擋下,請分成兩張", () => {
+    const r = resolveRequestCategory("THIRD_PARTY", ["委外認證費用", "6390-01 勞務費(申報扣繳)"], defs);
+    expect("error" in r && r.error).toContain("分成兩張");
+  });
+  it("沒有指定預算類別的科目用申請類別的預設;不在清單裡的科目也一樣", () => {
+    expect(resolveRequestCategory("TRAVEL", ["6313-01 國外旅費-交通費", "ERP 的項目"], defaultSubjectDefs("TRAVEL"))).toEqual({ category: "TRAVEL" });
+    expect(resolveRequestCategory("PROTO", [], defaultSubjectDefs("PROTO"))).toEqual({ category: "MATERIAL" });
+  });
+  it("設定頁指定的預算類別優先", () => {
+    expect(resolveRequestCategory("EQUIPMENT", ["測試設備"], [{ code: "", name: "測試設備", note: "", category: "TOOLING" }])).toEqual({ category: "TOOLING" });
+    expect(normalizeSubjects([{ code: "1", name: "x", category: "TRAVEL" }, { code: "2", name: "y", category: "LABOUR" }]).map((d) => d.category)).toEqual(["TRAVEL", undefined]);
   });
 });
 

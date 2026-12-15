@@ -3094,6 +3094,8 @@ model ExpenseRequest {
   lines   Json?
   /// 從專案管理系統 NRE 報價單的「申請」帶過來的:那一列報價(NreLine)的 id。沒有外鍵(兩個系統各管各的資料表);只有專案的 PMD / Project Leader 能建立這種申請。
   nreLineId String?
+  /// 費用算在專案的哪個預算階段(BudgetPhase 的 id,沒有外鍵);選了就掛到那個階段對應的工作項,階段的預算管控才算得到這筆。
+  phaseId   String?
   /// "YYYY-MM-DD":出差 / 使用的期間。
   startDate String?
   endDate   String?

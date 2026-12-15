@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getExpenseFormContext, getExpenseRequest, getExpenseSubjects } from "@/systems/expense/actions/expense";
+import { getExpenseBudgetCheck, getExpenseFormContext, getExpenseRequest, getExpenseSubjects } from "@/systems/expense/actions/expense";
 import { ExpenseForm } from "@/systems/expense/components/ExpenseForm";
 import { ExpenseActions } from "@/systems/expense/components/ExpenseActions";
+import { PhaseBudgetPanel } from "@/systems/expense/components/PhaseBudgetPanel";
 import { ExpenseSettleForm } from "@/systems/expense/components/ExpenseSettleForm";
 import { ExpenseReceipts } from "@/systems/expense/components/ExpenseReceipts";
 import { ExpenseFacts, ExpenseSteps, ExpenseStages, StatusBadge, money } from "@/systems/expense/components/expenseUi";
@@ -30,6 +31,7 @@ export default async function ExpenseDetailPage({
     );
   }
 
+  const budgetCheck = await getExpenseBudgetCheck(request.id);
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6" data-expense-detail={request.id}>
       <div>
@@ -51,6 +53,16 @@ export default async function ExpenseDetailPage({
 
       {request.canSettle && <ExpenseSettleForm request={request} subjects={await getExpenseSubjects(request.type)} />}
 
+      {budgetCheck && (
+        <PhaseBudgetPanel
+          phaseName={budgetCheck.phaseName}
+          categoryLabel={budgetCheck.categoryLabel}
+          check={budgetCheck.check}
+          warning={budgetCheck.warning}
+          linked={budgetCheck.linked}
+          thisLabel={request.status === "DRAFT" || request.status === "PENDING" || request.status === "REJECTED" ? "這張預估" : "這張(已計入)"}
+        />
+      )}
       <ExpenseStages request={request} />
 
       <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">

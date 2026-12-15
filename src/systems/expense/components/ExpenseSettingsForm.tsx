@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, RotateCcw, X } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { saveExpenseSettings, type ExpenseSettingsDto } from "@/systems/expense/actions/expense";
-import { defaultSubjectDefs, defaultStepDefs, MAX_SUBJECTS_PER_TYPE, MAX_SUPERVISOR_LEVEL, stepDefLabel, subjectKey, type StepDef, type SubjectDef } from "@/systems/expense/lib/expense";
+import { defaultSubjectDefs, defaultStepDefs, MAX_SUBJECTS_PER_TYPE, MAX_SUPERVISOR_LEVEL, SPEND_CATEGORIES, SPEND_CATEGORY_LABELS, stepDefLabel, subjectKey, type SpendCategory, type StepDef, type SubjectDef } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/shared/lib/userError";
 
 const inputClass =
@@ -161,11 +161,22 @@ function StepListEditor({ steps, onChange, lists }: { steps: StepDef[]; onChange
  */
 function SubjectsEditor({ subjects, onChange }: { subjects: SubjectDef[]; onChange: (next: SubjectDef[]) => void }) {
   const [draft, setDraft] = useState<SubjectDef>({ code: "", name: "", note: "" });
-  const edit = (i: number, part: keyof SubjectDef, value: string) => onChange(subjects.map((s, k) => (k === i ? { ...s, [part]: value } : s)));
+  const edit = (i: number, part: "code" | "name" | "note", value: string) => onChange(subjects.map((s, k) => (k === i ? { ...s, [part]: value } : s)));
+  const setCategory = (i: number, value: string) => onChange(subjects.map((s, k) => (k === i ? { code: s.code, name: s.name, note: s.note, ...(value ? { category: value as SpendCategory } : {}) } : s)));
+  const categorySelect = (value: string, onPick: (v: string) => void, label: string) => (
+    <select value={value} onChange={(e) => onPick(e.target.value)} className={`${inputClass} w-32 shrink-0 text-xs`} aria-label={label} data-field="subjectCategory" title="這個科目記進專案預算的哪個類別;「依類別預設」就跟這一類申請的預設一樣">
+      <option value="">預算:依類別預設</option>
+      {SPEND_CATEGORIES.map((c) => (
+        <option key={c} value={c}>
+          {SPEND_CATEGORY_LABELS[c]}
+        </option>
+      ))}
+    </select>
+  );
   function add() {
     const key = subjectKey(draft);
     if (!key) return;
-    if (!subjects.some((s) => subjectKey(s) === key) && subjects.length < MAX_SUBJECTS_PER_TYPE) onChange([...subjects, { code: draft.code.trim(), name: draft.name.trim(), note: draft.note.trim() }]);
+    if (!subjects.some((s) => subjectKey(s) === key) && subjects.length < MAX_SUBJECTS_PER_TYPE) onChange([...subjects, { code: draft.code.trim(), name: draft.name.trim(), note: draft.note.trim(), ...(draft.category ? { category: draft.category } : {}) }]);
     setDraft({ code: "", name: "", note: "" });
   }
   const codeClass = `${inputClass} w-24 shrink-0 font-mono font-semibold`;
@@ -179,6 +190,7 @@ function SubjectsEditor({ subjects, onChange }: { subjects: SubjectDef[]; onChan
             <input value={s.code} onChange={(e) => edit(i, "code", e.target.value)} maxLength={12} placeholder="代碼" className={codeClass} aria-label="會計代碼" data-field="subjectCode" />
             <input value={s.name} onChange={(e) => edit(i, "name", e.target.value)} maxLength={27} placeholder="科目名稱" className={nameClass} aria-label="科目名稱" data-field="subjectName" />
             <input value={s.note} onChange={(e) => edit(i, "note", e.target.value)} maxLength={200} placeholder="備註(給申請人看的提示)" className={noteClass} aria-label="備註" data-field="subjectNote" />
+            {categorySelect(s.category ?? "", (v) => setCategory(i, v), "預算類別")}
             <button type="button" aria-label={`刪除科目「${subjectKey(s)}」`} onClick={() => onChange(subjects.filter((_, k) => k !== i))} className="shrink-0 rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
               <X size={13} />
             </button>
@@ -190,6 +202,7 @@ function SubjectsEditor({ subjects, onChange }: { subjects: SubjectDef[]; onChan
         <input value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())} maxLength={12} placeholder="新增:代碼" className={codeClass} aria-label="新增會計代碼" data-field="newSubjectCode" />
         <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())} maxLength={27} placeholder="科目名稱" className={nameClass} aria-label="新增科目名稱" data-field="newSubjectName" />
         <input value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())} maxLength={200} placeholder="備註" className={noteClass} aria-label="新增備註" data-field="newSubjectNote" />
+        {categorySelect(draft.category ?? "", (v) => setDraft({ ...draft, ...(v ? { category: v as SpendCategory } : { category: undefined }) }), "新增預算類別")}
         <button type="button" onClick={add} data-subject-add className="flex shrink-0 items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-xs text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800">
           <Plus size={12} /> 加入
         </button>
@@ -275,7 +288,7 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
       </section>
 
       <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
-        <table className="w-full min-w-[1100px] text-sm" data-setting-table>
+        <table className="w-full min-w-[1250px] text-sm" data-setting-table>
           <thead className="bg-neutral-50 text-xs text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
             <tr>
               <th className="w-56 px-3 py-2 text-left font-medium">NRE Category</th>

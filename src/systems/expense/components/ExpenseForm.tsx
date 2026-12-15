@@ -1,13 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
-import { saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type ExpenseNrePrefill, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
+import { getExpensePhaseBudget, saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type ExpenseNrePrefill, type ExpensePhaseBudget, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
+import { PhaseBudgetPanel } from "@/systems/expense/components/PhaseBudgetPanel";
+import { checkPhaseBudget, phaseBudgetWarning, phaseForDate } from "@/systems/expense/lib/expensePhaseBudget";
 import {
   EXPENSE_TYPES,
   EXPENSE_TYPE_LABELS,
+  SPEND_CATEGORY_LABELS,
   SUBJECT_HINTS,
+  resolveRequestCategory,
   subjectKeys,
   type ExpenseDraftInput,
   type ExpenseRequestType,
@@ -59,6 +63,23 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
   const [vendor, setVendor] = useState(initial?.vendor ?? prefill?.vendor ?? "");
 
   const board = context.boards.find((b) => b.id === boardId);
+  // 預算階段(EVT1、EVT2…):費用算在哪個階段。沒手動選過,就依費用產生日期落在哪個階段的起訖日自動帶。
+  const [phaseChoice, setPhaseChoice] = useState(initial?.phaseId ?? prefill?.phaseId ?? "");
+  const [phaseTouched, setPhaseTouched] = useState(!!(initial?.phaseId ?? prefill?.phaseId));
+  const phases = board?.phases ?? [];
+  const phaseId = phaseTouched ? phaseChoice : (phaseForDate(phases, costDate) ?? "");
+  const [phaseBudget, setPhaseBudget] = useState<{ key: string; data: ExpensePhaseBudget | null } | null>(null);
+  useEffect(() => {
+    if (!phaseId) return;
+    let cancelled = false;
+    const key = `${boardId}|${phaseId}`;
+    getExpensePhaseBudget(boardId, phaseId)
+      .then((r) => !cancelled && setPhaseBudget({ key, data: r.data ?? null }))
+      .catch(() => !cancelled && setPhaseBudget({ key, data: null }));
+    return () => {
+      cancelled = true;
+    };
+  }, [boardId, phaseId]);
   const amountNum = draftTotal(lines);
   const subjects = context.subjects[type];
   // 簽核順序的預告:每一關的名稱;設了「超過多少元才簽」的標出這張要不要簽。
@@ -72,6 +93,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
       boardId,
       groupId: groupId || null,
       itemId: initial?.itemId ?? prefill?.itemId ?? null,
+      phaseId: phaseId || null,
       nreLineId: initial ? null : (prefill?.nreLineId ?? null),
       title,
       purpose,
@@ -152,6 +174,8 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
             onChange={(e) => {
               setBoardId(e.target.value);
               setGroupId("");
+              setPhaseChoice("");
+              setPhaseTouched(false);
             }}
             className={inputClass}
             data-field="board"
@@ -169,6 +193,24 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
             {board?.groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="預算階段" hint="費用算在專案的哪個預算階段,階段的預算管控才算得到這筆;預設依費用產生日期落在哪個階段。">
+          <select
+            value={phaseId}
+            onChange={(e) => {
+              setPhaseChoice(e.target.value);
+              setPhaseTouched(true);
+            }}
+            className={inputClass}
+            data-field="phase"
+          >
+            <option value="">(不指定階段)</option>
+            {phases.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}({p.startDate} ~ {p.endDate})
               </option>
             ))}
           </select>
@@ -206,6 +248,15 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
         )}
         <ExpenseLinesEditor lines={lines} onChange={setLines} subjects={subjects} total={amountNum} totalLabel="預估合計(申請金額)" />
       </div>
+      {(() => {
+        // 預算對照:選了階段、而且看得到預算金額的人才顯示;類別由科目決定(委外認證記驗證與認證…)。
+        if (!phaseId || !phaseBudget || phaseBudget.key !== `${boardId}|${phaseId}` || !phaseBudget.data) return null;
+        const resolved = resolveRequestCategory(type, lines.map((l) => l.subject).filter(Boolean), subjects);
+        if ("error" in resolved) return <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{resolved.error}</p>;
+        const label = SPEND_CATEGORY_LABELS[resolved.category];
+        const check = checkPhaseBudget(phaseBudget.data.rows[resolved.category], amountNum);
+        return <PhaseBudgetPanel phaseName={phaseBudget.data.phaseName} categoryLabel={label} check={check} warning={phaseBudgetWarning(check, phaseBudget.data.phaseName, label)} linked={phaseBudget.data.linked} />;
+      })()}
       <Field label="事由 / 說明">
         <textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={4} className={inputClass} data-field="purpose" />
       </Field>

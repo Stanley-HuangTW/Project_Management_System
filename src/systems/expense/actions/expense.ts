@@ -13,10 +13,11 @@ import { UserError } from "@/shared/lib/userError";
 import { crossCheck, describeParsed, suggestLinesFromExcel } from "@/systems/expense/lib/expenseExcel";
 import { buildProjectOverview, type ProjectOverviewRow } from "@/systems/expense/lib/expenseOverview";
 import { readExpenseExcel } from "@/systems/expense/lib/expenseExcelServer";
+import { loadPhaseBudgetNumbers } from "@/systems/expense/lib/expenseBudgetServer";
+import { checkPhaseBudget, phaseBudgetWarning, type PhaseBudgetCheck } from "@/systems/expense/lib/expensePhaseBudget";
 import {
   EXPENSE_CATEGORY_INFO,
   EXPENSE_TYPES,
-  EXPENSE_TYPE_CATEGORY,
   EXPENSE_TYPE_LABELS,
   MAX_SUBJECTS_PER_TYPE,
   NRE_SUBJECT_HINT,
@@ -29,6 +30,8 @@ import {
   normalizeLines,
   normalizeStepDefs,
   normalizeSubjects,
+  resolveRequestCategory,
+  SPEND_CATEGORY_LABELS,
   subjectKeys,
   sumLines,
   validateLines,
@@ -131,6 +134,9 @@ export type ExpenseRequestDto = {
   itemId: string | null;
   itemName: string | null;
   category: CostCategory;
+  /** 費用算在專案的哪個預算階段(沒選是 null)。 */
+  phaseId: string | null;
+  phaseName: string | null;
   /** 預估金額(核准的就是這個數字):預估明細的加總。 */
   amount: number;
   /** 預估明細(一列一個會計科目);舊的申請沒有明細就是空的。 */
@@ -198,6 +204,9 @@ async function toDtos(
   const ids = [...new Set(rows.flatMap((r) => [...r.steps.flatMap((s) => s.approverIds), ...r.settleApproverIds, ...(r.settleDecidedById ? [r.settleDecidedById] : [])]))];
   const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
   const nameOf = new Map(users.map((u) => [u.id, u.name]));
+  const phaseIds = [...new Set(rows.flatMap((r) => (r.phaseId ? [r.phaseId] : [])))];
+  const phases = phaseIds.length ? await prisma.budgetPhase.findMany({ where: { id: { in: phaseIds } }, select: { id: true, name: true } }) : [];
+  const phaseNameOf = new Map(phases.map((p) => [p.id, p.name]));
   const isAdmin = viewer.role === "ADMIN";
   return rows.map((r) => {
     const steps: ExpenseStepDto[] = r.steps.map((s) => ({
@@ -230,6 +239,8 @@ async function toDtos(
       itemId: r.itemId,
       itemName: r.item?.name ?? null,
       category: r.category,
+      phaseId: r.phaseId,
+      phaseName: r.phaseId ? (phaseNameOf.get(r.phaseId) ?? null) : null,
       amount: r.amount,
       lines: normalizeLines(r.lines),
       startDate: r.startDate,
@@ -287,6 +298,55 @@ export async function getExpenseRequest(id: string): Promise<ExpenseRequestDto |
   return (await toDtos([row], session))[0];
 }
 
+export type ExpensePhaseBudget = {
+  phaseName: string;
+  /** 這個階段有沒有對應到看板上的工作項(沒有的話,花費歸不到這個階段)。 */
+  linked: boolean;
+  /** 各費用類別的核准預算、已承諾(未結清)、已發生。 */
+  rows: Record<string, { budget: number; committed: number; spent: number }>;
+};
+
+/**
+ * 申請表單上的「預算對照」:這個專案的某個預算階段,各費用類別的核准預算、已核准・尚未發生、已發生。
+ * 只有看得到這個專案預算金額的人才給(看不到就回 hidden,畫面不顯示對照)。
+ */
+export async function getExpensePhaseBudget(boardId: string, phaseId: string): Promise<{ hidden?: true; data?: ExpensePhaseBudget }> {
+  const session = await requireExpenseActor();
+  const board = await prisma.board.findFirst({ where: { id: boardId, ...accessibleBoardWhere(session) }, select: { id: true } });
+  if (!board || !(await canViewBudgetOn(boardId, session))) return { hidden: true };
+  const data = await loadPhaseBudgetNumbers(boardId, phaseId);
+  return data ? { data } : { hidden: true };
+}
+
+export type ExpenseBudgetCheckDto = {
+  phaseName: string;
+  linked: boolean;
+  categoryLabel: string;
+  check: PhaseBudgetCheck;
+  warning: string | null;
+};
+
+/**
+ * 申請單頁的「預算對照」:這張申請在它的預算階段、費用類別上,核准預算還剩多少、有沒有超過。
+ * 已經核准 / 核銷的申請,它的金額已經算在已承諾 / 已發生裡,不再重複加。看得到預算金額的人,以及這張申請的簽核人才看得到。
+ */
+export async function getExpenseBudgetCheck(requestId: string): Promise<ExpenseBudgetCheckDto | null> {
+  const session = await requireExpenseActor();
+  const req = await prisma.expenseRequest.findFirst({
+    where: { id: requestId, ...expenseVisibleWhere(session) },
+    select: { boardId: true, phaseId: true, category: true, amount: true, status: true, steps: { select: { approverIds: true } } },
+  });
+  if (!req || !req.phaseId) return null;
+  const isApprover = req.steps.some((s) => s.approverIds.includes(session.userId));
+  if (!isApprover && !(await canViewBudgetOn(req.boardId, session))) return null;
+  const numbers = await loadPhaseBudgetNumbers(req.boardId, req.phaseId);
+  if (!numbers) return null;
+  const counted = req.status === "DRAFT" || req.status === "PENDING" || req.status === "REJECTED";
+  const check = checkPhaseBudget(numbers.rows[req.category], counted ? req.amount : 0);
+  const categoryLabel = SPEND_CATEGORY_LABELS[req.category as keyof typeof SPEND_CATEGORY_LABELS] ?? req.category;
+  return { phaseName: numbers.phaseName, linked: numbers.linked, categoryLabel, check, warning: counted ? phaseBudgetWarning(check, numbers.phaseName, categoryLabel) : null };
+}
+
 /** 一類申請可以選的會計科目(核銷表單用)。 */
 export async function getExpenseSubjects(type: ExpenseRequestType): Promise<SubjectDef[]> {
   await requireExpenseActor();
@@ -303,7 +363,7 @@ export async function listMyPendingExpenseSignatures(): Promise<ExpenseRequestDt
 }
 
 export type ExpenseFormContext = {
-  boards: { id: string; name: string; groups: { id: string; name: string }[] }[];
+  boards: { id: string; name: string; groups: { id: string; name: string }[]; phases: { id: string; name: string; startDate: string; endDate: string }[] }[];
   /** 每一種申請要簽哪些關(名稱與「超過多少元才簽」):表單上預告簽核流程用。 */
   flows: Record<ExpenseRequestType, { label: string; amountOver: number | null }[]>;
   /** 每一類申請可以選的會計科目(管理者在設定頁維護)。 */
@@ -313,7 +373,7 @@ export type ExpenseFormContext = {
 /** 新增申請時能選的專案(自己看得到的看板)與它們的階段(分組)。 */
 export async function getExpenseFormContext(): Promise<ExpenseFormContext> {
   const session = await requireExpenseActor();
-  const [boards, defs, subjects] = await Promise.all([
+  const [boardRows, defs, subjects] = await Promise.all([
     prisma.board.findMany({
       where: accessibleBoardWhere(session),
       orderBy: { name: "asc" },
@@ -322,6 +382,9 @@ export async function getExpenseFormContext(): Promise<ExpenseFormContext> {
     loadTypeDefs(),
     loadTypeSubjects(),
   ]);
+  // 預算階段(EVT1、EVT2…):費用算在哪個階段,階段的預算管控才算得到。
+  const phaseRows = await prisma.budgetPhase.findMany({ where: { boardId: { in: boardRows.map((b) => b.id) } }, orderBy: { order: "asc" }, select: { id: true, boardId: true, name: true, startDate: true, endDate: true } });
+  const boards = boardRows.map((b) => ({ ...b, phases: phaseRows.filter((p) => p.boardId === b.id).map(({ id, name, startDate, endDate }) => ({ id, name, startDate, endDate })) }));
   const flowEntries = await Promise.all(EXPENSE_TYPES.map(async (type) => [type, await describeDefs(defs[type])] as const));
   return { boards, flows: Object.fromEntries(flowEntries) as ExpenseFormContext["flows"], subjects };
 }
@@ -350,6 +413,7 @@ export type ExpenseNrePrefill = {
   boardId: string;
   groupId: string | null;
   itemId: string | null;
+  phaseId: string | null;
   title: string;
   purpose: string;
   vendor: string;
@@ -389,6 +453,7 @@ export async function getExpenseNrePrefill(nreLineId: string): Promise<{ prefill
       boardId: line.boardId,
       groupId: item?.groupId ?? null,
       itemId: item?.id ?? null,
+      phaseId: line.phaseId,
       title: line.description.slice(0, 200),
       purpose: [line.basis, line.note].filter((v): v is string => !!v && !!v.trim()).join("\n"),
       vendor: line.vendor ?? "",
@@ -405,8 +470,20 @@ export async function saveExpenseDraft(id: string | null, raw: ExpenseDraftInput
   const input = clean(raw);
   const invalid = validateExpenseInput(input);
   if (invalid) return { error: invalid };
-  const badLines = validateLines(input.lines, { allowed: subjectKeys((await loadTypeSubjects())[input.type]) });
+  const typeSubjects = (await loadTypeSubjects())[input.type];
+  const badLines = validateLines(input.lines, { allowed: subjectKeys(typeSubjects) });
   if (badLines) return { error: badLines };
+  // 這張記進預算的類別:科目可以指定預算類別(例如委外認證記「驗證與認證」),同一張只能是一個類別。
+  const resolved = resolveRequestCategory(input.type, input.lines.map((l) => l.subject), typeSubjects);
+  if ("error" in resolved) return { error: resolved.error };
+  // 預算階段:要在這個專案裡;選了就掛到階段對應的工作項(階段的預算管控才算得到這筆)。
+  let ledgerItemId = input.itemId;
+  const phaseId = input.phaseId || null;
+  if (phaseId) {
+    const phase = await prisma.budgetPhase.findFirst({ where: { id: phaseId, boardId: input.boardId }, select: { itemId: true } });
+    if (!phase) return { error: "選的預算階段不在這個專案裡" };
+    if (phase.itemId) ledgerItemId = phase.itemId;
+  }
   // 從 NRE 報價單帶來的新申請:那一列報價要真的在這個專案裡,而且申請人要是這個專案的 PMD / Project Leader。
   const nreLineId = !id && raw.nreLineId ? raw.nreLineId : null;
   if (nreLineId) {
@@ -428,10 +505,11 @@ export async function saveExpenseDraft(id: string | null, raw: ExpenseDraftInput
     type: input.type,
     boardId: input.boardId,
     groupId: input.groupId,
-    itemId: input.itemId,
+    itemId: ledgerItemId,
+    phaseId,
     title: input.title,
     purpose: input.purpose,
-    category: EXPENSE_TYPE_CATEGORY[input.type],
+    category: resolved.category,
     amount: input.amount,
     lines: input.lines as unknown as Prisma.InputJsonValue,
     startDate: input.startDate,

@@ -168,6 +168,7 @@ export function ExpenseFacts({ request: r }: { request: ExpenseRequestDto }) {
       {row("類型", r.typeLabel)}
       {row("專案", r.boardName)}
       {row("階段", r.groupName)}
+      {row("預算階段", r.phaseName)}
       {row("工作項", r.itemName)}
       {r.type === "TRAVEL" && row("出差期間", r.startDate && r.endDate ? `${r.startDate} ~ ${r.endDate}` : null)}
       {r.type === "TRAVEL" && row("出差地點", r.destination)}
