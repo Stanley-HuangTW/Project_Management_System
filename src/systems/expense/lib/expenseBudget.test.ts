@@ -17,9 +17,10 @@ describe("buildBudgetLines", () => {
         { id: "c", phaseId: "p2", category: "CERTIFICATION", description: "CE", vendor: null, amount: 300_000, appliedAmount: 200_000 },
       ],
     });
-    expect(r.lines.map((l) => [l.nreLineId, l.amount, l.previous, l.label])).toEqual([
-      ["a", 100_000, 0, "A 打樣與樣品"],
-      ["c", 300_000, 200_000, "D 驗證與認證"],
+    // 標籤是「A–F 代碼 + NRE 類別名稱」;專案管理改類別顯示名稱不影響這個測試,只比對代碼字母。
+    expect(r.lines.map((l) => [l.nreLineId, l.amount, l.previous, l.label.slice(0, 2)])).toEqual([
+      ["a", 100_000, 0, "A "],
+      ["c", 300_000, 200_000, "D "],
     ]);
     expect(budgetLinesTotal(r.lines)).toBe(200_000);
   });
