@@ -452,7 +452,7 @@ export async function getExpenseNrePrefill(nreLineId: string): Promise<{ prefill
   const session = await requireExpenseActor();
   const line = await prisma.nreLine.findUnique({
     where: { id: nreLineId },
-    select: { id: true, boardId: true, phaseId: true, category: true, description: true, basis: true, vendor: true, amount: true, startDate: true, note: true, phase: { select: { name: true, itemId: true } } },
+    select: { id: true, boardId: true, phaseId: true, category: true, description: true, basis: true, vendor: true, amount: true, startDate: true, note: true, subject: true, subItem: { select: { name: true } }, phase: { select: { name: true, itemId: true } } },
   });
   if (!line) return {};
   const board = await prisma.board.findFirst({ where: { id: line.boardId, ...accessibleBoardWhere(session) }, select: { id: true } });
@@ -477,7 +477,14 @@ export async function getExpenseNrePrefill(nreLineId: string): Promise<{ prefill
       purpose: [line.basis, line.note].filter((v): v is string => !!v && !!v.trim()).join("\n"),
       vendor: line.vendor ?? "",
       costDate: line.startDate ?? today,
-      lines: [{ subject: hint && subjectKeys(subjects).includes(hint) ? hint : "", amount: line.amount }],
+      // 預填科目:報價單上選了會計科目(而且在這一類的科目清單裡)就用它,沒有再用預設提示;子項(費用內容說明)帶進細部資訊。
+      lines: [
+        {
+          subject: line.subject && subjectKeys(subjects).includes(line.subject) ? line.subject : hint && subjectKeys(subjects).includes(hint) ? hint : "",
+          amount: line.amount,
+          ...(line.subItem?.name ? { note: line.subItem.name.slice(0, 200) } : {}),
+        },
+      ],
       sourceLabel: `NRE 報價單 · ${line.phase?.name ?? "整個專案"} · ${line.description}`,
     },
   };

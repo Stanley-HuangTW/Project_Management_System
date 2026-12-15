@@ -25,6 +25,19 @@ describe("buildBudgetLines", () => {
     expect(budgetLinesTotal(r.lines)).toBe(200_000);
   });
 
+  it("NRE 列帶子項(費用內容說明)與會計科目,預算申請單列出來", () => {
+    const r = buildBudgetLines({
+      ...base,
+      nreLines: [
+        { id: "a", phaseId: "p1", category: "PROTOTYPE", description: "PCB 打樣", vendor: null, amount: 100, appliedAmount: null, subject: "6360 材料費", subItemName: "PCB 製作" },
+        { id: "b", phaseId: "p1", category: "TOOLING", description: "鋼模", vendor: null, amount: 200, appliedAmount: null },
+      ],
+    });
+    expect(r.lines[0]).toMatchObject({ subject: "6360 材料費", subItemName: "PCB 製作" });
+    expect(r.lines[1].subject).toBeUndefined();
+    expect(normalizeBudgetLines(JSON.parse(JSON.stringify(r.lines)))[0]).toMatchObject({ subject: "6360 材料費", subItemName: "PCB 製作" });
+  });
+
   it("涵蓋整個專案的委託開發沒有階段:不列、說明原因", () => {
     const r = buildBudgetLines({ ...base, nreLines: [{ id: "x", phaseId: null, category: "COMMISSIONED", description: "整案委外", vendor: null, amount: 1_000_000, appliedAmount: null }] });
     expect(r.lines).toEqual([]);

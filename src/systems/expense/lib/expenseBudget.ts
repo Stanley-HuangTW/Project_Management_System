@@ -65,6 +65,9 @@ export type BudgetLine = {
   amount: number;
   /** 之前已經核准、帶入預算的金額。 */
   previous: number;
+  /** NRE 列:報價單上的子項(費用內容說明)與會計科目「代碼 名稱」;沒有就是 undefined。 */
+  subItemName?: string;
+  subject?: string;
   /** 人力那一列底下的明細:這個階段各單位的人月與費用(給簽核的人看,金額加起來等於這一列的金額)。 */
   details?: { label: string; personMonths: number; amount: number }[];
 };
@@ -74,7 +77,7 @@ export type LabourBreakdownInput = { phaseId: string; disciplineName: string; pe
 
 export type BudgetBuildInput = {
   phases: { id: string; name: string }[];
-  nreLines: { id: string; phaseId: string | null; category: NreCategoryKey; description: string; vendor: string | null; amount: number; appliedAmount: number | null }[];
+  nreLines: { id: string; phaseId: string | null; category: NreCategoryKey; description: string; vendor: string | null; amount: number; appliedAmount: number | null; subject?: string | null; subItemName?: string | null }[];
   /** 各階段的人力 / 材料估算。 */
   estimates: { phaseId: string; category: string; amount: number }[];
   /** 目前的核准預算。 */
@@ -111,6 +114,8 @@ export function buildBudgetLines(input: BudgetBuildInput): { lines: BudgetLine[]
       vendor: n.vendor,
       amount: n.amount,
       previous,
+      ...(n.subItemName ? { subItemName: n.subItemName } : {}),
+      ...(n.subject ? { subject: n.subject } : {}),
     });
   }
 
@@ -158,6 +163,8 @@ export function normalizeBudgetLines(input: unknown): BudgetLine[] {
       vendor: typeof o.vendor === "string" ? o.vendor : null,
       amount: o.amount,
       previous: o.previous,
+      ...(typeof o.subItemName === "string" && o.subItemName ? { subItemName: o.subItemName } : {}),
+      ...(typeof o.subject === "string" && o.subject ? { subject: o.subject } : {}),
       ...(Array.isArray(o.details)
         ? {
             details: o.details.flatMap((d) => {

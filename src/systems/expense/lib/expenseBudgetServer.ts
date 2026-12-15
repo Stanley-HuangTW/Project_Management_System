@@ -10,7 +10,7 @@ type Db = Pick<Prisma.TransactionClient, "budgetPhase" | "nreLine" | "budgetEsti
 export async function loadBudgetLines(boardId: string, db: Db = prisma): Promise<{ lines: BudgetLine[]; skipped: { description: string; reason: string }[] }> {
   const [phases, nreLines, estimates, budgets, labourBreakdown] = await Promise.all([
     db.budgetPhase.findMany({ where: { boardId }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
-    db.nreLine.findMany({ where: { boardId }, orderBy: [{ category: "asc" }, { order: "asc" }], select: { id: true, phaseId: true, category: true, description: true, vendor: true, amount: true, appliedAmount: true } }),
+    db.nreLine.findMany({ where: { boardId }, orderBy: [{ category: "asc" }, { order: "asc" }], select: { id: true, phaseId: true, category: true, description: true, vendor: true, amount: true, appliedAmount: true, subject: true, subItem: { select: { name: true } } } }),
     db.budgetEstimate.findMany({ where: { phase: { boardId } }, select: { phaseId: true, category: true, amount: true } }),
     db.budget.findMany({ where: { phase: { boardId } }, select: { phaseId: true, category: true, amount: true, note: true } }),
     // 人力表各階段各單位的人月與金額(專案管理系統算的,跟人力估算同一份計算);唯讀,用全域連線讀。
@@ -18,7 +18,7 @@ export async function loadBudgetLines(boardId: string, db: Db = prisma): Promise
   ]);
   return buildBudgetLines({
     phases,
-    nreLines: nreLines.map((n) => ({ ...n, category: n.category as NreCategoryKey })),
+    nreLines: nreLines.map(({ subItem, ...n }) => ({ ...n, category: n.category as NreCategoryKey, subItemName: subItem?.name ?? null })),
     estimates,
     budgets: budgets.flatMap((b) => (b.phaseId ? [{ phaseId: b.phaseId, category: b.category, amount: b.amount, note: b.note }] : [])),
     labourBreakdown,

@@ -39,6 +39,11 @@ export function BudgetLinesTable({ lines }: { lines: BudgetLine[] }) {
                 <td className="px-3 py-1.5 text-neutral-900 dark:text-neutral-100">
                   {l.description}
                   {l.vendor && <span className="ml-1 text-xs text-neutral-400">({l.vendor})</span>}
+                  {(l.subItemName || l.subject) && (
+                    <span className="mt-0.5 block text-[11px] text-neutral-400 dark:text-neutral-500" data-budget-line-subject>
+                      {[l.subItemName, l.subject].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
                 </td>
                 <td className="whitespace-nowrap px-3 py-1.5 text-xs text-neutral-500 dark:text-neutral-400">{SOURCE_LABELS[l.source]}</td>
                 <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{money(l.amount)}</td>
