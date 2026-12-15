@@ -51,7 +51,7 @@ export default async function NewExpenseBudgetPage({ searchParams }: { searchPar
             下面是跟目前已核准的預算比、這次要申請的內容(NRE 報價單、人力表的人力估算、樣機 BOM 的材料估算);金額由系統讀取,不能在這裡改,要改請回專案管理系統調整後再申請。簽核順序:{draft.flow.join(" → ") || "不需要簽核"}。最後一關核准後,才會寫進專案的核准預算。
           </p>
           {draft.lines.length === 0 ? (
-            <p className="rounded-md border border-dashed border-neutral-200 py-10 text-center text-sm text-neutral-400 dark:border-neutral-700 dark:text-neutral-500">NRE 報價、人力表與 BOM 的估算目前沒有需要申請的內容(都已經核准了);下面還是可以手動設定各階段的差旅與其他預算。</p>
+            <p className="rounded-md border border-dashed border-neutral-200 py-10 text-center text-sm text-neutral-400 dark:border-neutral-700 dark:text-neutral-500">NRE 報價、人力表與 BOM 的估算目前沒有需要申請的內容(都已經核准了);下面還是可以手動設定各階段的出差費用與物料設備-測試預算。</p>
           ) : (
             <BudgetLinesTable lines={draft.lines} />
           )}

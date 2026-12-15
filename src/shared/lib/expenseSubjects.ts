@@ -55,12 +55,12 @@ export type SubjectDef = { code: string; name: string; note: string; /** 這個�
 export type SpendCategory = "MATERIAL" | "TOOLING" | "OUTSOURCING" | "CERTIFICATION" | "TRAVEL" | "OTHER";
 export const SPEND_CATEGORIES: SpendCategory[] = ["MATERIAL", "TOOLING", "CERTIFICATION", "OUTSOURCING", "TRAVEL", "OTHER"];
 export const SPEND_CATEGORY_LABELS: Record<SpendCategory, string> = {
-  MATERIAL: "材料",
+  MATERIAL: "樣機製作",
   TOOLING: "模具與治具",
-  CERTIFICATION: "驗證與認證",
-  OUTSOURCING: "委託開發(委外)",
-  TRAVEL: "差旅",
-  OTHER: "其他",
+  CERTIFICATION: "委外認證",
+  OUTSOURCING: "委外設計",
+  TRAVEL: "出差費用",
+  OTHER: "物料設備-測試",
 };
 
 export const subjectKey = (d: Pick<SubjectDef, "code" | "name">): string => joinSubject(d.code, d.name);
@@ -76,7 +76,7 @@ export const DEFAULT_SUBJECT_NOTES: Record<string, string> = {
   "6117 廣告費": "市場宣傳 / 文宣費用",
   "6390-01 勞務費(申報扣繳)": "委外設計勞務費,需申報扣繳",
   "6390-02 勞務費(非申報扣繳)": "委外設計勞務費,免申報扣繳",
-  委外認證費用: "委外認證費用:預算記在「驗證與認證」類別",
+  委外認證費用: "委外認證費用:預算記在「委外認證」類別",
 };
 
 /** 預設科目記進預算的類別(跟申請類別的預設不同的才列)。 */

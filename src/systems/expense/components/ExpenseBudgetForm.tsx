@@ -12,7 +12,7 @@ const inputClass =
   "w-full rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
 
 /**
- * 專案預算申請單的送出:手動設定「差旅」與「其他(設備、雜費)」各階段的核准預算(NRE、人力表、BOM 都沒有這兩類),
+ * 專案預算申請單的送出:手動設定「出差費用」與「物料設備-測試」各階段的核准預算(NRE、人力表、BOM 都沒有這兩類),
  * 加上說明和送出按鈕。自動帶入的內容由伺服器重新讀取,不信畫面上的數字;手動設定的金額也由伺服器對照現況檢查。
  */
 export function ExpenseBudgetForm({ boardId, disabled, total, cells, hasAutoLines }: { boardId: string; disabled: boolean; total: number; cells: ManualCell[]; hasAutoLines: boolean }) {
@@ -59,9 +59,9 @@ export function ExpenseBudgetForm({ boardId, disabled, total, cells, hasAutoLine
     <div className="space-y-3" data-expense-budget-form>
       {phases.length > 0 && (
         <section className="rounded-md border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-900" data-budget-manual>
-          <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">手動設定各階段的差旅與其他預算(選填)</h2>
+          <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">手動設定各階段的出差費用與物料設備-測試預算(選填)</h2>
           <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">
-            NRE 報價單、人力表、BOM 都沒有「差旅」和「其他(設備、雜費)」,在這裡填各階段要的預算,跟上面的內容一起請老闆簽核,核准後才算核准預算。填的是<strong>設定後的金額</strong>(不是增加多少),留白就不動。
+            NRE 報價單、人力表、BOM 都沒有「出差費用」和「物料設備-測試」,在這裡填各階段要的預算,跟上面的內容一起請老闆簽核,核准後才算核准預算。填的是<strong>設定後的金額</strong>(不是增加多少),留白就不動。
           </p>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">

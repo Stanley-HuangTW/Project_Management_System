@@ -11,10 +11,10 @@ import type { CostCategory } from "@prisma/client";
 
 export type BudgetLineSource = "NRE" | "LABOUR" | "MATERIAL" | "MANUAL";
 
-/** 預算申請單可以手動設定的類別:NRE、人力表、BOM 都沒有的「差旅」與「其他(設備、雜費)」。 */
+/** 預算申請單可以手動設定的類別:NRE、人力表、BOM 都沒有的「出差費用」與「物料設備-測試」。 */
 export const MANUAL_BUDGET_CATEGORIES = ["TRAVEL", "OTHER"] as const;
 export type ManualBudgetCategory = (typeof MANUAL_BUDGET_CATEGORIES)[number];
-export const MANUAL_BUDGET_LABELS: Record<ManualBudgetCategory, string> = { TRAVEL: "E 差旅", OTHER: "B 其他(設備、雜費)" };
+export const MANUAL_BUDGET_LABELS: Record<ManualBudgetCategory, string> = { TRAVEL: "E 出差費用", OTHER: "B 物料設備-測試" };
 
 /** 手動設定的一格:某階段某類別目前的核准預算。 */
 export type ManualCell = { phaseId: string; phaseName: string; category: ManualBudgetCategory; current: number };
@@ -30,7 +30,7 @@ export function buildManualLines(inputs: ManualInput[], cells: ManualCell[]): { 
   const seen = new Set<string>();
   for (const i of inputs) {
     const cell = cells.find((c) => c.phaseId === i.phaseId && c.category === i.category);
-    if (!cell) return { error: "手動設定的階段或類別不對(只能設定這個專案階段的差旅與其他)" };
+    if (!cell) return { error: "手動設定的階段或類別不對(只能設定這個專案階段的出差費用與物料設備-測試)" };
     if (!Number.isInteger(i.amount) || i.amount < 0 || i.amount > 1_000_000_000) return { error: `「${cell.phaseName} · ${MANUAL_BUDGET_LABELS[cell.category]}」的金額要是大於等於 0 的整數(台幣,元)` };
     const key = `${i.phaseId}|${i.category}`;
     if (seen.has(key)) return { error: "同一個階段的同一個類別只能設定一次" };

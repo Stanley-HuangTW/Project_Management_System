@@ -111,7 +111,7 @@ describe("手動設定預算(差旅、其他)", () => {
     const r = buildManualLines([{ phaseId: "p1", category: "TRAVEL", amount: 50000 }, { phaseId: "p1", category: "OTHER", amount: 120000, description: "測試設備" }], cells);
     if ("error" in r) throw new Error(r.error);
     expect(r.lines).toHaveLength(1);
-    expect(r.lines[0]).toMatchObject({ source: "MANUAL", label: "B 其他(設備、雜費)", amount: 120000, previous: 0, description: "測試設備" });
+    expect(r.lines[0]).toMatchObject({ source: "MANUAL", label: "B 物料設備-測試", amount: 120000, previous: 0, description: "測試設備" });
     expect(budgetLinesTotal(r.lines)).toBe(120000);
   });
   it("階段 / 類別不對、金額不是整數、重複設定都擋下", () => {
@@ -122,7 +122,7 @@ describe("手動設定預算(差旅、其他)", () => {
     expect("error" in buildManualLines([{ phaseId: "p1", category: "TRAVEL", amount: 1 }, { phaseId: "p1", category: "TRAVEL", amount: 2 }], cells)).toBe(true);
   });
   it("核准時:自動列比對不看手動列;手動列要目前核准預算跟送出時一樣", () => {
-    const manual = [{ source: "MANUAL" as const, nreLineId: null, phaseId: "p1", phaseName: "EVT1", label: "E 差旅", description: "x", vendor: null, amount: 80000, previous: 50000 }];
+    const manual = [{ source: "MANUAL" as const, nreLineId: null, phaseId: "p1", phaseName: "EVT1", label: "E 出差費用", description: "x", vendor: null, amount: 80000, previous: 50000 }];
     expect(budgetSnapshotProblem(manual, [])).toBeNull();
     expect(manualSnapshotProblem(manual, cells)).toBeNull();
     expect(manualSnapshotProblem(manual, [{ ...cells[0], current: 60000 }, cells[1]])).toContain("變動");
