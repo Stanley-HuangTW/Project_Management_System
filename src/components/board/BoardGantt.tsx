@@ -2941,7 +2941,9 @@ function GanttBar({
       data-gantt-bar=""
       // z-[7]:比相依箭頭那一層(z-[6])高。長條有 transform 自成一層,裡面的連結圓點再高也越不過去,
       // 箭頭的點擊範圍會蓋住圓點,拖不起來。
-      className="group absolute top-1/2 z-[7] -translate-y-1/2"
+      // 拖曳中改成 z-40:長條有 transform 自成一層,裡面的時間提示(z-30)再高也越不過去,
+      // 會被下面幾列的長條、左邊的 sticky 標籤欄(z-10)、列的懸停框(z-11)與日期表頭(z-20)蓋住。
+      className={`group absolute top-1/2 -translate-y-1/2 ${drag ? "z-40" : "z-[7]"}`}
       style={{ left, width, height: 20 }}
     >
       <div
