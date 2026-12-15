@@ -5,6 +5,7 @@ import { HScrollPane } from "@/components/ui/HScrollPane";
 import { formatMoney } from "@/lib/cost";
 import { getNreProject, type NreProject } from "@/lib/actions/nre";
 import { NRE_CATEGORIES, NRE_CATEGORY_GUIDE, NRE_LABELS, WHOLE_PROJECT_LABEL, formatDateRange } from "@/lib/nre";
+import { nextNreDetailSort, viewNreDetail, type NreDetailKey, type NreDetailSort } from "@/lib/nreDetailView";
 
 /**
  * 整個專案的 NRE:每個階段的報價單、每一類的小計,涵蓋整個專案的委託開發另成一列,最後是全部加總;
@@ -39,6 +40,9 @@ export function NreProjectTable({ boardId }: { boardId: string }) {
   const [project, setProject] = useState<NreProject | null | undefined>(undefined);
   const [prefs, setPrefs] = useState<MatrixPrefs>(loadMatrixPrefs);
   const [dragCol, setDragCol] = useState<MatrixCol | null>(null);
+  // 各類型明細表:每一類各自的搜尋字與排序(只在這個畫面,不記)。
+  const [detailQuery, setDetailQuery] = useState<Record<string, string>>({});
+  const [detailSort, setDetailSort] = useState<Record<string, NreDetailSort>>({});
   const savePrefs = (next: MatrixPrefs) => {
     setPrefs(next);
     try {
@@ -260,35 +264,84 @@ export function NreProjectTable({ boardId }: { boardId: string }) {
       </section>
 
       {NRE_CATEGORIES.map((c) => {
-        const rows = linesOf(c);
-        if (rows.length === 0) return null;
+        const allRows = linesOf(c);
+        if (allRows.length === 0) return null;
+        const query = detailQuery[c] ?? "";
+        const sort = detailSort[c] ?? null;
+        const rows = viewNreDetail(
+          allRows,
+          { query, sort },
+          (id) => ({ name: phaseName(id), start: id === null ? undefined : startOf(id) || undefined })
+        );
+        const filtered = rows.length !== allRows.length;
+        /** 可以點的欄名:點一下由小到大、再點由大到小、第三次取消。 */
+        const sortHead = (key: NreDetailKey, label: string, align: "left" | "right" = "left") => {
+          const dir = sort?.key === key ? sort.dir : null;
+          return (
+            <th className={`px-3 py-1.5 font-medium ${align === "right" ? "text-right" : "text-left"}`}>
+              <button
+                type="button"
+                data-nre-detail-sort={key}
+                onClick={() => setDetailSort((prev) => ({ ...prev, [c]: nextNreDetailSort(prev[c] ?? null, key) }))}
+                title="點一下由小到大、再點一下由大到小、第三次取消排序"
+                className="inline-flex items-center gap-0.5 hover:text-neutral-800 dark:hover:text-neutral-100"
+              >
+                {label}
+                <span data-sort-mark={dir ?? undefined} className={dir ? "text-blue-600 dark:text-blue-400" : "text-neutral-300 dark:text-neutral-600"}>
+                  {dir === "asc" ? "▲" : dir === "desc" ? "▼" : "↕"}
+                </span>
+              </button>
+            </th>
+          );
+        };
         const guide = NRE_CATEGORY_GUIDE[c];
         const isCommissioned = c === "COMMISSIONED";
         return (
           <section key={c} data-nre-detail={c} className="rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
-            <header className="flex items-baseline justify-between border-b border-neutral-100 px-3 py-2 dark:border-neutral-800">
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 px-3 py-2 dark:border-neutral-800">
               <h3 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">
-                {NRE_LABELS[c]}明細 <span className="ml-1 text-xs font-normal text-neutral-400 dark:text-neutral-500">{rows.length} 筆</span>
+                {NRE_LABELS[c]}明細{" "}
+                <span className="ml-1 text-xs font-normal text-neutral-400 dark:text-neutral-500">
+                  {filtered ? `${rows.length} / ${allRows.length} 筆` : `${allRows.length} 筆`}
+                </span>
               </h3>
-              <span className="text-sm font-medium tabular-nums text-neutral-800 dark:text-neutral-100">{formatMoney(sumOf(rows))}</span>
+              <div className="flex items-center gap-3">
+                <input
+                  type="search"
+                  data-nre-detail-search={c}
+                  value={query}
+                  onChange={(e) => setDetailQuery((prev) => ({ ...prev, [c]: e.target.value }))}
+                  placeholder={`搜尋範圍、${guide.descriptionLabel}、${guide.vendorLabel}…`}
+                  title="打幾個字就篩幾個字;空白隔開的每個詞都要出現(不分大小寫)"
+                  className="w-56 rounded border border-neutral-300 bg-white px-2 py-1 text-xs outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900"
+                />
+                <span className="text-sm font-medium tabular-nums text-neutral-800 dark:text-neutral-100">{formatMoney(sumOf(rows))}</span>
+              </div>
             </header>
             <HScrollPane>
               <table className="w-full min-w-[760px] text-xs">
                 <thead className="text-neutral-500 dark:text-neutral-400">
                   <tr>
-                    <th className="px-3 py-1.5 text-left font-medium">範圍</th>
-                    <th className="px-3 py-1.5 text-left font-medium">{guide.descriptionLabel}</th>
-                    <th className="px-3 py-1.5 text-left font-medium">{guide.vendorLabel}</th>
-                    {isCommissioned && <th className="px-3 py-1.5 text-left font-medium">時間範圍</th>}
-                    <th className="px-3 py-1.5 text-left font-medium">估算基礎</th>
-                    <th className="px-3 py-1.5 text-right font-medium">{guide.quantityLabel}</th>
-                    <th className="px-3 py-1.5 text-right font-medium">{guide.unitPriceLabel}</th>
-                    <th className="px-3 py-1.5 text-right font-medium">金額(元)</th>
-                    <th className="px-3 py-1.5 text-left font-medium">核准預算</th>
-                    <th className="px-3 py-1.5 text-left font-medium">備註</th>
+                    {sortHead("phase", "範圍")}
+                    {sortHead("description", guide.descriptionLabel)}
+                    {sortHead("vendor", guide.vendorLabel)}
+                    {isCommissioned && sortHead("range", "時間範圍")}
+                    {sortHead("basis", "估算基礎")}
+                    {sortHead("quantity", guide.quantityLabel, "right")}
+                    {sortHead("unitPrice", guide.unitPriceLabel, "right")}
+                    {sortHead("amount", "金額(元)", "right")}
+                    {sortHead("applied", "核准預算")}
+                    {sortHead("note", "備註")}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                  {rows.length === 0 && (
+                    <tr>
+                      <td colSpan={isCommissioned ? 10 : 9} className="px-3 py-4 text-center text-neutral-400 dark:text-neutral-500">
+                        沒有符合「{query.trim()}」的明細。
+                      </td>
+                    </tr>
+                  )}
                   {rows.map((l) => (
                     <tr key={l.id} data-nre-detail-row={l.id}>
                       <td className="whitespace-nowrap px-3 py-1.5 text-neutral-700 dark:text-neutral-200">{phaseName(l.phaseId)}</td>
