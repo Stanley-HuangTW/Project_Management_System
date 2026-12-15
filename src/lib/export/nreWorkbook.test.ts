@@ -133,9 +133,11 @@ describe("buildNreWorkbook", () => {
 
   it("沒有委外設計 / 委外認證時不多那三欄(標題合併 8 欄)", async () => {
     const ws = await build(sample.filter((l) => l.category !== "CERTIFICATION"));
-    expect(ws.getCell(4, 9).text).toBe("");
-    expect(ws.getCell(1, 8).isMerged).toBe(true);
-    expect(ws.getCell(1, 9).isMerged).toBe(false);
+    // 一般的區塊 8 欄 + 子項、會計科目 2 欄 = 10 欄,沒有開始日、結束日、範圍。
+    const tooling = Array.from({ length: 10 }, (_, i) => ws.getCell(8, i + 1).text);
+    expect(tooling).toEqual(["模具與治具", "細項說明", "估算基礎", "廠商", "數量", "單價(元)", "金額(元)", "備註", "子項", "會計科目"]);
+    expect(ws.getCell(1, 10).isMerged).toBe(true);
+    expect(ws.getCell(1, 11).isMerged).toBe(false);
   });
 
   it("沒有任何項目:只有標題與總計 0,不會壞掉", async () => {
@@ -182,8 +184,9 @@ describe("parseNreWorkbook(匯入)", () => {
     expect(parsed.warnings).toEqual([]);
     // 匯出的區塊照 NRE_CATEGORIES 的先後排,所以讀回來的順序也是這個。
     const order = (l: NreWorkbookLine) => NRE_CATEGORIES.indexOf(l.category);
+    // 研發人力工時沒有子項與會計科目;其他類別讀回來是空字串(檔案有這兩欄、那一格空白)。
     expect(parsed.lines.map(({ row, ...rest }) => { void row; return rest; })).toEqual(
-      [...sample].sort((a, b) => order(a) - order(b)).map((l) => ({ ...l, amount: l.amount }))
+      [...sample].sort((a, b) => order(a) - order(b)).map((l) => (l.category === "LABOUR" ? l : { ...l, subItemName: "", subject: "" }))
     );
   });
 
@@ -261,7 +264,40 @@ describe("parseNreWorkbook(匯入)", () => {
       const parsed = await parseNreWorkbook(buffer);
       expect(parsed.error).toBeUndefined();
       expect(parsed.warnings).toEqual([]);
-      expect(parsed.lines.map(({ row, ...rest }) => { void row; return rest; })).toEqual(commissioned);
+      expect(parsed.lines.map(({ row, ...rest }) => { void row; return rest; })).toEqual(commissioned.map((l) => ({ ...l, subItemName: "", subject: "" })));
+    });
+
+    it("匯出的子項、會計科目寫在 12、13 欄(有委外時往後挪),讀回來一樣;舊版沒有這兩欄的檔案讀回來是 undefined(不動已選的)", async () => {
+      const withSub: NreWorkbookLine[] = [
+        line({ category: "EQUIPMENT", description: "示波器", amount: 90000, subItemName: "RD 測試用設備", subject: "1681 研發測試用設備成本" }),
+        line({ category: "CERTIFICATION", description: "CE 認證", amount: 140000, scope: "整個專案", startDate: "2026-10-01", endDate: "2026-12-31", subItemName: "委外認證費用", subject: "委外認證費用" }),
+        line({ category: "LABOUR", description: "設計", amount: 10 }),
+      ];
+      const buffer = await buildNreWorkbook({ boardName: "示範專案", phaseName: "POC", exportedOn: "2026-10-08", lines: withSub });
+      const ws = new ExcelJS.Workbook();
+      await ws.xlsx.load(buffer as unknown as ArrayBuffer);
+      const sheet = ws.getWorksheet(NRE_SHEET_NAME)!;
+      const rows: string[] = [];
+      sheet.eachRow((row) => {
+        if (row.getCell(2).text === "示波器" || row.getCell(2).text === "CE 認證") rows.push(`${row.getCell(2).text}|${row.getCell(12).text}|${row.getCell(13).text}`);
+      });
+      expect(rows).toEqual(["示波器|RD 測試用設備|1681 研發測試用設備成本", "CE 認證|委外認證費用|委外認證費用"]);
+      const parsed = await parseNreWorkbook(buffer);
+      expect(parsed.warnings).toEqual([]);
+      expect(parsed.lines.map((l) => [l.description, l.subItemName, l.subject])).toEqual([
+        ["設計", undefined, undefined],
+        ["示波器", "RD 測試用設備", "1681 研發測試用設備成本"],
+        ["CE 認證", "委外認證費用", "委外認證費用"],
+      ]);
+
+      const legacy = await handMade([
+        ["標題"],
+        [],
+        ["模具與治具", "細項說明", "估算基礎", "廠商", "數量", "單價(元)", "金額(元)", "備註"],
+        [null, "鋼模", null, null, null, null, 100, null],
+      ]);
+      const old = await parseNreWorkbook(legacy);
+      expect(old.lines.map((l) => [l.subItemName, l.subject])).toEqual([[undefined, undefined]]);
     });
 
     it("日期可以寫文字(2026/10/8)或真正的 Excel 日期;壞掉的日期整列略過", async () => {

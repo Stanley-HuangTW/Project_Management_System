@@ -31,8 +31,10 @@ import { isValidIsoDate } from "@/shared/lib/timesheet";
 export const NRE_SHEET_NAME = "NRE 報價單";
 
 export type NreWorkbookLine = Omit<NreLineInput, "phaseId"> & {
-  /** 範圍:階段的名字或「整個專案」。只有委託開發會寫進 Excel。 */
+  /** 範圍:階段的名字或「整個專案」。只有委外設計、委外認證會寫進 Excel。 */
   scope: string;
+  /** 子項(費用內容說明)的名字,沒選是空白;會計科目放在 subject(「代碼 名稱」)。研發人力工時沒有這兩欄。 */
+  subItemName?: string;
 };
 
 export type NreWorkbookInput = {
@@ -45,9 +47,12 @@ export type NreWorkbookInput = {
 
 const MONEY_FORMAT = "#,##0";
 const QUANTITY_FORMAT = "#,##0.##";
-/** 一般的區塊 8 欄;有委託開發時再多 3 欄(開始日、結束日、範圍)。 */
-const BASE_COLUMNS = 8;
-const COMMISSIONED_COLUMNS = 11;
+/**
+ * 一般的區塊 8 欄,後面接子項、會計科目 2 欄(共 10 欄);有委外設計 / 委外認證時多 3 欄(開始日、結束日、範圍),
+ * 子項與會計科目往後挪到 12、13 欄。表頭是文字,匯入時照文字找欄位,所以舊版沒有這兩欄的檔案也讀得進來。
+ */
+const BASE_COLUMNS = 10;
+const COMMISSIONED_COLUMNS = 13;
 const HEADER_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEF7" } };
 const THIN: Partial<ExcelJS.Borders> = {
   top: { style: "thin", color: { argb: "FFB5BCC8" } },
@@ -61,8 +66,12 @@ export async function buildNreWorkbook(input: NreWorkbookInput): Promise<Buffer>
   const ws = wb.addWorksheet(NRE_SHEET_NAME, {
     pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
   });
-  [16, 34, 26, 22, 12, 14, 16, 30, 13, 13, 16].forEach((width, i) => (ws.getColumn(i + 1).width = width));
-  const COLUMNS = input.lines.some((l) => canCoverWholeProject(l.category)) ? COMMISSIONED_COLUMNS : BASE_COLUMNS;
+  [16, 34, 26, 22, 12, 14, 16, 30, 13, 13, 16, 30, 26].forEach((width, i) => (ws.getColumn(i + 1).width = width));
+  const hasCommissioned = input.lines.some((l) => canCoverWholeProject(l.category));
+  const COLUMNS = hasCommissioned ? COMMISSIONED_COLUMNS : BASE_COLUMNS;
+  // 子項、會計科目的欄位:整張表一致(有委外時往後挪,讓每個區塊的這兩欄都在同一處)。
+  const SUB_ITEM_COL = hasCommissioned ? 12 : 9;
+  const SUBJECT_COL = SUB_ITEM_COL + 1;
 
   ws.mergeCells(1, 1, 1, COLUMNS);
   const title = ws.getCell(1, 1);
@@ -85,8 +94,11 @@ export async function buildNreWorkbook(input: NreWorkbookInput): Promise<Buffer>
     const header = ws.getRow(r);
     const labels = [NRE_LABELS[category], guide.descriptionLabel, "估算基礎", guide.vendorLabel, guide.quantityLabel, guide.unitPriceLabel, "金額(元)", "備註"];
     if (canCoverWholeProject(category)) labels.push("開始日", "結束日", "範圍");
-    labels.forEach((text, i) => {
-      const cell = header.getCell(i + 1);
+    const cells: [number, string][] = labels.map((text, i) => [i + 1, text]);
+    if (category !== "LABOUR") cells.push([SUB_ITEM_COL, "子項"], [SUBJECT_COL, "會計科目"]);
+    cells.forEach(([col, text]) => {
+      const i = col - 1;
+      const cell = header.getCell(col);
       cell.value = text;
       cell.font = { bold: true };
       cell.fill = HEADER_FILL;
@@ -121,6 +133,10 @@ export async function buildNreWorkbook(input: NreWorkbookInput): Promise<Buffer>
         row.getCell(10).value = line.endDate;
         row.getCell(11).value = line.scope || null;
       }
+      if (category !== "LABOUR") {
+        row.getCell(SUB_ITEM_COL).value = line.subItemName || null;
+        row.getCell(SUBJECT_COL).value = line.subject || null;
+      }
       for (let c = 2; c <= COLUMNS; c++) row.getCell(c).alignment = { vertical: "top", wrapText: c === 2 || c === 3 || c === 8 };
       row.getCell(1).alignment = { vertical: "top" };
       grandTotal += amount;
@@ -152,9 +168,11 @@ export async function buildNreWorkbook(input: NreWorkbookInput): Promise<Buffer>
 
 // ---------------------------------------------------------------- 匯入
 
-export type ParsedNreLine = Omit<NreLineInput, "phaseId"> & {
+export type ParsedNreLine = Omit<NreLineInput, "phaseId" | "subItemId"> & {
   /** 在 Excel 的第幾列,警告訊息用。 */
   row: number;
+  /** 子項欄寫的名字(空白 = 清掉);檔案沒有這一欄(舊版匯出)就是 undefined,不動。subject(會計科目)同理。 */
+  subItemName?: string;
   /** 範圍欄寫的字(階段的名字或「整個專案」);只有委託開發會讀,沒寫是空字串,由呼叫端決定對應到哪個階段。 */
   scope: string;
 };
@@ -214,13 +232,16 @@ type ColumnMap = {
   startDate: number;
   endDate: number;
   scope: number;
+  /** 子項、會計科目欄:舊版匯出的檔案沒有,是 0(沒有這一欄)。 */
+  subItem: number;
+  subject: number;
 };
 
 const DESCRIPTION_LABELS = new Set(Object.values(NRE_CATEGORY_GUIDE).map((g) => g.descriptionLabel));
 
 /** 區塊表頭那一列:照文字找每個欄位在第幾欄,找不到的用匯出的預設位置。 */
 function mapColumns(row: ExcelJS.Row): ColumnMap {
-  const cols: ColumnMap = { description: 2, basis: 3, vendor: 4, quantity: 5, unitPrice: 6, amount: 7, note: 8, startDate: 9, endDate: 10, scope: 11 };
+  const cols: ColumnMap = { description: 2, basis: 3, vendor: 4, quantity: 5, unitPrice: 6, amount: 7, note: 8, startDate: 9, endDate: 10, scope: 11, subItem: 0, subject: 0 };
   const vendorLabels = new Set(Object.values(NRE_CATEGORY_GUIDE).map((g) => g.vendorLabel));
   for (let c = 2; c <= 20; c++) {
     const text = textOf(row.getCell(c).value);
@@ -233,6 +254,8 @@ function mapColumns(row: ExcelJS.Row): ColumnMap {
     else if (vendorLabels.has(text)) cols.vendor = c;
     else if (text.startsWith("金額")) cols.amount = c;
     else if (text === "備註") cols.note = c;
+    else if (text === "子項" || text.startsWith("子項(")) cols.subItem = c;
+    else if (text === "會計科目") cols.subject = c;
     else if (text === "數量" || text.includes("工時")) cols.quantity = c;
     else if (text.includes("單價") || text.includes("時薪")) cols.unitPrice = c;
   }
@@ -295,6 +318,9 @@ export async function parseNreWorkbook(data: Buffer): Promise<ParsedNreWorkbook>
     const endDate = commissioned ? dateOf(row.getCell(cols.endDate).value) : null;
     const scope = commissioned ? textOf(row.getCell(cols.scope).value) : "";
     const label = NRE_CATEGORY_GUIDE[current.category].descriptionLabel;
+    // 子項與會計科目:研發人力工時沒有;檔案沒有這兩欄就不讀(undefined = 不動已經選好的)。
+    const subItemName = current.category !== "LABOUR" && cols.subItem > 0 ? textOf(row.getCell(cols.subItem).value) : undefined;
+    const subject = current.category !== "LABOUR" && cols.subject > 0 ? textOf(row.getCell(cols.subject).value) : undefined;
 
     if (description === "") {
       // 完全空白的列(排版用)不提;有別的內容卻沒有細項說明才要說。
@@ -326,6 +352,7 @@ export async function parseNreWorkbook(data: Buffer): Promise<ParsedNreWorkbook>
       unitPrice,
       amount: amount ?? 0,
       note,
+      ...(subject !== undefined ? { subject } : {}),
     };
     // 範圍對應到哪個階段由呼叫端決定;這裡驗證的只有跟階段無關的規則,所以給一個不是 null 的代號。
     const invalid = validateNreLine({ ...input, phaseId: "-" });
@@ -333,7 +360,7 @@ export async function parseNreWorkbook(data: Buffer): Promise<ParsedNreWorkbook>
       warnings.push(`第 ${rowNumber} 列「${description}」:${invalid},略過。`);
       return;
     }
-    lines.push({ ...input, scope, row: rowNumber });
+    lines.push({ ...input, scope, row: rowNumber, ...(subItemName !== undefined ? { subItemName } : {}) });
   });
 
   return { lines, warnings };

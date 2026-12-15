@@ -437,3 +437,21 @@ describe("對照費用申請的 A–E(NRE 報價單的大項)", () => {
     expect(validateNreLine(line({ description: "x", subject: "6360 材料費" }))).toBeNull();
   });
 });
+
+describe("匯入比對:子項與會計科目", () => {
+  const before: NreExistingLine = { id: "a", category: "TOOLING", phaseId: "p1", startDate: null, endDate: null, description: "鋼模", basis: "", vendor: "", quantity: null, unitPrice: null, amount: 550000, note: "", subItemId: "s1", subject: "1636 模具設備成本" };
+
+  it("檔案沒有這兩欄(undefined)就當沒變;有而且一樣也沒變", () => {
+    expect(sameNreContent(line({ description: "鋼模" }), before)).toBe(true);
+    expect(sameNreContent(line({ description: "鋼模", subItemId: "s1", subject: "1636 模具設備成本" }), before)).toBe(true);
+  });
+
+  it("改了科目或子項(包含清成空白)算有變動,並且說出改了什麼", () => {
+    const changed = line({ description: "鋼模", subItemId: null, subject: "6326 雜項購置" });
+    expect(sameNreContent(changed, before)).toBe(false);
+    expect(describeNreChange(before, changed, undefined, (id) => (id === "s1" ? "模具廠商費用" : "?"))).toBe(
+      "子項 模具廠商費用 → (空白)、會計科目 1636 模具設備成本 → 6326 雜項購置"
+    );
+    expect(describeNreChange(before, line({ description: "鋼模", subject: "" }))).toBe("會計科目 1636 模具設備成本 → (空白)");
+  });
+});

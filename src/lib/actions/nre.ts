@@ -387,7 +387,23 @@ export async function importNreWorkbook(phaseId: string, base64: string, apply: 
   // 範圍欄位的字轉成階段:空白或這個階段的名字 = 這個階段,「整個專案」= null,其他略過。
   const warnings = [...parsed.warnings];
   const incoming: NreLineInput[] = [];
-  for (const { row, scope, ...rest } of parsed.lines) {
+  const subItems = await prisma.nreSubItem.findMany({ select: { id: true, category: true, name: true, subject: true } });
+  for (const { row, scope, subItemName, ...rest } of parsed.lines) {
+    // 子項欄:空白 = 清掉;寫了名字就找這一類底下同名的子項,找不到略過(不動原本選的),會計科目欄沒寫就跟著子項。
+    let subItemId: string | null | undefined;
+    let subject = rest.subject;
+    if (subItemName !== undefined) {
+      if (subItemName === "") subItemId = null;
+      else {
+        const sub = subItems.find((s) => s.category === rest.category && s.name === subItemName);
+        if (sub) {
+          subItemId = sub.id;
+          if (subject === undefined) subject = sub.subject ?? "";
+        } else {
+          warnings.push(`第 ${row} 列「${rest.description}」的子項「${subItemName}」不是「${NRE_LABELS[rest.category]}」底下的子項,子項維持原樣(新增的列就沒有子項)。`);
+        }
+      }
+    }
     const name = (scope ?? "").trim();
     let linePhaseId: string | null;
     if (!canCoverWholeProject(rest.category) || name === "" || name === phase.name) linePhaseId = phaseId;
@@ -396,7 +412,7 @@ export async function importNreWorkbook(phaseId: string, base64: string, apply: 
       warnings.push(`第 ${row} 列「${rest.description}」的範圍「${name}」不是這個階段(${phase.name})或「${WHOLE_PROJECT_LABEL}」,略過(請到那個階段匯入)。`);
       continue;
     }
-    incoming.push({ ...rest, phaseId: linePhaseId });
+    incoming.push({ ...rest, phaseId: linePhaseId, ...(subItemId !== undefined ? { subItemId } : {}), ...(subject !== undefined ? { subject } : {}) });
   }
   if (incoming.length === 0) return importFailure("這份 Excel 裡沒有可以匯入的列。", warnings);
 
@@ -420,7 +436,10 @@ export async function importNreWorkbook(phaseId: string, base64: string, apply: 
   const nameOf = (id: string | null) => (id === null ? WHOLE_PROJECT_LABEL : phase.name);
   const changes = [
     ...plan.creates.map((c) => `新增:[${NRE_LABELS[c.category]}] ${c.description.trim()} — ${money(resolveNreAmount(c))} 元`),
-    ...plan.updates.map((u) => `更新:[${NRE_LABELS[u.input.category]}] ${u.input.description.trim()}(${describeNreChange(u.before, u.input, nameOf)})`),
+    ...plan.updates.map(
+      (u) =>
+        `更新:[${NRE_LABELS[u.input.category]}] ${u.input.description.trim()}(${describeNreChange(u.before, u.input, nameOf, (id) => subItems.find((s) => s.id === id)?.name ?? "(已刪除)")})`
+    ),
   ];
   const result: NreImportResult = {
     applied: false,

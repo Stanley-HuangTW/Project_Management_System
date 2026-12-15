@@ -295,6 +295,9 @@ export type NreExistingLine = {
   unitPrice: number | null;
   amount: number;
   note: string;
+  /** 已經選的子項與會計科目(匯入比對用;沒給就當沒有)。 */
+  subItemId?: string | null;
+  subject?: string;
 };
 
 /** 兩邊的內容(算好的金額、去掉頭尾空白之後)是不是完全一樣。 */
@@ -309,7 +312,10 @@ export function sameNreContent(input: NreLineInput, line: NreExistingLine): bool
     input.note.trim() === line.note &&
     input.phaseId === line.phaseId &&
     input.startDate === line.startDate &&
-    input.endDate === line.endDate
+    input.endDate === line.endDate &&
+    // 子項、會計科目:匯入的檔案沒有這兩欄(input 是 undefined)就當沒變。
+    (input.subItemId === undefined || input.subItemId === (line.subItemId ?? null)) &&
+    (input.subject === undefined || (input.subject ?? "").trim() === (line.subject ?? ""))
   );
 }
 
@@ -318,7 +324,9 @@ export function describeNreChange(
   before: NreExistingLine,
   input: NreLineInput,
   /** 階段的名字(範圍欄位用);沒給就不說範圍改了什麼名字。 */
-  phaseName: (phaseId: string | null) => string = (id) => (id === null ? WHOLE_PROJECT_LABEL : id)
+  phaseName: (phaseId: string | null) => string = (id) => (id === null ? WHOLE_PROJECT_LABEL : id),
+  /** 子項的名字(子項欄位用);沒給就寫 id。 */
+  subItemName: (subItemId: string | null) => string = (id) => id ?? "(空白)"
 ): string {
   const money = (n: number) => Math.round(n).toLocaleString("zh-TW");
   const text = (s: string) => (s === "" ? "(空白)" : s);
@@ -337,6 +345,12 @@ export function describeNreChange(
   const amount = resolveNreAmount(input);
   if (amount !== before.amount) parts.push(`金額 ${money(before.amount)} → ${money(amount)}`);
   if (input.note.trim() !== before.note) parts.push(`備註 ${text(before.note)} → ${text(input.note.trim())}`);
+  if (input.subItemId !== undefined && input.subItemId !== (before.subItemId ?? null)) {
+    parts.push(`子項 ${before.subItemId ? subItemName(before.subItemId) : "(空白)"} → ${input.subItemId ? subItemName(input.subItemId) : "(空白)"}`);
+  }
+  if (input.subject !== undefined && (input.subject ?? "").trim() !== (before.subject ?? "")) {
+    parts.push(`會計科目 ${text(before.subject ?? "")} → ${text((input.subject ?? "").trim())}`);
+  }
   return parts.join("、");
 }
 
