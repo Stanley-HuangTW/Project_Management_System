@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ExpenseStages, ExpenseTable, StepProgress } from "./expenseUi";
+import { applySubItem } from "./ExpenseLinesEditor";
 import type { ExpenseRequestDto } from "@/systems/expense/actions/expense";
 
 const row = (over: Partial<ExpenseRequestDto>): ExpenseRequestDto =>
@@ -46,6 +47,18 @@ describe("申請單列表的狀態欄", () => {
   it("單號與名稱仍然連到申請單(不帶 edit)", () => {
     const out = html([row({})]);
     expect(out).toContain('href="/expense/r1"');
+  });
+});
+
+describe("子項帶出科目", () => {
+  const subjects = [{ code: "6360", name: "材料費", note: "" }, { code: "6326", name: "雜項購置", note: "" }];
+  it("子項綁的科目在清單裡:換成它,細部資訊空著就帶子項名稱", () => {
+    const r = applySubItem({ subject: "", amount: "100", note: "" }, { name: "RD 測試用材料", subject: "6360 材料費" }, subjects);
+    expect(r).toEqual({ subject: "6360 材料費", amount: "100", note: "RD 測試用材料" });
+  });
+  it("細部資訊已經有字就不蓋掉;子項的科目不在清單裡就保留原來選的科目", () => {
+    const r = applySubItem({ subject: "6326 雜項購置", amount: "", note: "我寫的" }, { name: "別的", subject: "9999 不存在" }, subjects);
+    expect(r).toMatchObject({ subject: "6326 雜項購置", note: "我寫的" });
   });
 });
 

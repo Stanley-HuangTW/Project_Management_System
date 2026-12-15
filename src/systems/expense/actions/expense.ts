@@ -14,6 +14,8 @@ import { crossCheck, describeParsed, suggestLinesFromExcel } from "@/systems/exp
 import { buildProjectOverview, type ProjectOverviewRow } from "@/systems/expense/lib/expenseOverview";
 import { readExpenseExcel } from "@/systems/expense/lib/expenseExcelServer";
 import { loadPhaseBudgetNumbers } from "@/systems/expense/lib/expenseBudgetServer";
+import { loadNreSubItems } from "@/shared/lib/nreSubItemsServer";
+import { NRE_CATEGORIES_OF_EXPENSE_TYPE, type NreSubItemInfo } from "@/shared/lib/nreSubItems";
 import { checkPhaseBudget, phaseBudgetWarning, type PhaseBudgetCheck } from "@/systems/expense/lib/expensePhaseBudget";
 import {
   EXPENSE_CATEGORY_INFO,
@@ -387,12 +389,14 @@ export type ExpenseFormContext = {
   flows: Record<ExpenseRequestType, { label: string; amountOver: number | null }[]>;
   /** 每一類申請可以選的會計科目(管理者在設定頁維護)。 */
   subjects: Record<ExpenseRequestType, SubjectDef[]>;
+  /** 每一類可以選的子項(費用內容說明,跟專案管理系統 NRE 報價單共用同一份);選了自動帶出會計科目。 */
+  subItems: Record<ExpenseRequestType, NreSubItemInfo[]>;
 };
 
 /** 新增申請時能選的專案(自己看得到的看板)與它們的階段(分組)。 */
 export async function getExpenseFormContext(): Promise<ExpenseFormContext> {
   const session = await requireExpenseActor();
-  const [boardRows, defs, subjects] = await Promise.all([
+  const [boardRows, defs, subjects, allSubItems] = await Promise.all([
     prisma.board.findMany({
       where: accessibleBoardWhere(session),
       orderBy: { name: "asc" },
@@ -400,12 +404,14 @@ export async function getExpenseFormContext(): Promise<ExpenseFormContext> {
     }),
     loadTypeDefs(),
     loadTypeSubjects(),
+    loadNreSubItems(),
   ]);
+  const subItems = Object.fromEntries(EXPENSE_TYPES.map((t) => [t, allSubItems.filter((s) => NRE_CATEGORIES_OF_EXPENSE_TYPE[t].includes(s.category))])) as ExpenseFormContext["subItems"];
   // 預算階段(EVT1、EVT2…):費用算在哪個階段,階段的預算管控才算得到。
   const phaseRows = await prisma.budgetPhase.findMany({ where: { boardId: { in: boardRows.map((b) => b.id) } }, orderBy: { order: "asc" }, select: { id: true, boardId: true, name: true, startDate: true, endDate: true } });
   const boards = boardRows.map((b) => ({ ...b, phases: phaseRows.filter((p) => p.boardId === b.id).map(({ id, name, startDate, endDate }) => ({ id, name, startDate, endDate })) }));
   const flowEntries = await Promise.all(EXPENSE_TYPES.map(async (type) => [type, await describeDefs(defs[type])] as const));
-  return { boards, flows: Object.fromEntries(flowEntries) as ExpenseFormContext["flows"], subjects };
+  return { boards, flows: Object.fromEntries(flowEntries) as ExpenseFormContext["flows"], subjects, subItems };
 }
 
 function clean(input: ExpenseDraftInput): ExpenseDraftInput {

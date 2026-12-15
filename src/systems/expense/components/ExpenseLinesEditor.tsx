@@ -2,6 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 import { subjectKey, type ExpenseLine, type SubjectDef } from "@/systems/expense/lib/expense";
+import type { NreSubItemInfo } from "@/shared/lib/nreSubItems";
 
 const inputClass =
   "rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
@@ -18,6 +19,15 @@ export function fromDraftLines(draft: DraftLine[]): ExpenseLine[] {
     .map((l) => ({ subject: l.subject, amount: l.amount.trim() !== "" && Number.isFinite(Number(l.amount)) ? Number(l.amount) : 0, ...(l.note.trim() ? { note: l.note.trim() } : {}) }));
 }
 
+/**
+ * 選了「子項」(費用內容說明):子項有綁會計科目、而且在這一類的科目清單裡,就把這一列的科目換成它;
+ * 細部資訊還空著就帶入子項名稱。子項是專案管理系統 NRE 報價單與這裡共用的那一份。
+ */
+export function applySubItem(line: DraftLine, sub: Pick<NreSubItemInfo, "name" | "subject">, subjects: SubjectDef[]): DraftLine {
+  const subject = sub.subject && subjects.some((s) => subjectKey(s) === sub.subject) ? sub.subject : line.subject;
+  return { ...line, subject, note: line.note.trim() ? line.note : sub.name.slice(0, 200) };
+}
+
 export const draftTotal = (draft: DraftLine[]): number => draft.reduce((t, l) => t + (Number.isFinite(Number(l.amount)) ? Number(l.amount) : 0), 0);
 
 /**
@@ -28,12 +38,15 @@ export function ExpenseLinesEditor({
   lines,
   onChange,
   subjects,
+  subItems,
   total,
   totalLabel,
 }: {
   lines: DraftLine[];
   onChange: (next: DraftLine[]) => void;
   subjects: SubjectDef[];
+  /** 這一類可以選的子項(費用內容說明);有給,每一列就多一個「子項」下拉,選了自動帶出會計科目。 */
+  subItems?: NreSubItemInfo[];
   total: number;
   totalLabel: string;
 }) {
@@ -43,6 +56,26 @@ export function ExpenseLinesEditor({
       <ul className="space-y-1.5">
         {lines.map((l, i) => (
           <li key={i} className="flex flex-wrap items-center gap-2" data-expense-line={i}>
+            {subItems && subItems.length > 0 && (
+              <select
+                value=""
+                onChange={(e) => {
+                  const sub = subItems.find((x) => x.id === e.target.value);
+                  if (sub) patch(i, applySubItem(l, sub, subjects));
+                }}
+                className={`${inputClass} w-44`}
+                data-line="subitem"
+                aria-label="子項(選了自動帶出會計科目)"
+                title="選子項(費用內容說明),自動帶出會計科目與細部資訊"
+              >
+                <option value="">(選子項,帶出科目)</option>
+                {subItems.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <select value={l.subject} onChange={(e) => patch(i, { subject: e.target.value })} className={`${inputClass} w-56`} data-line="subject" aria-label="會計科目">
               <option value="">(選會計科目)</option>
               {l.subject && !subjects.some((s) => subjectKey(s) === l.subject) && <option value={l.subject}>{l.subject}</option>}

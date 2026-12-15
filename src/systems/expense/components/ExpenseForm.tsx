@@ -246,7 +246,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
             {SUBJECT_HINTS[type]}
           </p>
         )}
-        <ExpenseLinesEditor lines={lines} onChange={setLines} subjects={subjects} total={amountNum} totalLabel="預估合計(申請金額)" />
+        <ExpenseLinesEditor lines={lines} onChange={setLines} subjects={subjects} subItems={context.subItems[type]} total={amountNum} totalLabel="預估合計(申請金額)" />
       </div>
       {(() => {
         // 預算對照:選了階段、而且看得到預算金額的人才顯示;類別由科目決定(委外認證記驗證與認證…)。
