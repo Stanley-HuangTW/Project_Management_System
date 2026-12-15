@@ -134,7 +134,9 @@ export function RiskTodosPanel({ riskId, onStats }: { riskId: string; /** 待辦
       <div className="mb-4 space-y-1.5">
         <SortableList items={todos} handle onReorder={(ids) => void handleReorder(ids)}>
           {(t, handleProps) => (
-          <div data-risk-todo={t.id} className="group flex items-start gap-2 rounded px-1 py-1 hover:bg-neutral-50 dark:hover:bg-neutral-800">
+          // 用格線排:標題在第 3 欄,備註放在下一列、從標題那一欄一路延伸到最右邊(跟處理者、期限、刪除鈕的右緣對齊),
+          // 備註才不會只佔標題那一欄的寬度。
+          <div data-risk-todo={t.id} className="group grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto_auto] items-start gap-x-2 rounded px-1 py-1 hover:bg-neutral-50 dark:hover:bg-neutral-800">
             <button
               type="button"
               {...handleProps}
@@ -146,9 +148,8 @@ export function RiskTodosPanel({ riskId, onStats }: { riskId: string; /** 待辦
               <GripVertical size={14} />
             </button>
             <input type="checkbox" checked={t.done} onChange={(e) => void handleToggle(t.id, e.target.checked)} className="shrink-0" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
               <TodoTitle todoId={t.id} value={t.text} done={t.done} onSave={(next) => changeTitle(t.id, next)} />
-              <TodoNotes target={{ kind: "risk", todoId: t.id }} notes={t.notes} onChanged={refresh} />
             </div>
             <AssigneeSelect value={t.assigneeId ?? ""} users={users} onChange={(v) => void changeAssignee(t.id, v)} data-todo-assignee={t.id} />
             {editingDueId === t.id ? (
@@ -209,6 +210,9 @@ export function RiskTodosPanel({ riskId, onStats }: { riskId: string; /** 待辦
             >
               <Trash2 size={14} />
             </button>
+            <div className="col-span-4 col-start-3 row-start-2 min-w-0">
+              <TodoNotes target={{ kind: "risk", todoId: t.id }} notes={t.notes} onChanged={refresh} />
+            </div>
           </div>
           )}
         </SortableList>
