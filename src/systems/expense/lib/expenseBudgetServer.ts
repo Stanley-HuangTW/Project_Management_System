@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
-import { buildBudgetLines, type BudgetLine } from "@/systems/expense/lib/expenseBudget";
+import { buildBudgetLines, MANUAL_BUDGET_CATEGORIES, type BudgetLine, type ManualCell } from "@/systems/expense/lib/expenseBudget";
 import type { NreCategoryKey } from "@/lib/nre";
 import { labourBreakdownForBoard } from "@/lib/labourBreakdown";
 
@@ -23,6 +23,43 @@ export async function loadBudgetLines(boardId: string, db: Db = prisma): Promise
     budgets: budgets.flatMap((b) => (b.phaseId ? [{ phaseId: b.phaseId, category: b.category, amount: b.amount, note: b.note }] : [])),
     labourBreakdown,
   });
+}
+
+/** 這個專案每個階段「差旅」與「其他」目前的核准預算(預算申請單手動設定用)。 */
+export async function loadManualCells(boardId: string, db: Db = prisma): Promise<ManualCell[]> {
+  const [phases, budgets] = await Promise.all([
+    db.budgetPhase.findMany({ where: { boardId }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
+    db.budget.findMany({ where: { phase: { boardId }, category: { in: [...MANUAL_BUDGET_CATEGORIES] } }, select: { phaseId: true, category: true, amount: true } }),
+  ]);
+  return phases.flatMap((p) =>
+    MANUAL_BUDGET_CATEGORIES.map((category) => ({ phaseId: p.id, phaseName: p.name, category, current: budgets.find((b) => b.phaseId === p.id && b.category === category)?.amount ?? 0 }))
+  );
+}
+
+/**
+ * 預算申請單核准時,把手動設定的列(差旅、其他)寫進核准預算:那一階段那一類的核准預算設成申請的金額(0 就拿掉)。
+ * 在呼叫端的 transaction 裡跑,任何一步丟例外整張就 rollback。
+ */
+export async function applyManualBudgetLines(
+  tx: Pick<Prisma.TransactionClient, "budget">,
+  lines: BudgetLine[],
+  budgetNumberLabel: string,
+  approvedById: string
+): Promise<void> {
+  const approvedAt = new Date();
+  for (const l of lines.filter((x) => x.source === "MANUAL")) {
+    const category = l.label.startsWith("E ") ? "TRAVEL" : "OTHER";
+    if (l.amount <= 0) {
+      await tx.budget.deleteMany({ where: { phaseId: l.phaseId, category } });
+      continue;
+    }
+    const note = `由預算申請單 ${budgetNumberLabel} 手動設定`;
+    await tx.budget.upsert({
+      where: { phaseId_category: { phaseId: l.phaseId, category } },
+      create: { phaseId: l.phaseId, category, amount: l.amount, note, approvedAt, approvedById, createdById: approvedById },
+      update: { amount: l.amount, note, approvedAt, approvedById },
+    });
+  }
 }
 
 type PhaseDb = Pick<Prisma.TransactionClient, "budgetPhase" | "budget" | "item" | "commitment" | "expense">;

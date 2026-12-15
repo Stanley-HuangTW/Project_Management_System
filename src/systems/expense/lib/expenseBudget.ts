@@ -9,7 +9,47 @@ import { NRE_COST_CATEGORY, NRE_LABELS, type NreCategoryKey } from "@/lib/nre";
 import { PLAN_NOTE } from "@/lib/budgetApproval";
 import type { CostCategory } from "@prisma/client";
 
-export type BudgetLineSource = "NRE" | "LABOUR" | "MATERIAL";
+export type BudgetLineSource = "NRE" | "LABOUR" | "MATERIAL" | "MANUAL";
+
+/** 預算申請單可以手動設定的類別:NRE、人力表、BOM 都沒有的「差旅」與「其他(設備、雜費)」。 */
+export const MANUAL_BUDGET_CATEGORIES = ["TRAVEL", "OTHER"] as const;
+export type ManualBudgetCategory = (typeof MANUAL_BUDGET_CATEGORIES)[number];
+export const MANUAL_BUDGET_LABELS: Record<ManualBudgetCategory, string> = { TRAVEL: "E 差旅", OTHER: "B 其他(設備、雜費)" };
+
+/** 手動設定的一格:某階段某類別目前的核准預算。 */
+export type ManualCell = { phaseId: string; phaseName: string; category: ManualBudgetCategory; current: number };
+/** 申請人想把某階段某類別的核准預算設成多少(amount = 設定後的金額,不是增減)。 */
+export type ManualInput = { phaseId: string; category: string; amount: number; description?: string };
+
+/**
+ * 把手動設定的輸入變成預算申請單的列:金額跟目前核准的一樣的不列;金額要是大於等於 0 的整數、階段要在這個專案、類別只能是差旅或其他。
+ * 回傳列或錯誤說明。
+ */
+export function buildManualLines(inputs: ManualInput[], cells: ManualCell[]): { lines: BudgetLine[] } | { error: string } {
+  const lines: BudgetLine[] = [];
+  const seen = new Set<string>();
+  for (const i of inputs) {
+    const cell = cells.find((c) => c.phaseId === i.phaseId && c.category === i.category);
+    if (!cell) return { error: "手動設定的階段或類別不對(只能設定這個專案階段的差旅與其他)" };
+    if (!Number.isInteger(i.amount) || i.amount < 0 || i.amount > 1_000_000_000) return { error: `「${cell.phaseName} · ${MANUAL_BUDGET_LABELS[cell.category]}」的金額要是大於等於 0 的整數(台幣,元)` };
+    const key = `${i.phaseId}|${i.category}`;
+    if (seen.has(key)) return { error: "同一個階段的同一個類別只能設定一次" };
+    seen.add(key);
+    if (i.amount === cell.current) continue;
+    lines.push({
+      source: "MANUAL",
+      nreLineId: null,
+      phaseId: cell.phaseId,
+      phaseName: cell.phaseName,
+      label: MANUAL_BUDGET_LABELS[cell.category],
+      description: (i.description ?? "").trim().slice(0, 200) || "手動設定預算",
+      vendor: null,
+      amount: i.amount,
+      previous: cell.current,
+    });
+  }
+  return { lines };
+}
 
 export type BudgetLine = {
   source: BudgetLineSource;
@@ -106,7 +146,7 @@ export function normalizeBudgetLines(input: unknown): BudgetLine[] {
   for (const raw of input) {
     if (!raw || typeof raw !== "object") continue;
     const o = raw as Record<string, unknown>;
-    if ((o.source !== "NRE" && o.source !== "LABOUR" && o.source !== "MATERIAL") || typeof o.phaseId !== "string" || typeof o.amount !== "number" || typeof o.previous !== "number") continue;
+    if ((o.source !== "NRE" && o.source !== "LABOUR" && o.source !== "MATERIAL" && o.source !== "MANUAL") || typeof o.phaseId !== "string" || typeof o.amount !== "number" || typeof o.previous !== "number") continue;
     out.push({
       source: o.source,
       nreLineId: typeof o.nreLineId === "string" ? o.nreLineId : null,
@@ -136,7 +176,9 @@ const keyOf = (l: BudgetLine) => `${l.source}|${l.nreLineId ?? l.phaseId}`;
  * 核准時,送出當下的快照跟現況要一樣(NRE 報價或估算在簽核期間被改了,老闆同意的就不是現在要帶入的):
  * 不一樣就回說明,要申請人重新送出;一樣回 null。
  */
-export function budgetSnapshotProblem(snapshot: BudgetLine[], live: BudgetLine[]): string | null {
+export function budgetSnapshotProblem(snapshotAll: BudgetLine[], live: BudgetLine[]): string | null {
+  // 手動設定的列不在「現況」(自動列)裡,另外用 manualSnapshotProblem 比對。
+  const snapshot = snapshotAll.filter((l) => l.source !== "MANUAL");
   const a = new Map(snapshot.map((l) => [keyOf(l), l]));
   const b = new Map(live.map((l) => [keyOf(l), l]));
   for (const [k, l] of a) {
@@ -146,6 +188,15 @@ export function budgetSnapshotProblem(snapshot: BudgetLine[], live: BudgetLine[]
   }
   for (const [k, l] of b) {
     if (!a.has(k)) return `送出之後多了「${l.phaseName} · ${l.label} · ${l.description}」的變動,請申請人重新送出`;
+  }
+  return null;
+}
+
+/** 手動設定的列,核准時目前的核准預算還要跟送出時的「之前已核准」一樣,不一樣就請重新送出。 */
+export function manualSnapshotProblem(snapshot: BudgetLine[], cells: ManualCell[]): string | null {
+  for (const l of snapshot.filter((x) => x.source === "MANUAL")) {
+    const cell = cells.find((c) => c.phaseId === l.phaseId && MANUAL_BUDGET_LABELS[c.category] === l.label);
+    if (!cell || cell.current !== l.previous) return `「${l.phaseName} · ${l.label}」的核准預算在送出之後變動了,請申請人重新送出`;
   }
   return null;
 }

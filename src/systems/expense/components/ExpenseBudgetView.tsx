@@ -1,7 +1,7 @@
 import { budgetLinesTotal, lineDelta, type BudgetLine } from "@/systems/expense/lib/expenseBudget";
 import { money } from "@/systems/expense/components/expenseUi";
 
-const SOURCE_LABELS: Record<BudgetLine["source"], string> = { NRE: "NRE 報價單", LABOUR: "人力表", MATERIAL: "樣機 BOM" };
+const SOURCE_LABELS: Record<BudgetLine["source"], string> = { NRE: "NRE 報價單", LABOUR: "人力表", MATERIAL: "樣機 BOM", MANUAL: "手動設定" };
 
 /** 預算申請單的明細表:依階段分組,每列來源、類別、說明、現在的金額、之前已核准的、這次增減;最後合計。 */
 export function BudgetLinesTable({ lines }: { lines: BudgetLine[] }) {

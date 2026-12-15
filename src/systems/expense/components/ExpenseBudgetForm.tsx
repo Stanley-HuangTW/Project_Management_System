@@ -4,21 +4,44 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { submitExpenseBudgetRequest } from "@/systems/expense/actions/expenseBudget";
+import { MANUAL_BUDGET_CATEGORIES, MANUAL_BUDGET_LABELS, type ManualCell, type ManualInput } from "@/systems/expense/lib/expenseBudget";
+import { money } from "@/systems/expense/components/expenseUi";
 import { actionErrorMessage } from "@/shared/lib/userError";
 
-/** 專案預算申請單的送出:說明 + 送出按鈕(內容由伺服器重新讀取,不信畫面上的數字)。 */
-export function ExpenseBudgetForm({ boardId, disabled, total }: { boardId: string; disabled: boolean; total: number }) {
+const inputClass =
+  "w-full rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
+
+/**
+ * 專案預算申請單的送出:手動設定「差旅」與「其他(設備、雜費)」各階段的核准預算(NRE、人力表、BOM 都沒有這兩類),
+ * 加上說明和送出按鈕。自動帶入的內容由伺服器重新讀取,不信畫面上的數字;手動設定的金額也由伺服器對照現況檢查。
+ */
+export function ExpenseBudgetForm({ boardId, disabled, total, cells, hasAutoLines }: { boardId: string; disabled: boolean; total: number; cells: ManualCell[]; hasAutoLines: boolean }) {
   const router = useRouter();
   const { confirm, notify } = useDialogs();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  // 每一格(階段 × 類別)輸入的「設定後金額」(字串,空白 = 不動);每個階段一個說明。
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [descs, setDescs] = useState<Record<string, string>>({});
+  const phases = [...new Map(cells.map((c) => [c.phaseId, c.phaseName])).entries()];
+  const key = (c: Pick<ManualCell, "phaseId" | "category">) => `${c.phaseId}|${c.category}`;
+
+  const manual: ManualInput[] = cells.flatMap((c) => {
+    const raw = (amounts[key(c)] ?? "").trim();
+    if (raw === "") return [];
+    const amount = Number(raw);
+    return Number.isFinite(amount) && amount === c.current ? [] : [{ phaseId: c.phaseId, category: c.category, amount: Number.isFinite(amount) ? amount : NaN, description: descs[c.phaseId] ?? "" }];
+  });
+  const manualDelta = manual.reduce((t, m) => t + (Number.isFinite(m.amount) ? m.amount - (cells.find((c) => c.phaseId === m.phaseId && c.category === m.category)?.current ?? 0) : 0), 0);
+  const grand = total + manualDelta;
+  const nothing = !hasAutoLines && manual.length === 0;
 
   async function submit() {
-    const ok = await confirm(`確定送出專案預算申請嗎?這次帶入核准預算的增減合計 ${total.toLocaleString("zh-TW")} 元,依預設簽核流程簽核,最後一關核准後才會寫進專案的核准預算。`, { title: "送出專案預算申請", confirmLabel: "送出" });
+    const ok = await confirm(`確定送出專案預算申請嗎?這次帶入核准預算的增減合計 ${grand.toLocaleString("zh-TW")} 元,依預設簽核流程簽核,最後一關核准後才會寫進專案的核准預算。`, { title: "送出專案預算申請", confirmLabel: "送出" });
     if (!ok) return;
     setBusy(true);
     try {
-      const result = await submitExpenseBudgetRequest(boardId, note);
+      const result = await submitExpenseBudgetRequest(boardId, note, manual);
       if (result.error || !result.id) {
         await notify(result.error ?? "無法送出", { title: "無法送出" });
         return;
@@ -34,6 +57,61 @@ export function ExpenseBudgetForm({ boardId, disabled, total }: { boardId: strin
 
   return (
     <div className="space-y-3" data-expense-budget-form>
+      {phases.length > 0 && (
+        <section className="rounded-md border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-900" data-budget-manual>
+          <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">手動設定各階段的差旅與其他預算(選填)</h2>
+          <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">
+            NRE 報價單、人力表、BOM 都沒有「差旅」和「其他(設備、雜費)」,在這裡填各階段要的預算,跟上面的內容一起請老闆簽核,核准後才算核准預算。填的是<strong>設定後的金額</strong>(不是增加多少),留白就不動。
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead className="text-xs text-neutral-500 dark:text-neutral-400">
+                <tr>
+                  <th className="px-2 py-1 text-left font-medium">階段</th>
+                  {MANUAL_BUDGET_CATEGORIES.map((c) => (
+                    <th key={c} className="px-2 py-1 text-left font-medium">
+                      {MANUAL_BUDGET_LABELS[c]}(目前 → 設定後)
+                    </th>
+                  ))}
+                  <th className="px-2 py-1 text-left font-medium">說明</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100 dark:divide-neutral-700">
+                {phases.map(([phaseId, phaseName]) => (
+                  <tr key={phaseId} data-manual-phase={phaseId}>
+                    <td className="whitespace-nowrap px-2 py-1.5 font-medium text-neutral-800 dark:text-neutral-100">{phaseName}</td>
+                    {MANUAL_BUDGET_CATEGORIES.map((category) => {
+                      const cell = cells.find((c) => c.phaseId === phaseId && c.category === category)!;
+                      return (
+                        <td key={category} className="px-2 py-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-24 shrink-0 text-right text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{cell.current === 0 ? "—" : money(cell.current)}</span>
+                            <span className="text-neutral-300">→</span>
+                            <input
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={amounts[key(cell)] ?? ""}
+                              onChange={(e) => setAmounts((a) => ({ ...a, [key(cell)]: e.target.value }))}
+                              placeholder="不動"
+                              className={`${inputClass} w-28 text-right`}
+                              data-manual-amount={key(cell)}
+                            />
+                          </div>
+                        </td>
+                      );
+                    })}
+                    <td className="px-2 py-1.5">
+                      <input value={descs[phaseId] ?? ""} onChange={(e) => setDescs((d) => ({ ...d, [phaseId]: e.target.value }))} maxLength={200} placeholder="例如:EVT1 出差 3 次 / 測試設備" className={inputClass} data-manual-desc={phaseId} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {manual.length > 0 && <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-300">手動設定 {manual.length} 格,增減 {manualDelta >= 0 ? "+" : ""}{manualDelta.toLocaleString("zh-TW")} 元。</p>}
+        </section>
+      )}
       <label className="block">
         <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">說明(給簽核的人看,選填)</span>
         <textarea
@@ -44,7 +122,7 @@ export function ExpenseBudgetForm({ boardId, disabled, total }: { boardId: strin
           data-field="note"
         />
       </label>
-      <button type="button" disabled={busy || disabled} onClick={() => void submit()} data-expense-budget-submit className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40">
+      <button type="button" disabled={busy || disabled || nothing} onClick={() => void submit()} data-expense-budget-submit className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40">
         送出申請
       </button>
     </div>
