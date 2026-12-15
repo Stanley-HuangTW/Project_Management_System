@@ -12,6 +12,8 @@ src/shared/
 
 會計科目(代碼 / 名稱 / 備註 / 預算類別)的純邏輯在 `lib/expenseSubjects.ts`、讀設定頁清單的在 `lib/expenseSubjectsServer.ts`:費用申請系統與專案管理系統的 NRE 報價單共用。
 
+NRE 報價單的子項(費用內容說明 → 綁一個會計科目,`NreSubItem` 表)的型別與對照在 `lib/nreSubItems.ts`、讀資料庫的在 `lib/nreSubItemsServer.ts`:專案管理系統的 NRE 報價單與費用申請系統的申請表單共用同一份,管理畫面是專案管理的 `NreSubItemsCard`(兩邊的系統設定頁都放同一張)。
+
 ## 邊界規則(`npm run lint` 會檢查)
 
 - **`src/shared` 只能引用 `src/shared`。** 不能引用任何系統(`src/systems/**`),也不能引用還沒拆出來的專案管理(`src/lib`、`src/components`、`src/types`、`src/app`)。

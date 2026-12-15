@@ -11,6 +11,7 @@ import { buildNreWorkbook, parseNreWorkbook } from "@/lib/export/nreWorkbook";
 import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import { subjectKey } from "@/shared/lib/expenseSubjects";
 import { loadAllSubjectDefs } from "@/shared/lib/expenseSubjectsServer";
+import { loadNreSubItems } from "@/shared/lib/nreSubItemsServer";
 import {
   MAX_NRE_LINES_PER_PHASE,
   NRE_LABELS,
@@ -176,7 +177,7 @@ export async function getNreSheet(phaseId: string): Promise<NreSheet | null> {
       orderBy: LINE_ORDER,
       include: LINE_INCLUDE,
     }),
-    prisma.nreSubItem.findMany({ orderBy: [{ category: "asc" }, { order: "asc" }, { createdAt: "asc" }] }),
+    loadNreSubItems(),
     loadAllSubjectDefs(),
   ]);
   return {
@@ -184,7 +185,7 @@ export async function getNreSheet(phaseId: string): Promise<NreSheet | null> {
     phaseName: phase.name,
     phases,
     lines: lines.map(toRow),
-    subItems: subItems.map((s) => ({ id: s.id, category: s.category, name: s.name, subject: s.subject ?? "", order: s.order })),
+    subItems,
     subjects: Object.fromEntries(
       Object.entries(NRE_SECTION_EXPENSE_TYPE).map(([section, type]) => [section, subjectDefs[type].map((d) => ({ key: subjectKey(d), note: d.note }))])
     ),

@@ -4,8 +4,12 @@ import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { logAudit } from "@/shared/lib/activityLog";
 import { UserError } from "@/shared/lib/userError";
-import { NRE_CATEGORIES, NRE_LABELS, type NreCategoryKey } from "@/lib/nre";
+import { NRE_CATEGORIES, NRE_LABELS, NRE_SECTIONS, NRE_SECTION_EXPENSE_TYPE, type NreCategoryKey } from "@/lib/nre";
 import type { NreSubItemRow } from "@/lib/actions/nre";
+import { subjectKey } from "@/shared/lib/expenseSubjects";
+import { loadAllSubjectDefs } from "@/shared/lib/expenseSubjectsServer";
+import { expenseTypeOfNreCategory } from "@/shared/lib/nreSubItems";
+import { loadNreSubItems } from "@/shared/lib/nreSubItemsServer";
 
 /**
  * NRE 報價單的「子項」(費用內容說明 + 對應的會計科目)的管理:只有管理者可以改,全公司共用一份。
@@ -18,19 +22,19 @@ async function requireAdmin() {
   return session;
 }
 
-const toRow = (s: { id: string; category: NreCategoryKey; name: string; subject: string | null; order: number }): NreSubItemRow => ({
-  id: s.id,
-  category: s.category,
-  name: s.name,
-  subject: s.subject ?? "",
-  order: s.order,
-});
-
-/** 全部子項(依類別、順序)。看得到系統設定的人才會用到;報價單的子項下拉由 getNreSheet 一起帶。 */
-export async function listNreSubItems(): Promise<NreSubItemRow[]> {
+/**
+ * 全部子項(依類別、順序),以及每一大項(A–E)可以綁的會計科目:費用申請設定頁那一類的科目清單——
+ * 子項的會計科目只能從這份清單選,專案管理的報價單與費用申請的申請表單才是同一份。
+ */
+export async function listNreSubItems(): Promise<{ items: NreSubItemRow[]; subjects: Record<string, { key: string; note: string }[]> }> {
   await requireAdmin();
-  const rows = await prisma.nreSubItem.findMany({ orderBy: [{ category: "asc" }, { order: "asc" }, { createdAt: "asc" }] });
-  return rows.map(toRow);
+  const [items, defs] = await Promise.all([loadNreSubItems(), loadAllSubjectDefs()]);
+  return {
+    items,
+    subjects: Object.fromEntries(
+      NRE_SECTIONS.filter((s) => NRE_SECTION_EXPENSE_TYPE[s.key]).map((s) => [s.key, defs[NRE_SECTION_EXPENSE_TYPE[s.key]].map((d) => ({ key: subjectKey(d), note: d.note }))])
+    ),
+  };
 }
 
 /** 新增(沒有 id)或修改(有 id)一個子項。驗證不過用回傳值帶回去(伺服器動作丟出的訊息在正式環境會被遮掉)。 */
@@ -47,6 +51,14 @@ export async function saveNreSubItem(input: {
   if (name === "") return { error: "請填費用內容說明" };
   if (name.length > 100) return { error: "費用內容說明太長了(上限 100 字)" };
   if (subject.length > 80) return { error: "會計科目太長了(上限 80 字)" };
+
+  // 會計科目只能從費用申請設定頁那一類的科目清單選(不能自己亂打),不然兩個系統就對不上了;沒改科目的修改不檢查(清單後來改過也能改名稱)。
+  const type = expenseTypeOfNreCategory(input.category);
+  const unchanged = input.id ? (await prisma.nreSubItem.findUnique({ where: { id: input.id }, select: { subject: true } }))?.subject === subject : false;
+  if (subject !== "" && type && !unchanged) {
+    const defs = (await loadAllSubjectDefs())[type];
+    if (!defs.some((d) => subjectKey(d) === subject)) return { error: "會計科目要從費用申請設定頁那一類的科目清單裡選" };
+  }
 
   if (input.id) {
     const existing = await prisma.nreSubItem.findUnique({ where: { id: input.id }, select: { category: true } });

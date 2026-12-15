@@ -12,17 +12,32 @@ const fieldClass =
   "rounded-md border border-neutral-300 px-2 py-1 text-sm outline-none focus:border-blue-500 disabled:opacity-50 dark:border-neutral-600 dark:bg-neutral-900";
 
 /** 一個已存在的子項:離開輸入框才存(名稱、會計科目各自一格)。 */
-function SubItemRow({ item, busy, onSave, onDelete }: { item: NreSubItemRow; busy: boolean; onSave: (next: NreSubItemRow) => void; onDelete: () => void }) {
+function SubjectSelect({ value, options, onChange, disabled, label }: { value: string; options: { key: string; note: string }[]; onChange: (next: string) => void; disabled: boolean; label: string }) {
+  // 目前綁的科目不在清單裡(費用申請那邊改過清單)也留著,不然會顯示成空白、存的時候被清掉。
+  const keys = options.map((o) => o.key);
+  const all = value && !keys.includes(value) ? [value, ...keys] : keys;
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={label} title={options.find((o) => o.key === value)?.note || undefined} className={`${fieldClass} w-60`}>
+      <option value="">(沒有固定科目)</option>
+      {all.map((k) => (
+        <option key={k} value={k}>
+          {k}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function SubItemRow({ item, options, busy, onSave, onDelete }: { item: NreSubItemRow; options: { key: string; note: string }[]; busy: boolean; onSave: (next: NreSubItemRow) => void; onDelete: () => void }) {
   const [name, setName] = useState(item.name);
-  const [subject, setSubject] = useState(item.subject);
-  const commit = () => {
-    if (name.trim() === item.name && subject.trim() === item.subject) return;
-    onSave({ ...item, name, subject });
+  const commit = (nextName: string, nextSubject: string) => {
+    if (nextName.trim() === item.name && nextSubject.trim() === item.subject) return;
+    onSave({ ...item, name: nextName, subject: nextSubject });
   };
   return (
     <li className="flex flex-wrap items-center gap-2 px-3 py-1.5">
-      <input value={name} onChange={(e) => setName(e.target.value)} onBlur={commit} disabled={busy} aria-label="費用內容說明" className={`${fieldClass} min-w-[16rem] flex-1`} />
-      <input value={subject} onChange={(e) => setSubject(e.target.value)} onBlur={commit} disabled={busy} placeholder="會計科目,例如 6360 材料費" aria-label="會計科目" className={`${fieldClass} w-60`} />
+      <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => commit(name, item.subject)} disabled={busy} aria-label="費用內容說明" className={`${fieldClass} min-w-[16rem] flex-1`} />
+      <SubjectSelect value={item.subject} options={options} onChange={(next) => commit(name, next)} disabled={busy} label="會計科目" />
       <button type="button" disabled={busy} onClick={onDelete} className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-red-600 dark:hover:bg-neutral-800" aria-label={`刪除「${item.name}」`}>
         <Trash2 size={14} />
       </button>
@@ -38,6 +53,12 @@ function SubItemRow({ item, busy, onSave, onDelete }: { item: NreSubItemRow; bus
 export function NreSubItemsCard() {
   const { notify, confirm } = useDialogs();
   const [items, setItems] = useState<NreSubItemRow[]>([]);
+  /** 每一大項可以綁的會計科目(費用申請設定頁那一類的清單)。 */
+  const [subjects, setSubjects] = useState<Record<string, { key: string; note: string }[]>>({});
+  const apply = (data: Awaited<ReturnType<typeof listNreSubItems>>) => {
+    setItems(data.items);
+    setSubjects(data.subjects);
+  };
   const [busy, setBusy] = useState(false);
   /** 新增用的草稿,每一大項一份。 */
   const [drafts, setDrafts] = useState<Record<string, { name: string; subject: string; category: NreCategoryKey }>>({});
@@ -45,8 +66,8 @@ export function NreSubItemsCard() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const rows = await listNreSubItems();
-      if (!cancelled) setItems(rows);
+      const data = await listNreSubItems();
+      if (!cancelled) apply(data);
     })();
     return () => {
       cancelled = true;
@@ -61,7 +82,7 @@ export function NreSubItemsCard() {
         await notify(result.error, { title: failTitle });
         return false;
       }
-      setItems(await listNreSubItems());
+      apply(await listNreSubItems());
       return true;
     } catch (err) {
       await notify(knownErrorMessage(err, "操作失敗"), { title: failTitle });
@@ -75,8 +96,9 @@ export function NreSubItemsCard() {
     <div data-nre-sub-items className="max-w-3xl rounded-lg border border-neutral-200 bg-white px-4 py-3 dark:border-neutral-700 dark:bg-neutral-900">
       <p className="mb-1 text-sm font-medium text-neutral-900 dark:text-neutral-100">NRE 報價單的子項(費用內容說明 → 會計科目)</p>
       <p className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
-        每一大項底下可以選的費用內容說明,各自綁一個會計科目(跟費用申請同樣的「代碼 名稱」格式,例如「6360 材料費」)。
-        報價單選了子項就自動帶出科目;沒有固定科目的留空,由填報價的人自己選。<b>刪除子項不會動到已經填好的報價。</b>
+        每一大項底下可以選的費用內容說明,各自綁一個會計科目——<b>科目只能從費用申請設定頁那一類的會計科目清單選</b>,
+        所以專案管理的 NRE 報價單與費用申請的申請表單用的是同一份子項與科目。選了子項就自動帶出科目;沒有固定科目的留空,由填的人自己選。
+        <b>刪除子項不會動到已經填好的報價。</b>
       </p>
       <div className="space-y-3">
         {NRE_SECTIONS.filter((s) => s.key !== "LABOUR").map((section) => {
@@ -94,6 +116,7 @@ export function NreSubItemsCard() {
                     <SubItemRow
                       key={`${item.id}:${item.name}:${item.subject}`}
                       item={item}
+                      options={subjects[section.key] ?? []}
                       busy={busy}
                       onSave={(next) => void run(() => saveNreSubItem({ id: next.id, category: next.category, name: next.name, subject: next.subject }), "無法儲存")}
                       onDelete={async () => {
@@ -123,7 +146,7 @@ export function NreSubItemsCard() {
                   </select>
                 )}
                 <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="費用內容說明" className={`${fieldClass} min-w-[16rem] flex-1`} aria-label="新子項的費用內容說明" />
-                <input value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} placeholder="會計科目(可留空)" className={`${fieldClass} w-60`} aria-label="新子項的會計科目" />
+                <SubjectSelect value={draft.subject} options={subjects[section.key] ?? []} onChange={(next) => setDraft({ ...draft, subject: next })} disabled={busy} label="新子項的會計科目" />
                 <button
                   type="button"
                   disabled={busy || draft.name.trim() === ""}
