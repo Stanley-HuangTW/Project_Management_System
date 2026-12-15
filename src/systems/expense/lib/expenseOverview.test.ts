@@ -9,18 +9,18 @@ const base = {
     { id: "d", name: "專案 D(沒編預算)" },
   ],
   budgets: [
-    { boardId: "a", amount: 60000 },
-    { boardId: "a", amount: 40000 },
-    { boardId: "b", amount: 10000 },
+    { boardId: "a", category: "MATERIAL", amount: 60000 },
+    { boardId: "a", category: "TRAVEL", amount: 40000 },
+    { boardId: "b", category: "MATERIAL", amount: 10000 },
   ],
   commitments: [
-    { boardId: "a", amount: 20000 },
-    { boardId: "b", amount: 8000 },
-    { boardId: "d", amount: 500 },
+    { boardId: "a", category: "MATERIAL", amount: 20000 },
+    { boardId: "b", category: "MATERIAL", amount: 8000 },
+    { boardId: "d", category: "OTHER", amount: 500 },
   ],
   expenses: [
-    { boardId: "a", amount: 30000 },
-    { boardId: "b", amount: 5000 },
+    { boardId: "a", category: "TRAVEL", amount: 30000 },
+    { boardId: "b", category: "MATERIAL", amount: 5000 },
   ],
   requests: [
     { boardId: "a", status: "PENDING", amount: 3000 },
@@ -37,6 +37,19 @@ describe("buildProjectOverview", () => {
   it("預算、已承諾、已花、剩餘各專案各自加總", () => {
     expect(byId.a).toMatchObject({ budget: 100000, committed: 20000, spent: 30000, remaining: 50000, usedPct: 50 });
     expect(byId.b).toMatchObject({ budget: 10000, committed: 8000, spent: 5000, remaining: -3000, usedPct: 130 });
+  });
+
+  it("各類別明細:加起來等於專案的合計,依固定順序,沒有數字的類別不列", () => {
+    expect(byId.a.categories).toEqual([
+      { category: "MATERIAL", budget: 60000, committed: 20000, spent: 0, remaining: 40000 },
+      { category: "TRAVEL", budget: 40000, committed: 0, spent: 30000, remaining: 10000 },
+    ]);
+    for (const r of rows) {
+      expect(r.categories.reduce((t, c) => t + c.budget, 0)).toBe(r.budget);
+      expect(r.categories.reduce((t, c) => t + c.committed, 0)).toBe(r.committed);
+      expect(r.categories.reduce((t, c) => t + c.spent, 0)).toBe(r.spent);
+    }
+    expect(byId.d.categories).toEqual([{ category: "OTHER", budget: 0, committed: 500, spent: 0, remaining: -500 }]);
   });
 
   it("超支標出來;簽核中的申請另外算件數與金額,不算進預算", () => {

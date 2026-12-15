@@ -1,9 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireExpenseSession, spendScopeFor } from "@/systems/expense/lib/expenseServer";
 import { canViewAnySpend } from "@/systems/expense/lib/expenseSpend";
 import { getExpenseProjectOverview } from "@/systems/expense/actions/expense";
 import { money } from "@/systems/expense/components/expenseUi";
+import { ExpenseProjectRow } from "@/systems/expense/components/ExpenseProjectRow";
+import { CATEGORY_LABELS } from "@/lib/budget";
 
 /** 專案花費:每個專案目前花多少錢、已承諾多少、還有多少預算;數字跟專案管理系統的預算頁同一份帳。管理者與總經理看全部,其他人看管理者在設定頁指定的(預設是自己擔任 PMD / Project Leader 的專案)。 */
 export default async function ExpenseProjectsPage() {
@@ -38,35 +39,7 @@ export default async function ExpenseProjectsPage() {
             </thead>
             <tbody className="divide-y divide-neutral-100 dark:divide-neutral-700">
               {rows.map((r) => (
-                <tr key={r.boardId} data-project-row={r.boardId} className={r.isOver ? "bg-red-50/60 dark:bg-red-950/20" : ""}>
-                  <td className="max-w-[260px] truncate px-3 py-2 text-neutral-900 dark:text-neutral-100" title={r.boardName}>
-                    {r.boardName}
-                    {r.noBudget && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">還沒編預算</span>}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(r.budget)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(r.committed)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(r.spent)}</td>
-                  <td className={`whitespace-nowrap px-3 py-2 text-right tabular-nums font-medium ${r.isOver ? "text-red-600" : "text-green-700 dark:text-green-400"}`} data-remaining>
-                    {r.noBudget ? "—" : money(r.remaining)}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-300">{r.usedPct === null ? "—" : `${r.usedPct}%`}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-300">
-                    {r.pendingCount > 0 ? `${r.pendingCount} 件 / ${money(r.pendingAmount)}` : "—"}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right text-xs">
-                    {isAdmin && (
-                      <>
-                        <Link href={`/expense/all?board=${r.boardId}`} className="text-blue-700 hover:underline dark:text-blue-400">
-                          申請
-                        </Link>
-                        <span className="mx-1 text-neutral-300">·</span>
-                      </>
-                    )}
-                    <Link href={`/boards/${r.boardId}?view=budget`} className="text-blue-700 hover:underline dark:text-blue-400">
-                      預算頁
-                    </Link>
-                  </td>
-                </tr>
+                <ExpenseProjectRow key={r.boardId} row={r} categoryLabels={CATEGORY_LABELS} isAdmin={isAdmin} />
               ))}
             </tbody>
             <tfoot className="bg-neutral-50 text-sm font-medium dark:bg-neutral-800">

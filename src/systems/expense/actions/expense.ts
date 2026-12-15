@@ -919,20 +919,20 @@ export async function getExpenseProjectOverview(): Promise<ProjectOverviewRow[]>
     prisma.board.findMany({ where: { deletedAt: null, ...(scope.all ? {} : { id: { in: scope.boardIds } }) }, select: { id: true, name: true } }),
     prisma.budget.findMany({
       where: { category: { not: "LABOUR" }, OR: [{ phaseId: { not: null } }, { itemId: { not: null } }] },
-      select: { amount: true, phase: { select: { boardId: true } }, item: { select: { boardId: true } } },
+      select: { amount: true, category: true, phase: { select: { boardId: true } }, item: { select: { boardId: true } } },
     }),
-    prisma.commitment.findMany({ where: { settled: false, category: { not: "LABOUR" } }, select: { amount: true, item: { select: { boardId: true } } } }),
-    prisma.expense.findMany({ where: { category: { not: "LABOUR" } }, select: { amount: true, item: { select: { boardId: true } } } }),
+    prisma.commitment.findMany({ where: { settled: false, category: { not: "LABOUR" } }, select: { amount: true, category: true, item: { select: { boardId: true } } } }),
+    prisma.expense.findMany({ where: { category: { not: "LABOUR" } }, select: { amount: true, category: true, item: { select: { boardId: true } } } }),
     prisma.expenseRequest.findMany({ where: { status: "PENDING" }, select: { boardId: true, status: true, amount: true } }),
   ]);
   return buildProjectOverview({
     boards,
     budgets: budgets.flatMap((b) => {
       const boardId = b.phase?.boardId ?? b.item?.boardId;
-      return boardId ? [{ boardId, amount: b.amount }] : [];
+      return boardId ? [{ boardId, category: b.category, amount: b.amount }] : [];
     }),
-    commitments: commitments.map((c) => ({ boardId: c.item.boardId, amount: c.amount })),
-    expenses: expenses.map((e) => ({ boardId: e.item.boardId, amount: e.amount })),
+    commitments: commitments.map((c) => ({ boardId: c.item.boardId, category: c.category, amount: c.amount })),
+    expenses: expenses.map((e) => ({ boardId: e.item.boardId, category: e.category, amount: e.amount })),
     requests,
   });
 }

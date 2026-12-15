@@ -7,9 +7,9 @@
  */
 export type OverviewInput = {
   boards: { id: string; name: string }[];
-  budgets: { boardId: string; amount: number }[];
-  commitments: { boardId: string; amount: number }[];
-  expenses: { boardId: string; amount: number }[];
+  budgets: { boardId: string; category: string; amount: number }[];
+  commitments: { boardId: string; category: string; amount: number }[];
+  expenses: { boardId: string; category: string; amount: number }[];
   requests: { boardId: string; status: string; amount: number }[];
 };
 
@@ -29,11 +29,21 @@ export type ProjectOverviewRow = {
   /** 還在簽核中的申請:件數與金額(還沒算進預算)。 */
   pendingCount: number;
   pendingAmount: number;
+  /** 各費用類別的核准預算、已核准・尚未發生、已發生、剩餘(沒有任何數字的類別不列,不含人力);加起來就是上面的合計。 */
+  categories: { category: string; budget: number; committed: number; spent: number; remaining: number }[];
   isOver: boolean;
   noBudget: boolean;
 };
 
+/** 類別的排列順序(跟專案管理系統預算頁一致,人力不在這裡)。 */
+const CATEGORY_ORDER = ["MATERIAL", "TOOLING", "CERTIFICATION", "OUTSOURCING", "TRAVEL", "OTHER"];
+
 export function buildProjectOverview(input: OverviewInput): ProjectOverviewRow[] {
+  const byCategory = (rows: { boardId: string; category: string; amount: number }[], boardId: string) => {
+    const m = new Map<string, number>();
+    for (const r of rows) if (r.boardId === boardId) m.set(r.category, (m.get(r.category) ?? 0) + r.amount);
+    return m;
+  };
   const sumBy = (rows: { boardId: string; amount: number }[]) => {
     const m = new Map<string, number>();
     for (const r of rows) m.set(r.boardId, (m.get(r.boardId) ?? 0) + r.amount);
@@ -70,6 +80,18 @@ export function buildProjectOverview(input: OverviewInput): ProjectOverviewRow[]
       usedPct: bud > 0 ? Math.round(((com + sp) / bud) * 100) : null,
       pendingCount: pe.count,
       pendingAmount: pe.amount,
+      categories: (() => {
+        const bu = byCategory(input.budgets, b.id);
+        const co = byCategory(input.commitments, b.id);
+        const sp = byCategory(input.expenses, b.id);
+        const keys = [...new Set([...bu.keys(), ...co.keys(), ...sp.keys()])].sort((x, y) => (CATEGORY_ORDER.indexOf(x) + 1 || 99) - (CATEGORY_ORDER.indexOf(y) + 1 || 99));
+        return keys.map((category) => {
+          const budget = bu.get(category) ?? 0;
+          const committed = co.get(category) ?? 0;
+          const spent = sp.get(category) ?? 0;
+          return { category, budget, committed, spent, remaining: budget - committed - spent };
+        });
+      })(),
       isOver: bud > 0 ? remaining < 0 : com + sp > 0,
       noBudget: bud === 0,
     });
