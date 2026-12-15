@@ -347,6 +347,25 @@ export async function getExpenseBudgetCheck(requestId: string): Promise<ExpenseB
   return { phaseName: numbers.phaseName, linked: numbers.linked, categoryLabel, check, warning: counted ? phaseBudgetWarning(check, numbers.phaseName, categoryLabel) : null };
 }
 
+export type ExpenseProjectPhaseRow = { phaseId: string; phaseName: string; linked: boolean; rows: Record<string, { budget: number; committed: number; spent: number }> };
+
+/**
+ * 專案花費展開「各階段」:這個專案每個預算階段、每個費用類別的核准預算、已核准・尚未發生、已發生。
+ * 只有專案花費看得到這個專案的人(管理者、總經理,或設定頁指定的)才能看。
+ */
+export async function getExpenseProjectPhases(boardId: string): Promise<ExpenseProjectPhaseRow[]> {
+  const session = await requireExpenseActor();
+  const scope = await spendScopeFor(session);
+  if (!scope.all && !scope.boardIds.includes(boardId)) throw new UserError("權限不足:你看不到這個專案的花費");
+  const phases = await prisma.budgetPhase.findMany({ where: { boardId }, orderBy: { order: "asc" }, select: { id: true } });
+  const out: ExpenseProjectPhaseRow[] = [];
+  for (const p of phases) {
+    const n = await loadPhaseBudgetNumbers(boardId, p.id);
+    if (n) out.push({ phaseId: p.id, phaseName: n.phaseName, linked: n.linked, rows: n.rows });
+  }
+  return out;
+}
+
 /** 一類申請可以選的會計科目(核銷表單用)。 */
 export async function getExpenseSubjects(type: ExpenseRequestType): Promise<SubjectDef[]> {
   await requireExpenseActor();

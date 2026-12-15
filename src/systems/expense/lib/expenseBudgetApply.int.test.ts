@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
-import { applyManualBudgetLines } from "./expenseBudgetServer";
+import { applyManualBudgetLines, loadPhaseBudgetNumbers } from "./expenseBudgetServer";
 import type { BudgetLine } from "./expenseBudget";
 
 /**
@@ -34,5 +34,40 @@ describe.skipIf(!url)("預算申請單手動設定寫進核准預算(整合)", (
     await prisma.$transaction((tx) => applyManualBudgetLines(tx, [line({ amount: 80000, previous: 50000 }), line({ label: "B 其他(設備、雜費)", amount: 0, previous: 120000 })], "EB-10000", "iu1"));
     b = await rows();
     expect(b.map((r) => [r.phaseId, r.category, r.amount])).toEqual([["ip1", "TOOLING", 777], ["ip1", "TRAVEL", 80000], ["ip2", "TRAVEL", 9000]]);
+  });
+
+  it("階段預算對照:階段對應的工作項與它底下的帳算進階段;別的工作項、已結清的承諾、人力不算", async () => {
+    await prisma.group.create({ data: { id: "ig1", boardId: "ib1", name: "分組" } });
+    await prisma.item.createMany({
+      data: [
+        { id: "iPhase", boardId: "ib1", groupId: "ig1", name: "EVT1 階段列" },
+        { id: "iChild", boardId: "ib1", groupId: "ig1", parentId: "iPhase", name: "底下的任務" },
+        { id: "iOther", boardId: "ib1", groupId: "ig1", name: "別的工作項" },
+      ],
+    });
+    await prisma.budgetPhase.update({ where: { id: "ip1" }, data: { itemId: "iPhase" } });
+    await prisma.budget.createMany({ data: [{ phaseId: "ip1", category: "MATERIAL", amount: 600 }, { phaseId: "ip1", category: "LABOUR", amount: 99999 }] });
+    await prisma.commitment.createMany({
+      data: [
+        { itemId: "iPhase", category: "MATERIAL", amount: 100 },
+        { itemId: "iChild", category: "MATERIAL", amount: 50 },
+        { itemId: "iChild", category: "MATERIAL", amount: 7, settled: true },
+        { itemId: "iOther", category: "MATERIAL", amount: 1000 },
+      ],
+    });
+    await prisma.expense.createMany({
+      data: [
+        { itemId: "iChild", category: "MATERIAL", amount: 30, date: "2027-01-05" },
+        { itemId: "iChild", category: "LABOUR", amount: 5000, date: "2027-01-05" },
+        { itemId: "iOther", category: "MATERIAL", amount: 2000, date: "2027-01-05" },
+      ],
+    });
+    const n = await loadPhaseBudgetNumbers("ib1", "ip1", prisma);
+    expect(n).toMatchObject({ phaseName: "EVT1", linked: true });
+    expect(n!.rows.MATERIAL).toEqual({ budget: 600, committed: 150, spent: 30 });
+    expect(n!.rows.LABOUR).toBeUndefined();
+    const un = await loadPhaseBudgetNumbers("ib1", "ip2", prisma);
+    expect(un).toMatchObject({ linked: false });
+    expect(await loadPhaseBudgetNumbers("ib1", "不存在", prisma)).toBeNull();
   });
 });
