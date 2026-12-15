@@ -1,13 +1,12 @@
 import { prisma } from "@/shared/lib/prisma";
 import { bomMaterialBudget, summariseBom, type BomLineInput } from "@/lib/bom";
-import { notifyBudgetApprovalNeeded } from "@/lib/budgetApprovalNotify";
 
 /**
  * 重算一個階段的材料預算「估算」:每個產品的單台 BOM 價 × 樣機計畫裡那個產品在
  * 這個階段要幾台,各產品分別算完再加總。
  *
  * BOM 是 DM 估的,算出來的金額只放進估算(BudgetEstimate),**不會直接改核准預算**——
- * 要總經理核準(budgetApproval.ts 的 approveBudget)才把估算變成核准預算。
+ * 要經過費用申請的「專案預算申請單」簽核通過(applyApprovedBudget),才把估算變成核准預算。
  *
  * 只要這個階段還有任何一筆 BOM,材料預算就整個由這裡驅動(即使算出來是
  * 0,也是「BOM 說目前是 0」而不是「還沒人設定」)——沒有 BOM 的階段完全
@@ -91,16 +90,6 @@ export async function resyncBomMaterial(boardId: string, phaseId: string): Promi
     await prisma.budgetEstimate.deleteMany({ where: { phaseId, category: "MATERIAL" } });
   } else {
     return;
-  }
-
-  // 估算變了:跟核准預算不一樣的話,通知預算核準人。
-  const approved = await prisma.budget.findUnique({
-    where: { phaseId_category: { phaseId, category: "MATERIAL" } },
-    select: { amount: true },
-  });
-  if ((approved?.amount ?? 0) !== amount) {
-    const phase = await prisma.budgetPhase.findUnique({ where: { id: phaseId }, select: { name: true } });
-    await notifyBudgetApprovalNeeded(boardId, "MATERIAL", phase?.name);
   }
 }
 

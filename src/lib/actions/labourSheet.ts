@@ -30,7 +30,6 @@ import {
   type SlotRow,
 } from "@/lib/labourSheet";
 import { UserError } from "@/shared/lib/userError";
-import { notifyBudgetApprovalNeeded } from "@/lib/budgetApprovalNotify";
 
 export type LabourSheetView = {
   boardName: string;
@@ -268,7 +267,7 @@ export async function getLabourSheetView(boardId: string): Promise<LabourSheetVi
  * 把人力表算出來的階段 × 單位人月寫回 LabourPlan 與「估算」(BudgetEstimate)。
  *
  * 人月不再手填,所以每次人力表一動就重算。人力表是 DM 估的,算出來的金額只放進估算,
- * **不會直接改核准預算**——要總經理核準(budgetApproval.ts 的 approveBudget),才把估算變成
+ * **不會直接改核准預算**——要經過費用申請的「專案預算申請單」簽核通過(applyApprovedBudget),才把估算變成
  * 核准預算(Budget),儀表板的超支通知、專案群組的彙總、完工預估讀的是核准預算。
  */
 async function syncFromSheet(boardId: string) {
@@ -306,19 +305,8 @@ async function syncFromSheet(boardId: string) {
    * 看板上同一列 —— 對應那一欄只用來比「估的 vs 實際花的」,不再決定數字
    * 存在哪裡。
    */
-  const [oldEstimates, approvedLabour] = await Promise.all([
-    prisma.budgetEstimate.findMany({ where: { category: "LABOUR", phase: { boardId } }, select: { phaseId: true, amount: true } }),
-    prisma.budget.findMany({ where: { category: "LABOUR", phase: { boardId } }, select: { phaseId: true, amount: true } }),
-  ]);
-  const oldEstimateOf = new Map(oldEstimates.map((e) => [e.phaseId, e.amount]));
-  const approvedOf = new Map(approvedLabour.map((b) => [b.phaseId, b.amount]));
-  /** 這一次有哪個階段的人力估算變了、而且跟核准預算不一樣——有的話通知預算核準人。 */
-  let needsApproval = false;
-
   for (const phase of byPhase) {
     const phaseId = phase.phaseId;
-    const newEstimate = phase.amount > 0 ? Math.round(phase.amount) : 0;
-    if (newEstimate !== (oldEstimateOf.get(phaseId) ?? 0) && newEstimate !== (approvedOf.get(phaseId) ?? 0)) needsApproval = true;
     await prisma.labourPlan.deleteMany({ where: { phaseId } });
 
     const cells = phase.byDiscipline.filter((d) => d.personMonths > 0);
@@ -345,8 +333,6 @@ async function syncFromSheet(boardId: string) {
       await prisma.budgetEstimate.deleteMany({ where: { phaseId, category: "LABOUR" } });
     }
   }
-
-  if (needsApproval) await notifyBudgetApprovalNeeded(boardId, "LABOUR");
 }
 
 // ---- 預算階段 ----

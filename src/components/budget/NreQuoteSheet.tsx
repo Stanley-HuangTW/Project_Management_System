@@ -560,9 +560,19 @@ export function NreQuoteSheet({ phaseId }: { phaseId: string }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="max-w-3xl text-xs text-neutral-500 dark:text-neutral-400">
           照 NRE 的各大項逐列填,有數量跟單價就自動相乘,沒有就直接填金額;離開那一列時自動儲存。這是估算與報價的依據,
-          <b>不會自己改「階段預算」的核准預算</b>——要把報價帶進去,到「階段預算」的「各類別」按「帶入」。
+          <b>不會自己改「階段預算」的核准預算</b>——要把報價(連同人力、材料估算)變成核准預算,由 PMD / Project Leader 按「整案申請預算」開預算申請單,簽核通過才會進去。
         </p>
         <div className="flex shrink-0 items-center gap-2">
+          {sheet.canEdit && (
+            <a
+              href={`/expense/budget/new?boardId=${boardId}`}
+              data-budget-request-link
+              title="到費用申請開「專案預算申請單」:把這個專案的 NRE 報價、人力與材料估算一起送簽,核准後才變成核准預算"
+              className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+            >
+              整案申請預算
+            </a>
+          )}
           <button
             type="button"
             onClick={() => void download()}

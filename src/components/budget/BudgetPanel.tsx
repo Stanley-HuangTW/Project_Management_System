@@ -7,7 +7,6 @@ import { AlertTriangle, Plus, Trash2, Check, Paperclip, X } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { formatMoney } from "@/lib/cost";
 import { CATEGORY_LABELS, COST_CATEGORIES } from "@/lib/budget";
-import { planNreApply } from "@/lib/nre";
 import { BASE_CURRENCY, describeForeign, isBaseCurrency } from "@/lib/currency";
 import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { SpendCurveChart } from "./SpendCurveChart";
@@ -15,9 +14,6 @@ import {
   getBudgetView,
   getBudgetBreakdown,
   setBudget,
-  applyNreToBudget,
-  applyNreLines,
-  unapplyNreLines,
   addCommitment,
   settleCommitment,
   deleteCommitment,
@@ -39,8 +35,7 @@ import { actionErrorMessage } from "@/shared/lib/userError";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
 import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { BudgetApprovalBanner } from "./BudgetApprovalBanner";
-import { approveBudget, getBudgetApproval, type BudgetApprovalState } from "@/lib/actions/budgetApproval";
-import { APPROVAL_LABEL, type ApprovalCategory } from "@/lib/budgetApproval";
+import { getBudgetApproval, type BudgetApprovalState } from "@/lib/actions/budgetApproval";
 
 /**
  * 預算管控 — 核准多少、花掉多少、承諾出去多少、還剩多少。
@@ -114,23 +109,9 @@ export function BudgetPanel({ scope }: { scope: BudgetScope }) {
   const hasNre = view.nre.total > 0;
   const open = view.commitments.filter((c) => !c.settled);
 
-  async function handleApprove(category: ApprovalCategory, phaseId?: string) {
-    if (!approval?.boardId) return;
-    const row = approval.rows.find((r) => r.category === category && (category === "LABOUR" || r.phaseId === phaseId));
-    const what = category === "LABOUR" ? "整個專案的人力預算" : `「${row?.phaseName ?? ""}」階段的材料預算`;
-    const ok = await confirm(
-      `核準${what}?
-核準後,核准預算會改成目前 DM 估出來的數字(${APPROVAL_LABEL[category]}),並記下是誰、什麼時候核準的。`,
-      { title: "核準預算", confirmLabel: "核準" }
-    );
-    if (!ok) return;
-    const boardId = approval.boardId;
-    await run(() => approveBudget(boardId, category, phaseId), "無法核準");
-  }
-
   return (
     <div className="space-y-4">
-      {approval && <BudgetApprovalBanner approval={approval} busy={busy} onApprove={(c, p) => void handleApprove(c, p)} />}
+      {approval && <BudgetApprovalBanner approval={approval} />}
       {view.alert !== "none" && (
         <div
           className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
@@ -181,7 +162,7 @@ export function BudgetPanel({ scope }: { scope: BudgetScope }) {
           <Tile
             label="NRE 報價(估算)"
             value={formatMoney(view.nre.total)}
-            hint="來自「NRE 報價單」的估算;按各類別的「帶入」才會改核准預算"
+            hint="來自「NRE 報價單」的估算;要經過「預算申請單」核准才會進核准預算"
           />
         )}
         <Tile
@@ -257,7 +238,7 @@ export function BudgetPanel({ scope }: { scope: BudgetScope }) {
       </div>
 
       {tab === "summary" && (
-        <CategoryTable view={view} scope={scope} busy={busy} run={run} prompt={prompt} confirm={confirm} approval={approval} />
+        <CategoryTable view={view} scope={scope} busy={busy} run={run} prompt={prompt} approval={approval} />
       )}
       {tab === "reserve" && (
         <ReservePanel view={view} scope={scope} busy={busy} run={run} prompt={prompt} />
@@ -746,7 +727,7 @@ const CAT_COL_LABEL: Record<CatCol, string> = {
 };
 const CAT_COL_TITLE: Partial<Record<CatCol, string>> = {
   share: "這一類的核准預算占整個專案核准預算合計的百分比",
-  nre: "NRE 報價單的估算金額(研發人力 → 人力、打樣與樣品 → 材料、其餘同名)。按「帶入」才會把核准預算加上報價",
+  nre: "NRE 報價單的估算金額(研發人力 → 人力、打樣與樣品 → 材料、其餘同名)。要經過「預算申請單」核准,核准預算才會加上報價",
 };
 type CatColPrefs = { order: CatCol[]; sort: { key: CatCol; dir: "asc" | "desc" } | null };
 const CAT_COL_PREFS_KEY = "budgetCategoryColumns";
@@ -774,7 +755,6 @@ function CategoryTable({
   busy,
   run,
   prompt,
-  confirm,
   approval,
 }: {
   view: BudgetView;
@@ -782,7 +762,6 @@ function CategoryTable({
   busy: boolean;
   run: Runner;
   prompt: Prompt;
-  confirm: (message: string, options?: Record<string, unknown>) => Promise<boolean>;
   approval: BudgetApprovalState | null;
 }) {
   const byCategory = new Map(view.summary.lines.map((l) => [l.category, l]));
@@ -811,16 +790,9 @@ function CategoryTable({
     const next = !cur || cur.key !== key ? { key, dir: "asc" as const } : cur.dir === "asc" ? { key, dir: "desc" as const } : null;
     savePrefs({ ...colPrefs, sort: next });
   };
-  // NRE 報價可以帶入核准預算(只有單一階段、而且能編預算的人);人力、材料若是算出來的就不帶入,伺服器同一套規則。
-  const nrePlan = planNreApply({
-    unappliedByCategory: view.nre.unappliedByCategory,
-    budgetByCategory: Object.fromEntries(view.summary.lines.map((l) => [l.category, l.budget])),
-    labourFromPlan: view.labourFromPlan,
-    materialFromBom: view.materialFromBom,
-  });
-  const canApplyNre = view.canEdit && scope.kind === "phase";
-  const applicable = new Map(nrePlan.apply.map((a) => [a.category, a]));
-  const notApplicable = new Map(nrePlan.skipped.map((k) => [k.category, k.reason]));
+  // NRE 報價、人力、材料進核准預算,都要經過費用申請的「專案預算申請單」簽核;這個畫面只看、不能直接帶入。
+  const applyHref = approval?.boardId ? `/expense/budget/new?boardId=${approval.boardId}` : null;
+  const hasUnappliedNre = COST_CATEGORIES.some((c) => (view.nre.unappliedByCategory[c] ?? 0) > 0);
 
   // 滑鼠移到數字上列出的細項:表格畫出來之後另外讀(人力表、樣機 BOM、NRE 報價單的明細),改了預算再重讀。
   const breakdownKey = `${scope.kind}:${scope.id}|${view.summary.total.budget}|${view.nre.total}`;
@@ -842,7 +814,7 @@ function CategoryTable({
     // scope 的內容已經在 breakdownKey 裡。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [breakdownKey]);
-  // 帶入 / 取消帶入之後核准預算變了、細項會重讀:重讀的這一下沿用上一份(同一個範圍),浮窗才不會一閃就收起來。
+  // 核准預算變了(預算申請單核准、手動設定)、細項會重讀:重讀的這一下沿用上一份(同一個範圍),浮窗才不會一閃就收起來。
   const scopeKey = `${scope.kind}:${scope.id}`;
   const detail = breakdownState && breakdownState.key.startsWith(`${scopeKey}|`) ? breakdownState.data : null;
 
@@ -885,50 +857,14 @@ function CategoryTable({
 
   /**
    * 這一類的 NRE 報價進了核准預算沒有:每一筆各自帶入(帶入的金額加進核准預算),所以有「都進了」「部分進了」「都沒進」三種。
-   * 人力、材料若是人力規劃表 / 樣機 BOM 算的,報價只供對照、不會帶入。
    */
-  const nreStatus = (category: CostCategory): { state: "in" | "partial" | "out"; reason: string | null } | null => {
+  const nreStatus = (category: CostCategory): { state: "in" | "partial" | "out" } | null => {
     const nre = Math.round(view.nre.byCategory[category] ?? 0);
     if (nre <= 0) return null;
     const applied = Math.round(view.nre.appliedByCategory[category] ?? 0);
     const unapplied = Math.round(view.nre.unappliedByCategory[category] ?? 0);
-    if (unapplied <= 0 && applied > 0) return { state: "in", reason: null };
-    const skipped = notApplicable.get(category);
-    const reason = skipped ? `${skipped},報價只供對照` : null;
-    return { state: applied > 0 ? "partial" : "out", reason };
-  };
-
-  /** 單筆帶入 / 取消帶入(只有單一階段、能編預算的人;人力、材料算出來的那一類不能帶入)。 */
-  const nreLineAction = (category: CostCategory, row: BreakdownRow) => {
-    if (!canApplyNre || !row.lineId || row.phaseId !== scope.id) return null;
-    const id = row.lineId;
-    if (row.appliedAmount != null) {
-      return (
-        <button
-          type="button"
-          data-nre-unapply={id}
-          disabled={busy}
-          onClick={() => void run(() => unapplyNreLines(scope, [id]), "無法取消帶入")}
-          className="rounded border border-neutral-300 px-1.5 py-0.5 text-[11px] text-neutral-600 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-800"
-          title="從核准預算減掉當初帶入的金額"
-        >
-          取消帶入
-        </button>
-      );
-    }
-    if (notApplicable.has(category) || row.amount <= 0) return null;
-    return (
-      <button
-        type="button"
-        data-nre-apply={id}
-        disabled={busy}
-        onClick={() => void run(() => applyNreLines(scope, [id]), "無法帶入")}
-        className="rounded border border-blue-300 px-1.5 py-0.5 text-[11px] text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/40"
-        title={`把這一筆 ${formatMoney(row.amount)} 元加進核准預算`}
-      >
-        帶入
-      </button>
-    );
+    if (unapplied <= 0 && applied > 0) return { state: "in" };
+    return { state: applied > 0 ? "partial" : "out" };
   };
 
   /** NRE 報價的細項分成「已進核准預算」「還沒進核准預算」兩段;已進的顯示帶入的金額(報價後來改了會註明)。 */
@@ -947,63 +883,30 @@ function CategoryTable({
       }))
     );
     if (rows.length === 0) return null;
-    const section = (heading: string, picked: typeof rows, reasonCategories: boolean) => {
-      const reasons = reasonCategories
-        ? [...new Set(picked.map((p) => notApplicable.get(p.category)).filter((x): x is string => !!x))].map((r) => `${r},報價只供對照`)
-        : [];
+    const section = (heading: string, picked: typeof rows) => {
       return (
         <div data-nre-section={heading} className="space-y-1.5">
           <div className="flex justify-between rounded bg-neutral-100 px-2 py-1 font-medium text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100">
             <span>{heading}</span>
             <span className="tabular-nums">{picked.length > 0 ? formatMoney(picked.reduce((t, p) => t + p.row.amount, 0)) : "—"}</span>
           </div>
-          {reasons.map((r) => (
-            <p key={r} className="px-2 text-[11px] text-amber-700 dark:text-amber-300">
-              {r}
-            </p>
-          ))}
           {picked.length === 0 ? (
             <p className="px-2 text-[11px] text-neutral-400 dark:text-neutral-500">沒有</p>
           ) : (
-            <BreakdownList
-              title=""
-              rows={picked.map((p) => p.row)}
-              action={(row) => {
-                const owner = picked.find((p) => p.row.lineId === row.lineId);
-                return owner ? nreLineAction(owner.category, row) : null;
-              }}
-            />
+            <BreakdownList title="" rows={picked.map((p) => p.row)} />
           )}
         </div>
       );
     };
     return (
       <div className="space-y-3">
-        {section("已進核准預算", rows.filter((r) => r.row.appliedAmount != null), false)}
-        {section("還沒進核准預算", rows.filter((r) => r.row.appliedAmount == null), true)}
+        {section("已進核准預算", rows.filter((r) => r.row.appliedAmount != null))}
+        {section("還沒進核准預算", rows.filter((r) => r.row.appliedAmount == null))}
       </div>
     );
   };
   const nreCellDetail = (category: CostCategory) => (nreStatus(category) ? nreSections([category], false) : null);
   const nreTotalDetail = () => nreSections(COST_CATEGORIES.filter((c) => nreStatus(c)), true);
-
-  /** 把 NRE 報價帶入核准預算:先列出每一類改之前與改之後,確認了才寫。 */
-  async function applyNre(categories: CostCategory[]) {
-    const targets = nrePlan.apply.filter((a) => categories.includes(a.category));
-    if (targets.length === 0) return;
-    const lines = [
-      `把 NRE 報價帶入核准預算?`,
-      "",
-      ...targets.map((a) => `• ${CATEGORY_LABELS[a.category]}:${a.before > 0 ? formatMoney(a.before) : "(未編列)"} → ${formatMoney(a.after)} 元(加進 ${formatMoney(a.added)})`),
-      ...(categories.length > 1 && nrePlan.skipped.length > 0
-        ? ["", "不會帶入:", ...nrePlan.skipped.map((k) => `• ${CATEGORY_LABELS[k.category]}(${k.reason})`)]
-        : []),
-      "",
-      "還沒帶入的報價,金額會加進核准預算(已經有的金額留著);之後報價單再改,核准預算不會自己跟著動。也可以到「NRE 報價」那一格,一筆一筆各自帶入。",
-    ];
-    if (!(await confirm(lines.join("\n"), { title: "帶入 NRE 報價", confirmLabel: "帶入" }))) return;
-    await run(() => applyNreToBudget(scope, categories), "無法帶入");
-  }
 
   async function edit(category: CostCategory) {
     const current = byCategory.get(category)?.budget ?? 0;
@@ -1063,17 +966,16 @@ function CategoryTable({
 
   return (
     <>
-    {canApplyNre && nrePlan.apply.length > 0 && (
+    {applyHref && hasUnappliedNre && (
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md bg-blue-50 px-3 py-2 text-xs text-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-        <span>還有 {nrePlan.apply.length} 類的 NRE 報價沒有(完全)進核准預算。</span>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void applyNre(nrePlan.apply.map((a) => a.category))}
-          className="rounded-md bg-blue-600 px-3 py-1 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+        <span>還有 NRE 報價沒有(完全)進核准預算;要由 PMD / Project Leader 開「預算申請單」,簽核通過才會進去。</span>
+        <a
+          href={applyHref}
+          data-budget-request-link
+          className="rounded-md bg-blue-600 px-3 py-1 font-medium text-white hover:bg-blue-700"
         >
-          全部帶入核准預算
-        </button>
+          前往預算申請單
+        </a>
       </div>
     )}
     <HScrollPane className="rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
@@ -1189,19 +1091,7 @@ function CategoryTable({
                       <td
                         key={key}
                         className="px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400"
-                        title={notApplicable.has(category) ? `${notApplicable.get(category)},報價只供對照` : undefined}
                       >
-                        {canApplyNre && applicable.has(category) && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void applyNre([category])}
-                            className="mr-2 rounded border border-blue-300 px-1.5 py-0.5 text-[11px] text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/40"
-                            title={`把這一類還沒帶入的 NRE 報價 ${formatMoney(applicable.get(category)!.added)} 元加進核准預算(也可以移到數字上,一筆一筆帶入)`}
-                          >
-                            帶入
-                          </button>
-                        )}
                         {view.nre.byCategory[category] ? (
                           <>
                             {nreStatus(category) && (
@@ -1342,8 +1232,8 @@ function CategoryTable({
     )}
     {hasNre && (
       <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-        「NRE 報價」來自「NRE 報價單」分頁的估算(研發人力 → 人力、打樣與樣品 → 材料)。按那一格的「帶入」(或上面的「全部帶入」)才會把核准預算改成報價;
-        人力、材料如果已經由人力規劃表、樣機 BOM 算出來,就不帶入。要改報價請到「NRE 報價單」分頁。
+        「NRE 報價」來自「NRE 報價單」分頁的估算(研發人力 → 人力、打樣與樣品 → 材料)。要經過費用申請的「預算申請單」簽核通過,核准預算才會加上報價。
+        要改報價請到「NRE 報價單」分頁。
       </p>
     )}
     </>

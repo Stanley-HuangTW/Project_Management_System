@@ -856,9 +856,9 @@ export function UserManagement({
               className="mt-0.5"
             />
             <span>
-              預算核準人(總經理)
+              可看所有看板的預算(總經理)
               <span className="block text-xs text-neutral-400 dark:text-neutral-500">
-                人力、材料預算是 DM 估的,要他核準才會變成核准預算。可以指定不只一位;有這個身分的人看得到所有看板的預算。
+                勾選後看得到所有看板的預算金額,可以指定不只一位。預算要變成核准預算,改由費用申請的「預算申請單」簽核,不再由他單獨核準。
               </span>
             </span>
           </label>
