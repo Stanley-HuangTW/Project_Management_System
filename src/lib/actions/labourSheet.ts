@@ -18,6 +18,7 @@ import {
 import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 import { MAX_FTE, FTE_CAP_MESSAGE } from "@/lib/labourSheet";
 import { loadSlotRates } from "@/lib/labourRate";
+import { buildBoardLabourSheet } from "@/lib/labourBreakdown";
 import { loadDmRestriction } from "@/lib/dmScopeServer";
 import { chronologicalInsertIndex } from "@/lib/phaseOrder";
 import { boardWithDataArgs } from "@/shared/types/board";
@@ -271,32 +272,10 @@ export async function getLabourSheetView(boardId: string): Promise<LabourSheetVi
  * 核准預算(Budget),儀表板的超支通知、專案群組的彙總、完工預估讀的是核准預算。
  */
 async function syncFromSheet(boardId: string) {
-  const [phaseRows, slotRows, rates, units] = await Promise.all([
-    prisma.budgetPhase.findMany({ where: { boardId }, orderBy: { order: "asc" } }),
-    prisma.labourSlot.findMany({ where: { boardId }, include: { months: true } }),
-    rateMap(),
-    loadOrgUnits(),
-  ]);
-
-  const phases: PhaseRow[] = phaseRows.map((p) => ({
-    id: p.id,
-    name: p.name,
-    startDate: p.startDate,
-    endDate: p.endDate,
-    itemId: p.itemId,
-  }));
-  const slots: SlotRow[] = slotRows.map((s) => ({
-    id: s.id,
-    discipline: s.discipline,
-    label: s.label,
-    func: s.func,
-    userId: s.userId,
-    ownerName: "",
-    description: "",
-    months: Object.fromEntries(s.months.map((m) => [m.month, Number(m.fte)])),
-  }));
-
-  const { byPhase } = buildLabourSheet(phases, slots, rates, units, await loadSlotRates(slots));
+  // 預算申請單列出的各階段各單位人力(labourBreakdownForBoard)用同一份計算,金額才對得上。
+  const {
+    sheet: { byPhase },
+  } = await buildBoardLabourSheet(boardId);
 
   /**
    * 一個預算階段寫一列,不再按「對應到哪一列工作項」去併。

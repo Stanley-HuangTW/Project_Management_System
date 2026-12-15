@@ -400,7 +400,18 @@ export function LabourSheet({ boardId }: { boardId: string }) {
 
   return (
     <div className="space-y-4">
-      <LabourExcelButtons boardId={boardId} canEdit={canEditSchedule} onImported={reload} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <LabourExcelButtons boardId={boardId} canEdit={canEditSchedule} onImported={reload} />
+        {/* 人力預算只是 DM 的估算;要由 PMD / Project Leader 到費用申請開「預算申請單」,簽核通過才變成核准預算。 */}
+        <a
+          href={`/expense/budget/new?boardId=${boardId}`}
+          data-budget-request-link
+          title="到費用申請開「專案預算申請單」:列出各階段各單位的人力與人力費用,送簽;總經理簽核通過之前,人力不算核准預算"
+          className="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+        >
+          預算申請
+        </a>
+      </div>
 
       {(sheet.unpricedDisciplines.length > 0 || sheet.monthsOutsideAnyPhase.length > 0) && (
         <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
