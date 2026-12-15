@@ -36,15 +36,15 @@ export const NRE_LEGACY_LABELS: Record<string, NreCategoryKey> = {
 
 /**
  * 報價單畫面上的大項(跟費用申請的 A–E 一樣),一個大項可以含好幾個類別:D 委外與認證 = 委外設計(委託開發)+ 委外認證,
- * 選的子項決定存成哪一個。研發人力工時是外部單位的工時,獨立一項,不屬於 A–E。
+ * 選的會計科目決定存成哪一個。外部單位的研發工時(LABOUR)併進 D:新的工時直接填在 D(存成委外設計),
+ * 以前填在「研發人力工時」的舊資料類別不變、也顯示在 D 區,金額與已進核准預算的標記都不動。
  */
 export type NreSection = { key: string; code: string; label: string; hint: string; categories: NreCategoryKey[] };
 export const NRE_SECTIONS: NreSection[] = [
-  { key: "LABOUR", code: "", label: "研發人力工時", hint: "外部單位或外部人員投入的研發工時(電路、機構、韌體、軟體設計等)。填工時與時薪,金額自動相乘。", categories: ["LABOUR"] },
   { key: "A", code: "A", label: "樣機製作 (Proto Plan)", hint: "開發階段樣品製作相關費用,如:物料、PCB 製作、機台模型購買、客製件單體 / 模具費用。", categories: ["PROTOTYPE"] },
   { key: "B", code: "B", label: "物料設備-測試 (Material & Equipment / 雜費)", hint: "RD 測試用設備與材料、競品(工程分析 / 拆解研究)、市場宣傳 / 文宣費用、工廠生產用設備 / 治具。", categories: ["EQUIPMENT"] },
   { key: "C", code: "C", label: "模具與治具 (Tooling)", hint: "模具廠商費用(開模 / 開模相關治具)。", categories: ["TOOLING"] },
-  { key: "D", code: "D", label: "委外與認證 (3rd Party Services)", hint: "委外設計費用(勞務費 / NRE)、委外認證費用。委外設計可以填委託單位、時間範圍,以及範圍——哪一個階段、或涵蓋整個專案(涵蓋整個專案的每個階段都看得到,整個專案的合計只算一次)。", categories: ["COMMISSIONED", "CERTIFICATION"] },
+  { key: "D", code: "D", label: "委外與認證 (3rd Party Services)", hint: "委外設計費用(勞務費 / NRE)、委外認證費用,外部單位或外部人員投入的研發工時(電路、機構、韌體、軟體設計等)也填在這裡——數量填工時、單價填時薪,金額自動相乘。可以填委託單位、時間範圍,以及範圍——哪一個階段、或涵蓋整個專案(涵蓋整個專案的每個階段都看得到,整個專案的合計只算一次)。", categories: ["COMMISSIONED", "CERTIFICATION", "LABOUR"] },
   { key: "E", code: "E", label: "出差費用 (Travel Expenses)", hint: "國內外出差相關費用。", categories: ["TRAVEL"] },
 ];
 

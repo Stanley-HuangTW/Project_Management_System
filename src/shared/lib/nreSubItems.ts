@@ -1,4 +1,4 @@
-import type { ExpenseSubjectType } from "@/shared/lib/expenseSubjects";
+import type { ExpenseSubjectType, SpendCategory } from "@/shared/lib/expenseSubjects";
 
 /**
  * NRE 報價單的「子項」(費用內容說明 → 綁一個會計科目)的共用型別與對照。
@@ -26,7 +26,16 @@ export const NRE_CATEGORIES_OF_EXPENSE_TYPE: Record<ExpenseSubjectType, NreSubIt
   TRAVEL: ["TRAVEL"],
 };
 
-/** NRE 類別 → 費用申請的類型;研發人力工時(LABOUR)沒有。 */
+/**
+ * 費用申請的類型(A–E)+ 會計科目 → 報價列存成哪個 NRE 類別。D 委外與認證:科目記在「驗證與認證」(委外認證費用)的是委外認證,
+ * 其他是委外設計;其餘四類一對一。子項掛在會計科目底下,所以類別看科目就知道,不用另外選。
+ */
+export function nreCategoryFor(type: ExpenseSubjectType, subjectCategory?: SpendCategory): NreSubItemCategory {
+  if (type === "THIRD_PARTY") return subjectCategory === "CERTIFICATION" ? "CERTIFICATION" : "COMMISSIONED";
+  return NRE_CATEGORIES_OF_EXPENSE_TYPE[type][0];
+}
+
+/** NRE 類別 → 費用申請的類型;研發人力工時(LABOUR,舊資料)沒有。 */
 export function expenseTypeOfNreCategory(category: string): ExpenseSubjectType | null {
   for (const [type, categories] of Object.entries(NRE_CATEGORIES_OF_EXPENSE_TYPE)) {
     if ((categories as string[]).includes(category)) return type as ExpenseSubjectType;

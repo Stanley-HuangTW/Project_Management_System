@@ -9,7 +9,8 @@ import { logAudit } from "@/shared/lib/activityLog";
 import { canEditBudget } from "@/lib/actions/budget";
 import { buildNreWorkbook, parseNreWorkbook } from "@/lib/export/nreWorkbook";
 import { taipeiTodayIso } from "@/shared/lib/timesheet";
-import { subjectKey } from "@/shared/lib/expenseSubjects";
+import { subjectKey, type SpendCategory } from "@/shared/lib/expenseSubjects";
+import { expenseTypeOfNreCategory } from "@/shared/lib/nreSubItems";
 import { loadAllSubjectDefs } from "@/shared/lib/expenseSubjectsServer";
 import { loadNreSubItems } from "@/shared/lib/nreSubItemsServer";
 import {
@@ -76,7 +77,7 @@ export type NreSheet = {
   /** 每一大項底下可選的子項(全公司共用的清單)。 */
   subItems: NreSubItemRow[];
   /** 每一大項(A–E)可選的會計科目:費用申請設定頁那一類的科目清單,「代碼 名稱」一個字串,附備註。 */
-  subjects: Record<string, { key: string; note: string }[]>;
+  subjects: Record<string, { key: string; note: string; category?: SpendCategory }[]>;
   canEdit: boolean;
 };
 
@@ -187,7 +188,7 @@ export async function getNreSheet(phaseId: string): Promise<NreSheet | null> {
     lines: lines.map(toRow),
     subItems,
     subjects: Object.fromEntries(
-      Object.entries(NRE_SECTION_EXPENSE_TYPE).map(([section, type]) => [section, subjectDefs[type].map((d) => ({ key: subjectKey(d), note: d.note }))])
+      Object.entries(NRE_SECTION_EXPENSE_TYPE).map(([section, type]) => [section, subjectDefs[type].map((d) => ({ key: subjectKey(d), note: d.note, ...(d.category ? { category: d.category } : {}) }))])
     ),
     canEdit: await canEditBudget({ kind: "phase", id: phaseId }, session),
   };
@@ -279,12 +280,13 @@ export async function saveNreLine(
     const phase = await prisma.budgetPhase.findUnique({ where: { id: input.phaseId }, select: { boardId: true } });
     if (!phase || phase.boardId !== boardId) return { error: "找不到這個階段" };
   }
-  // 子項要屬於這一個類別;選了子項又沒有指定科目,就用子項綁的科目。
+  // 子項要屬於這一大項(同一個費用申請類型);掛在某個會計科目底下的,科目要對得上;選了子項又沒有指定科目,就用子項掛的科目。
   if (input.subItemId) {
     const sub = await prisma.nreSubItem.findUnique({ where: { id: input.subItemId }, select: { category: true, subject: true } });
     if (!sub) return { error: "找不到這個子項(可能已被管理者刪除)" };
-    if (sub.category !== input.category) return { error: "這個子項不屬於這一類" };
+    if (expenseTypeOfNreCategory(sub.category) !== expenseTypeOfNreCategory(input.category)) return { error: "這個子項不屬於這一大項" };
     if (input.subject === undefined) input = { ...input, subject: sub.subject };
+    else if (sub.subject && (input.subject ?? "").trim() !== sub.subject) return { error: `這個子項掛在會計科目「${sub.subject}」底下,請先選那個科目` };
   }
   const data = lineData(input);
   const where = input.phaseId === null ? { boardId, phaseId: null } : { boardId, phaseId: input.phaseId };

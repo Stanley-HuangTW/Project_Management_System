@@ -415,9 +415,10 @@ describe("對照費用申請的 A–E(NRE 報價單的大項)", () => {
     }
   });
 
-  it("畫面的大項:研發人力 + A 樣機製作、B 物料設備-測試、C 模具與治具、D 委外與認證(兩個類別)、E 出差費用,每個類別都只出現一次", () => {
-    expect(NRE_SECTIONS.map((s) => s.code)).toEqual(["", "A", "B", "C", "D", "E"]);
-    expect(NRE_SECTIONS.find((s) => s.key === "D")?.categories).toEqual(["COMMISSIONED", "CERTIFICATION"]);
+  it("畫面的大項:A 樣機製作、B 物料設備-測試、C 模具與治具、D 委外與認證(兩個類別)、E 出差費用,每個類別都只出現一次", () => {
+    expect(NRE_SECTIONS.map((s) => s.code)).toEqual(["A", "B", "C", "D", "E"]);
+    // 外部研發工時併進 D(舊資料的類別 LABOUR 也顯示在 D 區)。
+    expect(NRE_SECTIONS.find((s) => s.key === "D")?.categories).toEqual(["COMMISSIONED", "CERTIFICATION", "LABOUR"]);
     expect(NRE_SECTIONS.flatMap((s) => s.categories).sort()).toEqual([...NRE_CATEGORIES].sort());
   });
 

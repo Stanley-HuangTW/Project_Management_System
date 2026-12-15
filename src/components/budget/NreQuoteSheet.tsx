@@ -153,8 +153,12 @@ function isComputed(f: Fields): boolean {
 /** 這一大項有沒有委託單位 / 時間範圍 / 範圍這幾欄:D 委外與認證有(委外設計、委外認證都可以涵蓋整個專案)。 */
 const hasCommissionColumns = (section: NreSectionDef) => section.categories.some(canCoverWholeProject);
 
-/** 這一大項底下可選的子項。 */
+/** 這一大項底下的子項(全部)。 */
 const subItemsOf = (section: NreSectionDef, all: NreSubItemRow[]) => all.filter((s) => section.categories.includes(s.category));
+
+/** D 委外與認證:會計科目記在「驗證與認證」的(委外認證費用)存成委外認證,其他是委外設計;別的大項只有一個類別。 */
+const categoryOfSubject = (section: NreSectionDef, subject: { category?: string } | undefined, current: NreCategoryKey): NreCategoryKey =>
+  section.key !== "D" || !subject ? current : subject.category === "CERTIFICATION" ? "CERTIFICATION" : "COMMISSIONED";
 
 function FieldCells({
   section,
@@ -176,25 +180,42 @@ function FieldCells({
   const compact = hasCommissionColumns(section);
   const input = toInput(fields, context.phaseId);
   const computed = isComputed(fields) && typeof input !== "string" ? resolveNreAmount(input) : null;
-  const subItems = subItemsOf(section, context.subItems);
-  /** 選了子項:類別跟著子項走,會計科目帶出子項綁的(子項沒綁就留著原本選的)。 */
-  const pickSubItem = (id: string) => {
-    const sub = subItems.find((s) => s.id === id);
-    onChange(
-      sub
-        ? { ...fields, subItemId: sub.id, category: sub.category, subject: sub.subject || fields.subject }
-        : { ...fields, subItemId: "", category: section.categories[0] }
-    );
-  };
-  // 會計科目選項:費用申請設定頁這一類的科目清單;目前選的、子項綁的科目不在清單裡(清單改過)也留著,不然會顯示成空白。
+  const allSubItems = subItemsOf(section, context.subItems);
+  // 會計科目選項:費用申請設定頁這一類的科目清單;目前選的、子項掛的科目不在清單裡(清單改過)也留著,不然會顯示成空白。
   const available = context.subjects[section.key] ?? [];
   const keys = available.map((s) => s.key);
-  const extra = [fields.subject, ...subItems.map((s) => s.subject)].filter((s, i, all) => s && !keys.includes(s) && all.indexOf(s) === i);
+  const extra = [fields.subject, ...allSubItems.map((s) => s.subject)].filter((s, i, all) => s && !keys.includes(s) && all.indexOf(s) === i);
   const subjectOptions = [...keys, ...extra];
-  const subjectNote = available.find((s) => s.key === fields.subject)?.note;
+  const subjectDef = (key: string) => available.find((s) => s.key === key);
+  const subjectNote = subjectDef(fields.subject)?.note;
+  // 子項:先選會計科目,這裡列的是掛在那個科目底下的(沒指定科目的子項每個科目底下都有);還沒選科目就列全部。目前選的永遠留著。
+  const subItems = allSubItems.filter((s) => fields.subject === "" || s.subject === "" || s.subject === fields.subject || s.id === fields.subItemId);
+  /** 選了會計科目:D 的類別跟著科目走;已經選的子項不是這個科目底下的就清掉。 */
+  const pickSubject = (key: string) => {
+    const sub = allSubItems.find((s) => s.id === fields.subItemId);
+    const keepSub = !sub || key === "" || sub.subject === "" || sub.subject === key;
+    onChange({ ...fields, subject: key, category: key === "" ? fields.category : categoryOfSubject(section, subjectDef(key), fields.category), subItemId: keepSub ? fields.subItemId : "" });
+  };
+  /** 選了子項:掛在科目底下的,科目也跟著帶出(類別跟著科目走)。 */
+  const pickSubItem = (id: string) => {
+    const sub = allSubItems.find((s) => s.id === id);
+    if (!sub) return onChange({ ...fields, subItemId: "" });
+    const subject = sub.subject || fields.subject;
+    onChange({ ...fields, subItemId: sub.id, subject, category: subject ? categoryOfSubject(section, subjectDef(subject), fields.category) : fields.category });
+  };
   return (
     <>
-      {subItems.length > 0 && (
+      <td className="px-1.5 py-1">
+        <select value={fields.subject} onChange={(e) => pickSubject(e.target.value)} disabled={disabled} title={subjectNote || undefined} className={`${fieldClass} min-w-[9rem]`} aria-label="會計科目">
+          <option value="">(未指定)</option>
+          {subjectOptions.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </td>
+      {allSubItems.length > 0 && (
         <td className="px-1.5 py-1">
           <select value={fields.subItemId} onChange={(e) => pickSubItem(e.target.value)} disabled={disabled} className={`${fieldClass} min-w-[9rem]`} aria-label="子項(費用內容說明)">
             <option value="">(未選)</option>
@@ -207,16 +228,6 @@ function FieldCells({
         </td>
       )}
       <td className="px-1.5 py-1">
-        <select value={fields.subject} onChange={(e) => onChange({ ...fields, subject: e.target.value })} disabled={disabled} title={subjectNote || undefined} className={`${fieldClass} min-w-[9rem]`} aria-label="會計科目">
-          <option value="">(未指定)</option>
-          {subjectOptions.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-      </td>
-      <td className="px-1.5 py-1">
         <input value={fields.description} onChange={set("description")} disabled={disabled} placeholder={guide.descriptionExample} className={`${fieldClass} ${compact ? "min-w-[10rem]" : "min-w-[12rem]"}`} aria-label={guide.descriptionLabel} />
       </td>
       <td className="px-1.5 py-1">
@@ -225,18 +236,18 @@ function FieldCells({
       <td className="px-1.5 py-1">
         <input value={fields.vendor} onChange={set("vendor")} disabled={disabled} placeholder={guide.vendorLabel} className={`${fieldClass} min-w-[7rem]`} aria-label={guide.vendorLabel} />
       </td>
-      {canCoverWholeProject(category) && (
+      {hasCommissionColumns(section) && (
         <>
           <td className="px-1.5 py-1">
-            <input type="date" value={fields.startDate} onChange={set("startDate")} disabled={disabled} max={fields.endDate || undefined} className={`${fieldClass} w-[7.75rem]`} aria-label="開始日" />
+            <input type="date" value={fields.startDate} onChange={set("startDate")} disabled={disabled || !canCoverWholeProject(category)} max={fields.endDate || undefined} className={`${fieldClass} w-[7.75rem]`} aria-label="開始日" />
             <DateWeekdayHint value={fields.startDate} />
           </td>
           <td className="px-1.5 py-1">
-            <input type="date" value={fields.endDate} onChange={set("endDate")} disabled={disabled} min={fields.startDate || undefined} className={`${fieldClass} w-[7.75rem]`} aria-label="結束日" />
+            <input type="date" value={fields.endDate} onChange={set("endDate")} disabled={disabled || !canCoverWholeProject(category)} min={fields.startDate || undefined} className={`${fieldClass} w-[7.75rem]`} aria-label="結束日" />
             <DateWeekdayHint value={fields.endDate} />
           </td>
           <td className="px-1.5 py-1">
-            <select value={fields.scope} onChange={(e) => onChange({ ...fields, scope: e.target.value })} disabled={disabled} className={`${fieldClass} min-w-[7rem]`} aria-label="範圍">
+            <select value={fields.scope} onChange={(e) => onChange({ ...fields, scope: e.target.value })} disabled={disabled || !canCoverWholeProject(category)} className={`${fieldClass} min-w-[7rem]`} aria-label="範圍">
               <option value="">{WHOLE_PROJECT_LABEL}</option>
               {context.phases.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -443,8 +454,8 @@ function NreSection({
         <table className={`w-full text-xs ${commissioned ? "min-w-[1500px]" : "min-w-[1200px]"}`}>
           <thead className="text-neutral-500 dark:text-neutral-400">
             <tr>
-              {hasSubItems && <th className="px-1.5 py-1.5 text-left font-medium">子項(費用內容說明)</th>}
               <th className="px-1.5 py-1.5 text-left font-medium">會計科目</th>
+              {hasSubItems && <th className="px-1.5 py-1.5 text-left font-medium">子項(費用內容說明)</th>}
               <th className="px-1.5 py-1.5 text-left font-medium">{guide.descriptionLabel}</th>
               <th className="px-1.5 py-1.5 text-left font-medium">估算基礎</th>
               <th className="px-1.5 py-1.5 text-left font-medium">{guide.vendorLabel}</th>
