@@ -14,6 +14,7 @@ import {
   getBudgetView,
   getBudgetBreakdown,
   setBudget,
+  unapplyNreLines,
   addCommitment,
   settleCommitment,
   deleteCommitment,
@@ -238,7 +239,7 @@ export function BudgetPanel({ scope }: { scope: BudgetScope }) {
       </div>
 
       {tab === "summary" && (
-        <CategoryTable view={view} scope={scope} busy={busy} run={run} prompt={prompt} approval={approval} />
+        <CategoryTable view={view} scope={scope} busy={busy} run={run} prompt={prompt} confirm={confirm} approval={approval} />
       )}
       {tab === "reserve" && (
         <ReservePanel view={view} scope={scope} busy={busy} run={run} prompt={prompt} />
@@ -755,6 +756,7 @@ function CategoryTable({
   busy,
   run,
   prompt,
+  confirm,
   approval,
 }: {
   view: BudgetView;
@@ -762,6 +764,7 @@ function CategoryTable({
   busy: boolean;
   run: Runner;
   prompt: Prompt;
+  confirm: (message: string, options?: Record<string, unknown>) => Promise<boolean>;
   approval: BudgetApprovalState | null;
 }) {
   const byCategory = new Map(view.summary.lines.map((l) => [l.category, l]));
@@ -893,7 +896,24 @@ function CategoryTable({
           {picked.length === 0 ? (
             <p className="px-2 text-[11px] text-neutral-400 dark:text-neutral-500">沒有</p>
           ) : (
-            <BreakdownList title="" rows={picked.map((p) => p.row)} />
+            <BreakdownList
+              title=""
+              rows={picked.map((p) => p.row)}
+              action={(row) =>
+                view.canUnapplyNre && row.lineId && row.appliedAmount != null && row.phaseId ? (
+                  <button
+                    type="button"
+                    data-nre-unapply={row.lineId}
+                    disabled={busy}
+                    onClick={() => void unapply(row)}
+                    className="rounded border border-neutral-300 px-1.5 py-0.5 text-[11px] text-neutral-600 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                    title="管理者專用:從核准預算減掉當初帶入的金額,恢復成還沒進核准預算,要重新走預算申請單"
+                  >
+                    退回申請
+                  </button>
+                ) : null
+              }
+            />
           )}
         </div>
       );
@@ -905,6 +925,18 @@ function CategoryTable({
       </div>
     );
   };
+  /** 管理者把一筆已進核准預算的 NRE 報價退回申請:先確認,之後要重新走預算申請單。 */
+  async function unapply(row: BreakdownRow) {
+    if (!row.lineId) return;
+    const lineId = row.lineId;
+    const ok = await confirm(
+      `把「${row.label}」(已進核准預算 ${formatMoney(row.appliedAmount ?? 0)} 元)退回申請?\n\n會從核准預算減掉這筆金額,恢復成「還沒進核准預算」;之後要重新開預算申請單、簽核通過才會再進去。`,
+      { title: "退回申請", confirmLabel: "退回申請" }
+    );
+    if (!ok) return;
+    await run(() => unapplyNreLines(scope, [lineId]), "無法退回申請");
+  }
+
   const nreCellDetail = (category: CostCategory) => (nreStatus(category) ? nreSections([category], false) : null);
   const nreTotalDetail = () => nreSections(COST_CATEGORIES.filter((c) => nreStatus(c)), true);
 

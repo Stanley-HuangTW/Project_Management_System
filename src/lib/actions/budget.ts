@@ -28,7 +28,7 @@ import { logAudit } from "@/shared/lib/activityLog";
 import { toMoney, fxExposure, isBaseCurrency } from "@/lib/currency";
 import { effectiveRateMap, loadSlotRates } from "@/lib/labourRate";
 import { refreshBomMaterial } from "@/lib/bomMaterial";
-import { nreByCostCategory, NRE_COST_CATEGORY, WHOLE_PROJECT_LABEL } from "@/lib/nre";
+import { nreByCostCategory, planNreUnapply, NRE_COST_CATEGORY, WHOLE_PROJECT_LABEL } from "@/lib/nre";
 import { buildLabourSheet } from "@/lib/labourSheet";
 import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
 import { summariseBom, type BomLineInput } from "@/lib/bom";
@@ -168,6 +168,8 @@ export type BudgetView = {
     createdAt: string;
   }[];
   canEdit: boolean;
+  /** 管理者才能把已進核准預算的 NRE 報價「退回申請」(unapplyNreLines)。 */
+  canUnapplyNre: boolean;
 };
 
 /**
@@ -588,6 +590,7 @@ export async function getBudgetView(scope: BudgetScope): Promise<BudgetView | nu
     nre: await nreFor(scope, boardIds),
     // Same rule the write paths enforce — see canEditBudget.
     canEdit: await canEditBudget(scope, session),
+    canUnapplyNre: session.role === "ADMIN",
     commitments: commitments.map((c) => ({
       id: c.id,
       itemId: c.itemId,
@@ -739,6 +742,68 @@ export async function setBudget(
   return {};
 }
 
+
+/**
+ * 管理者專用:把已經進了核准預算的 NRE 報價「退回申請」——從核准預算減掉當初帶入的金額、清掉已帶入的標記,
+ * 恢復成「還沒進核准預算」,之後要重新走費用申請的「預算申請單」簽核才會再進去。
+ *
+ * 用在以前直接「帶入」、沒有經過簽核的報價,或核准錯了要重來的。減到 0 就把那一類的核准預算拿掉;
+ * 人力、材料的核准預算本來就是「估算 + 已帶入的報價」,所以一樣只減掉報價那一份。
+ * scope 可以是單一階段,或整個專案(看板)——整個專案時,指定的報價各自退回它所在階段的核准預算。
+ */
+export async function unapplyNreLines(scope: BudgetScope, lineIds: string[]): Promise<{ error?: string; unapplied?: number }> {
+  const session = await requireSession();
+  if (session.role !== "ADMIN") throw new UserError("只有管理者可以把報價退回申請");
+  if (scope.kind !== "phase" && scope.kind !== "board") return { error: "請選單一階段或整個專案" };
+  if (lineIds.length === 0) return { unapplied: 0 };
+
+  const lines = await prisma.nreLine.findMany({
+    where: {
+      id: { in: lineIds },
+      appliedAmount: { not: null },
+      phaseId: { not: null },
+      phase: scope.kind === "phase" ? { id: scope.id } : { boardId: scope.id },
+    },
+    select: { id: true, category: true, appliedAmount: true, phaseId: true, description: true, phase: { select: { name: true, boardId: true } } },
+  });
+  if (lines.length === 0) return { unapplied: 0 };
+
+  const phaseIds = [...new Set(lines.map((l) => l.phaseId as string))];
+  const budgets = await prisma.budget.findMany({ where: { phaseId: { in: phaseIds } }, select: { phaseId: true, category: true, amount: true } });
+  const ops = [];
+  const notes: string[] = [];
+  for (const phaseId of phaseIds) {
+    const mine = lines.filter((l) => l.phaseId === phaseId);
+    const appliedByCategory: Partial<Record<CostCategory, number>> = {};
+    for (const l of mine) {
+      const c = NRE_COST_CATEGORY[l.category];
+      appliedByCategory[c] = (appliedByCategory[c] ?? 0) + (l.appliedAmount ?? 0);
+    }
+    const plan = planNreUnapply({
+      appliedByCategory,
+      budgetByCategory: Object.fromEntries(budgets.filter((b) => b.phaseId === phaseId).map((b) => [b.category, b.amount])),
+    });
+    for (const p of plan) {
+      ops.push(
+        p.after > 0
+          ? prisma.budget.update({ where: { phaseId_category: { phaseId, category: p.category } }, data: { amount: p.after } })
+          : prisma.budget.deleteMany({ where: { phaseId, category: p.category } })
+      );
+      notes.push(`${mine[0].phase?.name ?? ""} ${p.category} ${p.before} → ${p.after}`);
+    }
+  }
+  ops.push(...lines.map((l) => prisma.nreLine.update({ where: { id: l.id }, data: { appliedAmount: null } })));
+  await prisma.$transaction(ops);
+
+  await logAudit(
+    "COST",
+    session.userId,
+    `管理者把 ${lines.length} 筆 NRE 報價退回申請(${lines.map((l) => l.description).join("、")}):${notes.join("、") || "核准預算不動"} 元`,
+    lines[0].phase?.boardId ?? null
+  );
+  revalidatePath("/dashboard");
+  return { unapplied: lines.length };
+}
 
 export async function addCommitment(
   scope: BudgetScope,
