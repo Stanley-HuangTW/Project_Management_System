@@ -28,6 +28,15 @@ export function applySubItem(line: DraftLine, sub: Pick<NreSubItemInfo, "name" |
   return { ...line, subject, note: line.note.trim() ? line.note : sub.name.slice(0, 200) };
 }
 
+/**
+ * 這一列選了會計科目之後,可以選的子項:掛在這個科目底下的,加上沒指定科目(每個科目底下都選得到)的;
+ * 還沒選科目就全部列出(選了掛在某科目的子項,科目會跟著帶出)。
+ */
+export function subItemsForSubject(subItems: NreSubItemInfo[], subject: string): NreSubItemInfo[] {
+  if (!subject) return subItems;
+  return subItems.filter((s) => !s.subject || s.subject === subject);
+}
+
 export const draftTotal = (draft: DraftLine[]): number => draft.reduce((t, l) => t + (Number.isFinite(Number(l.amount)) ? Number(l.amount) : 0), 0);
 
 /**
@@ -56,26 +65,6 @@ export function ExpenseLinesEditor({
       <ul className="space-y-1.5">
         {lines.map((l, i) => (
           <li key={i} className="flex flex-wrap items-center gap-2" data-expense-line={i}>
-            {subItems && subItems.length > 0 && (
-              <select
-                value=""
-                onChange={(e) => {
-                  const sub = subItems.find((x) => x.id === e.target.value);
-                  if (sub) patch(i, applySubItem(l, sub, subjects));
-                }}
-                className={`${inputClass} w-44`}
-                data-line="subitem"
-                aria-label="子項(選了自動帶出會計科目)"
-                title="選子項(費用內容說明),自動帶出會計科目與細部資訊"
-              >
-                <option value="">(選子項,帶出科目)</option>
-                {subItems.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            )}
             <select value={l.subject} onChange={(e) => patch(i, { subject: e.target.value })} className={`${inputClass} w-56`} data-line="subject" aria-label="會計科目">
               <option value="">(選會計科目)</option>
               {l.subject && !subjects.some((s) => subjectKey(s) === l.subject) && <option value={l.subject}>{l.subject}</option>}
@@ -85,6 +74,27 @@ export function ExpenseLinesEditor({
                 </option>
               ))}
             </select>
+            {subItems && subItems.length > 0 && (
+              <select
+                value=""
+                onChange={(e) => {
+                  const sub = subItems.find((x) => x.id === e.target.value);
+                  if (sub) patch(i, applySubItem(l, sub, subjects));
+                }}
+                className={`${inputClass} w-44`}
+                data-line="subitem"
+                aria-label="子項"
+                title="先選會計科目,再選這個科目底下的子項(費用內容說明);選了會帶入細部資訊"
+              >
+                <option value="">{l.subject ? "(選子項)" : "(先選科目,或直接選子項)"}</option>
+                {subItemsForSubject(subItems, l.subject).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                    {!l.subject && s.subject ? ` · ${s.subject}` : ""}
+                  </option>
+                ))}
+              </select>
+            )}
             <input type="number" min={1} step={1} value={l.amount} onChange={(e) => patch(i, { amount: e.target.value })} placeholder="金額" className={`${inputClass} w-32 text-right`} data-line="amount" aria-label="金額(台幣,元)" />
             <input value={l.note} onChange={(e) => patch(i, { note: e.target.value })} maxLength={200} placeholder="細部資訊(品名、用途、數量…)" className={`${inputClass} min-w-[12rem] flex-[2]`} data-line="note" aria-label="細部資訊" />
             <button type="button" onClick={() => onChange(lines.filter((_, k) => k !== i))} aria-label="刪除這一列" data-line-remove className="rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">

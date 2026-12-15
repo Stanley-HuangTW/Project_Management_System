@@ -18,7 +18,7 @@ export default async function ExpenseSettingsPage() {
       <ExpenseSettingsForm initial={settings} />
       <div className="mt-6" data-setting-subitems>
         <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">
-          下面是申請與專案管理系統 NRE 報價單<strong>共用的子項(費用內容說明)</strong>:每個子項綁一個會計科目(選項就是上面各類別的會計科目),申請明細與報價單選了子項就自動帶出科目。在這裡改,兩邊同步。
+          下面是申請與專案管理系統 NRE 報價單<strong>共用的子項(費用內容說明)</strong>:每個會計科目(上面各類別的科目)底下可以自己新增子項;申請明細與報價單都是「會計科目 → 子項 → 細部資訊」。在這裡改,兩邊同步。
         </p>
         <NreSubItemsCard />
       </div>

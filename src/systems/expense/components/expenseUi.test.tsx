@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ExpenseStages, ExpenseTable, StepProgress } from "./expenseUi";
-import { applySubItem } from "./ExpenseLinesEditor";
+import { applySubItem, subItemsForSubject } from "./ExpenseLinesEditor";
 import type { ExpenseRequestDto } from "@/systems/expense/actions/expense";
 
 const row = (over: Partial<ExpenseRequestDto>): ExpenseRequestDto =>
@@ -59,6 +59,21 @@ describe("子項帶出科目", () => {
   it("細部資訊已經有字就不蓋掉;子項的科目不在清單裡就保留原來選的科目", () => {
     const r = applySubItem({ subject: "6326 雜項購置", amount: "", note: "我寫的" }, { name: "別的", subject: "9999 不存在" }, subjects);
     expect(r).toMatchObject({ subject: "6326 雜項購置", note: "我寫的" });
+  });
+});
+
+describe("子項依會計科目列出", () => {
+  const subs = [
+    { id: "1", category: "PROTOTYPE" as const, name: "PCB 製作", subject: "6360 材料費", order: 0 },
+    { id: "2", category: "PROTOTYPE" as const, name: "機台模型購買", subject: "1681 研發測試用設備成本", order: 1 },
+    { id: "3", category: "PROTOTYPE" as const, name: "其他備註", subject: "", order: 2 },
+  ];
+  it("選了科目:只列掛在這個科目底下的,加上沒指定科目的", () => {
+    expect(subItemsForSubject(subs, "6360 材料費").map((s) => s.id)).toEqual(["1", "3"]);
+    expect(subItemsForSubject(subs, "6326 雜項購置").map((s) => s.id)).toEqual(["3"]);
+  });
+  it("還沒選科目:全部列出(選了掛在某科目的子項,科目會跟著帶出)", () => {
+    expect(subItemsForSubject(subs, "")).toHaveLength(3);
   });
 });
 
