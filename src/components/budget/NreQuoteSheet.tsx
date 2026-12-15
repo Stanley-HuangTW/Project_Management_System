@@ -15,12 +15,16 @@ import {
   type NreLineRow,
   type NrePhase,
   type NreSheet,
+  type NreSubItemRow,
 } from "@/lib/actions/nre";
 import {
   NRE_CATEGORIES,
   NRE_CATEGORY_GUIDE,
   NRE_LABELS,
+  NRE_SECTIONS,
   WHOLE_PROJECT_LABEL,
+  canCoverWholeProject,
+  type NreSection as NreSectionDef,
   parseNumberField,
   resolveNreAmount,
   summarizeNre,
@@ -35,6 +39,12 @@ const fieldClass =
 
 /** 輸入框裡的文字(都是字串,存的時候才轉數字)。 */
 type Fields = {
+  /** 這一列的類別:D 委外與認證有委外設計、委外認證兩個,由選的子項決定。 */
+  category: NreCategoryKey;
+  /** 子項(NreSubItem 的 id),空字串 = 沒選。 */
+  subItemId: string;
+  /** 會計科目「代碼 名稱」,空字串 = 還沒指定。 */
+  subject: string;
   description: string;
   basis: string;
   vendor: string;
@@ -49,11 +59,14 @@ type Fields = {
   scope: string;
 };
 
-/** 畫面所在的階段,以及這個看板所有的階段(委託開發的範圍下拉要用)。 */
-type Context = { phaseId: string; phases: NrePhase[] };
+/** 畫面所在的階段、這個看板所有的階段(委外的範圍下拉要用)、可選的子項,以及會計科目的選項。 */
+type Context = { phaseId: string; phases: NrePhase[]; subItems: NreSubItemRow[]; subjects: NreSheet["subjects"] };
 
-/** 新的一列:委託開發的範圍預設是現在這個階段。 */
-const emptyFields = (phaseId: string): Fields => ({
+/** 新的一列:委外的範圍預設是現在這個階段。 */
+const emptyFields = (phaseId: string, category: NreCategoryKey): Fields => ({
+  category,
+  subItemId: "",
+  subject: "",
   description: "",
   basis: "",
   vendor: "",
@@ -68,6 +81,9 @@ const emptyFields = (phaseId: string): Fields => ({
 
 function toFields(line: NreLineRow): Fields {
   return {
+    category: line.category,
+    subItemId: line.subItemId ?? "",
+    subject: line.subject,
     description: line.description,
     basis: line.basis,
     vendor: line.vendor,
@@ -82,17 +98,20 @@ function toFields(line: NreLineRow): Fields {
 }
 
 /** 輸入框的文字轉成要存的內容;數字欄位不是數字就回錯誤訊息。 */
-function toInput(category: NreCategoryKey, f: Fields, phaseId: string): NreLineInput | string {
+function toInput(f: Fields, phaseId: string): NreLineInput | string {
+  const category = f.category;
   const quantity = parseNumberField(f.quantity);
   const unitPrice = parseNumberField(f.unitPrice);
   const amount = parseNumberField(f.amount);
   if (Number.isNaN(quantity)) return "數量不是數字";
   if (Number.isNaN(unitPrice)) return "單價不是數字";
   if (Number.isNaN(amount)) return "金額不是數字";
-  // 範圍與時間範圍只有委託開發有;別類永遠掛在現在這個階段。
-  const commissioned = category === "COMMISSIONED";
+  // 範圍與時間範圍只有委外設計、委外認證有;別類永遠掛在現在這個階段。
+  const commissioned = canCoverWholeProject(category);
   return {
     category,
+    subItemId: f.subItemId || null,
+    subject: f.subject,
     phaseId: commissioned ? f.scope || null : phaseId,
     startDate: commissioned ? f.startDate || null : null,
     endDate: commissioned ? f.endDate || null : null,
@@ -108,6 +127,9 @@ function toInput(category: NreCategoryKey, f: Fields, phaseId: string): NreLineI
 
 function sameAsLine(input: NreLineInput, line: NreLineRow): boolean {
   return (
+    input.category === line.category &&
+    (input.subItemId ?? null) === line.subItemId &&
+    (input.subject ?? "").trim() === line.subject &&
     input.description.trim() === line.description &&
     input.basis.trim() === line.basis &&
     input.vendor.trim() === line.vendor &&
@@ -128,27 +150,72 @@ function isComputed(f: Fields): boolean {
   return q !== null && p !== null && !Number.isNaN(q) && !Number.isNaN(p) && q > 0 && p >= 0;
 }
 
+/** 這一大項有沒有委託單位 / 時間範圍 / 範圍這幾欄:D 委外與認證有(委外設計、委外認證都可以涵蓋整個專案)。 */
+const hasCommissionColumns = (section: NreSectionDef) => section.categories.some(canCoverWholeProject);
+
+/** 這一大項底下可選的子項。 */
+const subItemsOf = (section: NreSectionDef, all: NreSubItemRow[]) => all.filter((s) => section.categories.includes(s.category));
+
 function FieldCells({
-  category,
+  section,
   context,
   fields,
   onChange,
   disabled,
 }: {
-  category: NreCategoryKey;
+  section: NreSectionDef;
   context: Context;
   fields: Fields;
   onChange: (next: Fields) => void;
   disabled: boolean;
 }) {
+  const category = fields.category;
   const guide = NRE_CATEGORY_GUIDE[category];
   const set = (key: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...fields, [key]: e.target.value });
-  // 委託開發的欄位多,輸入框的最小寬度縮一點,才放得進一個畫面。
-  const compact = category === "COMMISSIONED";
-  const input = toInput(category, fields, context.phaseId);
+  // 委外的欄位多,輸入框的最小寬度縮一點,才放得進一個畫面。
+  const compact = hasCommissionColumns(section);
+  const input = toInput(fields, context.phaseId);
   const computed = isComputed(fields) && typeof input !== "string" ? resolveNreAmount(input) : null;
+  const subItems = subItemsOf(section, context.subItems);
+  /** 選了子項:類別跟著子項走,會計科目帶出子項綁的(子項沒綁就留著原本選的)。 */
+  const pickSubItem = (id: string) => {
+    const sub = subItems.find((s) => s.id === id);
+    onChange(
+      sub
+        ? { ...fields, subItemId: sub.id, category: sub.category, subject: sub.subject || fields.subject }
+        : { ...fields, subItemId: "", category: section.categories[0] }
+    );
+  };
+  // 會計科目選項:費用申請設定頁這一類的科目清單;目前選的、子項綁的科目不在清單裡(清單改過)也留著,不然會顯示成空白。
+  const available = context.subjects[section.key] ?? [];
+  const keys = available.map((s) => s.key);
+  const extra = [fields.subject, ...subItems.map((s) => s.subject)].filter((s, i, all) => s && !keys.includes(s) && all.indexOf(s) === i);
+  const subjectOptions = [...keys, ...extra];
+  const subjectNote = available.find((s) => s.key === fields.subject)?.note;
   return (
     <>
+      {subItems.length > 0 && (
+        <td className="px-1.5 py-1">
+          <select value={fields.subItemId} onChange={(e) => pickSubItem(e.target.value)} disabled={disabled} className={`${fieldClass} min-w-[9rem]`} aria-label="子項(費用內容說明)">
+            <option value="">(未選)</option>
+            {subItems.map((s) => (
+              <option key={s.id} value={s.id} title={s.name}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </td>
+      )}
+      <td className="px-1.5 py-1">
+        <select value={fields.subject} onChange={(e) => onChange({ ...fields, subject: e.target.value })} disabled={disabled} title={subjectNote || undefined} className={`${fieldClass} min-w-[9rem]`} aria-label="會計科目">
+          <option value="">(未指定)</option>
+          {subjectOptions.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </td>
       <td className="px-1.5 py-1">
         <input value={fields.description} onChange={set("description")} disabled={disabled} placeholder={guide.descriptionExample} className={`${fieldClass} ${compact ? "min-w-[10rem]" : "min-w-[12rem]"}`} aria-label={guide.descriptionLabel} />
       </td>
@@ -158,7 +225,7 @@ function FieldCells({
       <td className="px-1.5 py-1">
         <input value={fields.vendor} onChange={set("vendor")} disabled={disabled} placeholder={guide.vendorLabel} className={`${fieldClass} min-w-[7rem]`} aria-label={guide.vendorLabel} />
       </td>
-      {category === "COMMISSIONED" && (
+      {canCoverWholeProject(category) && (
         <>
           <td className="px-1.5 py-1">
             <input type="date" value={fields.startDate} onChange={set("startDate")} disabled={disabled} max={fields.endDate || undefined} className={`${fieldClass} w-[7.75rem]`} aria-label="開始日" />
@@ -206,14 +273,14 @@ type SaveResult = { error?: string };
 
 /** 已存在的一列:離開這一列(焦點移到別的地方)才存,在同一列的欄位之間移動不會存。 */
 function NreRow({
-  category,
+  section,
   context,
   line,
   canEdit,
   onSave,
   onDelete,
 }: {
-  category: NreCategoryKey;
+  section: NreSectionDef;
   context: Context;
   line: NreLineRow;
   canEdit: boolean;
@@ -231,7 +298,7 @@ function NreRow({
 
   async function commit() {
     if (!canEdit) return;
-    const input = toInput(category, fields, context.phaseId);
+    const input = toInput(fields, context.phaseId);
     if (typeof input === "string") {
       await notify(input, { title: "無法儲存" });
       setFields(toFields(line));
@@ -251,7 +318,7 @@ function NreRow({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void commit();
       }}
     >
-      <FieldCells category={category} context={context} fields={fields} onChange={setFields} disabled={!canEdit} />
+      <FieldCells section={section} context={context} fields={fields} onChange={setFields} disabled={!canEdit} />
       <td className="whitespace-nowrap px-1.5 py-1 text-right">
         {line.amount > 0 && (
           // 費用申請系統的新增申請頁:帶這一列報價的 id,金額、類別、專案與階段由那邊照資料庫帶入(不信網址上的數字)。
@@ -281,21 +348,21 @@ function NreRow({
 
 /** 最下面那一列空白:填好按「加入」(或在細項說明按 Enter)才新增。 */
 function NreDraftRow({
-  category,
+  section,
   context,
   onAdd,
 }: {
-  category: NreCategoryKey;
+  section: NreSectionDef;
   context: Context;
   onAdd: (input: NreLineInput) => Promise<SaveResult>;
 }) {
   const { notify } = useDialogs();
-  const [fields, setFields] = useState<Fields>(() => emptyFields(context.phaseId));
+  const [fields, setFields] = useState<Fields>(() => emptyFields(context.phaseId, section.categories[0]));
   const [busy, setBusy] = useState(false);
 
   async function add() {
     if (busy) return;
-    const input = toInput(category, fields, context.phaseId);
+    const input = toInput(fields, context.phaseId);
     if (typeof input === "string") {
       await notify(input, { title: "無法加入" });
       return;
@@ -304,7 +371,7 @@ function NreDraftRow({
     try {
       const result = await onAdd(input);
       if (result.error) await notify(result.error, { title: "無法加入" });
-      else setFields(emptyFields(context.phaseId));
+      else setFields(emptyFields(context.phaseId, section.categories[0]));
     } finally {
       setBusy(false);
     }
@@ -320,7 +387,7 @@ function NreDraftRow({
         }
       }}
     >
-      <FieldCells category={category} context={context} fields={fields} onChange={setFields} disabled={busy} />
+      <FieldCells section={section} context={context} fields={fields} onChange={setFields} disabled={busy} />
       <td className="px-1.5 py-1 text-right">
         <button
           type="button"
@@ -336,7 +403,7 @@ function NreDraftRow({
 }
 
 function NreSection({
-  category,
+  section,
   context,
   lines,
   subtotal,
@@ -345,7 +412,7 @@ function NreSection({
   onAdd,
   onDelete,
 }: {
-  category: NreCategoryKey;
+  section: NreSectionDef;
   context: Context;
   lines: NreLineRow[];
   subtotal: number;
@@ -354,24 +421,30 @@ function NreSection({
   onAdd: (input: NreLineInput) => Promise<SaveResult>;
   onDelete: (line: NreLineRow) => void;
 }) {
-  const guide = NRE_CATEGORY_GUIDE[category];
-  const commissioned = category === "COMMISSIONED";
-  const columns = commissioned ? 12 : 8;
+  const guide = NRE_CATEGORY_GUIDE[section.categories[0]];
+  const commissioned = hasCommissionColumns(section);
+  const hasSubItems = subItemsOf(section, context.subItems).length > 0;
+  const columns = (commissioned ? 12 : 8) + 1 + (hasSubItems ? 1 : 0);
   return (
-    <section className="rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
+    <section data-nre-section={section.key} className="rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-neutral-100 px-3 py-2 dark:border-neutral-800">
         <div>
-          <h3 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">{NRE_LABELS[category]}</h3>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">{guide.hint}</p>
+          <h3 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">
+            {section.code ? `${section.code} ` : ""}
+            {section.label}
+          </h3>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">{section.hint}</p>
         </div>
         <p className="text-sm tabular-nums text-neutral-600 dark:text-neutral-300">
           小計 <b className="text-neutral-900 dark:text-neutral-100">{formatMoney(subtotal)}</b> 元
         </p>
       </header>
       <HScrollPane>
-        <table className={`w-full text-xs ${commissioned ? "min-w-[1200px]" : "min-w-[960px]"}`}>
+        <table className={`w-full text-xs ${commissioned ? "min-w-[1500px]" : "min-w-[1200px]"}`}>
           <thead className="text-neutral-500 dark:text-neutral-400">
             <tr>
+              {hasSubItems && <th className="px-1.5 py-1.5 text-left font-medium">子項(費用內容說明)</th>}
+              <th className="px-1.5 py-1.5 text-left font-medium">會計科目</th>
               <th className="px-1.5 py-1.5 text-left font-medium">{guide.descriptionLabel}</th>
               <th className="px-1.5 py-1.5 text-left font-medium">估算基礎</th>
               <th className="px-1.5 py-1.5 text-left font-medium">{guide.vendorLabel}</th>
@@ -391,7 +464,7 @@ function NreSection({
           </thead>
           <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
             {lines.map((line) => (
-              <NreRow key={line.id} category={category} context={context} line={line} canEdit={canEdit} onSave={onSave} onDelete={onDelete} />
+              <NreRow key={line.id} section={section} context={context} line={line} canEdit={canEdit} onSave={onSave} onDelete={onDelete} />
             ))}
             {lines.length === 0 && !canEdit && (
               <tr>
@@ -400,7 +473,7 @@ function NreSection({
                 </td>
               </tr>
             )}
-            {canEdit && <NreDraftRow category={category} context={context} onAdd={onAdd} />}
+            {canEdit && <NreDraftRow section={section} context={context} onAdd={onAdd} />}
           </tbody>
         </table>
       </HScrollPane>
@@ -440,7 +513,7 @@ export function NreQuoteSheet({ phaseId }: { phaseId: string }) {
   if (sheet === null) return <p className="text-sm text-neutral-400 dark:text-neutral-500">找不到這個階段。</p>;
 
   const { boardId, phases } = sheet;
-  const context: Context = { phaseId, phases };
+  const context: Context = { phaseId, phases, subItems: sheet.subItems, subjects: sheet.subjects };
 
   async function reload() {
     setSheet(await getNreSheet(phaseId));
@@ -615,13 +688,13 @@ export function NreQuoteSheet({ phaseId }: { phaseId: string }) {
         </p>
       )}
 
-      {NRE_CATEGORIES.map((category) => (
+      {NRE_SECTIONS.map((section) => (
         <NreSection
-          key={category}
-          category={category}
+          key={section.key}
+          section={section}
           context={context}
-          lines={lines.filter((l) => l.category === category)}
-          subtotal={summary.byCategory[category].total}
+          lines={lines.filter((l) => section.categories.includes(l.category))}
+          subtotal={section.categories.reduce((t, c) => t + summary.byCategory[c].total, 0)}
           canEdit={sheet.canEdit}
           onSave={save}
           onAdd={save}

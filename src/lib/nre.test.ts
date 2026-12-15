@@ -4,6 +4,9 @@ import {
   NRE_CATEGORIES,
   NRE_CATEGORY_GUIDE,
   NRE_LABELS,
+  NRE_LEGACY_LABELS,
+  NRE_SECTIONS,
+  canCoverWholeProject,
   describeNreChange,
   nreByCostCategory,
   NRE_COST_CATEGORY,
@@ -229,8 +232,8 @@ describe("summarizeNreByPhase(整個專案的 NRE)", () => {
       { phaseId: "p2", category: "CERTIFICATION", amount: 140000 },
     ]);
     expect(s.rows.map((r) => [r.phaseName, r.total])).toEqual([["POC", 950000], ["EVT", 200000], ["DVT", 0]]);
-    expect(s.rows[0].byCategory).toEqual({ LABOUR: 400000, COMMISSIONED: 0, TOOLING: 550000, PROTOTYPE: 0, CERTIFICATION: 0 });
-    expect(s.byCategory).toEqual({ LABOUR: 400000, COMMISSIONED: 0, TOOLING: 610000, PROTOTYPE: 0, CERTIFICATION: 140000 });
+    expect(s.rows[0].byCategory).toEqual({ LABOUR: 400000, COMMISSIONED: 0, TOOLING: 550000, PROTOTYPE: 0, CERTIFICATION: 0, EQUIPMENT: 0, TRAVEL: 0 });
+    expect(s.byCategory).toEqual({ LABOUR: 400000, COMMISSIONED: 0, TOOLING: 610000, PROTOTYPE: 0, CERTIFICATION: 140000, EQUIPMENT: 0, TRAVEL: 0 });
     expect(s.total).toBe(1150000);
   });
 
@@ -246,7 +249,7 @@ describe("summarizeNreByPhase(整個專案的 NRE)", () => {
       { phaseId: null, category: "COMMISSIONED", amount: 900000 },
       { phaseId: "p2", category: "TOOLING", amount: 60000 },
     ]);
-    expect(s.projectWide).toEqual({ byCategory: { LABOUR: 0, COMMISSIONED: 900000, TOOLING: 0, PROTOTYPE: 0, CERTIFICATION: 0 }, total: 900000 });
+    expect(s.projectWide).toEqual({ byCategory: { LABOUR: 0, COMMISSIONED: 900000, TOOLING: 0, PROTOTYPE: 0, CERTIFICATION: 0, EQUIPMENT: 0, TRAVEL: 0 }, total: 900000 });
     expect(s.rows.map((r) => r.total)).toEqual([300000, 60000, 0]);
     expect(s.byCategory.COMMISSIONED).toBe(1200000);
     expect(s.total).toBe(1260000);
@@ -257,11 +260,12 @@ describe("委託開發", () => {
   const commissioned = (overrides: Partial<NreLineInput> = {}) =>
     line({ category: "COMMISSIONED", description: "主控板硬體設計", vendor: "弘泰工程", amount: 300000, ...overrides });
 
-  it("類別設定:委託單位、委託項目,排在研發人力之後", () => {
-    expect(NRE_LABELS.COMMISSIONED).toBe("委託開發");
+  it("類別設定:委託單位、委託項目,排在模具與治具之後(畫面上屬於 D 委外與認證)", () => {
+    expect(NRE_LABELS.COMMISSIONED).toBe("委外設計");
     expect(NRE_CATEGORY_GUIDE.COMMISSIONED.vendorLabel).toBe("委託單位");
     expect(NRE_CATEGORY_GUIDE.COMMISSIONED.descriptionLabel).toBe("委託項目");
-    expect(NRE_CATEGORIES.indexOf("COMMISSIONED")).toBe(NRE_CATEGORIES.indexOf("LABOUR") + 1);
+    expect(NRE_CATEGORIES.indexOf("COMMISSIONED")).toBe(NRE_CATEGORIES.indexOf("TOOLING") + 1);
+    expect(NRE_CATEGORIES.indexOf("CERTIFICATION")).toBe(NRE_CATEGORIES.indexOf("COMMISSIONED") + 1);
   });
 
   it("掛在某個階段、或涵蓋整個專案(phaseId 是 null)都可以;有時間範圍也可以", () => {
@@ -284,8 +288,8 @@ describe("委託開發", () => {
   });
 
   it("別的類別一定要屬於一個階段、也沒有時間範圍", () => {
-    expect(validateNreLine(line({ phaseId: null }))).toContain("只有委託開發");
-    expect(validateNreLine(line({ startDate: "2026-10-01", endDate: "2026-12-31" }))).toContain("只有委託開發");
+    expect(validateNreLine(line({ phaseId: null }))).toContain("只有委外設計、委外認證");
+    expect(validateNreLine(line({ startDate: "2026-10-01", endDate: "2026-12-31" }))).toContain("只有委外設計、委外認證");
   });
 
   it("匯入比對:同名的委託項目掛在不同範圍是兩列,不會互相蓋掉", () => {
@@ -316,6 +320,8 @@ describe("nreByCostCategory(NRE 報價 → 預算的費用類別)", () => {
       TOOLING: "TOOLING",
       PROTOTYPE: "MATERIAL",
       CERTIFICATION: "CERTIFICATION",
+      EQUIPMENT: "OTHER",
+      TRAVEL: "TRAVEL",
     });
   });
 
@@ -346,8 +352,8 @@ describe("planNreApply(把 NRE 報價帶入核准預算:每一筆各自帶入,�
       budgetByCategory: { TOOLING: 800000 },
     });
     expect(plan.apply).toEqual([
-      { category: "OUTSOURCING", before: 0, after: 300000, added: 300000 },
       { category: "TOOLING", before: 800000, after: 1410000, added: 610000 },
+      { category: "OUTSOURCING", before: 0, after: 300000, added: 300000 },
       { category: "CERTIFICATION", before: 0, after: 140000, added: 140000 },
     ]);
     expect(plan.skipped).toEqual([]);
@@ -390,8 +396,44 @@ describe("planNreUnapply(取消帶入)", () => {
         budgetByCategory: { TOOLING: 800000, OUTSOURCING: 100000 },
       })
     ).toEqual([
-      { category: "OUTSOURCING", before: 100000, after: 0, removed: 300000 },
       { category: "TOOLING", before: 800000, after: 190000, removed: 610000 },
+      { category: "OUTSOURCING", before: 100000, after: 0, removed: 300000 },
     ]);
+  });
+});
+
+describe("對照費用申請的 A–E(NRE 報價單的大項)", () => {
+  it("新增物料設備-測試、出差費用兩類,各自對到預算的「其他」「差旅」", () => {
+    expect(NRE_LABELS.EQUIPMENT).toBe("物料設備-測試");
+    expect(NRE_LABELS.TRAVEL).toBe("出差費用");
+    expect(NRE_COST_CATEGORY.EQUIPMENT).toBe("OTHER");
+    expect(NRE_COST_CATEGORY.TRAVEL).toBe("TRAVEL");
+    for (const c of ["EQUIPMENT", "TRAVEL"] as const) {
+      expect(NRE_CATEGORY_GUIDE[c].hint).toBeTruthy();
+      expect(validateNreLine(line({ category: c, description: "x" }))).toBeNull();
+      expect(validateNreLine(line({ category: c, description: "x", phaseId: null }))).toContain("只有委外設計、委外認證");
+    }
+  });
+
+  it("畫面的大項:研發人力 + A 樣機製作、B 物料設備-測試、C 模具與治具、D 委外與認證(兩個類別)、E 出差費用,每個類別都只出現一次", () => {
+    expect(NRE_SECTIONS.map((s) => s.code)).toEqual(["", "A", "B", "C", "D", "E"]);
+    expect(NRE_SECTIONS.find((s) => s.key === "D")?.categories).toEqual(["COMMISSIONED", "CERTIFICATION"]);
+    expect(NRE_SECTIONS.flatMap((s) => s.categories).sort()).toEqual([...NRE_CATEGORIES].sort());
+  });
+
+  it("委外認證跟委外設計一樣可以涵蓋整個專案、有時間範圍;別類不行", () => {
+    expect(canCoverWholeProject("COMMISSIONED")).toBe(true);
+    expect(canCoverWholeProject("CERTIFICATION")).toBe(true);
+    expect(canCoverWholeProject("TOOLING")).toBe(false);
+    expect(validateNreLine(line({ category: "CERTIFICATION", description: "x", phaseId: null, startDate: "2026-10-01", endDate: "2026-12-31" }))).toBeNull();
+  });
+
+  it("舊版匯出的 Excel 區塊表頭(改名之前的類別名稱)還認得", () => {
+    expect(NRE_LEGACY_LABELS).toEqual({ 委託開發: "COMMISSIONED", 打樣與樣品: "PROTOTYPE", 驗證與認證: "CERTIFICATION" });
+  });
+
+  it("會計科目太長不能存", () => {
+    expect(validateNreLine(line({ description: "x", subject: "x".repeat(81) }))).toContain("會計科目");
+    expect(validateNreLine(line({ description: "x", subject: "6360 材料費" }))).toBeNull();
   });
 });

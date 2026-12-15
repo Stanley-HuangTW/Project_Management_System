@@ -4,6 +4,8 @@ import {
   NRE_CATEGORIES,
   NRE_CATEGORY_GUIDE,
   NRE_LABELS,
+  NRE_LEGACY_LABELS,
+  canCoverWholeProject,
   resolveNreAmount,
   validateNreLine,
   type NreCategoryKey,
@@ -60,7 +62,7 @@ export async function buildNreWorkbook(input: NreWorkbookInput): Promise<Buffer>
     pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
   });
   [16, 34, 26, 22, 12, 14, 16, 30, 13, 13, 16].forEach((width, i) => (ws.getColumn(i + 1).width = width));
-  const COLUMNS = input.lines.some((l) => l.category === "COMMISSIONED") ? COMMISSIONED_COLUMNS : BASE_COLUMNS;
+  const COLUMNS = input.lines.some((l) => canCoverWholeProject(l.category)) ? COMMISSIONED_COLUMNS : BASE_COLUMNS;
 
   ws.mergeCells(1, 1, 1, COLUMNS);
   const title = ws.getCell(1, 1);
@@ -82,7 +84,7 @@ export async function buildNreWorkbook(input: NreWorkbookInput): Promise<Buffer>
 
     const header = ws.getRow(r);
     const labels = [NRE_LABELS[category], guide.descriptionLabel, "估算基礎", guide.vendorLabel, guide.quantityLabel, guide.unitPriceLabel, "金額(元)", "備註"];
-    if (category === "COMMISSIONED") labels.push("開始日", "結束日", "範圍");
+    if (canCoverWholeProject(category)) labels.push("開始日", "結束日", "範圍");
     labels.forEach((text, i) => {
       const cell = header.getCell(i + 1);
       cell.value = text;
@@ -113,7 +115,7 @@ export async function buildNreWorkbook(input: NreWorkbookInput): Promise<Buffer>
       row.getCell(7).value = computed ? { formula: `ROUND(E${r}*F${r},0)`, result: amount } : amount;
       row.getCell(7).numFmt = MONEY_FORMAT;
       row.getCell(8).value = line.note || null;
-      if (category === "COMMISSIONED") {
+      if (canCoverWholeProject(category)) {
         // 日期寫成文字("2026-10-08"):不受 Excel 的日期格式與時區影響;在 Excel 裡改成真正的日期格式也讀得回來。
         row.getCell(9).value = line.startDate;
         row.getCell(10).value = line.endDate;
@@ -257,7 +259,11 @@ export async function parseNreWorkbook(data: Buffer): Promise<ParsedNreWorkbook>
   const ws = wb.getWorksheet(NRE_SHEET_NAME) ?? wb.worksheets[0];
   if (!ws) return { lines: [], warnings: [], error: "這份 Excel 裡沒有工作表。" };
 
-  const categoryOfLabel = new Map<string, NreCategoryKey>(NRE_CATEGORIES.map((c) => [NRE_LABELS[c], c]));
+  // 舊版匯出的檔案區塊表頭還是改名之前的類別名稱(打樣與樣品、委託開發、驗證與認證),也要認得。
+  const categoryOfLabel = new Map<string, NreCategoryKey>([
+    ...Object.entries(NRE_LEGACY_LABELS),
+    ...NRE_CATEGORIES.map((c): [string, NreCategoryKey] => [NRE_LABELS[c], c]),
+  ]);
   const lines: ParsedNreLine[] = [];
   const warnings: string[] = [];
   let current: { category: NreCategoryKey; cols: ColumnMap } | null = null;
@@ -284,7 +290,7 @@ export async function parseNreWorkbook(data: Buffer): Promise<ParsedNreWorkbook>
     const vendor = textOf(row.getCell(cols.vendor).value);
     const note = textOf(row.getCell(cols.note).value);
     // 時間範圍與範圍只有委託開發有;別類的區塊就算多了這幾欄也不讀。
-    const commissioned = current.category === "COMMISSIONED";
+    const commissioned = canCoverWholeProject(current.category);
     const startDate = commissioned ? dateOf(row.getCell(cols.startDate).value) : null;
     const endDate = commissioned ? dateOf(row.getCell(cols.endDate).value) : null;
     const scope = commissioned ? textOf(row.getCell(cols.scope).value) : "";

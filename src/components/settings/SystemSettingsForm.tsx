@@ -29,6 +29,7 @@ import { DiskUsageCard } from "./DiskUsageCard";
 import { TimeCategoryCard } from "./TimeCategoryCard";
 import type { BackupScheduleInput } from "@/lib/actions/backup";
 import { ExchangeRateCard } from "./ExchangeRateCard";
+import { NreSubItemsCard } from "./NreSubItemsCard";
 import type { ProgramRow } from "@/lib/actions/program";
 import type { ProgramReportSubscriptionRow } from "@/lib/actions/programReportSubscription";
 import { BoardSharingCard, type SharingBoard } from "./BoardSharingCard";
@@ -608,6 +609,7 @@ export function SystemSettingsForm({
             hoursPerDay={hoursPerDay}
           />
           <ExchangeRateCard />
+          <NreSubItemsCard />
           <HolidayCard holidays={holidays} />
           <LevelColorCard initial={levelColors} />
           <GanttStatusColorCard initial={ganttStatusColors} />

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { HScrollPane } from "@/components/ui/HScrollPane";
 import { formatMoney } from "@/lib/cost";
 import { getNreProject, type NreProject } from "@/lib/actions/nre";
-import { NRE_CATEGORIES, NRE_CATEGORY_GUIDE, NRE_LABELS, WHOLE_PROJECT_LABEL, formatDateRange } from "@/lib/nre";
+import { NRE_CATEGORIES, NRE_CATEGORY_GUIDE, NRE_LABELS, WHOLE_PROJECT_LABEL, canCoverWholeProject, formatDateRange } from "@/lib/nre";
 import { nextNreDetailSort, viewNreDetail, type NreDetailKey, type NreDetailSort } from "@/lib/nreDetailView";
 
 /**
@@ -295,7 +295,7 @@ export function NreProjectTable({ boardId }: { boardId: string }) {
           );
         };
         const guide = NRE_CATEGORY_GUIDE[c];
-        const isCommissioned = c === "COMMISSIONED";
+        const isCommissioned = canCoverWholeProject(c);
         return (
           <section key={c} data-nre-detail={c} className="rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 px-3 py-2 dark:border-neutral-800">
@@ -319,10 +319,12 @@ export function NreProjectTable({ boardId }: { boardId: string }) {
               </div>
             </header>
             <HScrollPane>
-              <table className="w-full min-w-[760px] text-xs">
+              <table className="w-full min-w-[960px] text-xs">
                 <thead className="text-neutral-500 dark:text-neutral-400">
                   <tr>
                     {sortHead("phase", "範圍")}
+                    {sortHead("subItem", "子項")}
+                    {sortHead("subject", "會計科目")}
                     {sortHead("description", guide.descriptionLabel)}
                     {sortHead("vendor", guide.vendorLabel)}
                     {isCommissioned && sortHead("range", "時間範圍")}
@@ -337,7 +339,7 @@ export function NreProjectTable({ boardId }: { boardId: string }) {
                 <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
                   {rows.length === 0 && (
                     <tr>
-                      <td colSpan={isCommissioned ? 10 : 9} className="px-3 py-4 text-center text-neutral-400 dark:text-neutral-500">
+                      <td colSpan={isCommissioned ? 12 : 11} className="px-3 py-4 text-center text-neutral-400 dark:text-neutral-500">
                         沒有符合「{query.trim()}」的明細。
                       </td>
                     </tr>
@@ -345,6 +347,8 @@ export function NreProjectTable({ boardId }: { boardId: string }) {
                   {rows.map((l) => (
                     <tr key={l.id} data-nre-detail-row={l.id}>
                       <td className="whitespace-nowrap px-3 py-1.5 text-neutral-700 dark:text-neutral-200">{phaseName(l.phaseId)}</td>
+                      <td className="px-3 py-1.5 text-neutral-700 dark:text-neutral-200">{l.subItemName || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-1.5 text-neutral-700 dark:text-neutral-200">{l.subject || "—"}</td>
                       <td className="px-3 py-1.5 text-neutral-800 dark:text-neutral-100">{l.description}</td>
                       <td className="px-3 py-1.5 text-neutral-700 dark:text-neutral-200">{l.vendor || "—"}</td>
                       {isCommissioned && (

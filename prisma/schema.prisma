@@ -2083,6 +2083,10 @@ enum NreCategory {
   CERTIFICATION
   /// 委託開發:委託外部單位開發的項目(委託單位、委託項目、時間範圍,哪一個階段或涵蓋整個專案)。
   COMMISSIONED
+  /// 物料設備-測試(雜費):RD 測試用設備與材料、競品拆解、市場宣傳、工廠生產用設備 / 治具。對費用申請的 B。
+  EQUIPMENT
+  /// 出差費用:國內外出差相關費用。對費用申請的 E。
+  TRAVEL
 }
 
 /// NRE(一次性工程費用)報價單的一列。
@@ -2121,6 +2125,11 @@ model NreLine {
   startDate   String?
   endDate     String?
   note        String?
+  /// 子項(費用內容說明):選了就帶出它綁的會計科目。子項被刪掉就變回沒有。
+  subItemId   String?
+  subItem     NreSubItem? @relation(fields: [subItemId], references: [id], onDelete: SetNull)
+  /// 會計科目,跟費用申請系統同一種格式「代碼 名稱」(例如「6360 材料費」);沒填 = 還沒指定。
+  subject     String?
 
   createdById String?
   createdAt   DateTime @default(now())
@@ -2128,6 +2137,28 @@ model NreLine {
 
   @@index([phaseId, category, order])
   @@index([boardId, category, order])
+  @@index([subItemId])
+}
+
+/// NRE 報價單每一大項底下可選的「子項」:費用內容說明,與它對應的會計科目。
+///
+/// 大項是 NreCategory 在畫面上的分區(A 樣機製作、B 物料設備-測試、C 模具與治具、D 委外與認證、E 出差費用);
+/// category 是選了這個子項之後,報價列存成哪個 NreCategory(D 區有委託開發與驗證與認證兩個值,靠子項決定)。
+/// 管理者在系統設定維護,每個子項綁一個費用申請系統格式的會計科目。
+model NreSubItem {
+  id       String      @id @default(cuid())
+  category NreCategory
+  /// 費用內容說明,例如「RD 測試用設備」。
+  name     String
+  /// 對應的會計科目「代碼 名稱」;null = 沒有固定科目,由填報價的人自己選。
+  subject  String?
+  order    Int         @default(0)
+  lines    NreLine[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category, order])
 }
 
 /// 一筆核准預算:由上而下的那個數字。

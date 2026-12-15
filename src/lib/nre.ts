@@ -1,5 +1,6 @@
 import type { CostCategory } from "@prisma/client";
 import { isValidIsoDate } from "@/shared/lib/timesheet";
+import type { ExpenseSubjectType } from "@/shared/lib/expenseSubjects";
 import { withWeekday } from "@/shared/lib/weekdayLabel";
 
 /**
@@ -12,16 +13,53 @@ import { withWeekday } from "@/shared/lib/weekdayLabel";
  * 而且可以指定是哪一個階段、或是涵蓋整個專案(不屬於任何一個階段)。
  */
 
-export const NRE_CATEGORIES = ["LABOUR", "COMMISSIONED", "TOOLING", "PROTOTYPE", "CERTIFICATION"] as const;
+/** 報價單的類別(照畫面上的先後):對照費用申請的 A 樣機製作、B 物料設備-測試、C 模具與治具、D 委外與認證(委託開發 + 認證)、E 出差費用。 */
+export const NRE_CATEGORIES = ["LABOUR", "PROTOTYPE", "EQUIPMENT", "TOOLING", "COMMISSIONED", "CERTIFICATION", "TRAVEL"] as const;
 export type NreCategoryKey = (typeof NRE_CATEGORIES)[number];
 
 export const NRE_LABELS: Record<NreCategoryKey, string> = {
   LABOUR: "研發人力工時",
-  COMMISSIONED: "委託開發",
+  PROTOTYPE: "樣機製作",
+  EQUIPMENT: "物料設備-測試",
   TOOLING: "模具與治具",
-  PROTOTYPE: "打樣與樣品",
-  CERTIFICATION: "驗證與認證",
+  COMMISSIONED: "委外設計",
+  CERTIFICATION: "委外認證",
+  TRAVEL: "出差費用",
 };
+
+/** 改名之前的類別名稱:舊版匯出的 Excel 區塊表頭還是這些,匯入時要認得。 */
+export const NRE_LEGACY_LABELS: Record<string, NreCategoryKey> = {
+  委託開發: "COMMISSIONED",
+  打樣與樣品: "PROTOTYPE",
+  驗證與認證: "CERTIFICATION",
+};
+
+/**
+ * 報價單畫面上的大項(跟費用申請的 A–E 一樣),一個大項可以含好幾個類別:D 委外與認證 = 委外設計(委託開發)+ 委外認證,
+ * 選的子項決定存成哪一個。研發人力工時是外部單位的工時,獨立一項,不屬於 A–E。
+ */
+export type NreSection = { key: string; code: string; label: string; hint: string; categories: NreCategoryKey[] };
+export const NRE_SECTIONS: NreSection[] = [
+  { key: "LABOUR", code: "", label: "研發人力工時", hint: "外部單位或外部人員投入的研發工時(電路、機構、韌體、軟體設計等)。填工時與時薪,金額自動相乘。", categories: ["LABOUR"] },
+  { key: "A", code: "A", label: "樣機製作 (Proto Plan)", hint: "開發階段樣品製作相關費用,如:物料、PCB 製作、機台模型購買、客製件單體 / 模具費用。", categories: ["PROTOTYPE"] },
+  { key: "B", code: "B", label: "物料設備-測試 (Material & Equipment / 雜費)", hint: "RD 測試用設備與材料、競品(工程分析 / 拆解研究)、市場宣傳 / 文宣費用、工廠生產用設備 / 治具。", categories: ["EQUIPMENT"] },
+  { key: "C", code: "C", label: "模具與治具 (Tooling)", hint: "模具廠商費用(開模 / 開模相關治具)。", categories: ["TOOLING"] },
+  { key: "D", code: "D", label: "委外與認證 (3rd Party Services)", hint: "委外設計費用(勞務費 / NRE)、委外認證費用。委外設計可以填委託單位、時間範圍,以及範圍——哪一個階段、或涵蓋整個專案(涵蓋整個專案的每個階段都看得到,整個專案的合計只算一次)。", categories: ["COMMISSIONED", "CERTIFICATION"] },
+  { key: "E", code: "E", label: "出差費用 (Travel Expenses)", hint: "國內外出差相關費用。", categories: ["TRAVEL"] },
+];
+
+/** 畫面上的大項 → 費用申請的類型(會計科目清單用那一類設定的)。研發人力工時沒有。 */
+export const NRE_SECTION_EXPENSE_TYPE: Record<string, ExpenseSubjectType> = {
+  A: "PROTO",
+  B: "EQUIPMENT",
+  C: "TOOLING",
+  D: "THIRD_PARTY",
+  E: "TRAVEL",
+};
+
+/** 可以涵蓋整個專案(不掛階段)、有時間範圍的類別:D 委外與認證的兩個。 */
+export const NRE_PROJECT_WIDE_CATEGORIES = ["COMMISSIONED", "CERTIFICATION"] as const satisfies readonly NreCategoryKey[];
+export const canCoverWholeProject = (category: NreCategoryKey): boolean => (NRE_PROJECT_WIDE_CATEGORIES as readonly string[]).includes(category);
 
 /**
  * NRE 報價單的每一類,對到預算的哪一個費用類別(階段預算「各類別」那張表)。
@@ -33,6 +71,8 @@ export const NRE_COST_CATEGORY: Record<NreCategoryKey, CostCategory> = {
   TOOLING: "TOOLING",
   PROTOTYPE: "MATERIAL",
   CERTIFICATION: "CERTIFICATION",
+  EQUIPMENT: "OTHER",
+  TRAVEL: "TRAVEL",
 };
 
 /** 報價單各類的金額(同一類可以有好幾筆),換成預算的費用類別;沒有的類別不出現。 */
@@ -109,6 +149,24 @@ export const NRE_CATEGORY_GUIDE: Record<
     basisExample: "專案打包",
     descriptionLabel: "細項說明",
   },
+  EQUIPMENT: {
+    hint: "RD 測試用設備與材料、競品(工程分析 / 拆解研究)、市場宣傳 / 文宣費用、工廠生產用設備 / 治具。",
+    vendorLabel: "廠商",
+    quantityLabel: "數量",
+    unitPriceLabel: "單價(元)",
+    descriptionExample: "RD 測試用示波器",
+    basisExample: "1 台",
+    descriptionLabel: "細項說明",
+  },
+  TRAVEL: {
+    hint: "國內外出差相關費用(交通、住宿、日支、其他)。",
+    vendorLabel: "出差地點 / 對象",
+    quantityLabel: "人天 / 次數",
+    unitPriceLabel: "單價(元)",
+    descriptionExample: "赴客戶端驗證測試",
+    basisExample: "2 人 × 3 天",
+    descriptionLabel: "細項說明",
+  },
 };
 
 /** 「涵蓋整個專案」在範圍欄位裡的名字(存的是 phaseId = null)。 */
@@ -121,9 +179,9 @@ export function formatDateRange(start: string | null, end: string | null): strin
 
 export type NreLineInput = {
   category: NreCategoryKey;
-  /** 這一列掛在哪個階段;null = 涵蓋整個專案(只有委託開發可以)。 */
+  /** 這一列掛在哪個階段;null = 涵蓋整個專案(只有委外設計、委外認證可以)。 */
   phaseId: string | null;
-  /** 時間範圍,"YYYY-MM-DD"(只有委託開發有;起訖要一起填或一起空白)。 */
+  /** 時間範圍,"YYYY-MM-DD"(只有委外設計、委外認證有;起訖要一起填或一起空白)。 */
   startDate: string | null;
   endDate: string | null;
   description: string;
@@ -134,6 +192,9 @@ export type NreLineInput = {
   /** 直接填的金額;數量與單價都有時以相乘為準。 */
   amount: number;
   note: string;
+  /** 子項(NreSubItem 的 id)與會計科目「代碼 名稱」。沒給(undefined)= 不動這兩個欄位(例如 Excel 匯入沒有這兩欄);null = 清掉。 */
+  subItemId?: string | null;
+  subject?: string | null;
 };
 
 export const MAX_NRE_LINES_PER_PHASE = 200;
@@ -152,9 +213,9 @@ export function validateNreLine(input: NreLineInput): string | null {
   const label = NRE_CATEGORY_GUIDE[input.category].descriptionLabel;
   if (input.description.trim() === "") return `請填${label}`;
   if (input.description.length > 200) return `${label}太長了(上限 200 字)`;
-  if (input.category !== "COMMISSIONED") {
-    if (input.phaseId === null) return "只有委託開發可以涵蓋整個專案,其他類別要屬於一個階段";
-    if (input.startDate !== null || input.endDate !== null) return "只有委託開發有時間範圍";
+  if (!canCoverWholeProject(input.category)) {
+    if (input.phaseId === null) return "只有委外設計、委外認證可以涵蓋整個專案,其他類別要屬於一個階段";
+    if (input.startDate !== null || input.endDate !== null) return "只有委外設計、委外認證有時間範圍";
   } else if (input.startDate !== null || input.endDate !== null) {
     if (input.startDate === null || input.endDate === null) return "時間範圍要填起訖兩個日期,或兩個都不填";
     if (!isValidIsoDate(input.startDate) || !isValidIsoDate(input.endDate)) return "時間範圍的日期格式不對(請用 2026-10-08)";
@@ -163,6 +224,7 @@ export function validateNreLine(input: NreLineInput): string | null {
   if (input.basis.length > 200) return "估算基礎太長了(上限 200 字)";
   if (input.vendor.length > 100) return "廠商 / 人員太長了(上限 100 字)";
   if (input.note.length > 500) return "備註太長了(上限 500 字)";
+  if ((input.subject ?? "").length > 80) return "會計科目太長了(上限 80 字)";
   if (input.quantity !== null && (!Number.isFinite(input.quantity) || input.quantity < 0)) return "數量必須是 0 或正數";
   if (input.unitPrice !== null && (!Number.isFinite(input.unitPrice) || input.unitPrice < 0)) return "單價必須是 0 或正數";
   if (!Number.isFinite(input.amount) || input.amount < 0) return "金額必須是 0 或正數";

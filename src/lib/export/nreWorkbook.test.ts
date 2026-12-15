@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
-import { resolveNreAmount } from "@/lib/nre";
+import { NRE_CATEGORIES, resolveNreAmount } from "@/lib/nre";
 import { NRE_SHEET_NAME, buildNreWorkbook, parseNreWorkbook, type NreWorkbookLine } from "./nreWorkbook";
 
 const line = (overrides: Partial<NreWorkbookLine> = {}): NreWorkbookLine => ({
@@ -62,7 +62,7 @@ describe("buildNreWorkbook", () => {
       "|外殼塑膠射出鋼模",
       "|組裝治具與電測夾具",
       "小計|",
-      "驗證與認證|細項說明",
+      "委外認證|細項說明",
       "|法規安規認證(CE / FCC)",
       "小計|",
       "NRE 總計|",
@@ -117,7 +117,7 @@ describe("buildNreWorkbook", () => {
       "研發人力工時|細項說明",
       "|設計",
       "小計|",
-      "委託開發|委託項目",
+      "委外設計|委託項目",
       "|主控板硬體設計",
       "|韌體開發",
       "小計|",
@@ -125,14 +125,14 @@ describe("buildNreWorkbook", () => {
     ]);
     // 委託開發的表頭在第 8 列(研發人力的區塊 4–6 列,空一列)。
     const header = Array.from({ length: 11 }, (_, i) => ws.getCell(8, i + 1).text);
-    expect(header).toEqual(["委託開發", "委託項目", "估算基礎", "委託單位", "數量", "單價(元)", "金額(元)", "備註", "開始日", "結束日", "範圍"]);
+    expect(header).toEqual(["委外設計", "委託項目", "估算基礎", "委託單位", "數量", "單價(元)", "金額(元)", "備註", "開始日", "結束日", "範圍"]);
     expect([4, 8, 9, 10, 11].map((c) => ws.getCell(9, c).text)).toEqual(["弘泰工程", "分三期付款", "2026-10-01", "2026-12-31", "POC"]);
     expect([9, 10, 11].map((c) => ws.getCell(10, c).text)).toEqual(["2026-09-01", "2027-03-31", "整個專案"]);
     expect((ws.getCell(10, 7).value as ExcelJS.CellFormulaValue).formula).toBe("ROUND(E10*F10,0)");
   });
 
-  it("沒有委託開發時不多那三欄(標題合併 8 欄)", async () => {
-    const ws = await build(sample);
+  it("沒有委外設計 / 委外認證時不多那三欄(標題合併 8 欄)", async () => {
+    const ws = await build(sample.filter((l) => l.category !== "CERTIFICATION"));
     expect(ws.getCell(4, 9).text).toBe("");
     expect(ws.getCell(1, 8).isMerged).toBe(true);
     expect(ws.getCell(1, 9).isMerged).toBe(false);
@@ -180,8 +180,10 @@ describe("parseNreWorkbook(匯入)", () => {
     const parsed = await parseNreWorkbook(buffer);
     expect(parsed.error).toBeUndefined();
     expect(parsed.warnings).toEqual([]);
+    // 匯出的區塊照 NRE_CATEGORIES 的先後排,所以讀回來的順序也是這個。
+    const order = (l: NreWorkbookLine) => NRE_CATEGORIES.indexOf(l.category);
     expect(parsed.lines.map(({ row, ...rest }) => { void row; return rest; })).toEqual(
-      sample.map((l) => ({ ...l, amount: l.amount }))
+      [...sample].sort((a, b) => order(a) - order(b)).map((l) => ({ ...l, amount: l.amount }))
     );
   });
 
@@ -250,10 +252,10 @@ describe("parseNreWorkbook(匯入)", () => {
 
     it("匯出再匯入拿回同一份:委託單位、委託項目、時間範圍、範圍都在", async () => {
       const commissioned: NreWorkbookLine[] = [
+        line({ category: "TOOLING", description: "鋼模", amount: 550000 }),
         line({ category: "COMMISSIONED", description: "主控板硬體設計", vendor: "弘泰工程", startDate: "2026-10-01", endDate: "2026-12-31", scope: "POC", amount: 300000, note: "分三期付款" }),
         line({ category: "COMMISSIONED", description: "韌體開發", vendor: "宏碁", quantity: 2, unitPrice: 50000, amount: 100000, scope: "整個專案", startDate: "2026-09-01", endDate: "2027-03-31" }),
         line({ category: "COMMISSIONED", description: "沒填時間範圍", amount: 5, scope: "POC" }),
-        line({ category: "TOOLING", description: "鋼模", amount: 550000 }),
       ];
       const buffer = await buildNreWorkbook({ boardName: "示範專案", phaseName: "POC", exportedOn: "2026-10-08", lines: commissioned });
       const parsed = await parseNreWorkbook(buffer);

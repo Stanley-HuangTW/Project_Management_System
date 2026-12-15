@@ -4,7 +4,7 @@
  * 搜尋:打幾個字就篩幾個字,空白隔開的每個詞都要出現在這一筆的文字欄位(範圍、細項 / 委託項目、廠商 / 委託單位、
  * 時間範圍、估算基礎、備註)裡,不分大小寫。排序:點欄名由小到大 → 由大到小 → 取消;空的「—」不管怎麼排都放最後面。
  */
-export type NreDetailKey = "phase" | "description" | "vendor" | "range" | "basis" | "quantity" | "unitPrice" | "amount" | "applied" | "note";
+export type NreDetailKey = "phase" | "subItem" | "subject" | "description" | "vendor" | "range" | "basis" | "quantity" | "unitPrice" | "amount" | "applied" | "note";
 export type NreDetailSort = { key: NreDetailKey; dir: "asc" | "desc" } | null;
 
 export type NreDetailLine = {
@@ -19,11 +19,14 @@ export type NreDetailLine = {
   amount: number;
   appliedAmount: number | null;
   note: string | null;
+  /** 子項(費用內容說明)的名字與會計科目;沒有就是 null / 沒給。 */
+  subItemName?: string | null;
+  subject?: string | null;
 };
 
 type PhaseLabel = { name: string; start?: string };
 
-const TEXT_KEYS: NreDetailKey[] = ["phase", "description", "vendor", "range", "basis", "note"];
+const TEXT_KEYS: NreDetailKey[] = ["phase", "subItem", "subject", "description", "vendor", "range", "basis", "note"];
 
 function valueOf(line: NreDetailLine, key: NreDetailKey, phase: PhaseLabel): string | number | null {
   const text = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
@@ -31,6 +34,10 @@ function valueOf(line: NreDetailLine, key: NreDetailKey, phase: PhaseLabel): str
     case "phase":
       // 階段照人力表上的起始日先後排(沒有起始日的放後面,同日再比名稱),不是照字母。
       return phase.start ? `${phase.start} ${phase.name}` : phase.name ? `9999-99-99 ${phase.name}` : null;
+    case "subItem":
+      return text(line.subItemName);
+    case "subject":
+      return text(line.subject);
     case "description":
       return text(line.description);
     case "vendor":

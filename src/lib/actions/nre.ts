@@ -9,10 +9,15 @@ import { logAudit } from "@/shared/lib/activityLog";
 import { canEditBudget } from "@/lib/actions/budget";
 import { buildNreWorkbook, parseNreWorkbook } from "@/lib/export/nreWorkbook";
 import { taipeiTodayIso } from "@/shared/lib/timesheet";
+import { subjectKey } from "@/shared/lib/expenseSubjects";
+import { loadAllSubjectDefs } from "@/shared/lib/expenseSubjectsServer";
 import {
   MAX_NRE_LINES_PER_PHASE,
   NRE_LABELS,
+  NRE_PROJECT_WIDE_CATEGORIES,
+  NRE_SECTION_EXPENSE_TYPE,
   WHOLE_PROJECT_LABEL,
+  canCoverWholeProject,
   describeNreChange,
   planNreImport,
   resolveNreAmount,
@@ -26,7 +31,7 @@ import {
 /**
  * NRE 報價單。
  *
- * 一般的列掛在預算階段上;委託開發那一類可以不掛階段(涵蓋整個專案)。看得到這個看板的人都看得到;
+ * 一般的列掛在預算階段上;委外設計、委外認證(費用申請的 D 委外與認證)可以不掛階段(涵蓋整個專案)。看得到這個看板的人都看得到;
  * 編輯的權限跟預算一樣(管理者、看板擁有者、該看板任一分組的 Team Leader)。
  * 這裡的金額是估算與報價的依據,不會寫進核准預算。
  * 驗證不過、沒權限一律用回傳值帶回去(伺服器動作丟出的訊息在正式環境會被遮掉)。
@@ -48,7 +53,15 @@ export type NreLineRow = {
   note: string;
   /** 已經帶入核准預算的金額(帶入當下的報價);null = 還沒帶入。 */
   appliedAmount: number | null;
+  /** 子項(費用內容說明)的 id 與現在的名字;沒選或子項被刪掉就是 null / 空字串。 */
+  subItemId: string | null;
+  subItemName: string;
+  /** 會計科目「代碼 名稱」(跟費用申請同格式);還沒指定是空字串。 */
+  subject: string;
 };
+
+/** 一個子項(管理者在系統設定維護):費用內容說明,與它綁的會計科目。 */
+export type NreSubItemRow = { id: string; category: NreCategoryKey; name: string; subject: string; order: number };
 
 export type NrePhase = { id: string; name: string; /** 階段的起始日(人力表上排的),整個專案表按它排階段先後。 */ startDate?: string };
 
@@ -57,8 +70,12 @@ export type NreSheet = {
   phaseName: string;
   /** 這個看板的所有階段,委託開發的「範圍」下拉要用。 */
   phases: NrePhase[];
-  /** 這個階段的列,加上涵蓋整個專案的委託開發。 */
+  /** 這個階段的列,加上涵蓋整個專案的委外設計 / 委外認證。 */
   lines: NreLineRow[];
+  /** 每一大項底下可選的子項(全公司共用的清單)。 */
+  subItems: NreSubItemRow[];
+  /** 每一大項(A–E)可選的會計科目:費用申請設定頁那一類的科目清單,「代碼 名稱」一個字串,附備註。 */
+  subjects: Record<string, { key: string; note: string }[]>;
   canEdit: boolean;
 };
 
@@ -84,6 +101,9 @@ function toRow(l: {
   amount: number;
   note: string | null;
   appliedAmount?: number | null;
+  subItemId?: string | null;
+  subItem?: { name: string } | null;
+  subject?: string | null;
 }): NreLineRow {
   return {
     id: l.id,
@@ -99,8 +119,15 @@ function toRow(l: {
     amount: l.amount,
     note: l.note ?? "",
     appliedAmount: l.appliedAmount ?? null,
+    subItemId: l.subItemId ?? null,
+    subItemName: l.subItem?.name ?? "",
+    subject: l.subject ?? "",
   };
 }
+
+const LINE_INCLUDE = { subItem: { select: { name: true } } } as const;
+/** 涵蓋整個專案(沒有階段)的列:只有委外設計、委外認證可以。 */
+const PROJECT_WIDE = { in: [...NRE_PROJECT_WIDE_CATEGORIES] };
 
 const LINE_ORDER = [{ category: "asc" as const }, { order: "asc" as const }, { createdAt: "asc" as const }];
 
@@ -123,7 +150,7 @@ export async function getNreProject(boardId: string): Promise<NreProject | null>
   const [phases, groups, lines] = await Promise.all([
     prisma.budgetPhase.findMany({ where: { boardId }, orderBy: { order: "asc" }, select: { id: true, name: true, startDate: true } }),
     prisma.nreLine.groupBy({ by: ["phaseId", "category"], where: { boardId }, _sum: { amount: true } }),
-    prisma.nreLine.findMany({ where: { boardId }, orderBy: LINE_ORDER }),
+    prisma.nreLine.findMany({ where: { boardId }, orderBy: LINE_ORDER, include: LINE_INCLUDE }),
   ]);
   return {
     boardId,
@@ -142,18 +169,25 @@ export async function getNreSheet(phaseId: string): Promise<NreSheet | null> {
   if (!phase) return null;
   await requireBoardAccess(phase.boardId, session);
   if (await hideBudgetOn(phase.boardId, session)) return null;
-  const [phases, lines] = await Promise.all([
+  const [phases, lines, subItems, subjectDefs] = await Promise.all([
     prisma.budgetPhase.findMany({ where: { boardId: phase.boardId }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
     prisma.nreLine.findMany({
-      where: { OR: [{ phaseId }, { boardId: phase.boardId, phaseId: null, category: "COMMISSIONED" }] },
+      where: { OR: [{ phaseId }, { boardId: phase.boardId, phaseId: null, category: PROJECT_WIDE }] },
       orderBy: LINE_ORDER,
+      include: LINE_INCLUDE,
     }),
+    prisma.nreSubItem.findMany({ orderBy: [{ category: "asc" }, { order: "asc" }, { createdAt: "asc" }] }),
+    loadAllSubjectDefs(),
   ]);
   return {
     boardId: phase.boardId,
     phaseName: phase.name,
     phases,
     lines: lines.map(toRow),
+    subItems: subItems.map((s) => ({ id: s.id, category: s.category, name: s.name, subject: s.subject ?? "", order: s.order })),
+    subjects: Object.fromEntries(
+      Object.entries(NRE_SECTION_EXPENSE_TYPE).map(([section, type]) => [section, subjectDefs[type].map((d) => ({ key: subjectKey(d), note: d.note }))])
+    ),
     canEdit: await canEditBudget({ kind: "phase", id: phaseId }, session),
   };
 }
@@ -173,8 +207,9 @@ export async function exportNreWorkbook(phaseId: string): Promise<{ filename: st
   if (await hideBudgetOn(phase.boardId, session)) return { error: "你的角色看不到預算金額" };
 
   const lines = await prisma.nreLine.findMany({
-    where: { OR: [{ phaseId }, { boardId: phase.boardId, phaseId: null, category: "COMMISSIONED" }] },
+    where: { OR: [{ phaseId }, { boardId: phase.boardId, phaseId: null, category: PROJECT_WIDE }] },
     orderBy: LINE_ORDER,
+    include: LINE_INCLUDE,
   });
   if (lines.length === 0) return { error: "報價單還沒有任何項目,沒有東西可以匯出。" };
 
@@ -215,6 +250,9 @@ function lineData(input: NreLineInput) {
     unitPrice: input.unitPrice === null ? null : Math.round(input.unitPrice),
     amount: resolveNreAmount(input),
     note: input.note.trim() || null,
+    // 沒給(例如 Excel 匯入沒有這兩欄)就不動,不要把已經選好的子項與科目清掉。
+    ...(input.subItemId !== undefined ? { subItemId: input.subItemId } : {}),
+    ...(input.subject !== undefined ? { subject: input.subject?.trim() || null } : {}),
   };
 }
 
@@ -240,13 +278,24 @@ export async function saveNreLine(
     const phase = await prisma.budgetPhase.findUnique({ where: { id: input.phaseId }, select: { boardId: true } });
     if (!phase || phase.boardId !== boardId) return { error: "找不到這個階段" };
   }
+  // 子項要屬於這一個類別;選了子項又沒有指定科目,就用子項綁的科目。
+  if (input.subItemId) {
+    const sub = await prisma.nreSubItem.findUnique({ where: { id: input.subItemId }, select: { category: true, subject: true } });
+    if (!sub) return { error: "找不到這個子項(可能已被管理者刪除)" };
+    if (sub.category !== input.category) return { error: "這個子項不屬於這一類" };
+    if (input.subject === undefined) input = { ...input, subject: sub.subject };
+  }
   const data = lineData(input);
   const where = input.phaseId === null ? { boardId, phaseId: null } : { boardId, phaseId: input.phaseId };
   const scope = await scopeName(input.phaseId);
 
   if (input.id) {
-    const existing = await prisma.nreLine.findUnique({ where: { id: input.id }, select: { boardId: true, amount: true, phaseId: true } });
+    const existing = await prisma.nreLine.findUnique({ where: { id: input.id }, select: { boardId: true, amount: true, phaseId: true, category: true, appliedAmount: true } });
     if (!existing || existing.boardId !== boardId) return { error: "找不到這一列" };
+    // 已經進了核准預算的報價,費用類別改了就跟當初帶入的那一類對不上,要先請管理者退回申請。
+    if (existing.appliedAmount !== null && existing.category !== input.category) {
+      return { error: "這一筆已經進了核准預算,不能改成別的類別;請管理者先在預算頁「退回申請」。" };
+    }
     // 換了範圍的話,排到新範圍這一類的最後面。
     const moved = existing.phaseId !== input.phaseId;
     const last = moved
@@ -341,7 +390,7 @@ export async function importNreWorkbook(phaseId: string, base64: string, apply: 
   for (const { row, scope, ...rest } of parsed.lines) {
     const name = (scope ?? "").trim();
     let linePhaseId: string | null;
-    if (rest.category !== "COMMISSIONED" || name === "" || name === phase.name) linePhaseId = phaseId;
+    if (!canCoverWholeProject(rest.category) || name === "" || name === phase.name) linePhaseId = phaseId;
     else if (name === WHOLE_PROJECT_LABEL) linePhaseId = null;
     else {
       warnings.push(`第 ${row} 列「${rest.description}」的範圍「${name}」不是這個階段(${phase.name})或「${WHOLE_PROJECT_LABEL}」,略過(請到那個階段匯入)。`);
@@ -352,8 +401,9 @@ export async function importNreWorkbook(phaseId: string, base64: string, apply: 
   if (incoming.length === 0) return importFailure("這份 Excel 裡沒有可以匯入的列。", warnings);
 
   const rows = await prisma.nreLine.findMany({
-    where: { OR: [{ phaseId }, { boardId: phase.boardId, phaseId: null, category: "COMMISSIONED" }] },
+    where: { OR: [{ phaseId }, { boardId: phase.boardId, phaseId: null, category: PROJECT_WIDE }] },
     orderBy: LINE_ORDER,
+    include: LINE_INCLUDE,
   });
   const existing = rows.map(toRow);
   const plan = planNreImport(existing, incoming);
@@ -388,7 +438,7 @@ export async function importNreWorkbook(phaseId: string, base64: string, apply: 
   const orderKey = (id: string | null, category: string) => `${id ?? ""}\u0000${category}`;
   const maxOrder = await prisma.nreLine.groupBy({
     by: ["phaseId", "category"],
-    where: { OR: [{ phaseId }, { boardId: phase.boardId, phaseId: null, category: "COMMISSIONED" }] },
+    where: { OR: [{ phaseId }, { boardId: phase.boardId, phaseId: null, category: PROJECT_WIDE }] },
     _max: { order: true },
   });
   for (const m of maxOrder) nextOrder.set(orderKey(m.phaseId, m.category), (m._max.order ?? -1) + 1);
