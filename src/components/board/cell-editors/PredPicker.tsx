@@ -32,12 +32,57 @@ type SelectedPred = PredOption & { relationship: RelationshipType | null; lag: n
  * reference at its neighbour. The list still shows the code beside the name,
  * since that is how people refer to these.
  */
+/**
+ * 一條依賴自己的 Lag 輸入框。打字時只改畫面上的草稿,離開輸入框(或按 Enter)才存。
+ *
+ * 不能每打一個字就存:存下去要等伺服器回來、傳進來的值才會變,這中間輸入框被重畫成舊的值,
+ * 打的字就被吃掉(「13」變成「3」);打負數時只打了「-」,瀏覽器回報的是空字串,會被當成「清掉 Lag」存下去。
+ */
+function EdgeLagInput({
+  value,
+  placeholder,
+  title,
+  onCommit,
+}: {
+  value: number | null;
+  placeholder: string;
+  title: string;
+  onCommit: (lag: number | null) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  function finish() {
+    if (draft === null) return;
+    setDraft(null);
+    const next = draft.trim() === "" ? null : Number(draft);
+    if (next !== null && !Number.isFinite(next)) return;
+    if (next !== value) onCommit(next);
+  }
+  return (
+    <input
+      type="number"
+      value={draft ?? (value ?? "")}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={finish}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+      placeholder={placeholder}
+      title={title}
+      className="w-12 shrink-0 rounded border border-neutral-200 dark:border-neutral-600 bg-white dark:bg-neutral-900 px-1 py-0.5 outline-none focus:border-blue-500"
+    />
+  );
+}
+
 export function PredPicker({
   boardId,
   value,
   options,
   current,
   getDefaultRelationship,
+  getInheritedLag,
   parentCode,
   parentItemId,
   disabled = false,
@@ -56,6 +101,9 @@ export function PredPicker({
   /** 新選一個前置時,這條依賴的關聯類型:null = 沿用這個項目的 Link 欄(已經填了),
    *  否則是關係型別。每次選的當下才問(不是畫面重畫時),所以讀得到最新的 Link 欄。沒給就是 FS。 */
   getDefaultRelationship?: () => RelationshipType | null;
+  /** 這個項目自己的 Lag 欄(天)。這條依賴沒有寫自己的 Lag 時,實際用的就是它;
+   *  清單裡的 Lag 輸入框空白時把它顯示成提示字,不然「Lag 欄是 13、這裡一片空白」看起來像被清掉。選單打開時才問。 */
+  getInheritedLag?: () => number | null;
   /** Opening the list jumps here — the item's own parent is the most likely
    *  predecessor — without selecting it. */
   parentCode?: string;
@@ -217,6 +265,8 @@ export function PredPicker({
   }, [roots, childrenOf, collapsed]);
 
   const viewportRef = useRef<HTMLDivElement>(null);
+  /** 清單開著才畫(Popover.Content 關起來就卸載),所以表格幾千列不會每列都去查。 */
+  const inheritedLag = selected.length > 0 ? (getInheritedLag?.() ?? null) : null;
 
   function commit(entries: SelectedPred[]) {
     onChange(
@@ -430,15 +480,15 @@ export function PredPicker({
                       </option>
                     ))}
                   </select>
-                  <input
-                    type="number"
-                    value={s.lag ?? ""}
-                    onChange={(e) =>
-                      updateEdge(s.id, { lag: e.target.value === "" ? null : Number(e.target.value) })
+                  <EdgeLagInput
+                    value={s.lag}
+                    placeholder={inheritedLag ? String(inheritedLag) : "Lag"}
+                    title={
+                      inheritedLag
+                        ? `這條依賴的 Lag(天);空白表示沿用此項目的 Lag 欄位(目前是 ${inheritedLag} 天)`
+                        : "這條依賴的 Lag(天);空白表示沿用此項目的 Lag 欄位"
                     }
-                    placeholder="Lag"
-                    title="這條依賴的 Lag(天);空白表示沿用此項目的 Lag 欄位"
-                    className="w-12 shrink-0 rounded border border-neutral-200 dark:border-neutral-600 bg-white dark:bg-neutral-900 px-1 py-0.5 outline-none focus:border-blue-500"
+                    onCommit={(lag) => updateEdge(s.id, { lag })}
                   />
                   <button
                     type="button"

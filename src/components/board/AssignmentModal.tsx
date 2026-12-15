@@ -352,6 +352,10 @@ export function AssignmentModal({
                         const linkColumn = columns?.find((c) => c.id === linkColumnId);
                         return defaultNewPredRelationship(getStatusOptions(linkColumn?.options).find((o) => o.id === linkValue)?.label);
                       }}
+                      getInheritedLag={() => {
+                        const lagValue = lagColumnId ? item.cellValues.find((cv) => cv.columnId === lagColumnId)?.value : null;
+                        return typeof lagValue === "number" ? lagValue : null;
+                      }}
                       parentCode={parentCode}
                       parentItemId={item.parentId ?? null}
                       disabled={fieldDisabled}

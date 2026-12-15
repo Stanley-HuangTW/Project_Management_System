@@ -88,6 +88,13 @@ export function PredCell({
     return defaultNewPredRelationship(getStatusOptions(linkColumn?.options).find((o) => o.id === linkValue)?.label);
   };
 
+  // 這個項目的 Lag 欄:清單裡這條依賴沒寫自己的 Lag 時實際用的就是它。選單打開時才讀。
+  const getInheritedLag = () => {
+    const board = history?.getBoard();
+    const lagValue = board?.items.find((i) => i.id === itemId)?.cellValues.find((cv) => cv.columnId === board.lagColumnId)?.value;
+    return typeof lagValue === "number" ? lagValue : null;
+  };
+
   return (
     <PredPicker
       boardId={boardId}
@@ -95,6 +102,7 @@ export function PredCell({
       options={options}
       current={current}
       getDefaultRelationship={getDefaultRelationship}
+      getInheritedLag={getInheritedLag}
       parentCode={parentCode}
       parentItemId={currentItem?.parentId ?? null}
       onChange={(next) => save({ boardId, itemId, columnId, before: value, after: next })}
