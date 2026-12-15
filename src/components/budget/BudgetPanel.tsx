@@ -728,7 +728,7 @@ const CAT_COL_LABEL: Record<CatCol, string> = {
 };
 const CAT_COL_TITLE: Partial<Record<CatCol, string>> = {
   share: "這一類的核准預算占整個專案核准預算合計的百分比",
-  nre: "NRE 報價單的估算金額(研發人力 → 人力、打樣與樣品 → 材料、其餘同名)。要經過「預算申請單」核准,核准預算才會加上報價",
+  nre: "NRE 報價單的估算金額(研發人力工時 → 人力,其餘跟報價單的類別同名)。要經過「預算申請單」核准,核准預算才會加上報價",
 };
 type CatColPrefs = { order: CatCol[]; sort: { key: CatCol; dir: "asc" | "desc" } | null };
 const CAT_COL_PREFS_KEY = "budgetCategoryColumns";
@@ -1259,12 +1259,12 @@ function CategoryTable({
     </HScrollPane>
     {view.nre.projectWide > 0 && (
       <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-        NRE 報價單另有涵蓋整個專案的委託開發 {formatMoney(view.nre.projectWide)} 元,不屬於單一階段,選「整個專案」才看得到。
+        NRE 報價單另有涵蓋整個專案的委外設計 / 委外認證 {formatMoney(view.nre.projectWide)} 元,不屬於單一階段,選「整個專案」才看得到。
       </p>
     )}
     {hasNre && (
       <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-        「NRE 報價」來自「NRE 報價單」分頁的估算(研發人力 → 人力、打樣與樣品 → 材料)。要經過費用申請的「預算申請單」簽核通過,核准預算才會加上報價。
+        「NRE 報價」來自「NRE 報價單」分頁的估算(研發人力工時 → 人力,其餘跟報價單的類別同名)。要經過費用申請的「預算申請單」簽核通過,核准預算才會加上報價。
         要改報價請到「NRE 報價單」分頁。
       </p>
     )}

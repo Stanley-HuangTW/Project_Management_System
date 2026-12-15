@@ -63,7 +63,8 @@ export const canCoverWholeProject = (category: NreCategoryKey): boolean => (NRE_
 
 /**
  * NRE 報價單的每一類,對到預算的哪一個費用類別(階段預算「各類別」那張表)。
- * 研發人力 → 人力、打樣與樣品 → 材料(打樣與樣品)、委託開發 → 委託開發,其他同名。
+ * 研發人力工時 → 人力、樣機製作 → 樣機製作(材料)、物料設備-測試 → 物料設備-測試(其他)、委外設計 → 委外設計(委外)、
+ * 委外認證 → 委外認證、模具與治具、出差費用同名。
  */
 export const NRE_COST_CATEGORY: Record<NreCategoryKey, CostCategory> = {
   LABOUR: "LABOUR",

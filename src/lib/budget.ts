@@ -22,13 +22,13 @@ export const COST_CATEGORIES: CostCategory[] = [
 
 export const CATEGORY_LABELS: Record<CostCategory, string> = {
   LABOUR: "人力",
-  // 跟 NRE 的四大項對得上:人力 = 研發人力、材料 = 打樣與樣品、模具與治具、驗證與認證。
-  MATERIAL: "材料(打樣與樣品)",
+  // 跟 NRE 報價單、費用申請的 A–E 同名:樣機製作(A)、物料設備-測試(B,記在「其他」)、模具與治具(C)、委外設計 / 委外認證(D)、出差費用(E)。
+  MATERIAL: "樣機製作",
   TOOLING: "模具與治具",
-  CERTIFICATION: "驗證與認證",
-  OUTSOURCING: "委託開發",
-  TRAVEL: "差旅",
-  OTHER: "其他",
+  CERTIFICATION: "委外認證",
+  OUTSOURCING: "委外設計",
+  TRAVEL: "出差費用",
+  OTHER: "物料設備-測試",
 };
 
 export type CategoryLine = {
