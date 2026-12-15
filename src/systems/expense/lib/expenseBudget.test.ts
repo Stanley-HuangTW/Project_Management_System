@@ -50,6 +50,26 @@ describe("buildBudgetLines", () => {
     ]);
   });
 
+  it("人力估算那一列附上各單位的人月與費用明細;其他來源沒有", () => {
+    const r = buildBudgetLines({
+      ...base,
+      estimates: [{ phaseId: "p1", category: "LABOUR", amount: 1000 }, { phaseId: "p1", category: "MATERIAL", amount: 500 }],
+      labourBreakdown: [
+        { phaseId: "p1", disciplineName: "EE 電機", personMonths: 2, amount: 600 },
+        { phaseId: "p1", disciplineName: "SW 軟體", personMonths: 3, amount: 400 },
+        { phaseId: "p2", disciplineName: "ME 機構", personMonths: 1, amount: 9 },
+      ],
+    });
+    const labour = r.lines.find((l) => l.source === "LABOUR")!;
+    expect(labour.details).toEqual([
+      { label: "EE 電機", personMonths: 2, amount: 600 },
+      { label: "SW 軟體", personMonths: 3, amount: 400 },
+    ]);
+    expect(labour.details!.reduce((t, d) => t + d.amount, 0)).toBe(labour.amount);
+    expect(r.lines.find((l) => l.source === "MATERIAL")!.details).toBeUndefined();
+    expect(normalizeBudgetLines(JSON.parse(JSON.stringify(r.lines))).find((l) => l.source === "LABOUR")!.details).toHaveLength(2);
+  });
+
   it("手填的核准預算(備註不是「由…計算」)不算已核準的估算", () => {
     const r = buildBudgetLines({ ...base, estimates: [{ phaseId: "p1", category: "LABOUR", amount: 1000 }], budgets: [{ phaseId: "p1", category: "LABOUR", amount: 1000, note: null }] });
     expect(r.lines[0].previous).toBe(0);

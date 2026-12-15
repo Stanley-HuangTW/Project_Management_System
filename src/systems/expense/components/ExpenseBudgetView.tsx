@@ -33,7 +33,7 @@ export function BudgetLinesTable({ lines }: { lines: BudgetLine[] }) {
               </td>
               <td className="whitespace-nowrap px-3 py-1.5 text-right text-xs font-semibold tabular-nums text-neutral-700 dark:text-neutral-200">{signed(budgetLinesTotal(g.rows))}</td>
             </tr>
-            {g.rows.map((l, i) => (
+            {g.rows.flatMap((l, i) => [
               <tr key={i}>
                 <td className="whitespace-nowrap px-3 py-1.5 text-neutral-700 dark:text-neutral-200">{l.label}</td>
                 <td className="px-3 py-1.5 text-neutral-900 dark:text-neutral-100">
@@ -44,8 +44,20 @@ export function BudgetLinesTable({ lines }: { lines: BudgetLine[] }) {
                 <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{money(l.amount)}</td>
                 <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400">{l.previous === 0 ? "—" : money(l.previous)}</td>
                 <td className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums font-medium ${lineDelta(l) < 0 ? "text-green-700 dark:text-green-400" : "text-neutral-900 dark:text-neutral-100"}`}>{signed(lineDelta(l))}</td>
-              </tr>
-            ))}
+              </tr>,
+              ...(l.details ?? []).map((d, k) => (
+                <tr key={`${i}-${k}`} className="text-xs text-neutral-500 dark:text-neutral-400" data-budget-detail>
+                  <td />
+                  <td className="py-1 pl-6 pr-3">
+                    {d.label}
+                    <span className="ml-2 tabular-nums">{d.personMonths.toLocaleString("zh-TW")} 人月</span>
+                  </td>
+                  <td />
+                  <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{money(d.amount)}</td>
+                  <td colSpan={2} />
+                </tr>
+              )),
+            ])}
           </tbody>
         ))}
         <tfoot className="bg-neutral-50 text-sm font-medium dark:bg-neutral-800">

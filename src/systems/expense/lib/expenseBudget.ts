@@ -25,7 +25,12 @@ export type BudgetLine = {
   amount: number;
   /** 之前已經核准、帶入預算的金額。 */
   previous: number;
+  /** 人力那一列底下的明細:這個階段各單位的人月與費用(給簽核的人看,金額加起來等於這一列的金額)。 */
+  details?: { label: string; personMonths: number; amount: number }[];
 };
+
+/** 人力表算出來的「階段 × 單位」人月與金額(專案管理系統的 labourBreakdownForBoard)。 */
+export type LabourBreakdownInput = { phaseId: string; disciplineName: string; personMonths: number; amount: number }[];
 
 export type BudgetBuildInput = {
   phases: { id: string; name: string }[];
@@ -34,6 +39,8 @@ export type BudgetBuildInput = {
   estimates: { phaseId: string; category: string; amount: number }[];
   /** 目前的核准預算。 */
   budgets: { phaseId: string; category: string; amount: number; note: string | null }[];
+  /** 人力表各階段各單位的人月與金額:有給,人力估算那一列就附上明細。 */
+  labourBreakdown?: LabourBreakdownInput;
 };
 
 const NRE_CODE: Record<NreCategoryKey, string> = { PROTOTYPE: "A", TOOLING: "C", COMMISSIONED: "D", CERTIFICATION: "D", LABOUR: "F" };
@@ -79,7 +86,11 @@ export function buildBudgetLines(input: BudgetBuildInput): { lines: BudgetLine[]
       const budget = input.budgets.find((b) => b.phaseId === e.phaseId && b.category === category);
       const previous = budget && budget.note === PLAN_NOTE[category] ? Math.max(0, budget.amount - appliedNre(e.phaseId, category)) : 0;
       if (e.amount === previous) continue;
-      lines.push({ source, nreLineId: null, phaseId: e.phaseId, phaseName: name, label, description: what, vendor: null, amount: e.amount, previous });
+      const details =
+        source === "LABOUR" && input.labourBreakdown
+          ? input.labourBreakdown.filter((d) => d.phaseId === e.phaseId).map((d) => ({ label: d.disciplineName, personMonths: d.personMonths, amount: d.amount }))
+          : [];
+      lines.push({ source, nreLineId: null, phaseId: e.phaseId, phaseName: name, label, description: what, vendor: null, amount: e.amount, previous, ...(details.length > 0 ? { details } : {}) });
     }
   }
 
@@ -106,6 +117,14 @@ export function normalizeBudgetLines(input: unknown): BudgetLine[] {
       vendor: typeof o.vendor === "string" ? o.vendor : null,
       amount: o.amount,
       previous: o.previous,
+      ...(Array.isArray(o.details)
+        ? {
+            details: o.details.flatMap((d) => {
+              const x = d as Record<string, unknown>;
+              return typeof x.label === "string" && typeof x.personMonths === "number" && typeof x.amount === "number" ? [{ label: x.label, personMonths: x.personMonths, amount: x.amount }] : [];
+            }),
+          }
+        : {}),
     });
   }
   return out;
