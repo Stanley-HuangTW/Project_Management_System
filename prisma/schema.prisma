@@ -3075,6 +3075,9 @@ model ExpenseTypeConfig {
   stepDefs    Json?
   /// 申請金額(台幣)超過這個數字才需要總經理那一關。
   gmThreshold Int                @default(3000)
+  /// 這一個 NRE 大項(A–E)的顯示名稱與說明,管理者在設定頁可以改;null = 用程式內建的(例如「樣機製作 (Proto Plan)」)。
+  label         String?
+  detail        String?
   /// true = 這一類沿用「預設簽核流程」(ExpenseSetting.defaultStepDefs);false = 用自己的 stepDefs。
   followDefault Boolean            @default(true)
   /// 這一類申請可以選的會計科目名稱(字串陣列,依序);沒有設定就用預設清單。

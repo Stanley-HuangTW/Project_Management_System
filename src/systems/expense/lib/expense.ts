@@ -11,6 +11,7 @@
  */
 import type { CostCategory } from "@prisma/client";
 import {
+  DEFAULT_CATEGORY_INFO,
   DEFAULT_SUBJECTS,
   DEFAULT_SUBJECT_CATEGORIES,
   DEFAULT_SUBJECT_NOTES,
@@ -58,11 +59,7 @@ export const EXPENSE_TYPES: ExpenseRequestType[] = ["PROTO", "EQUIPMENT", "TOOLI
 
 /** 各類別的名稱(中文 + 英文)與說明;F 人力費用由專案管理的人力表預估,在設定表格只列出、不能在這裡申請。 */
 export const EXPENSE_CATEGORY_INFO: Record<ExpenseRequestType | "MANPOWER", { code: string; name: string; detail: string }> = {
-  PROTO: { code: "A", name: "樣機製作 (Proto Plan)", detail: "開發階段樣品製作相關費用,如:物料、PCB 製作、機台模型購買、客製件單體 / 模具費用。" },
-  EQUIPMENT: { code: "B", name: "物料設備-測試 (Material & Equipment / 雜費)", detail: "RD 測試用設備與材料、競品(工程分析 / 拆解研究)、市場宣傳 / 文宣費用、工廠生產用設備 / 治具。" },
-  TOOLING: { code: "C", name: "模具與治具 (Tooling)", detail: "模具廠商費用(開模 / 開模相關治具)。" },
-  THIRD_PARTY: { code: "D", name: "委外與認證 (3rd Party Services)", detail: "委外設計費用(勞務費 / NRE)、委外認證費用。" },
-  TRAVEL: { code: "E", name: "出差費用 (Travel Expenses)", detail: "國內外出差相關費用。" },
+  ...DEFAULT_CATEGORY_INFO,
   MANPOWER: { code: "F", name: "人力費用 (Manpower)", detail: "內部員工開發時程預估:依專案管理的人力表預估審核,不在這裡申請。" },
 };
 

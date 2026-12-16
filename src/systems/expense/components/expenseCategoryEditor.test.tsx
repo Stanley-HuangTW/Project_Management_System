@@ -21,6 +21,10 @@ function html(over: { followDefault?: boolean } = {}) {
       code="A"
       label="樣機製作 (Proto Plan)"
       detail="開發階段樣品製作相關費用"
+      defaultLabel="樣機製作 (Proto Plan)"
+      defaultDetail="預設說明"
+      onLabel={() => {}}
+      onDetail={() => {}}
       rows={rows}
       onChange={() => {}}
       followDefault={over.followDefault ?? true}
@@ -32,10 +36,13 @@ function html(over: { followDefault?: boolean } = {}) {
 }
 
 describe("NRE 大項 → 會計科目 → 子項 編輯器", () => {
-  it("大項標題列有代碼、名稱、說明,以及簽核流程「沿用預設」的勾選", () => {
+  it("大項標題列有代碼、可以修改的名稱與說明,以及簽核流程「沿用預設」的勾選", () => {
     const out = html();
     expect(out).toContain('data-nre-category="A"');
-    expect(out).toContain("樣機製作 (Proto Plan)");
+    expect(out).toContain('value="樣機製作 (Proto Plan)"');
+    expect(out).toContain('data-field="categoryLabel"');
+    expect(out).toContain('data-field="categoryDetail"');
+    expect(out).toContain('placeholder="預設說明"');
     expect(out).toContain("簽核流程:沿用預設");
     expect(out).not.toContain("data-flow-editor");
   });

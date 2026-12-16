@@ -8,7 +8,6 @@ import { PhaseBudgetPanel } from "@/systems/expense/components/PhaseBudgetPanel"
 import { checkPhaseBudget, phaseBudgetWarning, phaseForDate } from "@/systems/expense/lib/expensePhaseBudget";
 import {
   EXPENSE_TYPES,
-  EXPENSE_TYPE_LABELS,
   SPEND_CATEGORY_LABELS,
   SUBJECT_HINTS,
   resolveRequestCategory,
@@ -160,7 +159,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
             disabled={!!initial && initial.status !== "DRAFT"} className={inputClass} data-field="type">
             {EXPENSE_TYPES.map((t) => (
               <option key={t} value={t}>
-                {EXPENSE_TYPE_LABELS[t]}
+                {context.typeLabels[t]}
               </option>
             ))}
           </select>

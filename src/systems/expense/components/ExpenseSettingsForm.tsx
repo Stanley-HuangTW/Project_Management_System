@@ -206,7 +206,7 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
       const result = await saveExpenseSettings({
         spendView,
         defaultSteps,
-        types: types.map((t) => ({ type: t.type, followDefault: t.followDefault, steps: t.steps, subjects: toSubjectDefs(taxonomy[t.type].subjects) })),
+        types: types.map((t) => ({ type: t.type, label: t.label, detail: t.detail, followDefault: t.followDefault, steps: t.steps, subjects: toSubjectDefs(taxonomy[t.type].subjects) })),
       });
       if (result.error) {
         await notify(result.error, { title: "無法儲存" });
@@ -263,6 +263,10 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
           code={t.code}
           label={t.label}
           detail={t.detail}
+          defaultLabel={t.defaultLabel}
+          defaultDetail={t.defaultDetail}
+          onLabel={(v) => patchType(i, { label: v })}
+          onDetail={(v) => patchType(i, { detail: v })}
           rows={taxonomy[t.type]}
           onChange={(next) => setTaxonomy((prev) => ({ ...prev, [t.type]: next }))}
           followDefault={t.followDefault}

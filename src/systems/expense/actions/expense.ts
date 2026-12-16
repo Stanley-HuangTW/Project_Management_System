@@ -15,6 +15,8 @@ import { buildProjectOverview, type ProjectOverviewRow } from "@/systems/expense
 import { readExpenseExcel } from "@/systems/expense/lib/expenseExcelServer";
 import { loadPhaseBudgetNumbers } from "@/systems/expense/lib/expenseBudgetServer";
 import { loadNreSubItems } from "@/shared/lib/nreSubItemsServer";
+import { loadCategoryInfo } from "@/shared/lib/expenseCategoryInfoServer";
+import { DEFAULT_CATEGORY_INFO, MAX_CATEGORY_DETAIL, MAX_CATEGORY_NAME } from "@/shared/lib/expenseSubjects";
 import { NRE_CATEGORIES_OF_EXPENSE_TYPE, expenseTypeOfNreCategory, type NreSubItemInfo } from "@/shared/lib/nreSubItems";
 import { checkPhaseBudget, phaseBudgetWarning, type PhaseBudgetCheck } from "@/systems/expense/lib/expensePhaseBudget";
 import {
@@ -209,6 +211,7 @@ async function toDtos(
   const phaseIds = [...new Set(rows.flatMap((r) => (r.phaseId ? [r.phaseId] : [])))];
   const phases = phaseIds.length ? await prisma.budgetPhase.findMany({ where: { id: { in: phaseIds } }, select: { id: true, name: true } }) : [];
   const phaseNameOf = new Map(phases.map((p) => [p.id, p.name]));
+  const categoryInfo = await loadCategoryInfo();
   const isAdmin = viewer.role === "ADMIN";
   return rows.map((r) => {
     const steps: ExpenseStepDto[] = r.steps.map((s) => ({
@@ -230,7 +233,7 @@ async function toDtos(
       number: r.number,
       numberLabel: formatExpenseNumber(r.number),
       type: r.type,
-      typeLabel: EXPENSE_TYPE_LABELS[r.type],
+      typeLabel: `${categoryInfo[r.type].code} ${categoryInfo[r.type].name}`,
       status,
       title: r.title,
       purpose: r.purpose,
@@ -391,6 +394,8 @@ export type ExpenseFormContext = {
   subjects: Record<ExpenseRequestType, SubjectDef[]>;
   /** 每一類可以選的子項(費用內容說明,跟專案管理系統 NRE 報價單共用同一份);選了自動帶出會計科目。 */
   subItems: Record<ExpenseRequestType, NreSubItemInfo[]>;
+  /** 每一類的顯示名稱「A 樣機製作 (Proto Plan)」(管理者可以在設定頁改名稱)。 */
+  typeLabels: Record<ExpenseRequestType, string>;
 };
 
 /** 新增申請時能選的專案(自己看得到的看板)與它們的階段(分組)。 */
@@ -406,12 +411,14 @@ export async function getExpenseFormContext(): Promise<ExpenseFormContext> {
     loadTypeSubjects(),
     loadNreSubItems(),
   ]);
+  const categoryInfo = await loadCategoryInfo();
+  const typeLabels = Object.fromEntries(EXPENSE_TYPES.map((t) => [t, `${categoryInfo[t].code} ${categoryInfo[t].name}`])) as ExpenseFormContext["typeLabels"];
   const subItems = Object.fromEntries(EXPENSE_TYPES.map((t) => [t, allSubItems.filter((s) => NRE_CATEGORIES_OF_EXPENSE_TYPE[t].includes(s.category))])) as ExpenseFormContext["subItems"];
   // 預算階段(EVT1、EVT2…):費用算在哪個階段,階段的預算管控才算得到。
   const phaseRows = await prisma.budgetPhase.findMany({ where: { boardId: { in: boardRows.map((b) => b.id) } }, orderBy: { order: "asc" }, select: { id: true, boardId: true, name: true, startDate: true, endDate: true } });
   const boards = boardRows.map((b) => ({ ...b, phases: phaseRows.filter((p) => p.boardId === b.id).map(({ id, name, startDate, endDate }) => ({ id, name, startDate, endDate })) }));
   const flowEntries = await Promise.all(EXPENSE_TYPES.map(async (type) => [type, await describeDefs(defs[type])] as const));
-  return { boards, flows: Object.fromEntries(flowEntries) as ExpenseFormContext["flows"], subjects, subItems };
+  return { boards, flows: Object.fromEntries(flowEntries) as ExpenseFormContext["flows"], subjects, subItems, typeLabels };
 }
 
 function clean(input: ExpenseDraftInput): ExpenseDraftInput {
@@ -1053,7 +1060,7 @@ export type ExpenseSettingsDto = {
   /** 預設簽核流程(依序):各類別勾「沿用預設」就用它。 */
   defaultSteps: StepDef[];
   /** A–E 各類別:名稱、說明、會計科目、是否沿用預設流程、自己的流程。 */
-  types: { type: ExpenseRequestType; code: string; label: string; detail: string; followDefault: boolean; steps: StepDef[]; subjects: SubjectDef[] }[];
+  types: { type: ExpenseRequestType; code: string; label: string; detail: string; defaultLabel: string; defaultDetail: string; followDefault: boolean; steps: StepDef[]; subjects: SubjectDef[] }[];
   /** 子項(費用內容說明,跟專案管理系統 NRE 報價單共用同一份):掛在哪個會計科目底下(subject,空白 = 不指定)、屬於哪個 NRE 大項(type)。 */
   subItems: { id: string; type: ExpenseRequestType; name: string; subject: string }[];
   /** 專案花費總覽誰看得到:這些專案角色的人看自己專案的;這些組織單位的主管與指定的人看全部。 */
@@ -1076,6 +1083,7 @@ export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
     prisma.orgNode.findMany({ select: { id: true, name: true, head: { select: { name: true } } }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
   ]);
   const info = EXPENSE_CATEGORY_INFO;
+  const categoryInfo = await loadCategoryInfo();
   const subItems = (await loadNreSubItems()).flatMap((i) => {
     const type = expenseTypeOfNreCategory(i.category);
     return type ? [{ id: i.id, type, name: i.name, subject: i.subject }] : [];
@@ -1086,9 +1094,11 @@ export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
     defaultSteps,
     types: EXPENSE_TYPES.map((type) => ({
       type,
-      code: info[type].code,
-      label: info[type].name,
-      detail: info[type].detail,
+      code: categoryInfo[type].code,
+      label: categoryInfo[type].name,
+      detail: categoryInfo[type].detail,
+      defaultLabel: DEFAULT_CATEGORY_INFO[type].name,
+      defaultDetail: DEFAULT_CATEGORY_INFO[type].detail,
       followDefault: configs[type].followDefault,
       steps: configs[type].ownSteps,
       subjects: subjects[type],
@@ -1105,7 +1115,7 @@ const MAX_STEPS_PER_TYPE = 10;
 export async function saveExpenseSettings(input: {
   spendView: { roles: GroupRole[]; orgIds: string[]; userIds: string[] };
   defaultSteps: StepDef[];
-  types: { type: ExpenseRequestType; followDefault: boolean; steps: StepDef[]; subjects: SubjectDef[] }[];
+  types: { type: ExpenseRequestType; label?: string; detail?: string; followDefault: boolean; steps: StepDef[]; subjects: SubjectDef[] }[];
 }): Promise<Result> {
   const session = await requireExpenseAdmin();
   const spendRoles = [...new Set((input.spendView?.roles ?? []).filter((r) => EXPENSE_ROLES.includes(r)))];
@@ -1127,7 +1137,7 @@ export async function saveExpenseSettings(input: {
   const def = checkSteps("預設簽核流程", input.defaultSteps);
   if (def.error) return { error: def.error };
 
-  const rows: { type: ExpenseRequestType; followDefault: boolean; steps: StepDef[]; subjects: SubjectDef[] }[] = [];
+  const rows: { type: ExpenseRequestType; label: string | null; detail: string | null; followDefault: boolean; steps: StepDef[]; subjects: SubjectDef[] }[] = [];
   for (const t of input.types) {
     if (!EXPENSE_TYPES.includes(t.type)) return { error: "不認得的申請類型" };
     const name = EXPENSE_TYPE_LABELS[t.type];
@@ -1138,7 +1148,19 @@ export async function saveExpenseSettings(input: {
     const subjects = normalizeSubjects(t.subjects);
     if (subjects.length === 0) return { error: `${name}至少要有一個會計科目,不然申請人沒有科目可以選` };
     if (subjects.length > MAX_SUBJECTS_PER_TYPE) return { error: `${name}的會計科目最多 ${MAX_SUBJECTS_PER_TYPE} 個` };
-    rows.push({ type: t.type, followDefault, steps: own.steps, subjects });
+    // NRE 大項的名稱與說明:空白或跟內建的一樣就存成 null(用內建的);代碼 A–E 固定不能改。
+    const label = (t.label ?? "").trim();
+    const detail = (t.detail ?? "").trim();
+    if (label.length > MAX_CATEGORY_NAME) return { error: `${name}的名稱太長了(上限 ${MAX_CATEGORY_NAME} 字)` };
+    if (detail.length > MAX_CATEGORY_DETAIL) return { error: `${name}的說明太長了(上限 ${MAX_CATEGORY_DETAIL} 字)` };
+    rows.push({
+      type: t.type,
+      label: label && label !== DEFAULT_CATEGORY_INFO[t.type].name ? label : null,
+      detail: detail && detail !== DEFAULT_CATEGORY_INFO[t.type].detail ? detail : null,
+      followDefault,
+      steps: own.steps,
+      subjects,
+    });
   }
   // 引用到的組織單位、人員要真的存在;指定人員一定要選人。
   const allDefs = [...def.steps, ...rows.flatMap((r) => r.steps)];
@@ -1162,8 +1184,8 @@ export async function saveExpenseSettings(input: {
     ...rows.map((r) =>
       prisma.expenseTypeConfig.upsert({
         where: { type: r.type },
-        create: { type: r.type, steps: [], followDefault: r.followDefault, subjects: r.subjects as unknown as Prisma.InputJsonValue, ...(r.followDefault ? {} : { stepDefs: json(r.steps) }) },
-        update: { steps: [], followDefault: r.followDefault, subjects: r.subjects as unknown as Prisma.InputJsonValue, ...(r.followDefault ? {} : { stepDefs: json(r.steps) }) },
+        create: { type: r.type, steps: [], label: r.label, detail: r.detail, followDefault: r.followDefault, subjects: r.subjects as unknown as Prisma.InputJsonValue, ...(r.followDefault ? {} : { stepDefs: json(r.steps) }) },
+        update: { steps: [], label: r.label, detail: r.detail, followDefault: r.followDefault, subjects: r.subjects as unknown as Prisma.InputJsonValue, ...(r.followDefault ? {} : { stepDefs: json(r.steps) }) },
       })
     ),
   ]);

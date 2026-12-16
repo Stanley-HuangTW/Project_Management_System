@@ -21,6 +21,10 @@ export function ExpenseCategoryEditor({
   code,
   label,
   detail,
+  defaultLabel,
+  defaultDetail,
+  onLabel,
+  onDetail,
   rows,
   onChange,
   followDefault,
@@ -31,6 +35,11 @@ export function ExpenseCategoryEditor({
   code: string;
   label: string;
   detail: string;
+  /** 內建的名稱與說明(輸入框清空就用它)。 */
+  defaultLabel: string;
+  defaultDetail: string;
+  onLabel: (v: string) => void;
+  onDetail: (v: string) => void;
   rows: TypeRows;
   onChange: (next: TypeRows) => void;
   followDefault: boolean;
@@ -115,12 +124,14 @@ export function ExpenseCategoryEditor({
   return (
     <section className="rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900" data-setting-type-section data-nre-category={code}>
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 bg-neutral-50 px-4 py-3 dark:border-neutral-700 dark:bg-neutral-800/50">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-            <span className="mr-1.5 inline-block rounded bg-blue-100 px-1.5 text-xs text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">{code}</span>
-            {label}
-          </h2>
-          <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">{detail}</p>
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="inline-block shrink-0 rounded bg-blue-100 px-1.5 text-xs font-semibold text-blue-800 dark:bg-blue-900/40 dark:text-blue-200" title="大項代碼固定">
+              {code}
+            </span>
+            <input value={label} onChange={(e) => onLabel(e.target.value)} maxLength={60} placeholder={defaultLabel} aria-label="NRE 大項名稱" data-field="categoryLabel" className={`${inputClass} text-sm font-semibold`} />
+          </div>
+          <input value={detail} onChange={(e) => onDetail(e.target.value)} maxLength={300} placeholder={defaultDetail} aria-label="NRE 大項說明" data-field="categoryDetail" className={`${inputClass} text-xs text-neutral-600 dark:text-neutral-300`} />
         </div>
         <div className="shrink-0 text-right">
           <label className="inline-flex items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-200" title="這一類的簽核流程:沿用「預設簽核流程」,或取消勾選自己編人員與順序">
