@@ -15,7 +15,7 @@ import { buildProjectOverview, type ProjectOverviewRow } from "@/systems/expense
 import { readExpenseExcel } from "@/systems/expense/lib/expenseExcelServer";
 import { loadPhaseBudgetNumbers } from "@/systems/expense/lib/expenseBudgetServer";
 import { loadNreSubItems } from "@/shared/lib/nreSubItemsServer";
-import { NRE_CATEGORIES_OF_EXPENSE_TYPE, type NreSubItemInfo } from "@/shared/lib/nreSubItems";
+import { NRE_CATEGORIES_OF_EXPENSE_TYPE, expenseTypeOfNreCategory, type NreSubItemInfo } from "@/shared/lib/nreSubItems";
 import { checkPhaseBudget, phaseBudgetWarning, type PhaseBudgetCheck } from "@/systems/expense/lib/expensePhaseBudget";
 import {
   EXPENSE_CATEGORY_INFO,
@@ -1054,6 +1054,8 @@ export type ExpenseSettingsDto = {
   defaultSteps: StepDef[];
   /** A–E 各類別:名稱、說明、會計科目、是否沿用預設流程、自己的流程。 */
   types: { type: ExpenseRequestType; code: string; label: string; detail: string; followDefault: boolean; steps: StepDef[]; subjects: SubjectDef[] }[];
+  /** 子項(費用內容說明,跟專案管理系統 NRE 報價單共用同一份):掛在哪個會計科目底下(subject,空白 = 不指定)、屬於哪個 NRE 大項(type)。 */
+  subItems: { id: string; type: ExpenseRequestType; name: string; subject: string }[];
   /** 專案花費總覽誰看得到:這些專案角色的人看自己專案的;這些組織單位的主管與指定的人看全部。 */
   spendView: { roles: GroupRole[]; orgIds: string[]; userIds: string[] };
   /** F 人力費用:只列出,不能在這裡申請(由專案管理的人力表預估審核)。 */
@@ -1074,7 +1076,12 @@ export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
     prisma.orgNode.findMany({ select: { id: true, name: true, head: { select: { name: true } } }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
   ]);
   const info = EXPENSE_CATEGORY_INFO;
+  const subItems = (await loadNreSubItems()).flatMap((i) => {
+    const type = expenseTypeOfNreCategory(i.category);
+    return type ? [{ id: i.id, type, name: i.name, subject: i.subject }] : [];
+  });
   return {
+    subItems,
     spendView: await loadSpendViewConfig(),
     defaultSteps,
     types: EXPENSE_TYPES.map((type) => ({
