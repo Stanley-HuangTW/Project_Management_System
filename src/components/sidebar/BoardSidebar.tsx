@@ -92,6 +92,7 @@ export function BoardSidebar({
   impersonating = false,
   feedbackOpen = 0,
   canSwitchToIssues = false,
+  canSwitchToExpense = false,
 }: {
   boards: Board[];
   programs: Program[];
@@ -112,6 +113,7 @@ export function BoardSidebar({
   feedbackOpen?: number;
   /** 也能進 ISSUE TRACKER:使用者選單多一個「切換到 ISSUE TRACKER」。 */
   canSwitchToIssues?: boolean;
+  canSwitchToExpense?: boolean;
 }) {
   const { unread: chatUnread } = useChat();
   const canManage = canManageBoard(userRole);
@@ -717,14 +719,15 @@ export function BoardSidebar({
           </button>
           <NotificationBell />
         </div>
-        {/* 能進專案管理系統的人都能用費用申請系統。 */}
-        <Link
-          href="/expense"
-          data-testid="switch-to-expense"
-          className="mb-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-        >
-          <Receipt size={13} /> 切換到費用申請系統
-        </Link>
+        {canSwitchToExpense && (
+          <Link
+            href="/expense"
+            data-testid="switch-to-expense"
+            className="mb-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          >
+            <Receipt size={13} /> 切換到費用申請系統
+          </Link>
+        )}
         {canSwitchToIssues && (
           <Link
             href="/issues"

@@ -12,7 +12,8 @@ import { ElementPicker } from "@/shared/components/help/ElementPicker";
 export default async function SelectSystemPage() {
   const session = await requireSession();
   const access = await loadSystemAccess(session);
-  if (!(access.pm && access.issues)) redirect(postLoginPath(access));
+  const target = postLoginPath(access);
+  if (target !== "/select-system") redirect(target);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-neutral-50 dark:bg-neutral-800 p-6">
@@ -22,6 +23,7 @@ export default async function SelectSystemPage() {
           {session.name},你可以使用以下系統。進去之後,隨時可以從左下角的使用者選單切換。
         </p>
         <div className="grid gap-4 sm:grid-cols-3">
+          {access.pm && (
           <Link
             href="/boards"
             data-testid="enter-pm"
@@ -31,6 +33,8 @@ export default async function SelectSystemPage() {
             <div className="text-base font-semibold text-neutral-900 dark:text-neutral-100">專案管理系統</div>
             <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">看板、甘特圖、工時、預算、週報。</p>
           </Link>
+          )}
+          {access.issues && (
           <Link
             href="/issues"
             data-testid="enter-issues"
@@ -40,6 +44,8 @@ export default async function SelectSystemPage() {
             <div className="text-base font-semibold text-neutral-900 dark:text-neutral-100">ISSUE TRACKER</div>
             <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">客服維修與問題回報、歸屬、解決方案、進度與統整。</p>
           </Link>
+          )}
+          {access.expense && (
           <Link
             href="/expense"
             data-testid="enter-expense"
@@ -49,6 +55,7 @@ export default async function SelectSystemPage() {
             <div className="text-base font-semibold text-neutral-900 dark:text-neutral-100">費用申請系統</div>
             <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">專案預算申請、樣機 / 設備 / 模具 / 委外 / 出差的費用申請與簽核、核銷。</p>
           </Link>
+          )}
         </div>
         <form action={logout} className="mt-6">
           <button type="submit" className="text-xs font-medium text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-100">

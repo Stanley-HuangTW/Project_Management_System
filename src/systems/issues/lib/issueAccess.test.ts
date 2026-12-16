@@ -13,21 +13,27 @@ import {
 
 describe("systemAccess / postLoginPath", () => {
   it("管理者兩個系統都能進,出現選擇頁", () => {
-    const a = systemAccess({ role: "ADMIN", pmAccess: false, issueRole: null });
-    expect(a).toEqual({ pm: true, issues: true });
+    const a = systemAccess({ role: "ADMIN", pmAccess: false, issueRole: null, expenseAccess: false });
+    expect(a).toEqual({ pm: true, issues: true, expense: true });
     expect(postLoginPath(a)).toBe("/select-system");
   });
   it("既有使用者(預設 pmAccess、沒有 issueRole)照舊直接進看板,不多一頁", () => {
-    const a = systemAccess({ role: "MEMBER", pmAccess: true, issueRole: null });
+    const a = systemAccess({ role: "MEMBER", pmAccess: true, issueRole: null, expenseAccess: true });
     expect(postLoginPath(a)).toBe("/boards");
   });
   it("只有 ISSUE TRACKER 權限的人直接進 /issues", () => {
-    const a = systemAccess({ role: "MEMBER", pmAccess: false, issueRole: "REPORTER" });
+    const a = systemAccess({ role: "MEMBER", pmAccess: false, issueRole: "REPORTER", expenseAccess: false });
     expect(postLoginPath(a)).toBe("/issues");
   });
   it("兩邊都有的非管理者看選擇頁;都沒有的看無權限頁", () => {
-    expect(postLoginPath(systemAccess({ role: "SUPERVISOR", pmAccess: true, issueRole: "HANDLER" }))).toBe("/select-system");
-    expect(postLoginPath(systemAccess({ role: "MEMBER", pmAccess: false, issueRole: null }))).toBe("/no-access");
+    expect(postLoginPath(systemAccess({ role: "SUPERVISOR", pmAccess: true, issueRole: "HANDLER", expenseAccess: true }))).toBe("/select-system");
+    expect(postLoginPath(systemAccess({ role: "MEMBER", pmAccess: false, issueRole: null, expenseAccess: false }))).toBe("/no-access");
+  });
+  it("費用申請系統:只有它的人直接進 /expense;專案管理 + 費用申請照舊進看板;ISSUE TRACKER + 費用申請看選擇頁", () => {
+    expect(postLoginPath(systemAccess({ role: "MEMBER", pmAccess: false, issueRole: null, expenseAccess: true }))).toBe("/expense");
+    expect(postLoginPath(systemAccess({ role: "MEMBER", pmAccess: true, issueRole: null, expenseAccess: true }))).toBe("/boards");
+    expect(postLoginPath(systemAccess({ role: "MEMBER", pmAccess: false, issueRole: "REPORTER", expenseAccess: true }))).toBe("/select-system");
+    expect(systemAccess({ role: "MEMBER", pmAccess: true, issueRole: null, expenseAccess: false }).expense).toBe(false);
   });
 });
 

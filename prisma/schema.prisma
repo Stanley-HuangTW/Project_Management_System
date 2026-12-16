@@ -134,6 +134,8 @@ model User {
 
   /// 可不可以進「專案管理系統」。預設可以(既有使用者行為不變);管理者一律可以進兩個系統。
   pmAccess      Boolean        @default(true)
+  /// 可不可以進「費用申請系統」。預設可以(各單位都能申請);管理者一律可以進。
+  expenseAccess Boolean        @default(true)
   /// 在 ISSUE TRACKER 的角色。null = 不能進 ISSUE TRACKER;管理者(ADMIN)不需要設定,一律等同管理者。
   issueRole     IssueRole?
   /// 在客服維修流程裡的角色(Sales / FAE / RD,可多個):管「輪到誰、通知誰」,不影響能改什麼(那是 issueRole)。

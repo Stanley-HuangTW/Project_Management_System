@@ -30,10 +30,10 @@ export default async function DashboardLayout({
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true, programId: true, ownerId: true },
     }),
-    prisma.user.findUnique({ where: { id: session.userId }, select: { avatarUrl: true, boardOrder: true, programOrder: true, pmAccess: true, issueRole: true, uiPrefs: true } }),
+    prisma.user.findUnique({ where: { id: session.userId }, select: { avatarUrl: true, boardOrder: true, programOrder: true, pmAccess: true, issueRole: true, expenseAccess: true, uiPrefs: true } }),
   ]);
   // 沒有專案管理系統的使用權限:送去他能去的地方(直接輸入網址也進不來)。
-  const access = currentUser ? systemAccess({ role: session.role, pmAccess: currentUser.pmAccess, issueRole: currentUser.issueRole }) : { pm: false, issues: false };
+  const access = currentUser ? systemAccess({ role: session.role, pmAccess: currentUser.pmAccess, issueRole: currentUser.issueRole, expenseAccess: currentUser.expenseAccess }) : { pm: false, issues: false, expense: false };
   if (!access.pm) redirect(postLoginPath(access));
   // 側邊欄的順序是這個人自己排的(沒排過的照建立時間)。
   const boards = applyStoredOrder(boardRows, currentUser?.boardOrder ?? []);
@@ -90,6 +90,7 @@ export default async function DashboardLayout({
           impersonating={!!session.impersonatorId}
           feedbackOpen={feedbackOpen}
           canSwitchToIssues={access.issues}
+          canSwitchToExpense={access.expense}
         />
         {/* pt-12 clears the fixed mobile bar the sidebar renders below md. */}
         <div className="flex-1 overflow-auto bg-neutral-50 dark:bg-neutral-800 pt-12 md:pt-0">{children}</div>

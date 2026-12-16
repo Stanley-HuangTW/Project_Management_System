@@ -25,13 +25,13 @@ import {
 /**
  * 費用申請系統的存取與資料載入(伺服器端)。不在 "use server" 檔案裡:那裡的匯出都會變成對外的 Server Action。
  *
- * 誰能進:能進專案管理系統的人(pmAccess)與管理者。管理者(ADMIN)同時是費用申請系統的管理者:
+ * 誰能進:使用者管理裡有勾「費用申請系統」的人(User.expenseAccess,預設每個人都勾)與管理者。管理者(ADMIN)同時是費用申請系統的管理者:
  * 看所有申請、設定簽核關卡與總經理。
  */
 export async function canUseExpense(session: SessionPayload): Promise<boolean> {
   if (session.role === "ADMIN") return true;
-  const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { pmAccess: true } });
-  return !!user?.pmAccess;
+  const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { expenseAccess: true } });
+  return !!user?.expenseAccess;
 }
 
 /** 頁面用:沒登入去登入頁;不能用就送去 /no-access。 */

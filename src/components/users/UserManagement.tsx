@@ -394,6 +394,7 @@ export function UserManagement({
   const [editBudgetApprover, setEditBudgetApprover] = useState(false);
   const [editNoApproval, setEditNoApproval] = useState(false);
   const [editPmAccess, setEditPmAccess] = useState(true);
+  const [editExpenseAccess, setEditExpenseAccess] = useState(true);
   const [editIssueRole, setEditIssueRole] = useState<IssueRole | "">("");
   const [editLanes, setEditLanes] = useState<IssueLane[]>([]);
   const [editError, setEditError] = useState<string | null>(null);
@@ -497,6 +498,7 @@ export function UserManagement({
     setEditBudgetApprover(user.canApproveBudget);
     setEditNoApproval(user.timesheetNoApproval);
     setEditPmAccess(user.pmAccess);
+    setEditExpenseAccess(user.expenseAccess);
     setEditIssueRole(user.issueRole ?? "");
     setEditLanes(user.issueLanes as IssueLane[]);
     setEditError(null);
@@ -524,8 +526,8 @@ export function UserManagement({
         await updateUserTimesheetNoApproval(editTarget.id, editNoApproval);
       }
       const lanesChanged = editLanes.length !== editTarget.issueLanes.length || editLanes.some((l) => !(editTarget.issueLanes as IssueLane[]).includes(l));
-      if (editPmAccess !== editTarget.pmAccess || (editIssueRole || null) !== editTarget.issueRole || lanesChanged) {
-        await updateUserSystemAccess(editTarget.id, editPmAccess, editIssueRole || null, editLanes);
+      if (editPmAccess !== editTarget.pmAccess || editExpenseAccess !== editTarget.expenseAccess || (editIssueRole || null) !== editTarget.issueRole || lanesChanged) {
+        await updateUserSystemAccess(editTarget.id, editPmAccess, editIssueRole || null, editLanes, editExpenseAccess);
       }
       setEditTarget(null);
     } catch (err) {
@@ -796,7 +798,7 @@ export function UserManagement({
           />
           {editRole === "ADMIN" ? (
             <p className="rounded-md bg-neutral-50 dark:bg-neutral-800 px-3 py-2 text-xs text-neutral-500 dark:text-neutral-400">
-              管理者兩個系統(專案管理系統、ISSUE TRACKER)都可以進,在 ISSUE TRACKER 裡等同管理者。
+              管理者三個系統(專案管理系統、費用申請系統、ISSUE TRACKER)都可以進,在 ISSUE TRACKER 裡等同管理者。
             </p>
           ) : (
             <div className="space-y-2 rounded-md border border-neutral-200 dark:border-neutral-700 px-3 py-2" data-testid="system-access">
@@ -804,6 +806,10 @@ export function UserManagement({
               <label className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-200">
                 <input type="checkbox" checked={editPmAccess} onChange={(e) => setEditPmAccess(e.target.checked)} />
                 專案管理系統
+              </label>
+              <label className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-200">
+                <input type="checkbox" checked={editExpenseAccess} onChange={(e) => setEditExpenseAccess(e.target.checked)} data-testid="expense-access" />
+                費用申請系統
               </label>
               <label className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-200">
                 ISSUE TRACKER
