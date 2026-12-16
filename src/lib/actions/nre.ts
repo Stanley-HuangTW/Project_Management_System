@@ -9,7 +9,8 @@ import { logAudit } from "@/shared/lib/activityLog";
 import { canEditBudget } from "@/lib/actions/budget";
 import { buildNreWorkbook, parseNreWorkbook } from "@/lib/export/nreWorkbook";
 import { taipeiTodayIso } from "@/shared/lib/timesheet";
-import { subjectKey, type SpendCategory } from "@/shared/lib/expenseSubjects";
+import { DEFAULT_CATEGORY_INFO, subjectKey, type SpendCategory } from "@/shared/lib/expenseSubjects";
+import { loadCategoryInfo } from "@/shared/lib/expenseCategoryInfoServer";
 import { expenseTypeOfNreCategory } from "@/shared/lib/nreSubItems";
 import { loadAllSubjectDefs } from "@/shared/lib/expenseSubjectsServer";
 import { loadNreSubItems } from "@/shared/lib/nreSubItemsServer";
@@ -17,6 +18,7 @@ import {
   MAX_NRE_LINES_PER_PHASE,
   NRE_LABELS,
   NRE_PROJECT_WIDE_CATEGORIES,
+  NRE_SECTIONS,
   NRE_SECTION_EXPENSE_TYPE,
   WHOLE_PROJECT_LABEL,
   canCoverWholeProject,
@@ -78,6 +80,8 @@ export type NreSheet = {
   subItems: NreSubItemRow[];
   /** 每一大項(A–E)可選的會計科目:費用申請設定頁那一類的科目清單,「代碼 名稱」一個字串,附備註。 */
   subjects: Record<string, { key: string; note: string; category?: SpendCategory }[]>;
+  /** 每一大項(A–E)的標題與說明:管理者在費用申請設定頁改過的用改過的,沒改過用報價單內建的。 */
+  sections: Record<string, { label: string; hint: string }>;
   canEdit: boolean;
 };
 
@@ -171,7 +175,7 @@ export async function getNreSheet(phaseId: string): Promise<NreSheet | null> {
   if (!phase) return null;
   await requireBoardAccess(phase.boardId, session);
   if (await hideBudgetOn(phase.boardId, session)) return null;
-  const [phases, lines, subItems, subjectDefs] = await Promise.all([
+  const [phases, lines, subItems, subjectDefs, categoryInfo] = await Promise.all([
     prisma.budgetPhase.findMany({ where: { boardId: phase.boardId }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
     prisma.nreLine.findMany({
       where: { OR: [{ phaseId }, { boardId: phase.boardId, phaseId: null, category: PROJECT_WIDE }] },
@@ -180,6 +184,7 @@ export async function getNreSheet(phaseId: string): Promise<NreSheet | null> {
     }),
     loadNreSubItems(),
     loadAllSubjectDefs(),
+    loadCategoryInfo(),
   ]);
   return {
     boardId: phase.boardId,
@@ -187,6 +192,14 @@ export async function getNreSheet(phaseId: string): Promise<NreSheet | null> {
     phases,
     lines: lines.map(toRow),
     subItems,
+    sections: Object.fromEntries(
+      NRE_SECTIONS.filter((s) => NRE_SECTION_EXPENSE_TYPE[s.key]).map((s) => {
+        const type = NRE_SECTION_EXPENSE_TYPE[s.key];
+        const info = categoryInfo[type];
+        // 說明沒被改過就用報價單自己的(多了時間範圍、外部工時怎麼填這些專案管理才有的提示);改過就照改的。
+        return [s.key, { label: info.name, hint: info.detail === DEFAULT_CATEGORY_INFO[type].detail ? s.hint : info.detail }];
+      })
+    ),
     subjects: Object.fromEntries(
       Object.entries(NRE_SECTION_EXPENSE_TYPE).map(([section, type]) => [section, subjectDefs[type].map((d) => ({ key: subjectKey(d), note: d.note, ...(d.category ? { category: d.category } : {}) }))])
     ),

@@ -60,7 +60,7 @@ type Fields = {
 };
 
 /** 畫面所在的階段、這個看板所有的階段(委外的範圍下拉要用)、可選的子項,以及會計科目的選項。 */
-type Context = { phaseId: string; phases: NrePhase[]; subItems: NreSubItemRow[]; subjects: NreSheet["subjects"] };
+type Context = { phaseId: string; phases: NrePhase[]; subItems: NreSubItemRow[]; subjects: NreSheet["subjects"]; sections: NreSheet["sections"] };
 
 /** 新的一列:委外的範圍預設是現在這個階段。 */
 const emptyFields = (phaseId: string, category: NreCategoryKey): Fields => ({
@@ -442,9 +442,9 @@ function NreSection({
         <div>
           <h3 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">
             {section.code ? `${section.code} ` : ""}
-            {section.label}
+            {context.sections[section.key]?.label ?? section.label}
           </h3>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">{section.hint}</p>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">{context.sections[section.key]?.hint ?? section.hint}</p>
         </div>
         <p className="text-sm tabular-nums text-neutral-600 dark:text-neutral-300">
           小計 <b className="text-neutral-900 dark:text-neutral-100">{formatMoney(subtotal)}</b> 元
@@ -524,7 +524,7 @@ export function NreQuoteSheet({ phaseId }: { phaseId: string }) {
   if (sheet === null) return <p className="text-sm text-neutral-400 dark:text-neutral-500">找不到這個階段。</p>;
 
   const { boardId, phases } = sheet;
-  const context: Context = { phaseId, phases, subItems: sheet.subItems, subjects: sheet.subjects };
+  const context: Context = { phaseId, phases, subItems: sheet.subItems, subjects: sheet.subjects, sections: sheet.sections };
 
   async function reload() {
     setSheet(await getNreSheet(phaseId));
