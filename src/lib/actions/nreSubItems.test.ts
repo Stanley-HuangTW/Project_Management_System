@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   existing: null as { category: string; subject: string | null } | null,
   created: [] as { data: { category: string; name: string; subject: string | null } }[],
   updated: [] as { data: { category: string; name: string; subject: string | null } }[],
+  duplicate: false,
 }));
 
 vi.mock("@/shared/lib/session", () => ({ requireSession: async () => ({ userId: "u1", role: state.role }) }));
@@ -26,7 +27,7 @@ vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     nreSubItem: {
       findUnique: async () => state.existing,
-      findFirst: async () => null,
+      findFirst: async (args: { where?: { name?: string } }) => (state.duplicate && args.where?.name ? { id: "dup" } : null),
       create: async (args: { data: { category: string; name: string; subject: string | null } }) => {
         state.created.push(args);
         return { id: "new" };
@@ -43,6 +44,7 @@ beforeEach(() => {
   state.existing = null;
   state.created = [];
   state.updated = [];
+  state.duplicate = false;
 });
 
 describe("saveNreSubItem:子項掛在會計科目底下,科目要從費用申請那一類的清單選", () => {
@@ -77,6 +79,12 @@ describe("saveNreSubItem:子項掛在會計科目底下,科目要從費用申請
     state.existing = { category: "EQUIPMENT", subject: "6326 雜項購置" };
     expect(await saveNreSubItem({ id: "s1", type: "EQUIPMENT", name: "改名", subject: "6326 雜項購置" })).toEqual({ id: "s1" });
     expect(state.updated).toHaveLength(1);
+  });
+
+  it("同一個科目底下不能有兩個同名的子項", async () => {
+    state.duplicate = true;
+    expect(await saveNreSubItem({ type: "PROTO", name: "物料", subject: "6360 材料費" })).toEqual({ error: "這個科目底下已經有同名的子項了" });
+    expect(state.created).toHaveLength(0);
   });
 
   it("修改時不能換類型;費用內容說明必填", async () => {

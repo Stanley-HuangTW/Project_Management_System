@@ -188,12 +188,12 @@ function FieldCells({
   const subjectOptions = [...keys, ...extra];
   const subjectDef = (key: string) => available.find((s) => s.key === key);
   const subjectNote = subjectDef(fields.subject)?.note;
-  // 子項:先選會計科目,這裡列的是掛在那個科目底下的(沒指定科目的子項每個科目底下都有);還沒選科目就列全部。目前選的永遠留著。
-  const subItems = allSubItems.filter((s) => fields.subject === "" || s.subject === "" || s.subject === fields.subject || s.id === fields.subItemId);
+  // 子項:先選會計科目,選了就只列掛在那個科目底下的(跟費用申請的申請表單一樣);還沒選科目才列全部(含沒指定科目的)。目前選的永遠留著。
+  const subItems = allSubItems.filter((s) => fields.subject === "" || s.subject === fields.subject || s.id === fields.subItemId);
   /** 選了會計科目:D 的類別跟著科目走;已經選的子項不是這個科目底下的就清掉。 */
   const pickSubject = (key: string) => {
     const sub = allSubItems.find((s) => s.id === fields.subItemId);
-    const keepSub = !sub || key === "" || sub.subject === "" || sub.subject === key;
+    const keepSub = !sub || key === "" || sub.subject === key;
     onChange({ ...fields, subject: key, category: key === "" ? fields.category : categoryOfSubject(section, subjectDef(key), fields.category), subItemId: keepSub ? fields.subItemId : "" });
   };
   /** 選了子項:掛在科目底下的,科目也跟著帶出(類別跟著科目走)。 */

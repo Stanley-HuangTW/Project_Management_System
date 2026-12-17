@@ -16,7 +16,7 @@ import { loadNreSubItems } from "@/shared/lib/nreSubItemsServer";
  * 只有管理者可以改,全公司共用一份;專案管理的報價單與費用申請的申請表單都從這份讀。
  * 子項被刪掉,已經選了它的報價列只是變回「沒有子項」(會計科目與金額不受影響)。
  *
- * 子項掛在哪個會計科目底下(subject)必須是費用申請設定頁那一類的科目;沒有指定科目的子項,那一類的每個科目底下都選得到。
+ * 子項掛在哪個會計科目底下(subject)必須是費用申請設定頁那一類的科目;沒有指定科目的子項,只有還沒選會計科目時才列得出來。
  * 存成哪個 NRE 類別由伺服器依「類型 + 科目」判斷(委外認證費用 → 委外認證,其餘 D 是委外設計),呼叫的人不用管。
  */
 
@@ -48,7 +48,7 @@ export async function saveNreSubItem(input: {
   id?: string;
   /** 費用申請的類型(A–E)。修改時不能換類型。 */
   type: ExpenseSubjectType;
-  /** 掛在哪個會計科目底下「代碼 名稱」;空白 = 這一類的每個科目底下都選得到。 */
+  /** 掛在哪個會計科目底下「代碼 名稱」;空白 = 沒有指定科目,只有還沒選會計科目時才列得出來。 */
   subject: string;
   /** 費用內容說明。 */
   name: string;
@@ -74,6 +74,17 @@ export async function saveNreSubItem(input: {
   const unchanged = existing ? (existing.subject ?? "") === subject : false;
   if (subject !== "" && !def && !unchanged) return { error: "會計科目要從費用申請設定頁那一類的科目清單裡選" };
   const category = nreCategoryFor(input.type, def?.category);
+  // 同一個類型、同一個科目底下不能有兩個同名的子項(選單上分不出誰是誰)。
+  const duplicate = await prisma.nreSubItem.findFirst({
+    where: {
+      category: { in: NRE_CATEGORIES_OF_EXPENSE_TYPE[input.type] },
+      subject: subject || null,
+      name,
+      ...(input.id ? { id: { not: input.id } } : {}),
+    },
+    select: { id: true },
+  });
+  if (duplicate) return { error: "這個科目底下已經有同名的子項了" };
   const where = subject ? `會計科目 ${subject}` : "沒有指定科目";
 
   if (input.id) {

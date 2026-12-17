@@ -36,7 +36,7 @@ function SubItemRow({ item, busy, onRename, onDelete }: { item: NreSubItemRow; b
 /**
  * NRE 報價單與費用申請共用的「子項」:每個會計科目底下可以自己新增的費用內容(例如 6360 材料費 → 物料、PCB 製作、機台模型購買、客製件單體)。
  * 報價單與申請表單都是 NRE 大項 → 會計科目 → 子項 → 細項說明(各專案自己填)。
- * 科目清單來自費用申請設定頁(那邊改科目,這裡就跟著);「沒有指定科目」的子項,那一類的每個科目底下都選得到。
+ * 科目清單來自費用申請設定頁(那邊改科目,這裡就跟著);「沒有指定科目」的子項,只有還沒選會計科目時才會列出來。
  * 刪除子項不會動到已經填好的報價與申請。只有管理者看得到這張卡。
  */
 export function NreSubItemsCard() {
@@ -91,7 +91,7 @@ export function NreSubItemsCard() {
       <p className="mb-1 text-sm font-medium text-neutral-900 dark:text-neutral-100">NRE 子項(NRE 大項 → 會計科目 → 子項)</p>
       <p className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
         每個會計科目底下可以自己新增費用內容(子項)。專案管理的 NRE 報價單與費用申請的申請表單都是:先選 NRE 大項,再選會計科目,再選子項,細項說明由各專案自己填。
-        科目清單來自費用申請設定頁;<b>沒有指定科目的子項,那一類的每個科目底下都選得到。</b><b>刪除子項不會動到已經填好的報價與申請。</b>
+        科目清單來自費用申請設定頁;<b>沒有指定科目的子項,只有還沒選會計科目時才列得出來(選了科目就只列掛在那個科目底下的)。</b><b>刪除子項不會動到已經填好的報價與申請。</b>
       </p>
       {subjects === null ? (
         <p className="text-xs text-neutral-400">載入中...</p>
@@ -111,7 +111,7 @@ export function NreSubItemsCard() {
                 return { key: s.key, subject: s.key, title: code ? `${code} ${name}` : name, note: s.note };
               }),
               ...orphanSubjects.map((s) => ({ key: s, subject: s, title: `${s}(不在科目清單裡了)` })),
-              { key: "", subject: "", title: "沒有指定科目(每個科目底下都選得到)" },
+              { key: "", subject: "", title: "沒有指定科目(還沒選會計科目時才列出來)" },
             ];
             return (
               <section key={section.key} data-nre-sub-section={section.key} className="rounded-md border border-neutral-200 dark:border-neutral-700">
