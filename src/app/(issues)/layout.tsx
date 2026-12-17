@@ -36,6 +36,7 @@ export default async function IssuesLayout({ children }: { children: ReactNode }
             avatarUrl={user?.avatarUrl ?? null}
             impersonating={!!session.impersonatorId}
             canSwitchToPm={access.pm}
+            canSwitchToExpense={access.expense}
             feedbackOpen={feedbackOpen}
             pendingApprovals={pendingApprovals}
           />

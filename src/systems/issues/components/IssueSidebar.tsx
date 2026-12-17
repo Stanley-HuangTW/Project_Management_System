@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, BookOpen, ChevronDown, ClipboardCheck, ChevronRight, Clock, FolderKanban, LifeBuoy, ListChecks, Network, Plus, ScrollText, Settings, Settings2, Users, UserRound } from "lucide-react";
+import { BarChart3, BookOpen, ChevronDown, ClipboardCheck, ChevronRight, Clock, FolderKanban, LifeBuoy, ListChecks, Network, Plus, Receipt, ScrollText, Settings, Settings2, Users, UserRound } from "lucide-react";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { NotificationBell } from "@/shared/components/notifications/NotificationBell";
 import { ProfileModal } from "@/shared/components/sidebar/ProfileModal";
@@ -18,7 +18,7 @@ const NAV = [
   { href: "/issues/timesheet", label: "工時", Icon: Clock, exact: false },
 ] as const;
 
-/** ISSUE TRACKER 的側邊欄:導覽、使用者選單(個人資料、切換到專案管理系統、登出)。手機版變成上方一列。 */
+/** ISSUE TRACKER 的側邊欄:導覽、使用者選單(個人資料、切換到專案管理系統 / 費用申請系統、登出)。手機版變成上方一列。 */
 export function IssueSidebar({
   userName,
   isAdmin,
@@ -26,6 +26,7 @@ export function IssueSidebar({
   avatarUrl,
   impersonating,
   canSwitchToPm,
+  canSwitchToExpense = false,
   feedbackOpen = 0,
   pendingApprovals = 0,
 }: {
@@ -35,6 +36,8 @@ export function IssueSidebar({
   avatarUrl: string | null;
   impersonating: boolean;
   canSwitchToPm: boolean;
+  /** 能進費用申請系統(使用者管理的「費用申請系統」勾選或管理者)。 */
+  canSwitchToExpense?: boolean;
   /** 管理者:還沒處理的使用者回報有幾則。 */
   feedbackOpen?: number;
   /** 等我簽核的案件簽核有幾張。 */
@@ -141,6 +144,15 @@ export function IssueSidebar({
             className="mb-2 flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-blue-700 hover:bg-neutral-100 dark:text-blue-400 dark:hover:bg-neutral-800"
           >
             <FolderKanban size={13} /> 切換到專案管理系統
+          </Link>
+        )}
+        {canSwitchToExpense && (
+          <Link
+            href="/expense"
+            data-testid="switch-to-expense"
+            className="mb-2 flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-amber-700 hover:bg-neutral-100 dark:text-amber-400 dark:hover:bg-neutral-800"
+          >
+            <Receipt size={13} /> 切換到費用申請系統
           </Link>
         )}
         <form action={logout}>
