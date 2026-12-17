@@ -5,8 +5,9 @@ import { requireSession } from "@/shared/lib/session";
 import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
 import { logAudit } from "@/shared/lib/activityLog";
-import { summariseBom, type BomLineInput, type BomNode } from "@/lib/bom";
-import { asExtra, loadBomColumns } from "@/lib/bomColumnsServer";
+import { summariseBom, type BomNode } from "@/lib/bom";
+import { loadBomColumns } from "@/lib/bomColumnsServer";
+import { loadBomLineInputs, parseSnapshotLines } from "@/lib/bomHistory";
 import { diffBoms, type BomDiff } from "@/lib/bomDiff";
 import { buildBomDiffWorkbook } from "@/lib/export/bomDiffWorkbook";
 
@@ -15,7 +16,8 @@ import { buildBomDiffWorkbook } from "@/lib/export/bomDiffWorkbook";
  * 看不到預算金額的人跟 BOM 本身一樣不行(比出來的是單價與小計)。
  */
 
-export type BomRef = { product: string; phaseId: string };
+/** 一份 BOM 的某個版本:沒有 snapshotId = 現在的樣子;有就是那個基準線 / 每日快照(要屬於同一份 BOM)。 */
+export type BomRef = { product: string; phaseId: string; snapshotId?: string };
 
 export type BomDiffResult = { diff: BomDiff; baseLabel: string; targetLabel: string } | { error: string };
 
@@ -26,42 +28,20 @@ type Loaded = {
   diff: BomDiff;
 };
 
-async function loadNodes(boardId: string, ref: BomRef): Promise<BomNode[]> {
-  const rows = await prisma.bomLine.findMany({
-    where: { boardId, product: ref.product, phaseId: ref.phaseId },
-    orderBy: { order: "asc" },
-    select: {
-      id: true,
-      parentId: true,
-      name: true,
-      vendor: true,
-      partNumber: true,
-      qty: true,
-      unitPrice: true,
-      currency: true,
-      fxRate: true,
-      note: true,
-      deliveryDate: true,
-      extra: true,
-      order: true,
-    },
+/** 這個版本的列;還有它在畫面上的說明(現在 / 基準線「X」/ 12/17 開始時)。 */
+async function loadVersion(boardId: string, ref: BomRef): Promise<{ nodes: BomNode[]; version: string } | { error: string }> {
+  if (!ref.snapshotId) {
+    return { nodes: summariseBom(await loadBomLineInputs(boardId, ref.product, ref.phaseId)).nodes, version: "現在" };
+  }
+  const snap = await prisma.bomSnapshot.findFirst({
+    where: { id: ref.snapshotId, boardId, product: ref.product, phaseId: ref.phaseId },
+    select: { kind: true, label: true, day: true, createdAt: true, createdByName: true, lines: true },
   });
-  const input: BomLineInput[] = rows.map((r) => ({
-    id: r.id,
-    parentId: r.parentId,
-    name: r.name,
-    vendor: r.vendor,
-    partNumber: r.partNumber,
-    qty: Number(r.qty),
-    unitPrice: Number(r.unitPrice),
-    currency: r.currency,
-    fxRate: Number(r.fxRate),
-    note: r.note,
-    deliveryDate: r.deliveryDate,
-    extra: asExtra(r.extra),
-    order: r.order,
-  }));
-  return summariseBom(input).nodes;
+  if (!snap) return { error: "找不到這個版本(可能已經被刪除)" };
+  return {
+    nodes: summariseBom(parseSnapshotLines(snap.lines)).nodes,
+    version: snap.kind === "BASELINE" ? `基準線「${snap.label}」` : `${snap.day ?? ""} 開始時`,
+  };
 }
 
 async function compute(boardId: string, base: BomRef, target: BomRef): Promise<Loaded | { error: string }> {
@@ -70,7 +50,9 @@ async function compute(boardId: string, base: BomRef, target: BomRef): Promise<L
   if (await hideBudgetOn(boardId, session)) return { error: "你的角色看不到預算金額" };
 
   if (!base?.product || !base?.phaseId || !target?.product || !target?.phaseId) return { error: "請選好要比的兩份 BOM" };
-  if (base.product === target.product && base.phaseId === target.phaseId) return { error: "兩邊是同一份 BOM,沒有什麼好比的" };
+  if (base.product === target.product && base.phaseId === target.phaseId && (base.snapshotId ?? "") === (target.snapshotId ?? "")) {
+    return { error: "兩邊是同一份 BOM 的同一個版本,沒有什麼好比的" };
+  }
 
   const [board, phases] = await Promise.all([
     prisma.board.findUnique({ where: { id: boardId }, select: { name: true } }),
@@ -78,15 +60,20 @@ async function compute(boardId: string, base: BomRef, target: BomRef): Promise<L
   ]);
   if (!board) return { error: "找不到這個看板" };
   const phaseName = new Map(phases.map((p) => [p.id, p.name]));
-  const baseLabel = `${base.product} / ${phaseName.get(base.phaseId) ?? ""}`;
-  const targetLabel = `${target.product} / ${phaseName.get(target.phaseId) ?? ""}`;
   if (!phaseName.has(base.phaseId) || !phaseName.has(target.phaseId)) return { error: "找不到這個階段" };
 
-  const [baseNodes, targetNodes, columns] = await Promise.all([
-    loadNodes(boardId, base),
-    loadNodes(boardId, target),
-    loadBomColumns(boardId),
-  ]);
+  const [baseLoaded, targetLoaded, columns] = await Promise.all([loadVersion(boardId, base), loadVersion(boardId, target), loadBomColumns(boardId)]);
+  if ("error" in baseLoaded) return { error: baseLoaded.error };
+  if ("error" in targetLoaded) return { error: targetLoaded.error };
+  // 同一份 BOM 比不同版本:標題要看得出是哪個版本;不同份 BOM 比「現在」就維持原本的寫法。
+  const labelOf = (ref: BomRef, version: string) => {
+    const bom = `${ref.product} / ${phaseName.get(ref.phaseId) ?? ""}`;
+    return ref.snapshotId || (base.product === target.product && base.phaseId === target.phaseId) ? `${bom}(${version})` : bom;
+  };
+  const baseLabel = labelOf(base, baseLoaded.version);
+  const targetLabel = labelOf(target, targetLoaded.version);
+  const baseNodes = baseLoaded.nodes;
+  const targetNodes = targetLoaded.nodes;
   if (baseNodes.length === 0) return { error: `「${baseLabel}」還沒有 BOM,沒有東西可以比` };
   if (targetNodes.length === 0) return { error: `「${targetLabel}」還沒有 BOM,沒有東西可以比` };
 

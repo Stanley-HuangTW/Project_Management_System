@@ -8,6 +8,7 @@ import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { logAudit } from "@/shared/lib/activityLog";
 import { canEditBoardBudget } from "@/lib/boardBudgetRights";
 import { resyncBomMaterial } from "@/lib/bomMaterial";
+import { recordBomDay } from "@/lib/bomHistory";
 import { UserError } from "@/shared/lib/userError";
 import { asExtra, compactExtra, loadBomColumns } from "@/lib/bomColumnsServer";
 import { parseClipboardTable } from "@/lib/clipboardTable";
@@ -233,6 +234,7 @@ export async function applyBomCellPaste(
     return { error: ["沒有任何一格可以貼上。", ...planned.preview.problems.slice(0, 8)].join("\n") };
   }
 
+  await recordBomDay(boardId, phaseId, product);
   await prisma.$transaction(
     planned.updates.map(({ id, update, currentExtra }) =>
       prisma.bomLine.update({

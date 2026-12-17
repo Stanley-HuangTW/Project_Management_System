@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeftRight, Download } from "lucide-react";
+import { ArrowLeftRight, Download, Flag, Trash2 } from "lucide-react";
 import { Modal } from "@/shared/components/ui/Modal";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { compareBoms, exportBomDiff, type BomDiffResult } from "@/lib/actions/bomDiff";
+import { createBomBaseline, deleteBomBaseline, listBomHistory, type BomHistory, type BomVersionInfo } from "@/lib/actions/bomHistory";
 import { diffStatusLabel, type BomDiffRow } from "@/lib/bomDiff";
 import { actionErrorMessage } from "@/shared/lib/userError";
 
@@ -17,6 +20,40 @@ const refOf = (key: string) => {
 };
 
 const money = (n: number) => n.toLocaleString("zh-TW", { maximumFractionDigits: 2 });
+
+/** 台北時間「2026/12/17 14:05」。 */
+const stamp = (iso: string) =>
+  new Date(iso).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+/** 一份 BOM 有哪些版本可以選:現在、基準線、每天開始時的樣子。 */
+function VersionSelect({ history, value, onChange, testId, className }: { history: BomHistory | null; value: string; onChange: (v: string) => void; testId: string; className: string }) {
+  const baselines = history?.baselines ?? [];
+  const days = history?.days ?? [];
+  return (
+    <select data-bom-diff-version={testId} value={value} onChange={(e) => onChange(e.target.value)} className={className} aria-label="版本">
+      <option value="">現在</option>
+      {baselines.length > 0 && (
+        <optgroup label="基準線">
+          {baselines.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.label}・{stamp(b.createdAt)}
+              {b.createdByName ? `・${b.createdByName}` : ""}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {days.length > 0 && (
+        <optgroup label="每天開始時(當天第一次修改之前)">
+          {days.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.day ? withWeekday(d.day) : stamp(d.createdAt)} 開始時
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </select>
+  );
+}
 
 const STATUS_STYLE: Record<BomDiffRow["status"], string> = {
   added: "bg-green-100 text-green-800 dark:bg-green-950/50 dark:text-green-300",
@@ -74,8 +111,17 @@ export function BomDiffDialog({
     [sources, phaseIndex, phaseName]
   );
 
+  const { confirm } = useDialogs();
   const [baseKey, setBaseKey] = useState("");
   const [targetKey, setTargetKey] = useState("");
+  /** 兩邊各自選的版本:空字串 = 現在,否則是基準線 / 每日快照的 id。 */
+  const [baseVer, setBaseVer] = useState("");
+  const [targetVer, setTargetVer] = useState("");
+  /** 每份 BOM 的歷史版本清單(選到才讀,設定 / 刪除基準線之後重讀)。 */
+  const [histories, setHistories] = useState<Record<string, BomHistory | null>>({});
+  const [baselineName, setBaselineName] = useState("");
+  const [baselineBusy, setBaselineBusy] = useState(false);
+  const [baselineError, setBaselineError] = useState<string | null>(null);
   const [onlyChanged, setOnlyChanged] = useState(true);
   const [loaded, setLoaded] = useState<{ key: string; result: BomDiffResult } | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -96,13 +142,48 @@ export function BomDiffDialog({
       const [base, target] = earlier ? [earlier, cur] : later ? [cur, later] : [cur, other];
       setBaseKey(base?.key ?? "");
       setTargetKey(target?.key ?? "");
+      setBaseVer("");
+      setTargetVer("");
+      setHistories({}); // 開著期間可能又留了新的快照,每次打開都重讀。
+      setBaselineName("");
+      setBaselineError(null);
       setOnlyChanged(true);
       setLoaded(null);
       setExportError(null);
     }
   }
 
-  const pairKey = open && baseKey && targetKey && baseKey !== targetKey ? `${baseKey}|${targetKey}` : null;
+  // 選到的 BOM(兩邊與表格上目前這份)的歷史版本清單:還沒讀過的讀進來。
+  const currentKey = current ? keyOf(current) : "";
+  const wantedKeys = open ? [...new Set([baseKey, targetKey, currentKey].filter(Boolean))] : [];
+  const missingKey = wantedKeys.find((k) => !(k in histories));
+  useEffect(() => {
+    if (!missingKey) return;
+    let cancelled = false;
+    (async () => {
+      let next: BomHistory | null = null;
+      try {
+        const ref = refOf(missingKey);
+        const res = await listBomHistory(boardId, ref.product, ref.phaseId);
+        next = "error" in res ? null : res;
+      } catch {
+        next = null;
+      }
+      if (!cancelled) setHistories((prev) => ({ ...prev, [missingKey]: next }));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [boardId, missingKey]);
+  const reloadHistory = (key: string) => setHistories((prev) => {
+    const { [key]: removed, ...rest } = prev;
+    void removed;
+    return rest;
+  });
+
+  // 同一份 BOM 比不同版本也可以;只有「同一份、同一個版本」才算選了同樣的。
+  const sameSide = baseKey === targetKey && baseVer === targetVer;
+  const pairKey = open && baseKey && targetKey && !sameSide ? `${baseKey}${KEY_SEP}${baseVer}|${targetKey}${KEY_SEP}${targetVer}` : null;
 
   useEffect(() => {
     if (!pairKey) return;
@@ -110,8 +191,7 @@ export function BomDiffDialog({
     (async () => {
       let result: BomDiffResult;
       try {
-        const [b, t] = pairKey.split("|");
-        result = await compareBoms(boardId, refOf(b), refOf(t));
+        result = await compareBoms(boardId, { ...refOf(baseKey), ...(baseVer ? { snapshotId: baseVer } : {}) }, { ...refOf(targetKey), ...(targetVer ? { snapshotId: targetVer } : {}) });
       } catch (e) {
         result = { error: actionErrorMessage(e, "比較失敗") };
       }
@@ -120,6 +200,8 @@ export function BomDiffDialog({
     return () => {
       cancelled = true;
     };
+    // baseKey、targetKey 與兩邊的版本都已經在 pairKey 裡。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boardId, pairKey]);
 
   const shown = pairKey && loaded && loaded.key === pairKey ? loaded.result : null;
@@ -130,7 +212,7 @@ export function BomDiffDialog({
     setExporting(true);
     setExportError(null);
     try {
-      const out = await exportBomDiff(boardId, refOf(baseKey), refOf(targetKey));
+      const out = await exportBomDiff(boardId, { ...refOf(baseKey), ...(baseVer ? { snapshotId: baseVer } : {}) }, { ...refOf(targetKey), ...(targetVer ? { snapshotId: targetVer } : {}) });
       if ("error" in out) return setExportError(out.error);
       const bytes = Uint8Array.from(atob(out.base64), (c) => c.charCodeAt(0));
       const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
@@ -143,6 +225,41 @@ export function BomDiffDialog({
       setExportError(actionErrorMessage(e, "匯出失敗"));
     } finally {
       setExporting(false);
+    }
+  }
+
+  const currentHistory = currentKey ? (histories[currentKey] ?? null) : null;
+  const currentLabel = options.find((o) => o.key === currentKey)?.label ?? "";
+  /** 同一份 BOM 跟過去比:基準 = 最近的基準線(沒有就最近一天的快照),對象 = 現在。 */
+  const quickVersions = currentHistory ? currentHistory.baselines[0] ?? currentHistory.days[0] ?? null : null;
+
+  async function setBaseline() {
+    if (!current || baselineBusy) return;
+    setBaselineBusy(true);
+    setBaselineError(null);
+    try {
+      const res = await createBomBaseline(boardId, current.product, current.phaseId, baselineName);
+      if (res.error) return setBaselineError(res.error);
+      setBaselineName("");
+      reloadHistory(currentKey);
+    } catch (e) {
+      setBaselineError(actionErrorMessage(e, "設定失敗"));
+    } finally {
+      setBaselineBusy(false);
+    }
+  }
+
+  async function removeBaseline(b: BomVersionInfo) {
+    if (!(await confirm(`刪除基準線「${b.label}」?\n(只是拿掉這個記錄點,BOM 本身不受影響。)`, { title: "刪除基準線", confirmLabel: "刪除" }))) return;
+    setBaselineError(null);
+    try {
+      const res = await deleteBomBaseline(boardId, b.id);
+      if (res.error) return setBaselineError(res.error);
+      if (baseVer === b.id) setBaseVer("");
+      if (targetVer === b.id) setTargetVer("");
+      reloadHistory(currentKey);
+    } catch (e) {
+      setBaselineError(actionErrorMessage(e, "刪除失敗"));
     }
   }
 
@@ -166,19 +283,22 @@ export function BomDiffDialog({
         <div className="flex flex-wrap items-end gap-2">
           <label className="block min-w-48 flex-1">
             <span className="mb-1 block text-xs text-neutral-500 dark:text-neutral-400">基準(舊)</span>
-            <select data-bom-diff-base value={baseKey} onChange={(e) => setBaseKey(e.target.value)} className={select}>
+            <select data-bom-diff-base value={baseKey} onChange={(e) => { setBaseKey(e.target.value); setBaseVer(""); }} className={select}>
               {options.map((o) => (
                 <option key={o.key} value={o.key}>
                   {o.label}
                 </option>
               ))}
             </select>
+            <VersionSelect history={histories[baseKey] ?? null} value={baseVer} onChange={setBaseVer} testId="base" className={`${select} mt-1`} />
           </label>
           <button
             type="button"
             onClick={() => {
               setBaseKey(targetKey);
               setTargetKey(baseKey);
+              setBaseVer(targetVer);
+              setTargetVer(baseVer);
             }}
             title="基準與對象對調"
             aria-label="基準與對象對調"
@@ -188,17 +308,99 @@ export function BomDiffDialog({
           </button>
           <label className="block min-w-48 flex-1">
             <span className="mb-1 block text-xs text-neutral-500 dark:text-neutral-400">對象(新)</span>
-            <select data-bom-diff-target value={targetKey} onChange={(e) => setTargetKey(e.target.value)} className={select}>
+            <select data-bom-diff-target value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setTargetVer(""); }} className={select}>
               {options.map((o) => (
                 <option key={o.key} value={o.key}>
                   {o.label}
                 </option>
               ))}
             </select>
+            <VersionSelect history={histories[targetKey] ?? null} value={targetVer} onChange={setTargetVer} testId="target" className={`${select} mt-1`} />
           </label>
         </div>
 
-        {baseKey === targetKey && <p className="text-sm text-neutral-500 dark:text-neutral-400">兩邊選了同一份,請選不同的兩份。</p>}
+        {/* 基準線與歷史:同一份 BOM 不同時間點可以互比。 */}
+        <details data-bom-baselines className="rounded-md border border-neutral-200 text-xs dark:border-neutral-700">
+          <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-2 font-medium text-neutral-700 dark:text-neutral-200">
+            <Flag size={13} /> 基準線與歷史版本
+            <span className="font-normal text-neutral-400 dark:text-neutral-500">
+              (「{currentLabel || "目前這份"}」:{currentHistory ? `${currentHistory.baselines.length} 個基準線、${currentHistory.days.length} 天的記錄` : "讀取中"})
+            </span>
+          </summary>
+          <div className="space-y-2 border-t border-neutral-100 px-3 py-2 dark:border-neutral-800">
+            <p className="text-neutral-500 dark:text-neutral-400">
+              系統每天在這份 BOM 第一次被修改之前,自動留一份<b>當天開始時的樣子</b>(「12/17 開始時」= 12/16 最後一次修改完的樣子;要看 12/17 改完的樣子,選 12/18 開始時或「現在」)。
+              也可以把<b>現在的樣子設成基準線</b>(例如送審版、DVT 凍結),記下名稱、時間與設定的人。上面兩邊的「版本」都可以選這些,就能比同一份 BOM 在不同時間的差異。
+            </p>
+            {quickVersions && current && (
+              <button
+                type="button"
+                data-bom-diff-quick
+                onClick={() => {
+                  setBaseKey(currentKey);
+                  setTargetKey(currentKey);
+                  setBaseVer(quickVersions.id);
+                  setTargetVer("");
+                }}
+                className="rounded-md border border-blue-300 px-2.5 py-1 text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-950/40"
+              >
+                這份 BOM 跟{quickVersions.label ? `基準線「${quickVersions.label}」` : `${quickVersions.day ?? ""} 開始時`}比(對象 = 現在)
+              </button>
+            )}
+            {currentHistory && currentHistory.baselines.length > 0 && (
+              <ul className="divide-y divide-neutral-100 rounded-md border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-700">
+                {currentHistory.baselines.map((b) => (
+                  <li key={b.id} data-bom-baseline={b.id} className="flex items-center justify-between gap-2 px-2 py-1.5">
+                    <span className="min-w-0 flex-1">
+                      <b className="text-neutral-800 dark:text-neutral-100">{b.label}</b>
+                      <span className="ml-2 text-neutral-500 dark:text-neutral-400">
+                        {stamp(b.createdAt)}
+                        {b.createdByName ? `・${b.createdByName}` : ""}・{b.lineCount} 列
+                      </span>
+                    </span>
+                    {currentHistory.canEdit && (
+                      <button type="button" onClick={() => void removeBaseline(b)} className="shrink-0 rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-red-600 dark:hover:bg-neutral-800" aria-label={`刪除基準線「${b.label}」`}>
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {currentHistory?.canEdit && current && (
+              <div
+                className="flex flex-wrap items-center gap-2"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    void setBaseline();
+                  }
+                }}
+              >
+                <input
+                  value={baselineName}
+                  onChange={(e) => setBaselineName(e.target.value)}
+                  placeholder="基準線名稱,例如:送審版"
+                  maxLength={60}
+                  aria-label="基準線名稱"
+                  className="min-w-48 flex-1 rounded-md border border-neutral-300 px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900"
+                />
+                <button
+                  type="button"
+                  data-bom-baseline-create
+                  onClick={() => void setBaseline()}
+                  disabled={baselineBusy || baselineName.trim() === ""}
+                  className="rounded-md bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
+                >
+                  把現在設成基準線
+                </button>
+              </div>
+            )}
+            {baselineError && <p className="text-red-700 dark:text-red-300">{baselineError}</p>}
+          </div>
+        </details>
+
+        {sameSide && <p className="text-sm text-neutral-500 dark:text-neutral-400">兩邊選了同一份 BOM 的同一個版本,請選不同的版本或不同的 BOM。</p>}
         {loading && <p className="text-sm text-neutral-400 dark:text-neutral-500">比較中...</p>}
         {shown && "error" in shown && (
           <p className="rounded-md border border-red-300 bg-red-50 p-2 text-xs text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">

@@ -8,6 +8,7 @@ import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { logAudit } from "@/shared/lib/activityLog";
 import { canEditBoardBudget } from "@/lib/boardBudgetRights";
 import { resyncBomMaterial } from "@/lib/bomMaterial";
+import { recordBomDay } from "@/lib/bomHistory";
 import { UserError } from "@/shared/lib/userError";
 import { asExtra, compactExtra, loadBomColumns } from "@/lib/bomColumnsServer";
 import { copyBomAttachments, removeBomFiles } from "@/lib/bomFilesServer";
@@ -44,6 +45,8 @@ async function loadSelected(boardId: string, product: string, phaseId: string, i
   const known = new Set(loaded.rows.map((r) => r.id));
   const selected = [...new Set(ids)];
   if (selected.some((id) => !known.has(id))) return { error: "有的列找不到(可能已經被刪除),請重新整理後再試" } as const;
+  // 批次動作都是先載入勾選的列再動手:在這裡留今天的快照(今天第一次修改之前的樣子),每個批次動作就都涵蓋到了。
+  await recordBomDay(boardId, phaseId, product);
   return { ...loaded, selected };
 }
 
@@ -286,6 +289,7 @@ export async function bulkMoveBomLines(
   const { rows, flat, selected } = loaded;
   const { rootIds, subtreeIds } = selectionRoots(flat, new Set(selected));
   const same = dest.product === from.product && target.phaseId === from.phaseId;
+  if (!same) await recordBomDay(boardId, target.phaseId, dest.product);
 
   const notes: string[] = [];
   if (same) {
@@ -336,6 +340,7 @@ export async function bulkCopyBomLines(
   if ("error" in loaded) return { error: loaded.error };
   const { flat, selected } = loaded;
   const { rootIds, subtreeIds } = selectionRoots(flat, new Set(selected));
+  await recordBomDay(boardId, target.phaseId, dest.product);
   if (subtreeIds.size > MAX_IDS) return { error: `一次最多複製 ${MAX_IDS} 列(連同子項目),這次有 ${subtreeIds.size} 列` };
 
   const tgt = await loadFlatBom(boardId, dest.product, target.phaseId);

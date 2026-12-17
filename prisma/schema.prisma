@@ -324,6 +324,7 @@ model Board {
   protoUnits     ProtoUnit[]
   protoRowOrders ProtoRowOrder[]
   bomLines       BomLine[]
+  bomSnapshots   BomSnapshot[]
   budgetProducts BudgetProduct[]
   nreLines       NreLine[]
 
@@ -884,6 +885,7 @@ model BudgetPhase {
   reserves    Reserve[]
   labourPlans LabourPlan[]
   bomLines    BomLine[]
+  bomSnapshots BomSnapshot[]
   nreLines    NreLine[]
   estimates   BudgetEstimate[]
 
@@ -1080,6 +1082,42 @@ model BudgetProduct {
 /// 多層:一列可以是「子集」(電池模組、主機板),底下再掛它自己的零件。
 /// 有子項目的那一列不填單價 —— 它的價錢是底下加起來的,兩邊都填就會有
 /// 一個永遠對不起來的數字,而且沒人知道該信哪一個。
+/// BOM 某一個時間點的樣子:手動設的「基準線」,或每天第一次修改之前自動留的「每日」快照,比較 BOM 時可以拿來當一邊。
+enum BomSnapshotKind {
+  BASELINE
+  DAILY
+}
+
+/// 一份 BOM(某個產品、某個階段)在某個時間點的內容。
+///
+/// 每天這份 BOM 第一次被修改之前,系統自動留一份(DAILY,那一天開始時的樣子);要記住某個時間點(例如送審、凍結料單)就手動設基準線(BASELINE),
+/// 記下名稱、時間與設定的人。比較 BOM 時兩邊可以各選「現在」、某個基準線、或某一天開始時的樣子。
+model BomSnapshot {
+  id      String          @id @default(cuid())
+  boardId String
+  board   Board           @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  phaseId String
+  phase   BudgetPhase     @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  product String
+  kind    BomSnapshotKind
+  /// 同一份 BOM 底下的唯一代號:每日是 "day:2026-12-17"(一天只留一份),基準線是 "base:<id>"。
+  key     String
+  /// 基準線的名稱;每日是空字串。
+  label   String          @default("")
+  /// 每日快照是哪一天(台北日期)開始時的樣子;基準線是 null。
+  day     String?
+  /// 當時所有列的內容(BomLineInput[]:id、parentId、名稱、廠商、料號、數量、單價、幣別、匯率、備註、交期、自訂欄位、順序)。
+  lines     Json
+  lineCount Int
+  /// 設定的人(基準線);每日快照是自動留的,沒有。名字也存一份,人之後被刪了還看得到。
+  createdById   String?
+  createdByName String    @default("")
+  createdAt     DateTime  @default(now())
+
+  @@unique([boardId, phaseId, product, key])
+  @@index([boardId, phaseId, product, createdAt])
+}
+
 model BomLine {
   id      String      @id @default(cuid())
   boardId String

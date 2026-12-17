@@ -9,6 +9,7 @@ import { hideBudgetOn } from "@/lib/budgetAccessServer";
 import { logAudit } from "@/shared/lib/activityLog";
 import { canEditBoardBudget } from "@/lib/boardBudgetRights";
 import { resyncBomMaterial } from "@/lib/bomMaterial";
+import { recordBomDay } from "@/lib/bomHistory";
 import { syncProtoUnits } from "@/lib/protoUnitsServer";
 import { MAX_PASTED_BOM_ROWS, leadTimeOf, type PastedBomRow } from "@/lib/bomPaste";
 import { getSystemSettings } from "@/shared/actions/systemSettings";
@@ -185,6 +186,8 @@ export async function renameProduct(boardId: string, from: string, to: string): 
     prisma.protoUnit.updateMany({ where: { boardId, product: from }, data: { product: next } }),
     prisma.protoRowOrder.updateMany({ where: { boardId, product: from }, data: { product: next } }),
     prisma.bomLine.updateMany({ where: { boardId, product: from }, data: { product: next } }),
+    // BOM 的歷史(基準線、每日快照)跟著新名字。
+    prisma.bomSnapshot.updateMany({ where: { boardId, product: from }, data: { product: next } }),
   ]);
   await logAudit("COST", guard.session.userId, `產品「${from}」改名為「${next}」`, boardId);
   revalidatePath(`/boards/${boardId}`);
@@ -238,9 +241,11 @@ export async function deleteProduct(boardId: string, product: string): Promise<{
     prisma.protoPlan.findMany({ where: { boardId, product }, select: { phaseId: true }, distinct: ["phaseId"] }),
   ]);
   const files = await prisma.bomAttachment.findMany({ where: { boardId, bomLine: { product } }, select: { url: true } });
-  const [bom, proto] = await prisma.$transaction([
+  const [bom, , proto] = await prisma.$transaction([
     // 子項目靠外鍵連帶刪除,所以只刪最上層那幾列再算筆數不準——直接刪整個產品的所有列。
     prisma.bomLine.deleteMany({ where: { boardId, product } }),
+    // 產品沒了,它 BOM 的歷史(基準線、每日快照)也一起拿掉。
+    prisma.bomSnapshot.deleteMany({ where: { boardId, product } }),
     prisma.protoPlan.deleteMany({ where: { boardId, product } }),
     prisma.budgetProduct.deleteMany({ where: { boardId, name: product } }),
     prisma.protoRowOrder.deleteMany({ where: { boardId, product } }),
@@ -444,6 +449,7 @@ export async function upsertBomLine(
     }
   }
 
+  await recordBomDay(boardId, phaseId, product);
   if (draft.id) {
     const existing = await prisma.bomLine.findUnique({
       where: { id: draft.id },
@@ -577,6 +583,7 @@ export async function deleteBomLine(boardId: string, id: string): Promise<{ erro
     }
   }
   const files = await prisma.bomAttachment.findMany({ where: { bomLineId: { in: [...doomed] } }, select: { url: true } });
+  await recordBomDay(boardId, line.phaseId, line.product);
   await prisma.bomLine.delete({ where: { id } });
   await removeBomFiles(files.map((f) => f.url));
   await logAudit("COST", session.userId, `刪除 BOM 項目「${line.name}」`, boardId);
@@ -609,6 +616,7 @@ export async function setBomLineLevel(
   if (result.moves.length === 0) return {};
 
   const oldLevel = flat.find((l) => l.id === lineId)!.depth + 1;
+  await recordBomDay(boardId, phaseId, product);
   await prisma.$transaction(
     result.moves.map((m) => prisma.bomLine.update({ where: { id: m.id }, data: { parentId: m.parentId, order: m.order } }))
   );
@@ -782,6 +790,7 @@ export async function pasteBomLines(
   const rateRows = codes.length ? await prisma.exchangeRate.findMany({ where: { code: { in: codes } }, select: { code: true, rate: true } }) : [];
   const rateOf = new Map(rateRows.map((r) => [r.code, Number(r.rate)]));
 
+  await recordBomDay(boardId, phaseId, productName);
   const skipped: string[] = [];
   const clean: PastedBomRow[] = [];
   for (const r of rows) {
