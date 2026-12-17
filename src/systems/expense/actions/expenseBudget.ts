@@ -21,6 +21,8 @@ import {
 } from "@/systems/expense/lib/expenseBudget";
 import { applyManualBudgetLines, loadBudgetLines, loadManualCells } from "@/systems/expense/lib/expenseBudgetServer";
 import { canSignNow, currentStep, planSteps, progressText, stepDisplayLabel, type ExpenseRequestStatus, type ExpenseStepKind } from "@/systems/expense/lib/expense";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
+import { buildExpenseBudgetWorkbook } from "@/systems/expense/lib/expenseBudgetWorkbook";
 import { loadDefaultDefs, nreRequesterProblem, requireExpenseActor, resolveSteps } from "@/systems/expense/lib/expenseServer";
 import type { ExpenseStepDto } from "@/systems/expense/actions/expense";
 
@@ -111,6 +113,27 @@ export async function getExpenseBudgetRequest(id: string): Promise<ExpenseBudget
   const session = await requireExpenseActor();
   const row = await prisma.expenseBudgetRequest.findFirst({ where: { id, ...visibleWhere(session) }, include });
   return row ? (await toDtos([row], session))[0] : null;
+}
+
+/**
+ * 匯出一張預算申請單成 Excel(橫向 A4 一頁寬,印出來請主管紙筆簽核)。跟畫面一樣只有看得到這張單的人(管理者、申請人、簽核的人)能匯出。
+ */
+export async function exportExpenseBudgetRequest(id: string): Promise<{ filename: string; base64: string } | { error: string }> {
+  const request = await getExpenseBudgetRequest(id);
+  if (!request) return { error: "找不到這張預算申請單,或你沒有權限" };
+  const buffer = await buildExpenseBudgetWorkbook({
+    numberLabel: request.numberLabel,
+    boardName: request.boardName,
+    applicantName: request.applicantName,
+    status: request.status,
+    note: request.note,
+    submittedAt: request.submittedAt,
+    lines: request.lines,
+    steps: request.steps,
+    exportedOn: taipeiTodayIso(),
+  });
+  const safe = (name: string) => name.replace(/[\\/:*?"<>|]/g, "_").slice(0, 60);
+  return { filename: `${request.numberLabel}-${safe(request.boardName)}.xlsx`, base64: buffer.toString("base64") };
 }
 
 /** 輪到我簽的預算申請單。 */
