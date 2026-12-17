@@ -176,6 +176,15 @@ export type ExpenseBudgetDraft = {
  * 專案預算申請單的預覽:伺服器端重新讀這個專案的 NRE 報價、人力表與 BOM 估算,跟已核准的預算比,
  * 列出這次要申請的各列。只有這個專案的 PMD / Project Leader(或管理者)、看得到預算金額的人才能用。
  */
+/**
+ * 同一個專案同一時間只能有一張簽核中的預算申請:兩張單的內容會是同一批 NRE 報價 / 人力 / BOM 估算,
+ * 不然老闆會對同一筆資訊簽兩次、核准時又互相擋下。要重新申請,先等那一張簽完或撤回。
+ */
+async function pendingRequestProblem(boardId: string, db: Pick<Prisma.TransactionClient, "expenseBudgetRequest"> = prisma): Promise<string | null> {
+  const pending = await db.expenseBudgetRequest.findFirst({ where: { boardId, status: "PENDING" }, orderBy: { number: "asc" }, select: { number: true } });
+  return pending ? `這個專案已經有一張簽核中的預算申請 ${formatBudgetNumber(pending.number)},同一筆資訊不能重複申請。請等它簽完,或先撤回再重新送出。` : null;
+}
+
 export async function getExpenseBudgetDraft(boardId: string): Promise<{ draft?: ExpenseBudgetDraft; error?: string }> {
   const session = await requireExpenseActor();
   const board = await prisma.board.findFirst({ where: { id: boardId, ...accessibleBoardWhere(session) }, select: { id: true, name: true } });
@@ -185,7 +194,8 @@ export async function getExpenseBudgetDraft(boardId: string): Promise<{ draft?: 
   const [{ lines, skipped }, defs, manualCells] = await Promise.all([loadBudgetLines(boardId), loadDefaultDefs(), loadManualCells(boardId)]);
   const total = budgetLinesTotal(lines);
   const plan = planSteps({ steps: await resolveSteps(defs, { boardId, groupId: null, applicantId: session.userId }), amount: Math.max(total, 0), applicantId: session.userId });
-  return { draft: { boardId, boardName: board.name, lines, skipped, manualCells, total, flow: plan.steps.map((s) => s.label), problems: plan.problems } };
+  const pending = await pendingRequestProblem(boardId);
+  return { draft: { boardId, boardName: board.name, lines, skipped, manualCells, total, flow: plan.steps.map((s) => s.label), problems: [...(pending ? [pending] : []), ...plan.problems] } };
 }
 
 /** 核准時把快照帶入核准預算(同一個 transaction):快照跟現況不一樣就擋下,請申請人重新送出。 */
@@ -213,6 +223,8 @@ export async function submitExpenseBudgetRequest(boardId: string, note: string, 
   if (!board) return { error: "找不到這個專案,或你沒有權限" };
   const denied = await nreRequesterProblem(session, boardId);
   if (denied) return { error: denied.replace("從 NRE 報價單提出申請", "提出專案預算申請") };
+  const already = await pendingRequestProblem(boardId);
+  if (already) return { error: already };
 
   const auto = await loadBudgetLines(boardId);
   // 手動設定:階段 / 類別 / 金額都在伺服器端對照現況檢查,不信畫面送來的「之前已核准」。
@@ -230,6 +242,10 @@ export async function submitExpenseBudgetRequest(boardId: string, note: string, 
   try {
     created = await prisma.$transaction(
       async (tx) => {
+        // 送出的同時別人也送了:在 transaction 裡再擋一次(同一個專案的兩次送出不會都成功)。
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"expense-budget:" + boardId}))`;
+        const dup = await pendingRequestProblem(boardId, tx);
+        if (dup) throw new UserError(dup);
         const row = await tx.expenseBudgetRequest.create({
           data: {
             status,

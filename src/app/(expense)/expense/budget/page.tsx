@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listExpenseBudgetRequests } from "@/systems/expense/actions/expenseBudget";
 import { requireExpenseSession } from "@/systems/expense/lib/expenseServer";
+import { ExpenseBudgetActions } from "@/systems/expense/components/ExpenseBudgetActions";
 import { StatusBadge, StepProgress, money } from "@/systems/expense/components/expenseUi";
 
 /** 預算申請:第 1 階段 —— 專案的 PMD / Project Leader 把整案的預估(NRE 報價、人力表、BOM)請老闆同意,核准後才變成核准預算。 */
@@ -33,6 +34,7 @@ export default async function ExpenseBudgetListPage() {
                 <th className="px-3 py-2 text-right font-medium">增減合計</th>
                 <th className="px-3 py-2 text-left font-medium">狀態</th>
                 <th className="px-3 py-2 text-left font-medium">簽核進度</th>
+                <th className="px-3 py-2 text-right font-medium">操作</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 dark:divide-neutral-700">
@@ -51,6 +53,9 @@ export default async function ExpenseBudgetListPage() {
                   </td>
                   <td className="px-3 py-2">
                     <StepProgress steps={r.steps} status={r.status} />
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                    <ExpenseBudgetActions request={r} cancelOnly />
                   </td>
                 </tr>
               ))}

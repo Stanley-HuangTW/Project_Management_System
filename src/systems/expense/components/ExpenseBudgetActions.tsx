@@ -11,7 +11,7 @@ const danger = "rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium
 const plain = "rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800";
 
 /** 預算申請單上的動作:輪到我簽(核准 / 退回)、申請人撤回。 */
-export function ExpenseBudgetActions({ request }: { request: ExpenseBudgetDto }) {
+export function ExpenseBudgetActions({ request, cancelOnly = false }: { request: ExpenseBudgetDto; /** 列表上只放「撤回」(簽核要點進單的頁面)。 */ cancelOnly?: boolean }) {
   const router = useRouter();
   const { confirm, prompt, notify } = useDialogs();
   const [busy, setBusy] = useState(false);
@@ -50,7 +50,7 @@ export function ExpenseBudgetActions({ request }: { request: ExpenseBudgetDto })
 
   return (
     <div className="flex flex-wrap items-center gap-2" data-expense-budget-actions>
-      {request.canSign && (
+      {request.canSign && !cancelOnly && (
         <>
           <button type="button" disabled={busy} onClick={() => void sign("APPROVED")} data-budget-approve className={approve}>
             核准
