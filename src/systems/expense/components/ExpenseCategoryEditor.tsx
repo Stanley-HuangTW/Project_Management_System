@@ -14,7 +14,7 @@ const newUid = () => `n${Date.now().toString(36)}${++seq}`;
 /**
  * 一個 NRE 大項(A–E)的編輯區,像 Excel 表格一樣三階:大項(標題列)→ 會計科目(會計代碼 | 會計名稱 | 備註 | 預算類別)→ 子項(項目名稱)。
  * 每一階都能直接改、新增、刪除:科目一列(它底下的子項在右邊一格一個、最後一格新增);最下面一列新增科目;
- * 沒掛在任何科目底下的子項放在「不指定科目」(每個科目底下都選得到)。刪掉科目,它底下的子項移到「不指定科目」。
+ * 沒掛在任何科目底下的子項放在「不指定科目」(申請時只有還沒選會計科目才選得到)。刪掉科目,它底下的子項移到「不指定科目」。
  * 大項標題列右邊是這一類的簽核流程:預設沿用「預設簽核流程」,取消勾選才自己編人員與順序(編輯器放在下面)。
  */
 export function ExpenseCategoryEditor({
@@ -252,7 +252,7 @@ export function ExpenseCategoryEditor({
               <tr data-subject-orphans className="align-top">
                 <td colSpan={4} className="p-2 text-xs text-neutral-500 dark:text-neutral-400">
                   <span className="font-medium text-neutral-700 dark:text-neutral-200">不指定科目的子項</span>
-                  <span className="ml-1">(這一類每個會計科目底下都選得到;科目被刪掉的子項也會移到這裡)</span>
+                  <span className="ml-1">(沒掛在任何會計科目底下,申請時只有「還沒選會計科目」才選得到;科目被刪掉的子項也會移到這裡)</span>
                 </td>
                 <td className="p-1" colSpan={2}>
                   <div className="space-y-1">

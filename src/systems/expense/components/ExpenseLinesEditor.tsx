@@ -29,12 +29,12 @@ export function applySubItem(line: DraftLine, sub: Pick<NreSubItemInfo, "name" |
 }
 
 /**
- * 這一列選了會計科目之後,可以選的子項:掛在這個科目底下的,加上沒指定科目(每個科目底下都選得到)的;
+ * 這一列選了會計科目之後,可以選的子項:只列掛在這個科目底下的(沒指定科目的子項不列,不然會混進別的科目);
  * 還沒選科目就全部列出(選了掛在某科目的子項,科目會跟著帶出)。
  */
 export function subItemsForSubject(subItems: NreSubItemInfo[], subject: string): NreSubItemInfo[] {
   if (!subject) return subItems;
-  return subItems.filter((s) => !s.subject || s.subject === subject);
+  return subItems.filter((s) => s.subject === subject);
 }
 
 export const draftTotal = (draft: DraftLine[]): number => draft.reduce((t, l) => t + (Number.isFinite(Number(l.amount)) ? Number(l.amount) : 0), 0);

@@ -68,9 +68,9 @@ describe("子項依會計科目列出", () => {
     { id: "2", category: "PROTOTYPE" as const, name: "機台模型購買", subject: "1681 研發測試用設備成本", order: 1 },
     { id: "3", category: "PROTOTYPE" as const, name: "其他備註", subject: "", order: 2 },
   ];
-  it("選了科目:只列掛在這個科目底下的,加上沒指定科目的", () => {
-    expect(subItemsForSubject(subs, "6360 材料費").map((s) => s.id)).toEqual(["1", "3"]);
-    expect(subItemsForSubject(subs, "6326 雜項購置").map((s) => s.id)).toEqual(["3"]);
+  it("選了科目:只列掛在這個科目底下的,沒指定科目的子項不列", () => {
+    expect(subItemsForSubject(subs, "6360 材料費").map((s) => s.id)).toEqual(["1"]);
+    expect(subItemsForSubject(subs, "6326 雜項購置")).toEqual([]);
   });
   it("還沒選科目:全部列出(選了掛在某科目的子項,科目會跟著帶出)", () => {
     expect(subItemsForSubject(subs, "")).toHaveLength(3);
