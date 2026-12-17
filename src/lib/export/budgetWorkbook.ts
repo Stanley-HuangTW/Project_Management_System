@@ -11,6 +11,8 @@ export type SheetColumn = {
   width?: number;
   /** money:台幣金額(千分位,合計列加總);number:一般數字(千分位、最多兩位小數,合計列加總);text:文字。 */
   kind?: "text" | "money" | "number";
+  /** 合計列不加總這一欄(例如天數:加起來沒有意義)。 */
+  noSum?: boolean;
 };
 
 export type SheetCell = string | number | null;
@@ -24,7 +26,16 @@ export type SheetSpec = {
   rows: SheetCell[][];
   /** 要不要在最下面放合計列(money / number 欄各自加總)。 */
   totals?: boolean;
+  /** 每一列的群組層級(0 = 最上層、1 = 它底下…),照 rows 的順序;有的話表上左邊出現 Excel 的 1、2、3 收合按鈕,摘要列在子項的上面。 */
+  outline?: number[];
+  /** 要粗體的列(rows 的索引),例如各單位的小計列。 */
+  boldRows?: number[];
+  /** 預設在表頭加篩選箭頭(每個欄位可以排序、篩選);設成 false 就不加。 */
+  autoFilter?: boolean;
 };
+
+/** Excel 的群組最多 7 層。 */
+export const MAX_OUTLINE_LEVEL = 7;
 
 export type BudgetWorkbookInput = {
   boardName: string;
@@ -95,8 +106,15 @@ export async function buildBudgetWorkbook(input: BudgetWorkbookInput): Promise<B
     });
 
     let r = headerRow + 1;
-    for (const values of spec.rows) {
+    let maxLevel = 0;
+    for (const [index, values] of spec.rows.entries()) {
       const row = ws.getRow(r);
+      const level = Math.min(spec.outline?.[index] ?? 0, MAX_OUTLINE_LEVEL);
+      if (level > 0) {
+        row.outlineLevel = level;
+        maxLevel = Math.max(maxLevel, level);
+      }
+      if (spec.boldRows?.includes(index)) row.font = { bold: true };
       spec.columns.forEach((c, i) => {
         const value = values[i] ?? null;
         const cell = row.getCell(i + 1);
@@ -113,7 +131,7 @@ export async function buildBudgetWorkbook(input: BudgetWorkbookInput): Promise<B
       const total = ws.getRow(r);
       total.getCell(1).value = "合計";
       spec.columns.forEach((c, i) => {
-        if (c.kind !== "money" && c.kind !== "number") return;
+        if ((c.kind !== "money" && c.kind !== "number") || c.noSum) return;
         const sum = spec.rows.reduce((t, values) => t + (typeof values[i] === "number" ? (values[i] as number) : 0), 0);
         const cell = total.getCell(i + 1);
         cell.value = { formula: `SUM(${columnLetter(i)}${first}:${columnLetter(i)}${last})`, result: sum };
@@ -121,6 +139,15 @@ export async function buildBudgetWorkbook(input: BudgetWorkbookInput): Promise<B
       });
       total.font = { bold: true };
       for (let c = 1; c <= columns; c++) total.getCell(c).border = { top: { style: "thin" }, bottom: { style: "double" } };
+    }
+    if (maxLevel > 0) {
+      // 摘要列(上層)在子項的上面,收合按鈕才在對的位置;跟樣機 BOM 的匯出一樣。
+      ws.properties.outlineProperties = { summaryBelow: false, summaryRight: true };
+      ws.properties.outlineLevelRow = maxLevel;
+    }
+    // 表頭的篩選箭頭:每個欄位可以排序與篩選(預設的排序已經是階段的先後)。合計列不在篩選範圍裡。
+    if (spec.autoFilter !== false && spec.rows.length > 0) {
+      ws.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: last, column: columns } };
     }
     if (spec.rows.length === 0) {
       ws.getCell(headerRow + 1, 1).value = "(沒有資料)";

@@ -20,7 +20,8 @@ import {
   bomSheet,
   budgetSheet,
   labourPlanSheet,
-  labourSheetSheet,
+  labourMatrixSheet,
+  labourPhaseSheet,
   nreSheet,
   protoSheet,
   type BomExportInput,
@@ -58,6 +59,11 @@ export async function exportBudgetWorkbook(
   const scopeLabel = whole ? "整個專案" : picked!.name;
   const inScope = whole ? phases : [picked!];
   const phaseName = (id: string | null) => (id === null ? "整個專案" : (phases.find((p) => p.id === id)?.name ?? ""));
+  /** 階段在人力表上的先後(POC = 0、EVT1 = 1…):每張表預設都照這個排。 */
+  const phaseIndex = (id: string | null) => {
+    const i = id === null ? -1 : phases.findIndex((p) => p.id === id);
+    return i < 0 ? null : i;
+  };
   // 看不到預算金額的人:人力表與樣機計畫的載入函式自己會處理,其餘(都是金額)整個不放。
   const hidden = await hideBudgetOn(boardId, session);
   const moneyParts: BudgetExportPart[] = ["budget", "nre", "bom", "labourPlan"];
@@ -66,15 +72,15 @@ export async function exportBudgetWorkbook(
   for (const part of wanted) {
     if (hidden && moneyParts.includes(part)) continue;
     try {
-      const spec = await buildPart(part);
-      if (spec) sheets.push(spec);
+      const built = await buildPart(part);
+      if (built) sheets.push(...(Array.isArray(built) ? built : [built]));
     } catch (err) {
       console.error(`[budgetExport] ${part} 匯出失敗`, err);
     }
   }
   if (sheets.length === 0) return { error: hidden ? "你的角色看不到預算金額,沒有可以匯出的內容" : "沒有可以匯出的內容(這個範圍還沒有資料,或你沒有權限看)" };
 
-  async function buildPart(part: BudgetExportPart): Promise<SheetSpec | null> {
+  async function buildPart(part: BudgetExportPart): Promise<SheetSpec | SheetSpec[] | null> {
     switch (part) {
       case "budget": {
         const rows: BudgetRowInput[] = [];
@@ -94,20 +100,46 @@ export async function exportBudgetWorkbook(
         let lines: NreLineRow[];
         if (whole) lines = (await getNreProject(boardId))?.lines ?? [];
         else lines = (await getNreSheet(picked!.id))?.lines ?? [];
-        return nreSheet(lines, phaseName, scopeLabel);
+        return nreSheet(lines, phaseName, scopeLabel, phaseIndex);
       }
       case "labourSheet": {
         const view = await getLabourSheetView(boardId);
         if (!view) return null;
-        const labels = new Map(view.units.map((u) => [u.code, u.label]));
-        const byPhase = view.sheet.byPhase.filter((p) => whole || p.phaseId === picked!.id);
-        return labourSheetSheet(byPhase, (code) => labels.get(code) ?? code, scopeLabel);
+        const phaseRows = view.phases.filter((p) => whole || p.id === picked!.id);
+        const variance = new Map(view.variances.map((v) => [v.phaseId, v]));
+        const totals = new Map(view.sheet.byPhase.map((p) => [p.phaseId, p]));
+        const phaseSheet = labourPhaseSheet(
+          phaseRows.map((p) => ({
+            phaseName: p.name,
+            startDate: p.startDate,
+            endDate: p.endDate,
+            byDiscipline: totals.get(p.id)?.byDiscipline ?? [],
+            actualDays: variance.get(p.id)?.actualDays ?? null,
+            daysVariance: variance.get(p.id)?.daysVariance ?? null,
+          })),
+          view.units,
+          scopeLabel
+        );
+        // 名額 × 月份:單一階段只放它涵蓋的月份(月份鍵是 "YYYY-MM")。
+        const from = whole ? null : picked && phaseRows[0]?.startDate.slice(0, 7);
+        const to = whole ? null : phaseRows[0]?.endDate.slice(0, 7);
+        const months = view.sheet.months.filter((m) => !from || !to || (m >= from && m <= to));
+        const matrix = labourMatrixSheet({
+          months,
+          units: view.units,
+          slots: view.slots,
+          slotTotals: new Map(view.sheet.slotTotals.map((t) => [t.slotId, t])),
+          unitTotals: new Map(view.sheet.byDiscipline.map((d) => [d.discipline, d])),
+          partial: !whole,
+          scopeLabel,
+        });
+        return [phaseSheet, matrix];
       }
       case "proto": {
         const view = await getProtoPlanView(boardId);
         if (!view) return null;
         const machines = view.machines.filter((m) => whole || m.phaseId === picked!.id);
-        return protoSheet(machines, (id) => phaseName(id), scopeLabel);
+        return protoSheet(machines, (id) => phaseName(id), scopeLabel, phaseIndex);
       }
       case "bom": {
         const ctx = await getBomContext(boardId);

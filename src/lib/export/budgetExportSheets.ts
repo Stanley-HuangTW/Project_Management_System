@@ -21,6 +21,15 @@ export const PART_TITLES: Record<BudgetExportPart, string> = {
   labourPlan: "人力規劃彙總",
 };
 
+/**
+ * 預設排序:階段照階段的先後(POC → EVT → DVT → PVT → MP,也就是人力表上排的順序),涵蓋整個專案的放最後;
+ * 同一個階段裡再照原本的順序。穩定排序,所以同階段的列維持畫面上的先後。
+ */
+export function sortByPhase<T>(items: T[], phaseIndexOf: (item: T) => number | null): T[] {
+  const key = (item: T) => phaseIndexOf(item) ?? Number.MAX_SAFE_INTEGER;
+  return items.map((item, i) => ({ item, i })).sort((a, b) => key(a.item) - key(b.item) || a.i - b.i).map((x) => x.item);
+}
+
 export type BudgetRowInput = {
   phase: string;
   category: CostCategory;
@@ -74,7 +83,18 @@ const sectionOfCategory = (category: string): string => {
   return section ? `${section.code} ${section.label.replace(/\s*\(.*\)\s*$/, "")}` : category;
 };
 
-export function nreSheet(lines: NreLineInput[], phaseName: (id: string | null) => string, scopeLabel: string): SheetSpec {
+const sectionIndexOf = (category: string): number => {
+  const i = NRE_SECTIONS.findIndex((s) => (s.categories as string[]).includes(category));
+  return i < 0 ? NRE_SECTIONS.length : i;
+};
+
+export function nreSheet(
+  lines: NreLineInput[],
+  phaseName: (id: string | null) => string,
+  scopeLabel: string,
+  /** 階段在人力表上的先後(POC = 0…);沒給就維持原本的順序。 */
+  phaseIndex: (id: string | null) => number | null = () => null
+): SheetSpec {
   return {
     name: PART_TITLES.nre,
     title: `${PART_TITLES.nre}(${scopeLabel})`,
@@ -94,7 +114,11 @@ export function nreSheet(lines: NreLineInput[], phaseName: (id: string | null) =
       { header: "核准預算", width: 16 },
       { header: "備註", width: 22 },
     ],
-    rows: lines.map((l) => [
+    // 同一個階段裡照大項 A → E 排,再來維持畫面上的先後。
+    rows: sortByPhase(
+      [...lines].sort((a, b) => sectionIndexOf(a.category) - sectionIndexOf(b.category)),
+      (l) => (l.phaseId === null ? null : phaseIndex(l.phaseId))
+    ).map((l) => [
       phaseName(l.phaseId) || WHOLE_PROJECT_LABEL,
       sectionOfCategory(l.category),
       l.subject || null,
@@ -113,30 +137,157 @@ export function nreSheet(lines: NreLineInput[], phaseName: (id: string | null) =
   };
 }
 
-export type LabourPhaseInput = { phaseName: string; byDiscipline: { discipline: string; personMonths: number; amount: number }[] };
+/** 兩個 "YYYY-MM-DD" 之間含頭尾共幾天。 */
+export function inclusiveDays(start: string, end: string): number {
+  const toDay = (iso: string) => Math.floor(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000);
+  return toDay(end) - toDay(start) + 1;
+}
 
-/** 人力表:每個階段、每個有人月的單位一列。 */
-export function labourSheetSheet(phases: LabourPhaseInput[], unitLabel: (code: string) => string, scopeLabel: string): SheetSpec {
+export type LabourPhaseInput = {
+  phaseName: string;
+  startDate: string;
+  endDate: string;
+  byDiscipline: { discipline: string; personMonths: number; amount: number }[];
+  /** 看板上對到的那一列現在的天數與跟人力表排的差幾天;沒對到看板的階段是 null。 */
+  actualDays: number | null;
+  daysVariance: number | null;
+};
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * 人力表(階段):每個階段一列——起訖日期、天數、各單位的人月、合計人月與金額,再加上看板現在的天數與差幾天。
+ * 跟畫面上的「各單位人月預算」「當初排的 vs 現在要的」同一份計算。
+ */
+export function labourPhaseSheet(phases: LabourPhaseInput[], units: { code: string; label: string }[], scopeLabel: string): SheetSpec {
   return {
-    name: PART_TITLES.labourSheet,
-    title: `${PART_TITLES.labourSheet}(${scopeLabel})`,
+    name: "人力表-階段",
+    title: `${PART_TITLES.labourSheet}・各階段時間與人力(${scopeLabel})`,
     note: "人月與金額依人力表目前的名額、個人月薪(管理者才看得到)或單位標準月薪算;階段的人月是月份重疊天數比例分攤",
     columns: [
-      { header: "階段", width: 14 },
-      { header: "單位", width: 18 },
-      { header: "人月", kind: "number" },
-      { header: "金額", kind: "money" },
+      { header: "階段", width: 12 },
+      { header: "開始日", width: 12 },
+      { header: "結束日", width: 12 },
+      { header: "天數", kind: "number", width: 8, noSum: true },
+      ...units.map((u) => ({ header: `${u.label} 人月`, kind: "number" as const, width: 12 })),
+      { header: "合計人月", kind: "number" },
+      { header: "合計金額", kind: "money" },
+      { header: "看板現在的天數", kind: "number", width: 14, noSum: true },
+      { header: "比人力表多(少)幾天", kind: "number", width: 16, noSum: true },
     ],
-    rows: phases.flatMap((p) =>
-      p.byDiscipline.filter((d) => d.personMonths > 0 || d.amount > 0).map((d) => [p.phaseName, unitLabel(d.discipline), d.personMonths, d.amount])
-    ),
+    rows: phases.map((p) => [
+      p.phaseName,
+      p.startDate,
+      p.endDate,
+      inclusiveDays(p.startDate, p.endDate),
+      ...units.map((u) => {
+        const v = p.byDiscipline.find((d) => d.discipline === u.code)?.personMonths ?? 0;
+        return v > 0 ? v : null;
+      }),
+      round2(p.byDiscipline.reduce((t, d) => t + d.personMonths, 0)),
+      p.byDiscipline.reduce((t, d) => t + d.amount, 0),
+      p.actualDays,
+      p.daysVariance,
+    ]),
     totals: true,
+  };
+}
+
+export type LabourSlotInput = { id: string; discipline: string; label: string; func: string; ownerName: string; months: Record<string, number> };
+
+/**
+ * 人力表(名額 × 月份):跟畫面上的人力表一樣,每個單位一列小計(粗體、群組的上層),底下是它的名額,逐月填的人月;
+ * 最後是每月總人數。只放 months 裡給的月份(單一階段就是那個階段涵蓋的月份)。
+ * partial = true(只放一部分月份)時,人月與金額照放進來的月份重算:金額 = 這個名額的月薪 × 人月。
+ */
+export function labourMatrixSheet(input: {
+  months: string[];
+  units: { code: string; label: string }[];
+  slots: LabourSlotInput[];
+  slotTotals: Map<string, { personMonths: number; amount: number }>;
+  unitTotals: Map<string, { personMonths: number; amount: number }>;
+  partial: boolean;
+  scopeLabel: string;
+}): SheetSpec {
+  const { months, units, slots, slotTotals, unitTotals, partial, scopeLabel } = input;
+  const rows: SheetSpec["rows"] = [];
+  const outline: number[] = [];
+  const boldRows: number[] = [];
+  const headcount = months.map(() => 0);
+  let grandPm = 0;
+  let grandAmount = 0;
+
+  for (const unit of units) {
+    const mine = slots.filter((s) => s.discipline === unit.code);
+    const unitMonthSums = months.map(() => 0);
+    const slotRows: SheetSpec["rows"] = [];
+    let unitPm = 0;
+    let unitAmount = 0;
+    for (const slot of mine) {
+      const cells = months.map((m) => {
+        const v = slot.months[m] ?? 0;
+        return v > 0 ? round2(v) : null;
+      });
+      cells.forEach((v, i) => {
+        unitMonthSums[i] += v ?? 0;
+        headcount[i] += v ?? 0;
+      });
+      const total = slotTotals.get(slot.id);
+      const shown = round2(cells.reduce<number>((t, v) => t + (v ?? 0), 0));
+      // 單一階段只放一部分月份:金額 = 這個名額一個月多少錢 × 放進來的人月。
+      const rate = total && total.personMonths > 0 ? total.amount / total.personMonths : 0;
+      const amount = partial ? Math.round(rate * shown) : (total?.amount ?? 0);
+      const pm = partial ? shown : (total?.personMonths ?? shown);
+      unitPm += pm;
+      unitAmount += amount;
+      slotRows.push([unit.label, slot.label, slot.func || null, slot.ownerName || null, ...cells, pm, amount]);
+    }
+    if (mine.length === 0) continue;
+    if (!partial) {
+      const ut = unitTotals.get(unit.code);
+      if (ut) {
+        unitPm = ut.personMonths;
+        unitAmount = ut.amount;
+      }
+    }
+    boldRows.push(rows.length);
+    outline.push(0);
+    rows.push([unit.label, `${unit.label} 小計`, null, null, ...unitMonthSums.map((v) => (v > 0 ? round2(v) : null)), round2(unitPm), unitAmount]);
+    for (const r of slotRows) {
+      outline.push(1);
+      rows.push(r);
+    }
+    grandPm += unitPm;
+    grandAmount += unitAmount;
+  }
+  boldRows.push(rows.length);
+  outline.push(0);
+  rows.push(["全部", "每月總人數", null, null, ...headcount.map((v) => (v > 0 ? round2(v) : null)), round2(grandPm), grandAmount]);
+
+  return {
+    name: "人力表-名額月份",
+    title: `${PART_TITLES.labourSheet}・名額 × 月份(${scopeLabel})`,
+    note: partial
+      ? "月份欄位是這個階段涵蓋的月份;人月合計是這些月份的合計(跨階段的月份整月都算進來,跟階段人月照天數比例分攤不同)。單位的列可以收合"
+      : "每個格子是那個月投入的人月(1 = 整個月全職);單位的列可以收合",
+    columns: [
+      { header: "單位", width: 14 },
+      { header: "名額", width: 18 },
+      { header: "職稱 / 說明", width: 20 },
+      { header: "人員", width: 14 },
+      ...months.map((m) => ({ header: m, kind: "number" as const, width: 8 })),
+      { header: "人月合計", kind: "number" as const, width: 11 },
+      { header: "金額", kind: "money" as const },
+    ],
+    rows,
+    outline,
+    boldRows,
   };
 }
 
 export type ProtoMachineInput = { product: string; phaseId: string; unit: string; seq: number; label: string; items: { name: string }[] };
 
-export function protoSheet(machines: ProtoMachineInput[], phaseName: (id: string) => string, scopeLabel: string): SheetSpec {
+export function protoSheet(machines: ProtoMachineInput[], phaseName: (id: string) => string, scopeLabel: string, phaseIndex: (id: string) => number | null = () => null): SheetSpec {
   return {
     name: PART_TITLES.proto,
     title: `${PART_TITLES.proto}(${scopeLabel})`,
@@ -149,7 +300,7 @@ export function protoSheet(machines: ProtoMachineInput[], phaseName: (id: string
       { header: "名稱", width: 30 },
       { header: "使用這台的工作項", width: 40 },
     ],
-    rows: machines.map((m) => [phaseName(m.phaseId), m.product, m.unit, m.seq, m.label, m.items.map((i) => i.name).join("、") || null]),
+    rows: sortByPhase(machines, (m) => phaseIndex(m.phaseId)).map((m) => [phaseName(m.phaseId), m.product, m.unit, m.seq, m.label, m.items.map((i) => i.name).join("、") || null]),
   };
 }
 
@@ -157,16 +308,23 @@ export type BomExportInput = { product: string; phaseName: string; unitCostTwd: 
 
 export function bomSheet(boms: BomExportInput[], scopeLabel: string): SheetSpec {
   const rows: SheetSpec["rows"] = [];
+  // 階層用 Excel 的「群組」:每份 BOM 一列【單台成本】是最上層(收起來只剩這一列),BOM LEVEL N 在第 N 層,
+  // 跟樣機 BOM 的匯出一樣,左邊的 1、2、3… 按鈕可以一次收合 / 展開某一層以下。
+  const outline: number[] = [];
+  const boldRows: number[] = [];
   for (const bom of boms) {
+    boldRows.push(rows.length);
+    outline.push(0);
     rows.push([bom.phaseName, bom.product, 0, `【單台成本】`, null, null, null, null, null, null, bom.unitCostTwd, null, null]);
     for (const n of bom.nodes) {
+      outline.push(n.depth + 1);
       rows.push([bom.phaseName, bom.product, n.depth + 1, n.name, n.vendor || null, n.partNumber || null, n.qty, n.unitPrice, n.currency, n.fxRate, n.extendedTwd, n.deliveryDate ? `${n.deliveryDate} 週` : null, n.note || null]);
     }
   }
   return {
     name: PART_TITLES.bom,
     title: `${PART_TITLES.bom}(${scopeLabel})`,
-    note: "BOM LEVEL 0 那一列是這份 BOM 單台成本(台幣);小計 = 單價 × 匯率 × 數量(子集由底下加總),不加總整欄(會重複算子集)",
+    note: "BOM LEVEL 0 那一列是這份 BOM 單台成本(台幣),左邊的 1、2、3… 可以收合;小計 = 單價 × 匯率 × 數量(子集由底下加總),不加總整欄(會重複算子集)",
     columns: [
       { header: "階段", width: 12 },
       { header: "產品", width: 20 },
@@ -183,6 +341,8 @@ export function bomSheet(boms: BomExportInput[], scopeLabel: string): SheetSpec 
       { header: "備註", width: 22 },
     ],
     rows,
+    outline,
+    boldRows,
   };
 }
 

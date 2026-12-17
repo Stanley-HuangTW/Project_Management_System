@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { buildBudgetWorkbook, sheetNameOf, type SheetSpec } from "./budgetWorkbook";
-import { bomSheet, budgetSheet, labourPlanSheet, labourSheetSheet, nreSheet, protoSheet } from "./budgetExportSheets";
+import { bomSheet, budgetSheet, inclusiveDays, labourMatrixSheet, labourPhaseSheet, labourPlanSheet, nreSheet, protoSheet, sortByPhase } from "./budgetExportSheets";
 import type { BomNode } from "@/lib/bom";
 
 async function load(sheets: SheetSpec[]) {
@@ -44,6 +44,17 @@ describe("buildBudgetWorkbook", () => {
     expect(wb.getWorksheet("空的")!.getCell(5, 1).text).toBe("(沒有資料)");
   });
 
+  it("表頭有篩選箭頭(每個欄位可以排序、篩選),範圍不含合計列;群組層級與粗體列寫進去", async () => {
+    const wb = await load([{ ...spec, outline: [0, 1], boldRows: [0] }]);
+    const ws = wb.getWorksheet("階段預算")!;
+    expect(ws.autoFilter).toBe("A4:C6");
+    expect([ws.getRow(5).outlineLevel, ws.getRow(6).outlineLevel]).toEqual([0, 1]);
+    expect(ws.getRow(5).font?.bold).toBe(true);
+    expect(ws.properties.outlineProperties?.summaryBelow).toBe(false);
+    const off = await load([{ ...spec, autoFilter: false }]);
+    expect(off.getWorksheet("階段預算")!.autoFilter).toBeFalsy();
+  });
+
   it("沒有任何表也不會壞(放一張說明用的空表)", async () => {
     const wb = await load([]);
     expect(wb.worksheets).toHaveLength(1);
@@ -66,19 +77,87 @@ describe("各張表", () => {
       (id) => (id === "p1" ? "POC" : ""),
       "整個專案"
     );
-    expect(s.rows[0].slice(0, 7)).toEqual(["整個專案", "D 委外與認證", "6390-01 勞務費(申報扣繳)", null, "底盤開發", "工研院", "2026-08-03(週一) ~ 2026-11-30(週一)"]);
-    expect(s.rows[0][11]).toBe("已進 1,500,000");
-    expect(s.rows[1].slice(0, 5)).toEqual(["POC", "A 樣機製作", "6360 材料費", "物料", "ID設計"]);
-    expect(s.rows[1][11]).toBe("未進預算");
+    // 預設排序:階段先、涵蓋整個專案放最後。
+    expect(s.rows[0].slice(0, 5)).toEqual(["POC", "A 樣機製作", "6360 材料費", "物料", "ID設計"]);
+    expect(s.rows[0][11]).toBe("未進預算");
+    expect(s.rows[1].slice(0, 7)).toEqual(["整個專案", "D 委外與認證", "6390-01 勞務費(申報扣繳)", null, "底盤開發", "工研院", "2026-08-03(週一) ~ 2026-11-30(週一)"]);
+    expect(s.rows[1][11]).toBe("已進 1,500,000");
   });
 
-  it("人力表:只列有人月的單位;單位用顯示名稱", () => {
-    const s = labourSheetSheet(
-      [{ phaseName: "EVT", byDiscipline: [{ discipline: "EE", personMonths: 2.89, amount: 433205 }, { discipline: "SW", personMonths: 0, amount: 0 }] }],
-      (c) => (c === "EE" ? "EE 電機" : c),
-      "EVT"
+  it("人力表(階段):起訖日期、天數、各單位人月、合計、看板現在的天數與差幾天;天數與差幾天不加總", async () => {
+    const s = labourPhaseSheet(
+      [
+        { phaseName: "POC", startDate: "2026-07-01", endDate: "2026-12-28", byDiscipline: [{ discipline: "EE", personMonths: 2.89, amount: 433205 }, { discipline: "ME", personMonths: 1.1, amount: 100000 }], actualDays: 222, daysVariance: 41 },
+        { phaseName: "EVT1", startDate: "2026-11-20", endDate: "2027-03-18", byDiscipline: [{ discipline: "EE", personMonths: 2.09, amount: 313735 }], actualDays: null, daysVariance: null },
+      ],
+      [{ code: "EE", label: "EE 電機" }, { code: "ME", label: "ME 機構" }],
+      "整個專案"
     );
-    expect(s.rows).toEqual([["EVT", "EE 電機", 2.89, 433205]]);
+    expect(s.columns.map((c) => c.header)).toEqual(["階段", "開始日", "結束日", "天數", "EE 電機 人月", "ME 機構 人月", "合計人月", "合計金額", "看板現在的天數", "比人力表多(少)幾天"]);
+    expect(s.rows[0]).toEqual(["POC", "2026-07-01", "2026-12-28", 181, 2.89, 1.1, 3.99, 533205, 222, 41]);
+    expect(s.rows[1]).toEqual(["EVT1", "2026-11-20", "2027-03-18", 119, 2.09, null, 2.09, 313735, null, null]);
+    expect(s.columns.filter((c) => c.noSum).map((c) => c.header)).toEqual(["天數", "看板現在的天數", "比人力表多(少)幾天"]);
+    const wb = await load([s]);
+    const ws = wb.getWorksheet("人力表-階段")!;
+    expect(ws.getCell(7, 4).value).toBeNull(); // 天數那一欄的合計列是空的
+    expect((ws.getCell(7, 7).value as ExcelJS.CellFormulaValue).result).toBe(6.08);
+  });
+
+  it("人力表(名額 × 月份):每個單位一列小計(粗體、群組上層),底下是它的名額;最後一列每月總人數", () => {
+    const s = labourMatrixSheet({
+      months: ["2026-07", "2026-08"],
+      units: [{ code: "EE", label: "EE 電機" }, { code: "SW", label: "SW 軟體" }],
+      slots: [
+        { id: "a", discipline: "EE", label: "EE1", func: "EE DM", ownerName: "TBH", months: { "2026-07": 1, "2026-08": 0.5 } },
+        { id: "b", discipline: "EE", label: "EE2", func: "", ownerName: "Alan", months: { "2026-08": 1 } },
+      ],
+      slotTotals: new Map([["a", { personMonths: 1.5, amount: 150 }], ["b", { personMonths: 1, amount: 100 }]]),
+      unitTotals: new Map([["EE", { personMonths: 2.5, amount: 250 }]]),
+      partial: false,
+      scopeLabel: "整個專案",
+    });
+    expect(s.rows.map((r) => r.slice(0, 2))).toEqual([["EE 電機", "EE 電機 小計"], ["EE 電機", "EE1"], ["EE 電機", "EE2"], ["全部", "每月總人數"]]);
+    expect(s.rows[0].slice(4)).toEqual([1, 1.5, 2.5, 250]);
+    expect(s.rows[1].slice(2)).toEqual(["EE DM", "TBH", 1, 0.5, 1.5, 150]);
+    expect(s.rows[3].slice(4)).toEqual([1, 1.5, 2.5, 250]);
+    expect(s.outline).toEqual([0, 1, 1, 0]);
+    expect(s.boldRows).toEqual([0, 3]);
+  });
+
+  it("人力表(名額 × 月份)單一階段只放它的月份,人月與金額照放進來的月份重算", () => {
+    const s = labourMatrixSheet({
+      months: ["2026-08"],
+      units: [{ code: "EE", label: "EE 電機" }],
+      slots: [{ id: "a", discipline: "EE", label: "EE1", func: "", ownerName: "", months: { "2026-07": 1, "2026-08": 0.5 } }],
+      slotTotals: new Map([["a", { personMonths: 1.5, amount: 150 }]]),
+      unitTotals: new Map([["EE", { personMonths: 1.5, amount: 150 }]]),
+      partial: true,
+      scopeLabel: "EVT",
+    });
+    expect(s.rows[1].slice(4)).toEqual([0.5, 0.5, 50]);
+    expect(s.rows[0].slice(4)).toEqual([0.5, 0.5, 50]);
+  });
+
+  it("預設排序:階段照先後(POC → EVT → DVT → PVT),涵蓋整個專案放最後,同階段維持原本的順序", () => {
+    const idx = new Map([["p1", 0], ["p2", 1], ["p3", 2]]);
+    const lines = [{ id: "d", p: "p3" }, { id: "a", p: "p1" }, { id: "w", p: null }, { id: "c", p: "p2" }, { id: "b", p: "p1" }];
+    expect(sortByPhase(lines, (l) => (l.p === null ? null : (idx.get(l.p) ?? null))).map((l) => l.id)).toEqual(["a", "b", "c", "d", "w"]);
+  });
+
+  it("NRE 報價單:階段先後 → 同階段內大項 A → E → 涵蓋整個專案最後", () => {
+    const line = (description: string, phaseId: string | null, category: string) => ({ phaseId, category, description, vendor: "", startDate: null, endDate: null, basis: "", quantity: null, unitPrice: null, amount: 1, note: "", appliedAmount: null, subItemName: "", subject: "" });
+    const s = nreSheet(
+      [line("模具", "dvt", "TOOLING"), line("打樣", "poc", "PROTOTYPE"), line("認證", "dvt", "CERTIFICATION"), line("專案", null, "COMMISSIONED"), line("設備", "poc", "EQUIPMENT"), line("樣品2", "poc", "PROTOTYPE")],
+      (id) => (id === "poc" ? "POC" : id === "dvt" ? "DVT" : ""),
+      "整個專案",
+      (id) => (id === "poc" ? 0 : id === "dvt" ? 3 : null)
+    );
+    expect(s.rows.map((r) => r[4])).toEqual(["打樣", "樣品2", "設備", "模具", "認證", "專案"]);
+  });
+
+  it("天數是含頭尾的", () => {
+    expect(inclusiveDays("2026-07-01", "2026-07-01")).toBe(1);
+    expect(inclusiveDays("2026-12-30", "2027-01-02")).toBe(4);
   });
 
   it("樣機計畫、人力規劃彙總", () => {
