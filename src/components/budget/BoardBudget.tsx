@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { BoardWithData } from "@/shared/types/board";
+import { Download } from "lucide-react";
 import { listBudgetPhases } from "@/lib/actions/labourSheet";
+import { exportBudgetWorkbook } from "@/lib/actions/budgetExport";
+import { BUDGET_EXPORT_PARTS } from "@/lib/export/budgetExportSheets";
+import { actionErrorMessage } from "@/shared/lib/userError";
+import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { getMyBudgetAccess } from "@/lib/actions/dmScope";
 import { BudgetPanel } from "./BudgetPanel";
 import { NreQuoteSheet } from "./NreQuoteSheet";
@@ -35,6 +40,8 @@ export function BoardBudget({ board }: { board: BoardWithData }) {
   const [rawView, setView] = useState<"phase" | "nre" | "sheet" | "proto" | "bom" | "labour">("phase");
   // 看不到預算金額的人(不是管理者、看板擁有者、專案負責角色、看板指名的人或組織主管),這幾個分頁(都是金額)整個不放;伺服器那邊也會擋。
   const [hideBudget, setHideBudget] = useState(false);
+  const { notify } = useDialogs();
+  const [exporting, setExporting] = useState(false);
   const moneyViews = ["phase", "nre", "bom", "labour"];
   const view = hideBudget && moneyViews.includes(rawView) ? "sheet" : rawView;
 
@@ -55,6 +62,33 @@ export function BoardBudget({ board }: { board: BoardWithData }) {
       cancelled = true;
     };
   }, [board.id]);
+
+  /**
+   * 匯出 Excel:階段預算分頁 = 這個範圍(整個專案 / 選的階段)的全部——階段預算、NRE 報價單、人力表、樣機計畫、樣機 BOM、人力規劃彙總,
+   * 一個檔案、一張表一個工作表;NRE 報價單分頁選整個專案 = 各階段的 NRE 報價單。單一階段的 NRE 報價單有自己的匯出入(在表上)。
+   */
+  async function exportExcel() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const out = await exportBudgetWorkbook(board.id, phaseId || WHOLE_PROJECT, view === "nre" ? ["nre"] : BUDGET_EXPORT_PARTS);
+      if ("error" in out) {
+        await notify(out.error, { title: "無法匯出" });
+        return;
+      }
+      const bytes = Uint8Array.from(atob(out.base64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = out.filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      await notify(actionErrorMessage(err, "匯出失敗"), { title: "無法匯出" });
+    } finally {
+      setExporting(false);
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -121,6 +155,24 @@ export function BoardBudget({ board }: { board: BoardWithData }) {
                 </option>
               ))}
             </select>
+            {(view === "phase" || (view === "nre" && phaseId === WHOLE_PROJECT)) && (
+              <button
+                type="button"
+                data-budget-export
+                onClick={() => void exportExcel()}
+                disabled={exporting}
+                title={
+                  view === "nre"
+                    ? "把各階段的 NRE 報價單匯出成 Excel(一個檔案)"
+                    : phaseId === WHOLE_PROJECT
+                      ? "把整個專案各階段的預算、NRE 報價單、人力表、樣機計畫、樣機 BOM、人力規劃彙總匯出成 Excel(一個檔案、一張表一個工作表)"
+                      : "把這個階段的預算、NRE 報價單、人力表、樣機計畫、樣機 BOM 匯出成 Excel(一個檔案、一張表一個工作表)"
+                }
+                className="flex items-center gap-1.5 rounded-md border border-neutral-300 px-2.5 py-1 text-xs text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800"
+              >
+                <Download size={13} /> {exporting ? "匯出中..." : "匯出 Excel"}
+              </button>
+            )}
             {phaseId === WHOLE_PROJECT ? (
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 {view === "nre"

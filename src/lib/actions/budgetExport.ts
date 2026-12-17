@@ -1,0 +1,141 @@
+"use server";
+
+import { prisma } from "@/shared/lib/prisma";
+import { requireSession } from "@/shared/lib/session";
+import { requireBoardAccess } from "@/shared/lib/boardAccess";
+import { logAudit } from "@/shared/lib/activityLog";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
+import { hideBudgetOn } from "@/lib/budgetAccessServer";
+import { COST_CATEGORIES } from "@/lib/budget";
+import { getBudgetView } from "@/lib/actions/budget";
+import { getNreProject, getNreSheet, type NreLineRow } from "@/lib/actions/nre";
+import { getLabourSheetView } from "@/lib/actions/labourSheet";
+import { getProtoPlanView } from "@/lib/actions/protoPlan";
+import { getBomContext, getBomView } from "@/lib/actions/bom";
+import { getLabourPlanView } from "@/lib/actions/labourPlan";
+import { buildBudgetWorkbook, type SheetSpec } from "@/lib/export/budgetWorkbook";
+import {
+  BUDGET_EXPORT_PARTS,
+  PART_TITLES,
+  bomSheet,
+  budgetSheet,
+  labourPlanSheet,
+  labourSheetSheet,
+  nreSheet,
+  protoSheet,
+  type BomExportInput,
+  type BudgetExportPart,
+  type BudgetRowInput,
+} from "@/lib/export/budgetExportSheets";
+
+/**
+ * 預算頁的「匯出 Excel」:依選的範圍(整個專案 / 某個階段)與要的分頁,把預算相關的表放進同一個活頁簿。
+ * 每一張表都用那個分頁自己的載入函式,所以權限(看得到預算金額、DM 的可見範圍…)跟畫面完全一樣;
+ * 載入不到的(沒權限、沒資料)那張表就不放。唯讀,不會改任何資料。
+ */
+
+// "use server" 檔案只能匯出 async 函式,所以這個不匯出;畫面那邊(BoardBudget)用的是同一個值。
+const WHOLE_PROJECT_SCOPE = "__project__";
+
+export async function exportBudgetWorkbook(
+  boardId: string,
+  scope: string,
+  parts: BudgetExportPart[]
+): Promise<{ filename: string; base64: string } | { error: string }> {
+  const session = await requireSession();
+  await requireBoardAccess(boardId, session);
+  const wanted = BUDGET_EXPORT_PARTS.filter((p) => parts.includes(p));
+  if (wanted.length === 0) return { error: "沒有選要匯出的內容" };
+
+  const [board, phases] = await Promise.all([
+    prisma.board.findUnique({ where: { id: boardId }, select: { name: true } }),
+    prisma.budgetPhase.findMany({ where: { boardId }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
+  ]);
+  if (!board) return { error: "找不到這個看板" };
+  const whole = scope === WHOLE_PROJECT_SCOPE;
+  const picked = whole ? null : phases.find((p) => p.id === scope);
+  if (!whole && !picked) return { error: "找不到這個階段" };
+  const scopeLabel = whole ? "整個專案" : picked!.name;
+  const inScope = whole ? phases : [picked!];
+  const phaseName = (id: string | null) => (id === null ? "整個專案" : (phases.find((p) => p.id === id)?.name ?? ""));
+  // 看不到預算金額的人:人力表與樣機計畫的載入函式自己會處理,其餘(都是金額)整個不放。
+  const hidden = await hideBudgetOn(boardId, session);
+  const moneyParts: BudgetExportPart[] = ["budget", "nre", "bom", "labourPlan"];
+
+  const sheets: SheetSpec[] = [];
+  for (const part of wanted) {
+    if (hidden && moneyParts.includes(part)) continue;
+    try {
+      const spec = await buildPart(part);
+      if (spec) sheets.push(spec);
+    } catch (err) {
+      console.error(`[budgetExport] ${part} 匯出失敗`, err);
+    }
+  }
+  if (sheets.length === 0) return { error: hidden ? "你的角色看不到預算金額,沒有可以匯出的內容" : "沒有可以匯出的內容(這個範圍還沒有資料,或你沒有權限看)" };
+
+  async function buildPart(part: BudgetExportPart): Promise<SheetSpec | null> {
+    switch (part) {
+      case "budget": {
+        const rows: BudgetRowInput[] = [];
+        for (const phase of inScope) {
+          const view = await getBudgetView({ kind: "phase", id: phase.id });
+          if (!view) continue;
+          for (const category of COST_CATEGORIES) {
+            const line = view.summary.lines.find((l) => l.category === category);
+            const nre = Math.round(view.nre.byCategory[category] ?? 0);
+            if (!line || (line.budget === 0 && line.actual === 0 && line.committed === 0 && nre === 0)) continue;
+            rows.push({ phase: phase.name, category, budget: line.budget, nre, actual: line.actual, committed: line.committed, remaining: line.remaining });
+          }
+        }
+        return budgetSheet(rows, scopeLabel);
+      }
+      case "nre": {
+        let lines: NreLineRow[];
+        if (whole) lines = (await getNreProject(boardId))?.lines ?? [];
+        else lines = (await getNreSheet(picked!.id))?.lines ?? [];
+        return nreSheet(lines, phaseName, scopeLabel);
+      }
+      case "labourSheet": {
+        const view = await getLabourSheetView(boardId);
+        if (!view) return null;
+        const labels = new Map(view.units.map((u) => [u.code, u.label]));
+        const byPhase = view.sheet.byPhase.filter((p) => whole || p.phaseId === picked!.id);
+        return labourSheetSheet(byPhase, (code) => labels.get(code) ?? code, scopeLabel);
+      }
+      case "proto": {
+        const view = await getProtoPlanView(boardId);
+        if (!view) return null;
+        const machines = view.machines.filter((m) => whole || m.phaseId === picked!.id);
+        return protoSheet(machines, (id) => phaseName(id), scopeLabel);
+      }
+      case "bom": {
+        const ctx = await getBomContext(boardId);
+        if (!ctx) return null;
+        const boms: BomExportInput[] = [];
+        const order = new Map(ctx.phases.map((p, i) => [p.id, i]));
+        const sources = ctx.sources
+          .filter((s) => whole || s.phaseId === picked!.id)
+          .sort((a, b) => (order.get(a.phaseId) ?? 0) - (order.get(b.phaseId) ?? 0) || a.product.localeCompare(b.product));
+        for (const s of sources) {
+          const view = await getBomView(boardId, s.product, s.phaseId);
+          if (view) boms.push({ product: s.product, phaseName: phaseName(s.phaseId), unitCostTwd: view.unitCostTwd, nodes: view.lines });
+        }
+        return bomSheet(boms, scopeLabel);
+      }
+      case "labourPlan": {
+        // 人力規劃彙總是看板工作項 × 單位,不分階段:只有整個專案才放。
+        if (!whole) return null;
+        const view = await getLabourPlanView(boardId);
+        if (!view) return null;
+        return labourPlanSheet(view.summary.rows, view.units, scopeLabel);
+      }
+    }
+  }
+
+  const buffer = await buildBudgetWorkbook({ boardName: board.name, scopeLabel, exportedOn: taipeiTodayIso(), sheets });
+  const safe = (name: string) => name.replace(/[\\/:*?"<>|]/g, "_").slice(0, 60);
+  const what = wanted.length === BUDGET_EXPORT_PARTS.length ? "預算" : wanted.map((p) => PART_TITLES[p]).join("+");
+  await logAudit("COST", session.userId, `匯出「${board.name}」${scopeLabel} 的預算 Excel(${sheets.map((s) => s.name).join("、")})`, boardId);
+  return { filename: `${safe(board.name)}-${safe(scopeLabel)}-${safe(what)}.xlsx`, base64: buffer.toString("base64") };
+}
