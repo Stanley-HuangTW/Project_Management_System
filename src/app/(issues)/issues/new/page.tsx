@@ -7,7 +7,7 @@ import { emptyIssueInput } from "@/systems/issues/lib/issueTypes";
 import { loadConnection } from "@/systems/issues/lib/issueMantisServer";
 
 export default async function NewIssuePage() {
-  const { role } = await requireIssueSession();
+  const { session, role } = await requireIssueSession();
   const [options, users] = await Promise.all([listIssueOptions(), listIssueUsers()]);
   const handling = role === "MANAGER" || role === "HANDLER";
   const mantisEnabled = !!(await loadConnection())?.enabled;
@@ -24,6 +24,7 @@ export default async function NewIssuePage() {
         canEditHandling={handling}
         canAssign={role === "MANAGER"}
         mantisCreatable={handling && mantisEnabled}
+        reporterName={session.name}
       />
     </div>
   );

@@ -1,16 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MultiSelect } from "@/shared/components/ui/MultiSelect";
 import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
+import { Paperclip, X } from "lucide-react";
 import { createIssueCase, updateIssueCase } from "@/systems/issues/actions/issueCases";
+import { uploadIssueFile } from "@/systems/issues/actions/issueAttachments";
 import { ISSUE_KIND_LABELS, ISSUE_PRIORITY_LABELS, ISSUE_STATUS_LABELS } from "@/systems/issues/lib/issueCase";
 import { partLabel, type IssueOptionDto } from "@/systems/issues/lib/issueOptions";
-import type { IssueCaseInput, IssueUserDto } from "@/systems/issues/lib/issueTypes";
+import { MAX_ISSUE_FILE_SIZE, MAX_ISSUE_FILES, type IssueCaseInput, type IssueUserDto } from "@/systems/issues/lib/issueTypes";
+import { formatFileSize } from "@/shared/lib/bomFiles";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
-import { inputClass, primaryButtonClass } from "./issueUi";
+import { buttonClass, inputClass, primaryButtonClass } from "./issueUi";
 
 function Field({ label, hint, children, wide }: { label: string; hint?: string; children: React.ReactNode; wide?: boolean }) {
   return (
@@ -38,6 +41,7 @@ export function IssueForm({
   locked,
   mantisLock,
   mantisCreatable,
+  reporterName,
 }: {
   mode: "create" | "edit";
   caseId?: string;
@@ -52,6 +56,8 @@ export function IssueForm({
   mantisLock?: { status: boolean; priority: boolean; content: boolean };
   /** 新增時顯示「同時建立到 Mantis」:Mantis 連線啟用,而且這個人是管理者或處理人。 */
   mantisCreatable?: boolean;
+  /** 新增時顯示「回報人」:送出時系統自動記成目前登入的人,這裡只是讓畫面誠實。 */
+  reporterName?: string;
 }) {
   const router = useRouter();
   const { notify } = useDialogs();
@@ -59,6 +65,9 @@ export function IssueForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // 新增時可以一起附檔案:案件建好後才上傳(案件編號要等送出才產生)。
+  const [files, setFiles] = useState<File[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const set = <K extends keyof IssueCaseInput>(k: K, value: IssueCaseInput[K]) => {
     setSaved(false);
@@ -88,6 +97,19 @@ export function IssueForm({
         const out = await createIssueCase(v);
         // Mantis 那邊沒建成功(案件已經建好):先讓使用者看到原因再進案件頁。
         if (out.mantisNote) await notify(out.mantisNote, { title: "建立到 Mantis" });
+        // 附件一個一個傳;案件已經建好,傳不成功的列出來,請到案件頁重傳。
+        const failed: string[] = [];
+        for (const f of files) {
+          try {
+            const fd = new FormData();
+            fd.append("file", f);
+            const r = await uploadIssueFile(out.id, fd);
+            if (r.error) failed.push(`${f.name}:${r.error}`);
+          } catch (err) {
+            failed.push(`${f.name}:${actionErrorMessage(err, "上傳失敗")}`);
+          }
+        }
+        if (failed.length > 0) await notify(`案件已建立,但這些附件沒有傳成功,請到案件頁重新上傳:\n${failed.join("\n")}`, { title: "附件上傳" });
         router.push(`/issues/${out.id}`);
         return;
       }
@@ -99,6 +121,20 @@ export function IssueForm({
     } finally {
       setSaving(false);
     }
+  }
+
+  function addFiles(list: FileList | null) {
+    if (!list) return;
+    const next = [...files];
+    const problems: string[] = [];
+    for (const f of Array.from(list)) {
+      if (f.size === 0) problems.push(`${f.name}:這個檔案是空的`);
+      else if (f.size > MAX_ISSUE_FILE_SIZE) problems.push(`${f.name}:檔案太大了(上限 ${MAX_ISSUE_FILE_SIZE / 1024 / 1024} MB)`);
+      else if (next.length >= MAX_ISSUE_FILES) problems.push(`${f.name}:附件太多了(最多 ${MAX_ISSUE_FILES} 個)`);
+      else next.push(f);
+    }
+    setFiles(next);
+    setError(problems.length ? problems.join(";") : null);
   }
 
   const reportOff = !canEditReport;
@@ -123,6 +159,12 @@ export function IssueForm({
         {reportOff && mode === "edit" && (
           <p className="mb-3 rounded bg-neutral-50 px-3 py-2 text-xs text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
             {locked ? "案件已確認完成並鎖定,只有管理者可以修改。" : "你不能修改這個案件的回報內容。"}
+          </p>
+        )}
+        {mode === "create" && reporterName && (
+          <p className="mb-3 text-sm text-neutral-600 dark:text-neutral-300" data-testid="reporter-name">
+            回報人:<span className="font-medium text-neutral-900 dark:text-neutral-100">{reporterName}</span>
+            <span className="ml-1.5 text-xs text-neutral-400">(自動帶入你登入的帳號,送出後不能改)</span>
           </p>
         )}
         <div className={grid}>
@@ -168,6 +210,38 @@ export function IssueForm({
             <textarea disabled={reportOff || !!mantisLock?.content} rows={3} value={v.behavior} onChange={(e) => set("behavior", e.target.value)} className={inputClass} />
           </Field>
         </div>
+        {mode === "create" && (
+          <div className="mt-3" data-testid="new-attachments">
+            <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">附件(選填)</span>
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              className="hidden"
+              data-testid="new-attachment-file"
+              onChange={(e) => {
+                addFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <ul className="mb-2 space-y-1">
+              {files.map((f, i) => (
+                <li key={`${f.name}-${i}`} className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-200" data-testid="new-attachment-item">
+                  <Paperclip size={13} className="shrink-0 text-neutral-400" />
+                  <span className="min-w-0 truncate">{f.name}</span>
+                  <span className="shrink-0 text-xs text-neutral-400">{formatFileSize(f.size)}</span>
+                  <button type="button" onClick={() => setFiles(files.filter((_, k) => k !== i))} title="移除" className="ml-auto text-neutral-400 hover:text-red-600">
+                    <X size={13} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={saving} className={buttonClass}>
+              <Paperclip size={13} /> 加附件
+            </button>
+            <span className="ml-2 text-[11px] text-neutral-400">照片、PDF、Excel、CSV、Word 等都可以,單檔 {MAX_ISSUE_FILE_SIZE / 1024 / 1024} MB 以內;送出案件時一起上傳。</span>
+          </div>
+        )}
       </section>
 
       {(mode === "edit" || canEditHandling) && (
