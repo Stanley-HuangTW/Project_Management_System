@@ -44,6 +44,13 @@ describe("預算申請單匯出 Excel", () => {
     expect(all.some((t) => t.includes("EVT 階段預算"))).toBe(true);
   });
 
+  it("左上方放公司 LOGO(一張圖片),標題在 A1 往右縮排", async () => {
+    const ws = await load();
+    expect(ws.getImages()).toHaveLength(1);
+    expect(ws.getCell(1, 1).alignment?.indent).toBeGreaterThan(0);
+    expect(ws.getCell(1, 1).value).toBe("專案預算申請單 EB-0007");
+  });
+
   it("明細帶階段、子項與會計科目、人力各單位人月;人力明細不重複加總,合計等於各列金額加總", async () => {
     const ws = await load();
     const all = texts(ws);

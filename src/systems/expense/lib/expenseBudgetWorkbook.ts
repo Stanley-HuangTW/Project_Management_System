@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { addLogoToTitleBand } from "@/shared/lib/xlsxLogo";
 import { EXPENSE_STATUS_LABELS, signerWithVia, type ExpenseRequestStatus } from "@/systems/expense/lib/expense";
 import { budgetLinesTotal, lineDelta, type BudgetLine } from "@/systems/expense/lib/expenseBudget";
 
@@ -67,6 +68,7 @@ export async function buildExpenseBudgetWorkbook(input: ExpenseBudgetWorkbookInp
   const title = ws.getCell(r, 1);
   title.value = `專案預算申請單 ${input.numberLabel}`;
   title.font = { bold: true, size: 16 };
+  addLogoToTitleBand(wb, ws);
   r += 2;
 
   const info: [string, string][] = [
