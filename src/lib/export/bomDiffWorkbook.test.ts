@@ -1,3 +1,4 @@
+import { LOGO_ROWS as T } from "@/shared/lib/xlsxLogo";
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { summariseBom, type BomLineInput } from "../bom";
@@ -50,7 +51,7 @@ describe("buildBomDiffWorkbook", () => {
 
   it("只列有變動的列與它們的上層,沒變的主機板不列;摘要與差額都對", async () => {
     const ws = await read(await buildBomDiffWorkbook({ boardName: "M3 專案", baseLabel: "M-100 / EVT", targetLabel: "M-100 / DVT", diff }));
-    const cell = (r: number, c: number) => String(ws.getCell(r, c).value ?? "");
+    const cell = (r: number, c: number) => String(ws.getCell(r + T, c).value ?? "");
     expect(cell(1, 2)).toBe("M3 專案");
     expect(cell(2, 2)).toBe("M-100 / EVT");
     expect(cell(3, 2)).toBe("M-100 / DVT");
@@ -62,7 +63,7 @@ describe("buildBomDiffWorkbook", () => {
     const headerRow = 7;
     expect(cell(headerRow, 1)).toBe("狀態");
     const rows: string[][] = [];
-    for (let r = headerRow + 1; r <= ws.rowCount; r++) rows.push([cell(r, 1), cell(r, 3)]);
+    for (let r = headerRow + 1; r <= ws.rowCount - T; r++) rows.push([cell(r, 1), cell(r, 3)]);
     expect(rows).toEqual([
       ["子項有變動", "電池模組"],
       ["修改", "電芯"],
@@ -70,20 +71,20 @@ describe("buildBomDiffWorkbook", () => {
       ["移除", "舊外殼"],
     ]);
     const cellRow = headerRow + 2;
-    expect(ws.getCell(cellRow, 6).value).toBe(1330);
-    expect(ws.getCell(cellRow, 7).value).toBe(1680);
-    expect(ws.getCell(cellRow, 8).value).toBe(350);
+    expect(ws.getCell(cellRow + T, 6).value).toBe(1330);
+    expect(ws.getCell(cellRow + T, 7).value).toBe(1680);
+    expect(ws.getCell(cellRow + T, 8).value).toBe(350);
     const added = headerRow + 3;
-    expect(ws.getCell(added, 6).value).toBeNull();
-    expect(ws.getCell(added, 8).value).toBe(450);
+    expect(ws.getCell(added + T, 6).value).toBeNull();
+    expect(ws.getCell(added + T, 8).value).toBe(450);
     const removed = headerRow + 4;
-    expect(ws.getCell(removed, 7).value).toBeNull();
-    expect(ws.getCell(removed, 8).value).toBe(-300);
+    expect(ws.getCell(removed + T, 7).value).toBeNull();
+    expect(ws.getCell(removed + T, 8).value).toBe(-300);
   });
 
   it("沒有差異:寫一句話,不是空表", async () => {
     const same = diffBoms(base, base, BUILT_IN_BOM_COLUMNS);
     const ws = await read(await buildBomDiffWorkbook({ boardName: "B", baseLabel: "A", targetLabel: "A", diff: same }));
-    expect(String(ws.getCell(8, 1).value)).toBe("兩份 BOM 沒有差異。");
+    expect(String(ws.getCell(8 + T, 1).value)).toBe("兩份 BOM 沒有差異。");
   });
 });

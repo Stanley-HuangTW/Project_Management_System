@@ -1,3 +1,4 @@
+import { addLogoToTitleBand } from "@/shared/lib/xlsxLogo";
 import ExcelJS from "exceljs";
 import type { BoardWithData, ColumnData, GroupData, ItemData, UserOption } from "@/shared/types/board";
 import { computeWbsCodes } from "@/shared/lib/wbs";
@@ -1429,6 +1430,12 @@ export async function buildGanttWorkbook(
   buildBudgetSheet(workbook, options.budgets ?? []);
   buildBurndownSheet(workbook, options.budgets ?? []);
   buildDelaySheet(workbook, options.delay ?? { projectDelay: 0, noBaseline: true, culprits: [] });
+
+  // LOGO:A1 是標題的工作表(甘特圖、預算、燃盡、延遲、假日)放在左上方;設定與下拉選單用的清單表不放。
+  for (const sheet of workbook.worksheets) {
+    if (sheet.name === "Settings" || sheet.name === "Lists") continue;
+    addLogoToTitleBand(workbook, sheet);
+  }
 
   const arrayBuffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(arrayBuffer);

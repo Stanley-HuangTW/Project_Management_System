@@ -1,3 +1,4 @@
+import { LOGO_ROWS as T } from "@/shared/lib/xlsxLogo";
 import { describe, it, expect } from "vitest";
 import ExcelJS from "exceljs";
 import {
@@ -103,9 +104,9 @@ describe("人力表 Excel 往返", () => {
     await wb.xlsx.load(await build());
     const ws = wb.getWorksheet(SHEET_NAME)!;
     // 第 4 列是第一個名額,第 6 欄是 2026-03。
-    ws.getCell(4, 6).value = 0.5;
+    ws.getCell(4 + T, 6).value = 0.5;
     // 清掉一格 = 那個月沒有了。
-    ws.getCell(4, 7).value = null;
+    ws.getCell(4 + T, 7).value = null;
     // @ts-expect-error - 同上
     const parsed = await parseLabourWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
 
@@ -117,7 +118,7 @@ describe("人力表 Excel 往返", () => {
     // @ts-expect-error - 同上
     await wb.xlsx.load(await build());
     const ws = wb.getWorksheet(SHEET_NAME)!;
-    const row = ws.getRow(6);
+    const row = ws.getRow(6 + T);
     row.getCell(2).value = "EE2";
     row.getCell(3).value = "EE";
     row.getCell(4).value = "layout";
@@ -135,7 +136,7 @@ describe("人力表 Excel 往返", () => {
     // @ts-expect-error - 同上
     await wb.xlsx.load(await build());
     const ws = wb.getWorksheet(SHEET_NAME)!;
-    ws.getCell(4, 6).value = 2;
+    ws.getCell(4 + T, 6).value = 2;
     // @ts-expect-error - 同上
     const parsed = await parseLabourWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
 
@@ -148,7 +149,7 @@ describe("人力表 Excel 往返", () => {
     // @ts-expect-error - 同上
     await wb.xlsx.load(await build());
     const ws = wb.getWorksheet(SHEET_NAME)!;
-    ws.getCell(4, 6).value = "半個人";
+    ws.getCell(4 + T, 6).value = "半個人";
     // @ts-expect-error - 同上
     const parsed = await parseLabourWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
 
@@ -161,7 +162,7 @@ describe("人力表 Excel 往返", () => {
     // @ts-expect-error - 同上
     await wb.xlsx.load(await build());
     const ws = wb.getWorksheet(SHEET_NAME)!;
-    const row = ws.getRow(6);
+    const row = ws.getRow(6 + T);
     row.getCell(1).value = "s1";
     row.getCell(2).value = "EE1 複製";
     row.getCell(3).value = "EE";
@@ -178,7 +179,7 @@ describe("人力表 Excel 往返", () => {
     // @ts-expect-error - 同上
     await wb.xlsx.load(await build());
     const ws = wb.getWorksheet(SHEET_NAME)!;
-    const row = ws.getRow(7);
+    const row = ws.getRow(7 + T);
     row.getCell(2).value = "QA1";
     row.getCell(3).value = "EE";
     row.getCell(6).value = 0.3;
@@ -203,16 +204,16 @@ describe("人力表 Excel 往返", () => {
 
   it("月份與階段寫在表頭上,看的人知道哪個月算哪一段", async () => {
     const ws = await open(await build());
-    expect(ws.getCell(1, 6).value).toBe("2026-03");
-    expect(ws.getCell(2, 6).value).toBe("EFS");
-    expect(ws.getCell(2, 9).value).toBe("EVT");
+    expect(ws.getCell(1 + T, 6).value).toBe("2026-03");
+    expect(ws.getCell(2 + T, 6).value).toBe("EFS");
+    expect(ws.getCell(2 + T, 9).value).toBe("EVT");
   });
 
   it("小計是公式,不是算好的數字 —— 在 Excel 裡改一格就要跟著動", async () => {
     const ws = await open(await build());
-    const total = ws.getCell(4, 11).value as { formula?: string };
+    const total = ws.getCell(4 + T, 11).value as { formula?: string };
     expect(total.formula).toContain("SUM");
-    const headcount = ws.getCell(3, 6).value as { formula?: string };
+    const headcount = ws.getCell(3 + T, 6).value as { formula?: string };
     expect(headcount.formula).toContain("SUM");
   });
 
@@ -301,26 +302,26 @@ describe("人力表 Excel 往返", () => {
 
     it("一個類型一列,列在階段列下面,名額往後挪", async () => {
       const ws = await open(await buildWithMilestones());
-      expect(ws.getCell(2, 2).value).toBe("階段");
-      expect(ws.getCell(3, 2).value).toBe("SW milestones");
-      expect(ws.getCell(4, 2).value).toBe("Key Milestones");
-      expect(ws.getCell(5, 2).value).toBe("每月人數");
+      expect(ws.getCell(2 + T, 2).value).toBe("階段");
+      expect(ws.getCell(3 + T, 2).value).toBe("SW milestones");
+      expect(ws.getCell(4 + T, 2).value).toBe("Key Milestones");
+      expect(ws.getCell(5 + T, 2).value).toBe("每月人數");
       // 名額往後挪了兩列(兩個類型),第 6 列才是第一個名額。
-      expect(ws.getCell(6, 2).value).toBe("EE1 (DM)");
+      expect(ws.getCell(6 + T, 2).value).toBe("EE1 (DM)");
     });
 
     it("哪個月落在里程碑區間內就顯示它的名字", async () => {
       const ws = await open(await buildWithMilestones());
       // 2026-04 在 features complete 的區間內(第 7 欄)。
-      expect(ws.getCell(3, 7).value).toBe("features complete");
+      expect(ws.getCell(3 + T, 7).value).toBe("features complete");
       // 2026-03 在它之前,不顯示。
-      expect(ws.getCell(3, 6).value).toBeNull();
+      expect(ws.getCell(3 + T, 6).value).toBeNull();
     });
 
     it("同一個月同一類型有兩個里程碑,用「/」接起來", async () => {
       const ws = await open(await buildWithMilestones());
       // 2026-06 同時落在 mock up 與結構設計的區間內(第 9 欄)。
-      expect(ws.getCell(4, 9).value).toBe("mock up / 結構設計");
+      expect(ws.getCell(4 + T, 9).value).toBe("mock up / 結構設計");
     });
 
     it("往返之後,名額與投入還是讀得回來(表頭列數變了不影響)", async () => {
@@ -331,8 +332,8 @@ describe("人力表 Excel 往返", () => {
 
     it("小計欄的公式指到位移後的名額列", async () => {
       const ws = await open(await buildWithMilestones());
-      const headcount = ws.getCell(5, 6).value as { formula?: string };
-      expect(headcount.formula).toBe("SUM(F6:F7)");
+      const headcount = ws.getCell(5 + T, 6).value as { formula?: string };
+      expect(headcount.formula).toBe(`SUM(F${6 + T}:F${7 + T})`);
     });
   });
 });

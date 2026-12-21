@@ -1,3 +1,4 @@
+import { LOGO_ROWS, addLogoWithReservedRows } from "@/shared/lib/xlsxLogo";
 import ExcelJS from "exceljs";
 import { DIFF_STATUS_LABELS, type BomDiff, type BomDiffRow } from "@/lib/bomDiff";
 
@@ -38,6 +39,7 @@ export async function buildBomDiffWorkbook(input: BomDiffWorkbookInput): Promise
   wb.creator = "工作管理平台";
   wb.created = new Date();
   const ws = wb.addWorksheet(DIFF_SHEET_NAME);
+  addLogoWithReservedRows(wb, ws);
 
   [10, 6, 28, 18, 46, 16, 16, 14].forEach((w, i) => {
     ws.getColumn(i + 1).width = w;
@@ -52,7 +54,7 @@ export async function buildBomDiffWorkbook(input: BomDiffWorkbookInput): Promise
     ["單台成本(台幣)", `${diff.baseUnitCostTwd} → ${diff.targetUnitCostTwd}(差額 ${delta > 0 ? "+" : ""}${delta}${percent === null ? "" : `,${percent > 0 ? "+" : ""}${percent.toFixed(1)}%`})`],
     ["變動", `新增 ${diff.counts.added}、移除 ${diff.counts.removed}、修改 ${diff.counts.changed}`],
   ];
-  let r = 1;
+  let r = 1 + LOGO_ROWS;
   for (const [label, value] of summary) {
     ws.getCell(r, 1).value = label;
     ws.getCell(r, 1).font = { bold: true };

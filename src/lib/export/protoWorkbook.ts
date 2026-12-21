@@ -1,3 +1,4 @@
+import { LOGO_ROWS, addLogoWithReservedRows } from "@/shared/lib/xlsxLogo";
 import ExcelJS from "exceljs";
 import { assertSafeXlsx } from "@/shared/lib/xlsxGuard";
 import type { ProtoSummary } from "@/lib/protoPlan";
@@ -87,12 +88,13 @@ export async function buildProtoWorkbook(input: ProtoWorkbookInput): Promise<Buf
   wb.creator = "工作管理平台";
   wb.created = new Date();
   const ws = wb.addWorksheet(SHEET_NAME);
+  addLogoWithReservedRows(wb, ws);
 
   ws.getColumn(1).width = 32;
   for (let c = 2; c <= phases.length + 1; c++) ws.getColumn(c).width = 10;
   const letter = (col: number) => ws.getColumn(col).letter;
 
-  let r = 1;
+  let r = 1 + LOGO_ROWS;
   for (const product of summary.products) {
     // 區塊表頭:「{產品} Proto Plan」接著這塊看板的各階段名稱 —— 匯入時
     // 靠這一列的第一格認出「新的一個產品區塊從這裡開始」。
@@ -131,7 +133,7 @@ export async function buildProtoWorkbook(input: ProtoWorkbookInput): Promise<Buf
   }
 
   if (summary.products.length === 0) {
-    ws.getCell(1, 1).value =
+    ws.getCell(1 + LOGO_ROWS, 1).value =
       "還沒有樣機計畫。比照下面這行的格式新增一個區塊:第一欄填「產品名稱 Proto Plan」," +
       "後面接各階段名稱,下面幾列是用途單位與台數。";
     r += 2;

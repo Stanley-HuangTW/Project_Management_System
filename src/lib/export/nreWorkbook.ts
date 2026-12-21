@@ -1,3 +1,4 @@
+import { addLogoToTitleBand } from "@/shared/lib/xlsxLogo";
 import ExcelJS from "exceljs";
 import { xlsxProblem } from "@/shared/lib/xlsxGuard";
 import {
@@ -81,6 +82,7 @@ export async function buildNreWorkbook(input: NreWorkbookInput): Promise<Buffer>
   const subtitle = ws.getCell(2, 1);
   subtitle.value = `匯出日期 ${input.exportedOn}・金額單位:新台幣(元)・NRE 為量產前的一次性工程費用,與產品單價分開計費`;
   subtitle.font = { size: 9, color: { argb: "FF6B7280" } };
+  addLogoToTitleBand(wb, ws);
 
   let r = 4;
   const subtotalCells: string[] = [];

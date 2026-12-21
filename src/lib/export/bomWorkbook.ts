@@ -1,3 +1,4 @@
+import { LOGO_ROWS, addLogoWithReservedRows, isLogoPicture } from "@/shared/lib/xlsxLogo";
 import ExcelJS from "exceljs";
 import { reconstructBomTree, type BomNode, type IndentedBomLine, type RootedBomLine } from "@/lib/bom";
 import type { BomColumnType } from "@/lib/bomColumns";
@@ -272,6 +273,7 @@ export async function buildBomWorkbook(input: BomWorkbookInput): Promise<Buffer>
 
   /** 一張工作表的欄寬:每個階段的工作表都一樣。 */
   function setupSheet(ws: ExcelJS.Worksheet) {
+    addLogoWithReservedRows(wb, ws);
     ws.getColumn(DEPTH_COL).width = 6;
     ws.getColumn(NAME_COL).width = 24;
     ws.getColumn(VENDOR_COL).width = 16;
@@ -300,17 +302,18 @@ export async function buildBomWorkbook(input: BomWorkbookInput): Promise<Buffer>
   if (input.blocks.length === 0) {
     const ws = wb.addWorksheet(SHEET_NAME);
     setupSheet(ws);
-    ws.getCell(1, 1).value =
+    ws.getCell(1 + LOGO_ROWS, 1).value =
       "還沒有任何 BOM。比照下面這行的格式新增一個區塊:第一列 A 欄填「BOM: 產品名稱」," +
       "B 欄填階段名稱(要是這塊看板上真的有的階段,例如 EFS、EVT);下一列是欄位標題,照抄就好;" +
       "階層從 0 開始,子項目的階層要比它的上層多 1。";
-    ws.getCell(3, 1).value = footnote;
-    ws.getCell(3, 1).font = { italic: true, color: { argb: "FF808080" } };
+    ws.getCell(3 + LOGO_ROWS, 1).value = footnote;
+    ws.getCell(3 + LOGO_ROWS, 1).font = { italic: true, color: { argb: "FF808080" } };
   }
 
   // 每個階段一張工作表,名稱就是階段名稱(POC、EVT1、EVT2、DVT、PVT…),照傳進來的順序(階段的時間順序);
   // 同一階段裡有幾個產品,就一個接一個的區塊。
   const sheetByPhase = new Map<string, ExcelJS.Worksheet>();
+  const firstBlockDone = new Set<ExcelJS.Worksheet>();
   const usedNames = new Set<string>();
   for (const block of input.blocks) {
     let ws = sheetByPhase.get(block.phaseName);
@@ -319,7 +322,9 @@ export async function buildBomWorkbook(input: BomWorkbookInput): Promise<Buffer>
       setupSheet(ws);
       sheetByPhase.set(block.phaseName, ws);
     }
-    let r = ws.rowCount === 0 ? 1 : ws.rowCount + 2; // 區塊之間留一列空白,純粹排版用,匯入時當區塊結束。
+    // 第一個區塊從 LOGO 下面開始(LOGO 圖片可能讓 rowCount 不是 0,所以不用 rowCount 判斷是不是第一個)。
+    let r = firstBlockDone.has(ws) ? ws.rowCount + 2 : 1 + LOGO_ROWS;
+    firstBlockDone.add(ws); // 區塊之間留一列空白,純粹排版用,匯入時當區塊結束。
     const header = ws.getRow(r);
     header.getCell(1).value = `${BLOCK_PREFIX}${block.product}`;
     header.getCell(2).value = block.phaseName;
@@ -377,10 +382,12 @@ export async function parseBomWorkbook(buffer: Buffer): Promise<ParsedBomWorkboo
   for (const ws of wb.worksheets) {
   // Excel 裡的圖片(浮動的、放在儲存格內的都讀):依「第幾列、第幾欄」,讀到資料列時掛到那一列。
   const extracted = await extractPictures(buffer, wb, ws);
-  extractedTotal += extracted.pictures.length;
+  // 匯出時放在左上方的 LOGO 不是資料,不算進「沒對到格子的圖片」。
+  const dataPictures = extracted.pictures.filter((p) => !isLogoPicture(p.bytes));
+  extractedTotal += dataPictures.length;
   unsupportedTotal += extracted.unsupported;
   const picturesByCell = new Map<string, SheetPicture[]>();
-  for (const p of extracted.pictures) {
+  for (const p of dataPictures) {
     const key = `${p.row}:${p.col}`;
     picturesByCell.set(key, [...(picturesByCell.get(key) ?? []), p]);
   }

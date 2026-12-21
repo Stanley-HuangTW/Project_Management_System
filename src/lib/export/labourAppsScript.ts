@@ -36,11 +36,20 @@ function findHeadcountRow_(sh) {
   return -1;
 }
 
+// 表頭那一列(上面空出幾列放 LOGO,不一定是第 1 列):A 欄寫著「ID(請勿更動)」的那一列。
+function findHeaderRow_(sh) {
+  for (var r = 1; r <= 10; r++) {
+    if (String(sh.getRange(r, 1).getValue()).trim() === 'ID(請勿更動)') return r;
+  }
+  return 1;
+}
+
 function findLastMonthCol_(sh) {
   var lastCol = sh.getLastColumn();
   var col = FIRST_MONTH_COL - 1;
+  var headerRow = findHeaderRow_(sh);
   for (var c = FIRST_MONTH_COL; c <= lastCol; c++) {
-    var v = String(sh.getRange(1, c).getValue()).trim();
+    var v = String(sh.getRange(headerRow, c).getValue()).trim();
     if (!/^\\d{4}-\\d{2}$/.test(v)) break;
     col = c;
   }

@@ -1,3 +1,4 @@
+import { LOGO_ROWS as T } from "@/shared/lib/xlsxLogo";
 import { describe, it, expect } from "vitest";
 import ExcelJS from "exceljs";
 import { buildProtoWorkbook, parseProtoWorkbook, SHEET_NAME } from "./protoWorkbook";
@@ -103,12 +104,12 @@ describe("樣機計畫 Excel 往返", () => {
     const ws = wb.getWorksheet(SHEET_NAME)!;
     // 第 1 列是 M3 的表頭:A1="M3 Proto Plan", B1=EVT, C1=DVT1, D1=DVT2。
     // 把 DVT1 跟 DVT2 對調欄位。
-    const b1 = ws.getCell(1, 3).value;
-    ws.getCell(1, 3).value = ws.getCell(1, 4).value;
-    ws.getCell(1, 4).value = b1;
-    const c = ws.getCell(2, 3).value;
-    ws.getCell(2, 3).value = ws.getCell(2, 4).value;
-    ws.getCell(2, 4).value = c;
+    const b1 = ws.getCell(1 + T, 3).value;
+    ws.getCell(1 + T, 3).value = ws.getCell(1 + T, 4).value;
+    ws.getCell(1 + T, 4).value = b1;
+    const c = ws.getCell(2 + T, 3).value;
+    ws.getCell(2 + T, 3).value = ws.getCell(2 + T, 4).value;
+    ws.getCell(2 + T, 4).value = c;
     // @ts-expect-error - 同上
     const parsed = await parseProtoWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
     const cell = parsed.cells.find((x) => x.product === "M3" && x.unit === "HW-EE" && x.phaseName === "DVT1");
@@ -123,18 +124,18 @@ describe("樣機計畫 Excel 往返", () => {
   it("小計公式的範圍只涵蓋這個產品自己的用途單位列", async () => {
     const ws = await open(await build([...m3Cells, ...chargerCells]));
     // M3 有 3 個用途單位(HW-EE、HW-ME、SW),表頭在第 1 列,小計理應在第 5 列。
-    const sub = ws.getCell(5, 2).value as { formula?: string };
-    expect(sub.formula).toBe("SUM(B2:B4)");
+    const sub = ws.getCell(5 + T, 2).value as { formula?: string };
+    expect(sub.formula).toBe(`SUM(B${2 + T}:B${4 + T})`);
   });
 
   it("表頭列出現在任何區塊之前的雜訊列,講清楚是哪一列並略過", async () => {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet(SHEET_NAME);
-    ws.getCell(1, 1).value = "亂打的一列";
-    ws.getCell(2, 1).value = "M3 Proto Plan";
-    ws.getCell(2, 2).value = "EVT";
-    ws.getCell(3, 1).value = "HW-EE";
-    ws.getCell(3, 2).value = 1;
+    ws.getCell(1 + T, 1).value = "亂打的一列";
+    ws.getCell(2 + T, 1).value = "M3 Proto Plan";
+    ws.getCell(2 + T, 2).value = "EVT";
+    ws.getCell(3 + T, 1).value = "HW-EE";
+    ws.getCell(3 + T, 2).value = 1;
     // @ts-expect-error - 同上
     const parsed = await parseProtoWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
     expect(parsed.warnings.join()).toContain("亂打的一列");
@@ -146,7 +147,7 @@ describe("樣機計畫 Excel 往返", () => {
     // @ts-expect-error - 同上
     await wb.xlsx.load(await build(m3Cells));
     const ws = wb.getWorksheet(SHEET_NAME)!;
-    ws.getCell(2, 2).value = "兩台"; // HW-EE 的 EVT 欄
+    ws.getCell(2 + T, 2).value = "兩台"; // HW-EE 的 EVT 欄
     // @ts-expect-error - 同上
     const parsed = await parseProtoWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
     expect(parsed.warnings.join()).toContain("不是數字");
@@ -158,7 +159,7 @@ describe("樣機計畫 Excel 往返", () => {
     // @ts-expect-error - 同上
     await wb.xlsx.load(await build(m3Cells));
     const ws = wb.getWorksheet(SHEET_NAME)!;
-    ws.getCell(2, 2).value = 1.5;
+    ws.getCell(2 + T, 2).value = 1.5;
     // @ts-expect-error - 同上
     const parsed = await parseProtoWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
     expect(parsed.warnings.join()).toContain("0~9999 的整數");
@@ -170,7 +171,7 @@ describe("樣機計畫 Excel 往返", () => {
       []
     );
     const ws = await open(await buildProtoWorkbook({ boardName: "M3專案", phases, summary }));
-    expect(String(ws.getCell(1, 1).value)).toContain("Proto Plan");
+    expect(String(ws.getCell(1 + T, 1).value)).toContain("Proto Plan");
   });
 
   it("不是匯出來的檔案就明白拒絕,而不是收進一張空表", async () => {

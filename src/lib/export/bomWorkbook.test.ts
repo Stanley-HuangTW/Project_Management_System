@@ -1,3 +1,4 @@
+import { LOGO_ROWS as T } from "@/shared/lib/xlsxLogo";
 import { describe, it, expect } from "vitest";
 import ExcelJS from "exceljs";
 import { buildBomWorkbook, parseBomWorkbook, SHEET_NAME, type BomWorkbookBlock } from "./bomWorkbook";
@@ -152,22 +153,22 @@ describe("樣機 BOM Excel 往返", () => {
   it("子集的單價欄位是公式,指到子項目的小計", async () => {
     const ws = await open(await build([block("M3", "EFS", m3EfsLines)]));
     // 第 1 列表頭,第 2 列欄位標題,第 3 列主機板,第 4 列 MCU 晶片。
-    const priceFormula = ws.getCell(3, 9).value as { formula?: string };
-    expect(priceFormula.formula).toBe("J4");
-    const subtotalFormula = ws.getCell(3, 10).value as { formula?: string };
-    expect(subtotalFormula.formula).toBe("I3*E3");
+    const priceFormula = ws.getCell(3 + T, 9).value as { formula?: string };
+    expect(priceFormula.formula).toBe(`J${4 + T}`);
+    const subtotalFormula = ws.getCell(3 + T, 10).value as { formula?: string };
+    expect(subtotalFormula.formula).toBe(`I${3 + T}*E${3 + T}`);
   });
 
   it("零件的單價欄位是公式,單價 × 匯率", async () => {
     const ws = await open(await build([block("M3", "EFS", m3EfsLines)]));
-    const priceFormula = ws.getCell(4, 9).value as { formula?: string };
-    expect(priceFormula.formula).toBe("F4*H4");
+    const priceFormula = ws.getCell(4 + T, 9).value as { formula?: string };
+    expect(priceFormula.formula).toBe(`F${4 + T}*H${4 + T}`);
   });
 
   it("區塊表頭寫「BOM: 產品」,階段名稱在 B 欄", async () => {
     const ws = await open(await build([block("M3", "EFS", m3EfsLines)]));
-    expect(ws.getCell(1, 1).value).toBe("BOM: M3");
-    expect(ws.getCell(1, 2).value).toBe("EFS");
+    expect(ws.getCell(1 + T, 1).value).toBe("BOM: M3");
+    expect(ws.getCell(1 + T, 2).value).toBe("EFS");
   });
 
   it("在 Excel 裡改階層,退回上一層再往下,重新對回正確的上層", async () => {
@@ -176,7 +177,7 @@ describe("樣機 BOM Excel 往返", () => {
     await wb.xlsx.load(await build([block("M3", "EFS", m3EfsLines)]));
     const ws = wb.worksheets[0];
     // 把螺絲(原本第 5 列,最上層)改成主機板的子項目(階層 1)。
-    ws.getCell(5, 1).value = 1;
+    ws.getCell(5 + T, 1).value = 1;
     // @ts-expect-error - 同上
     const parsed = await parseBomWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
     const rows = parsed.blocks[0].rows;
@@ -188,7 +189,7 @@ describe("樣機 BOM Excel 往返", () => {
     const wb = new ExcelJS.Workbook();
     // @ts-expect-error - 同上
     await wb.xlsx.load(await build([block("M3", "EFS", m3EfsLines)]));
-    wb.worksheets[0].getCell(5, 5).value = 0; // 螺絲的數量
+    wb.worksheets[0].getCell(5 + T, 5).value = 0; // 螺絲的數量
     // @ts-expect-error - 同上
     const parsed = await parseBomWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
     expect(parsed.blocks[0].rows.map((r) => r.name)).toContain("螺絲 M3x8");
@@ -200,7 +201,7 @@ describe("樣機 BOM Excel 往返", () => {
     // @ts-expect-error - 同上
     await wb.xlsx.load(await build([block("M3", "EFS", m3EfsLines)]));
     const ws = wb.worksheets[0];
-    ws.getCell(5, 5).value = -1; // 螺絲的數量
+    ws.getCell(5 + T, 5).value = -1; // 螺絲的數量
     // @ts-expect-error - 同上
     const parsed = await parseBomWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
     expect(parsed.blocks[0].rows.map((r) => r.name)).toEqual(["主機板", "MCU 晶片"]);
@@ -212,7 +213,7 @@ describe("樣機 BOM Excel 往返", () => {
     // @ts-expect-error - 同上
     await wb.xlsx.load(await build([block("M3", "EFS", m3EfsLines)]));
     const ws = wb.worksheets[0];
-    ws.getCell(4, 7).value = "美金"; // MCU 晶片的幣別
+    ws.getCell(4 + T, 7).value = "美金"; // MCU 晶片的幣別
     // @ts-expect-error - 同上
     const parsed = await parseBomWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
     expect(parsed.blocks[0].rows.map((r) => r.name)).toEqual(["主機板", "螺絲 M3x8"]);
@@ -225,7 +226,7 @@ describe("樣機 BOM Excel 往返", () => {
     await wb.xlsx.load(await build([block("M3", "EFS", m3EfsLines)]));
     const ws = wb.worksheets[0];
     // 在區塊中間(第 4 列, MCU 晶片)插入一列完全空白。
-    ws.spliceRows(4, 0, []);
+    ws.spliceRows(4 + T, 0, []);
     // @ts-expect-error - 同上
     const parsed = await parseBomWorkbook((await wb.xlsx.writeBuffer()) as Buffer);
     // 區塊在空白列那裡就結束了,只收到「主機板」。
@@ -243,7 +244,7 @@ describe("樣機 BOM Excel 往返", () => {
 
   it("沒有任何 BOM 時,匯出的檔案有格式範例可以照著填", async () => {
     const ws = await open(await build([]));
-    const text = String(ws.getCell(1, 1).value ?? "");
+    const text = String(ws.getCell(1 + T, 1).value ?? "");
     expect(text).toContain("BOM: 產品名稱");
   });
 });
@@ -265,17 +266,17 @@ describe("自訂欄位(第 13 欄起)", () => {
 
   it("匯出:固定 12 欄後面接自訂欄位,標題是欄位名稱;人員寫姓名、勾選寫「是」、數字還是數字", async () => {
     const ws = await open(await buildBomWorkbook({ boardName: "M3專案", blocks: [block("M3", "EFS", lines)], customColumns: custom, userNames: new Map([["u1", "王小明"]]) }));
-    const titles = ws.getRow(2).values as unknown[];
+    const titles = ws.getRow(2 + T).values as unknown[];
     expect(titles.slice(13)).toEqual(["驗證狀態", "採購負責人", "採購量", "已簽核"]);
     // 主機板是第一個資料列(第 3 列)
-    const mod = ws.getRow(3);
+    const mod = ws.getRow(3 + T);
     expect(mod.getCell(13).value).toBe("已送樣");
     expect(mod.getCell(14).value).toBe("王小明");
     expect(mod.getCell(15).value).toBe(500);
     expect(mod.getCell(16).value).toBe("是");
-    expect(ws.getRow(4).getCell(13).value).toBe("通過"); // 子項目 MCU
-    expect(ws.getRow(4).getCell(14).value).toBe(""); // 沒填的是空白
-    expect(ws.getRow(4).getCell(16).value).toBe("");
+    expect(ws.getRow(4 + T).getCell(13).value).toBe("通過"); // 子項目 MCU
+    expect(ws.getRow(4 + T).getCell(14).value).toBe(""); // 沒填的是空白
+    expect(ws.getRow(4 + T).getCell(16).value).toBe("");
   });
 
   it("匯出再匯入:標題與每一列的文字都帶回來(欄位代號對應由呼叫端依標題做)", async () => {
@@ -298,7 +299,7 @@ describe("自訂欄位(第 13 欄起)", () => {
 
   it("沒有自訂欄位的看板匯出:跟以前一樣只有 12 欄標題", async () => {
     const ws = await open(await buildBomWorkbook({ boardName: "M3專案", blocks: [block("M3", "EFS", m3EfsLines)] }));
-    expect((ws.getRow(2).values as unknown[]).slice(1)).toHaveLength(12);
+    expect((ws.getRow(2 + T).values as unknown[]).slice(1)).toHaveLength(12);
   });
 
   it("在 Excel 裡手打的日期(儲存格是日期型態)也讀得到", async () => {
@@ -307,7 +308,7 @@ describe("自訂欄位(第 13 欄起)", () => {
     // @ts-expect-error - exceljs 帶著自己那份舊的 @types/node
     await wb.xlsx.load(buffer);
     const ws = wb.worksheets[0];
-    ws.getRow(3).getCell(13).value = new Date(Date.UTC(2026, 10, 30)); // 儲存格是真的日期,不是文字
+    ws.getRow(3 + T).getCell(13).value = new Date(Date.UTC(2026, 10, 30)); // 儲存格是真的日期,不是文字
     const parsed = await parseBomWorkbook((await wb.xlsx.writeBuffer()) as unknown as Buffer);
     expect(parsed.blocks[0].rows[0].extra).toEqual({ 到貨日: "2026-11-30" });
   });
@@ -452,7 +453,7 @@ describe("每個階段一張工作表、階層用 Excel 群組", () => {
   it("每個階段一張工作表,名稱就是階段名稱,照傳進來的順序", async () => {
     const wb = await sheets(blocks);
     expect(wb.worksheets.map((w) => w.name)).toEqual(phases);
-    for (const ws of wb.worksheets) expect(ws.getCell(1, 1).value).toBe("BOM: PS30");
+    for (const ws of wb.worksheets) expect(ws.getCell(1 + T, 1).value).toBe("BOM: PS30");
   });
 
   it("同一階段的好幾個產品在同一張工作表,一個區塊接一個區塊", async () => {
@@ -478,9 +479,9 @@ describe("每個階段一張工作表、階層用 Excel 群組", () => {
     const wb = await sheets([block("M3", "EFS", m3EfsLines)]);
     const ws = wb.worksheets[0];
     // 第 3 列主機板(階層 0)、第 4 列 MCU(階層 1)、第 5 列螺絲(階層 0)
-    expect(ws.getRow(3).outlineLevel ?? 0).toBe(0);
-    expect(ws.getRow(4).outlineLevel).toBe(1);
-    expect(ws.getRow(5).outlineLevel ?? 0).toBe(0);
+    expect(ws.getRow(3 + T).outlineLevel ?? 0).toBe(0);
+    expect(ws.getRow(4 + T).outlineLevel).toBe(1);
+    expect(ws.getRow(5 + T).outlineLevel ?? 0).toBe(0);
     expect(ws.properties.outlineLevelRow).toBe(1);
     expect(ws.properties.outlineProperties?.summaryBelow).toBe(false);
   });
@@ -516,10 +517,10 @@ describe("每個階段一張工作表、階層用 Excel 群組", () => {
   it("以前匯出的檔案(全部擠在一張「BOM」工作表)照樣匯得進來", async () => {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("BOM");
-    ws.getCell(1, 1).value = "BOM: M3";
-    ws.getCell(1, 2).value = "EFS";
-    ws.getRow(2).values = ["階層", "名稱", "廠商", "型號/料號", "數量", "單價", "幣別", "匯率"];
-    ws.getRow(3).values = [0, "主機板", "", "", 1, 10, "TWD", 1];
+    ws.getCell(1 + T, 1).value = "BOM: M3";
+    ws.getCell(1 + T, 2).value = "EFS";
+    ws.getRow(2 + T).values = ["階層", "名稱", "廠商", "型號/料號", "數量", "單價", "幣別", "匯率"];
+    ws.getRow(3 + T).values = [0, "主機板", "", "", 1, 10, "TWD", 1];
     const buffer = (await wb.xlsx.writeBuffer()) as unknown as Buffer;
     const parsed = await parseBomWorkbook(buffer);
     expect(parsed.blocks.map((b) => b.phaseName)).toEqual(["EFS"]);

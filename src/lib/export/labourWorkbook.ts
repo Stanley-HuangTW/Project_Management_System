@@ -1,3 +1,4 @@
+import { LOGO_ROWS, addLogoWithReservedRows } from "@/shared/lib/xlsxLogo";
 import ExcelJS from "exceljs";
 import { assertSafeXlsx } from "@/shared/lib/xlsxGuard";
 import type { MonthKey, PhaseRow, SlotRow } from "@/lib/labourSheet";
@@ -27,7 +28,7 @@ const HEADCOUNT_LABEL = "每月人數";
 /** 第 1 列是月份,第 2 列是階段,每個里程碑類型各一列,最後是每月人數
  *  —— 名額從再下一列開始。沒有里程碑類型時就是舊有的第 4 列。 */
 function firstSlotRow(milestoneTypeCount: number): number {
-  return 4 + milestoneTypeCount;
+  return 4 + LOGO_ROWS + milestoneTypeCount;
 }
 /**
  * 小計放在另一張表。
@@ -123,6 +124,7 @@ export async function buildLabourWorkbook(input: LabourWorkbookInput): Promise<B
   const ws = wb.addWorksheet(SHEET_NAME, {
     views: [{ state: "frozen", xSplit: 5, ySplit: firstSlot - 1 }],
   });
+  addLogoWithReservedRows(wb, ws);
 
   const lastMonthCol = FIRST_MONTH_COL + months.length - 1;
   const totalCol = lastMonthCol + 1;
@@ -139,12 +141,12 @@ export async function buildLabourWorkbook(input: LabourWorkbookInput): Promise<B
 
   // 第 1 列:月份。匯入時靠這一列認欄位,所以寫的是 "YYYY-MM" 原字串,
   // 不是給人看的格式 —— 不然換個地區設定就對不起來了。
-  const head = ws.getRow(1);
+  const head = ws.getRow(LOGO_ROWS + 1);
   head.values = ["ID(請勿更動)", "名額", "單位", "職能", "負責人", ...months, "合計(人月)"];
   head.font = { bold: true };
 
   // 第 2 列:這個月落在哪個階段。唯讀的參考資訊 —— 階段是在程式裡畫的。
-  const phaseRow = ws.getRow(2);
+  const phaseRow = ws.getRow(LOGO_ROWS + 2);
   phaseRow.getCell(2).value = "階段";
   months.forEach((month, i) => {
     phaseRow.getCell(FIRST_MONTH_COL + i).value = phaseSharesOfMonth(phases, month).map((s) => s.phase.name).join("/");
@@ -155,7 +157,7 @@ export async function buildLabourWorkbook(input: LabourWorkbookInput): Promise<B
   // 排在同一排。哪個月要顯示哪個里程碑,用「這個月落在里程碑的起訖區間
   // 內」判斷,一個月裡有好幾個同類型的里程碑就用「/」接起來。
   milestoneTypes.forEach((type, typeIdx) => {
-    const row = ws.getRow(3 + typeIdx);
+    const row = ws.getRow(LOGO_ROWS + 3 + typeIdx);
     row.getCell(2).value = type.name;
     months.forEach((month, m) => {
       const names = milestones
@@ -167,7 +169,7 @@ export async function buildLabourWorkbook(input: LabourWorkbookInput): Promise<B
   });
 
   // 每月人數:每個月全部人加起來幾個人。公式,所以在 Excel 裡改一格就會動。
-  const headcountRow = 3 + milestoneTypes.length;
+  const headcountRow = LOGO_ROWS + 3 + milestoneTypes.length;
   const headcount = ws.getRow(headcountRow);
   headcount.getCell(2).value = HEADCOUNT_LABEL;
   for (let c = FIRST_MONTH_COL; c <= totalCol; c++) {
@@ -291,9 +293,17 @@ export async function parseLabourWorkbook(buffer: Buffer): Promise<ParsedLabourW
   const warnings: string[] = [];
 
   // 月份欄位照第 1 列的標題認,不照位置 —— 使用者在中間插一欄也還讀得對。
+  // 表頭那一列不一定是第 1 列(上面空出幾列放 LOGO):找 A 欄寫著「ID(請勿更動)」的那一列。
+  let headerRow = 1;
+  for (let r = 1; r <= Math.min(ws.rowCount, 20); r++) {
+    if (textOf(ws.getRow(r).getCell(1).value) === "ID(請勿更動)") {
+      headerRow = r;
+      break;
+    }
+  }
   const months: MonthKey[] = [];
   const monthCol = new Map<MonthKey, number>();
-  const head = ws.getRow(1);
+  const head = ws.getRow(headerRow);
   for (let c = FIRST_MONTH_COL; c <= ws.columnCount; c++) {
     const text = textOf(head.getCell(c).value);
     if (!MONTH_KEY.test(text)) continue;
@@ -306,14 +316,14 @@ export async function parseLabourWorkbook(buffer: Buffer): Promise<ParsedLabourW
   }
   if (months.length === 0) {
     throw new Error(
-      "第 1 列找不到任何 YYYY-MM 的月份欄位。請用程式匯出的檔案來改,不要自己新建一份。"
+      `第 ${headerRow} 列找不到任何 YYYY-MM 的月份欄位。請用程式匯出的檔案來改,不要自己新建一份。`
     );
   }
 
   // 名額從「每月人數」那一列的下一列開始 —— 不是靠固定的列號,因為上面
   // 里程碑類型有幾排是可以變的。找不到就假設整張表都被改過表頭,不猜著讀。
   let headcountRow: number | null = null;
-  for (let r = 2; r <= Math.min(ws.rowCount, 200); r++) {
+  for (let r = headerRow + 1; r <= Math.min(ws.rowCount, 200); r++) {
     if (textOf(ws.getRow(r).getCell(2).value) === HEADCOUNT_LABEL) {
       headcountRow = r;
       break;
