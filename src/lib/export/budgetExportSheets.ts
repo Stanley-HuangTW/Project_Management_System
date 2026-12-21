@@ -193,6 +193,19 @@ export function labourPhaseSheet(phases: LabourPhaseInput[], units: { code: stri
   };
 }
 
+export type LabourScheduleInput = {
+  /** 預算階段(甘特圖上的長條),color 是畫面上那個階段的顏色 "#fdab3d"。 */
+  phases: { name: string; startDate: string; endDate: string; color: string }[];
+  milestoneTypes: { id: string; name: string }[];
+  milestones: { typeId: string; name: string; startDate: string; endDate: string; color: string }[];
+};
+
+/** "#fdab3d" → "FFFDAB3D";不是六碼十六進位的回 null。 */
+export function argbOf(hex: string): string | null {
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(hex.trim());
+  return m ? `FF${m[1].toUpperCase()}` : null;
+}
+
 export type LabourSlotInput = { id: string; discipline: string; label: string; func: string; ownerName: string; months: Record<string, number> };
 
 /**
@@ -208,11 +221,58 @@ export function labourMatrixSheet(input: {
   unitTotals: Map<string, { personMonths: number; amount: number }>;
   partial: boolean;
   scopeLabel: string;
+  /** 甘特圖那一塊(階段長條、里程碑),放在最上面;沒給就不放。 */
+  schedule?: LabourScheduleInput;
 }): SheetSpec {
-  const { months, units, slots, slotTotals, unitTotals, partial, scopeLabel } = input;
+  const { months, units, slots, slotTotals, unitTotals, partial, scopeLabel, schedule } = input;
   const rows: SheetSpec["rows"] = [];
   const outline: number[] = [];
   const boldRows: number[] = [];
+  const fills: NonNullable<SheetSpec["fills"]> = [];
+  const FIXED = 4; // 單位、名額、職稱 / 說明、人員 —— 月份欄從第 5 欄開始
+
+  // ---- 時程規劃(跟畫面上人力表最上面的甘特圖一樣):每個階段一列、每個里程碑類型一列,有涵蓋到的月份上色 ----
+  if (schedule) {
+    const monthsIn = (start: string, end: string) => months.filter((m) => m >= start.slice(0, 7) && m <= end.slice(0, 7));
+    for (const p of schedule.phases) {
+      const covered = monthsIn(p.startDate, p.endDate);
+      const color = argbOf(p.color);
+      const row: SheetSpec["rows"][number] = ["預算階段", p.name, `${p.startDate} ~ ${p.endDate}`, `${inclusiveDays(p.startDate, p.endDate)} 天`, ...months.map(() => null), null, null];
+      covered.forEach((m, i) => {
+        const col = FIXED + months.indexOf(m);
+        if (i === 0) row[col] = p.name;
+        if (color) fills.push({ row: rows.length, col, argb: color });
+      });
+      boldRows.push(rows.length);
+      outline.push(0);
+      rows.push(row);
+    }
+    for (const type of schedule.milestoneTypes) {
+      const mine = schedule.milestones.filter((m) => m.typeId === type.id);
+      const row: SheetSpec["rows"][number] = ["里程碑", type.name, null, null, ...months.map(() => null), null, null];
+      let any = false;
+      for (const ms of mine) {
+        const covered = monthsIn(ms.startDate, ms.endDate);
+        if (covered.length === 0) continue;
+        any = true;
+        const color = argbOf(ms.color);
+        covered.forEach((m, i) => {
+          const col = FIXED + months.indexOf(m);
+          if (i === 0) row[col] = row[col] ? `${row[col]}、${ms.name}` : `◆${ms.name}`;
+          if (color) fills.push({ row: rows.length, col, argb: color });
+        });
+      }
+      if (!any) continue;
+      outline.push(0);
+      rows.push(row);
+    }
+    if (rows.length > 0) {
+      // 時程與人力之間隔一列。
+      outline.push(0);
+      rows.push(["人力設定", "每個名額逐月填投入,1 = 整個月全職", null, null, ...months.map(() => null), null, null]);
+      boldRows.push(rows.length - 1);
+    }
+  }
   const headcount = months.map(() => 0);
   let grandPm = 0;
   let grandAmount = 0;
@@ -265,11 +325,11 @@ export function labourMatrixSheet(input: {
   rows.push(["全部", "每月總人數", null, null, ...headcount.map((v) => (v > 0 ? round2(v) : null)), round2(grandPm), grandAmount]);
 
   return {
-    name: "人力表-名額月份",
-    title: `${PART_TITLES.labourSheet}・名額 × 月份(${scopeLabel})`,
+    name: "人力表-時程與人力",
+    title: `${PART_TITLES.labourSheet}・時程與逐月人力(${scopeLabel})`,
     note: partial
-      ? "月份欄位是這個階段涵蓋的月份;人月合計是這些月份的合計(跨階段的月份整月都算進來,跟階段人月照天數比例分攤不同)。單位的列可以收合"
-      : "每個格子是那個月投入的人月(1 = 整個月全職);單位的列可以收合",
+      ? "上面是甘特圖的時間範圍(階段長條、里程碑,有顏色的月份);下面每個格子是那個月投入的人月。月份欄位是這個階段涵蓋的月份,人月合計是這些月份的合計(跨階段的月份整月都算進來,跟階段人月照天數比例分攤不同)。單位的列可以收合"
+      : "上面是甘特圖的時間範圍(階段長條、里程碑,有顏色的月份);下面每個格子是那個月投入的人月(1 = 整個月全職)。單位的列可以收合",
     columns: [
       { header: "單位", width: 14 },
       { header: "名額", width: 18 },
@@ -282,25 +342,7 @@ export function labourMatrixSheet(input: {
     rows,
     outline,
     boldRows,
-  };
-}
-
-export type ProtoMachineInput = { product: string; phaseId: string; unit: string; seq: number; label: string; items: { name: string }[] };
-
-export function protoSheet(machines: ProtoMachineInput[], phaseName: (id: string) => string, scopeLabel: string, phaseIndex: (id: string) => number | null = () => null): SheetSpec {
-  return {
-    name: PART_TITLES.proto,
-    title: `${PART_TITLES.proto}(${scopeLabel})`,
-    note: "樣機計畫排出來的每一台樣機",
-    columns: [
-      { header: "階段", width: 14 },
-      { header: "產品", width: 24 },
-      { header: "用途(單位)", width: 16 },
-      { header: "第幾台", kind: "number", width: 10 },
-      { header: "名稱", width: 30 },
-      { header: "使用這台的工作項", width: 40 },
-    ],
-    rows: sortByPhase(machines, (m) => phaseIndex(m.phaseId)).map((m) => [phaseName(m.phaseId), m.product, m.unit, m.seq, m.label, m.items.map((i) => i.name).join("、") || null]),
+    fills,
   };
 }
 

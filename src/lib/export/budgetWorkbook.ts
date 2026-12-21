@@ -30,6 +30,8 @@ export type SheetSpec = {
   outline?: number[];
   /** 要粗體的列(rows 的索引),例如各單位的小計列。 */
   boldRows?: number[];
+  /** 要上底色的格子(甘特圖的階段條、里程碑):row 是 rows 的索引、col 是欄的索引(都從 0 起),argb 例如 "FFFDAB3D"。 */
+  fills?: { row: number; col: number; argb: string }[];
   /** 預設在表頭加篩選箭頭(每個欄位可以排序、篩選);設成 false 就不加。 */
   autoFilter?: boolean;
 };
@@ -128,6 +130,10 @@ export async function buildBudgetWorkbook(input: BudgetWorkbookInput): Promise<B
         cell.alignment = { vertical: "top", wrapText: c.kind === "text" || c.kind === undefined, horizontal: typeof value === "number" ? "right" : "left" };
       });
       r++;
+    }
+    for (const fill of spec.fills ?? []) {
+      if (fill.row < 0 || fill.row >= spec.rows.length || fill.col < 0 || fill.col >= columns) continue;
+      ws.getCell(headerRow + 1 + fill.row, fill.col + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: fill.argb } };
     }
     const first = headerRow + 1;
     const last = r - 1;

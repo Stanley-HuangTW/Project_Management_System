@@ -14,6 +14,9 @@ import { getProtoPlanView } from "@/lib/actions/protoPlan";
 import { getBomContext, getBomView } from "@/lib/actions/bom";
 import { getLabourPlanView } from "@/lib/actions/labourPlan";
 import { buildBudgetWorkbook, type SheetSpec } from "@/lib/export/budgetWorkbook";
+import { protoPlanSheet, protoTimelineSheet, type ProtoTimelineMachine } from "@/lib/export/protoExportSheets";
+import { getItemDateRange } from "@/lib/gantt";
+import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
 import {
   BUDGET_EXPORT_PARTS,
   PART_TITLES,
@@ -23,7 +26,6 @@ import {
   labourMatrixSheet,
   labourPhaseSheet,
   nreSheet,
-  protoSheet,
   type BomExportInput,
   type BudgetExportPart,
   type BudgetRowInput,
@@ -50,7 +52,7 @@ export async function exportBudgetWorkbook(
 
   const [board, phases] = await Promise.all([
     prisma.board.findUnique({ where: { id: boardId }, select: { name: true } }),
-    prisma.budgetPhase.findMany({ where: { boardId }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
+    prisma.budgetPhase.findMany({ where: { boardId }, orderBy: { order: "asc" }, select: { id: true, name: true, color: true } }),
   ]);
   if (!board) return { error: "找不到這個看板" };
   const whole = scope === WHOLE_PROJECT_SCOPE;
@@ -132,6 +134,12 @@ export async function exportBudgetWorkbook(
           unitTotals: new Map(view.sheet.byDiscipline.map((d) => [d.discipline, d])),
           partial: !whole,
           scopeLabel,
+          // 甘特圖那一塊:階段長條(照畫面上的顏色)與里程碑,跟人力表畫面最上面一樣。
+          schedule: {
+            phases: phaseRows.map((p) => ({ name: p.name, startDate: p.startDate, endDate: p.endDate, color: view.phaseColors[p.id] ?? "" })),
+            milestoneTypes: view.milestoneTypes,
+            milestones: view.milestones,
+          },
         });
         return [phaseSheet, matrix];
       }
@@ -139,7 +147,47 @@ export async function exportBudgetWorkbook(
         const view = await getProtoPlanView(boardId);
         if (!view) return null;
         const machines = view.machines.filter((m) => whole || m.phaseId === picked!.id);
-        return protoSheet(machines, (id) => phaseName(id), scopeLabel, phaseIndex);
+        const scopePhases = view.phases.filter((p) => whole || p.id === picked!.id);
+
+        // 樣機時程:每台樣機底下是使用它的工作項,起訖日照看板上的甘特圖(開始日 + 工期)算。
+        const itemIds = [...new Set(machines.flatMap((m) => m.items.map((i) => i.id)))];
+        const [boardConfig, itemRows, holidays] = await Promise.all([
+          prisma.board.findUnique({ where: { id: boardId }, select: { ganttStartColumnId: true, ganttDurationColumnId: true, ganttDurationMode: true } }),
+          itemIds.length > 0
+            ? prisma.item.findMany({
+                where: { id: { in: itemIds }, boardId, deletedAt: null },
+                select: { id: true, cellValues: true, assignments: { select: { user: { select: { name: true } } } } },
+              })
+            : Promise.resolve([]),
+          listHolidays(),
+        ]);
+        const holidaySet = toHolidaySet(holidays);
+        const taskOf = new Map(
+          itemRows.map((row) => {
+            const range =
+              boardConfig?.ganttStartColumnId && boardConfig.ganttDurationColumnId
+                ? getItemDateRange(row, boardConfig.ganttStartColumnId, boardConfig.ganttDurationColumnId, boardConfig.ganttDurationMode, holidaySet)
+                : null;
+            return [
+              row.id,
+              {
+                assignees: row.assignments.map((a) => a.user.name),
+                startDate: range ? range.start.toISOString().slice(0, 10) : null,
+                endDate: range ? range.end.toISOString().slice(0, 10) : null,
+              },
+            ] as const;
+          })
+        );
+        const timeline: ProtoTimelineMachine[] = machines.map((m) => ({
+          phaseId: m.phaseId,
+          phaseName: phaseName(m.phaseId),
+          phaseColor: phases.find((p) => p.id === m.phaseId)?.color ?? "",
+          product: m.product,
+          unit: m.unit,
+          label: m.label,
+          tasks: m.items.map((i) => ({ name: i.name, assignees: taskOf.get(i.id)?.assignees ?? [], startDate: taskOf.get(i.id)?.startDate ?? null, endDate: taskOf.get(i.id)?.endDate ?? null })),
+        }));
+        return [protoPlanSheet(machines, scopePhases, scopeLabel), protoTimelineSheet(timeline, scopeLabel, phaseIndex)];
       }
       case "bom": {
         const ctx = await getBomContext(boardId);
