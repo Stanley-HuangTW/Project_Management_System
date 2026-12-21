@@ -13,7 +13,7 @@ export const PLAN_NOTE: Record<ApprovalCategory, string> = {
   MATERIAL: "由 BOM 表計算",
 };
 
-export const APPROVAL_LABEL: Record<ApprovalCategory, string> = { LABOUR: "人力", MATERIAL: "材料" };
+export const APPROVAL_LABEL: Record<ApprovalCategory, string> = { LABOUR: "研發人力", MATERIAL: "材料" };
 
 export type ApprovalRow = {
   phaseId: string;

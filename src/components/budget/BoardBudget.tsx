@@ -71,7 +71,7 @@ export function BoardBudget({ board }: { board: BoardWithData }) {
     if (exporting) return;
     setExporting(true);
     try {
-      const out = await exportBudgetWorkbook(board.id, phaseId || WHOLE_PROJECT, view === "nre" ? ["nre"] : BUDGET_EXPORT_PARTS);
+      const out = await exportBudgetWorkbook(board.id, phaseId || WHOLE_PROJECT, view === "nre" ? ["nre", "estimate"] : BUDGET_EXPORT_PARTS);
       if ("error" in out) {
         await notify(out.error, { title: "無法匯出" });
         return;

@@ -10,18 +10,19 @@ import type { CostCategory } from "@prisma/client";
  * because the estimates added up to more than was ever approved.
  */
 
+// 順序:研發人力(第六項,放最前面),其餘照 NRE 報價單 / 費用申請的 A → E:樣機製作、物料設備-測試、模具與治具、委外設計、委外認證、出差費用。
 export const COST_CATEGORIES: CostCategory[] = [
   "LABOUR",
   "MATERIAL",
-  "TOOLING",
-  "CERTIFICATION",
-  "OUTSOURCING",
-  "TRAVEL",
   "OTHER",
+  "TOOLING",
+  "OUTSOURCING",
+  "CERTIFICATION",
+  "TRAVEL",
 ];
 
 export const CATEGORY_LABELS: Record<CostCategory, string> = {
-  LABOUR: "人力",
+  LABOUR: "研發人力",
   // 跟 NRE 報價單、費用申請的 A–E 同名:樣機製作(A)、物料設備-測試(B,記在「其他」)、模具與治具(C)、委外設計 / 委外認證(D)、出差費用(E)。
   MATERIAL: "樣機製作",
   TOOLING: "模具與治具",

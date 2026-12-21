@@ -8,6 +8,10 @@ import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import { hideBudgetOn } from "@/lib/budgetAccessServer";
 import { COST_CATEGORIES } from "@/lib/budget";
 import { getBudgetView } from "@/lib/actions/budget";
+import { getBudgetApproval } from "@/lib/actions/budgetApproval";
+import { estimateByCategory } from "@/lib/budgetEstimate";
+import { estimateSheet } from "@/lib/export/estimateExportSheet";
+import { WHOLE_PROJECT_LABEL } from "@/lib/nre";
 import { getNreProject, getNreSheet, type NreLineRow } from "@/lib/actions/nre";
 import { getLabourSheetView } from "@/lib/actions/labourSheet";
 import { getProtoPlanView } from "@/lib/actions/protoPlan";
@@ -67,7 +71,7 @@ export async function exportBudgetWorkbook(
   };
   // 看不到預算金額的人:人力表與樣機計畫的載入函式自己會處理,其餘(都是金額)整個不放。
   const hidden = await hideBudgetOn(boardId, session);
-  const moneyParts: BudgetExportPart[] = ["budget", "nre", "bom", "labourPlan"];
+  const moneyParts: BudgetExportPart[] = ["budget", "estimate", "nre", "bom", "labourPlan"];
 
   const sheets: SheetSpec[] = [];
   for (const part of wanted) {
@@ -85,17 +89,55 @@ export async function exportBudgetWorkbook(
     switch (part) {
       case "budget": {
         const rows: BudgetRowInput[] = [];
+        const approval = await getBudgetApproval({ kind: "board", id: boardId });
         for (const phase of inScope) {
           const view = await getBudgetView({ kind: "phase", id: phase.id });
           if (!view) continue;
+          // 預估費用 = NRE 報價 + 研發人力 / 樣機製作的估算。
+          const estimate = estimateByCategory(view.nre, approval.rows.filter((r) => r.phaseId === phase.id));
           for (const category of COST_CATEGORIES) {
             const line = view.summary.lines.find((l) => l.category === category);
-            const nre = Math.round(view.nre.byCategory[category] ?? 0);
+            const nre = estimate[category]?.total ?? 0;
             if (!line || (line.budget === 0 && line.actual === 0 && line.committed === 0 && nre === 0)) continue;
             rows.push({ phase: phase.name, category, budget: line.budget, nre, actual: line.actual, committed: line.committed, remaining: line.remaining });
           }
         }
         return budgetSheet(rows, scopeLabel);
+      }
+      case "estimate": {
+        let lines: NreLineRow[];
+        if (whole) lines = (await getNreProject(boardId))?.lines ?? [];
+        else lines = (await getNreSheet(picked!.id))?.lines ?? [];
+        const approval = await getBudgetApproval({ kind: "board", id: boardId });
+        const approvedRows = approval.rows.filter((r) => whole || r.phaseId === picked!.id);
+        const labour = approvedRows
+          .filter((r) => r.category === "LABOUR" && r.estimate > 0)
+          .map((r) => ({ phaseId: r.phaseId, amount: Math.round(r.estimate), applied: r.approved >= r.estimate }));
+        // 樣機製作:每個階段、產品、用途單位的台數 × 那個產品在那個階段的 BOM 單台成本。
+        const protoView = await getProtoPlanView(boardId);
+        const ctx = await getBomContext(boardId);
+        const proto: { phaseId: string; product: string; unit: string; qty: number; unitCost: number; applied: boolean }[] = [];
+        if (protoView && ctx) {
+          const unitCost = new Map<string, number>();
+          for (const s of ctx.sources.filter((x) => whole || x.phaseId === picked!.id)) {
+            const bom = await getBomView(boardId, s.product, s.phaseId);
+            if (bom) unitCost.set(`${s.phaseId}|${s.product}`, bom.unitCostTwd);
+          }
+          const counts = new Map<string, { phaseId: string; product: string; unit: string; qty: number }>();
+          for (const m of protoView.machines.filter((x) => whole || x.phaseId === picked!.id)) {
+            const k = `${m.phaseId}|${m.product}|${m.unit}`;
+            const cur = counts.get(k);
+            if (cur) cur.qty++;
+            else counts.set(k, { phaseId: m.phaseId, product: m.product, unit: m.unit, qty: 1 });
+          }
+          for (const c of counts.values()) {
+            const cost = unitCost.get(`${c.phaseId}|${c.product}`);
+            if (cost === undefined) continue;
+            const mat = approvedRows.find((r) => r.category === "MATERIAL" && r.phaseId === c.phaseId);
+            proto.push({ ...c, unitCost: cost, applied: !!mat && mat.approved >= mat.estimate });
+          }
+        }
+        return estimateSheet({ nreLines: lines, labour, proto, phaseName, phaseIndex, scopeLabel, wholeProjectLabel: WHOLE_PROJECT_LABEL });
       }
       case "nre": {
         let lines: NreLineRow[];

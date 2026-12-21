@@ -6,14 +6,15 @@ import type { SheetSpec } from "@/lib/export/budgetWorkbook";
 
 /**
  * 預算頁匯出 Excel 的各張表(純函式:輸入是畫面載入用的那些資料,輸出是 SheetSpec)。
- * 順序固定:階段預算、NRE 報價單、人力表、樣機計畫、樣機 BOM、人力規劃彙總。
+ * 順序固定:階段預算、預估費用、NRE 報價單、人力表、樣機計畫、樣機 BOM、人力規劃彙總。
  */
 
-export type BudgetExportPart = "budget" | "nre" | "labourSheet" | "proto" | "bom" | "labourPlan";
-export const BUDGET_EXPORT_PARTS: BudgetExportPart[] = ["budget", "nre", "labourSheet", "proto", "bom", "labourPlan"];
+export type BudgetExportPart = "budget" | "estimate" | "nre" | "labourSheet" | "proto" | "bom" | "labourPlan";
+export const BUDGET_EXPORT_PARTS: BudgetExportPart[] = ["budget", "estimate", "nre", "labourSheet", "proto", "bom", "labourPlan"];
 
 export const PART_TITLES: Record<BudgetExportPart, string> = {
   budget: "階段預算",
+  estimate: "預估費用",
   nre: "NRE 報價單",
   labourSheet: "人力表",
   proto: "樣機計畫",
@@ -45,12 +46,12 @@ export function budgetSheet(rows: BudgetRowInput[], scopeLabel: string): SheetSp
   return {
     name: PART_TITLES.budget,
     title: `${PART_TITLES.budget}(${scopeLabel})`,
-    note: "核准預算、NRE 報價(估算,不等於核准)、已花費、已下單未入帳、剩餘 = 核准 − 已花費 − 已下單",
+    note: "核准預算、預估費用(NRE 報價加研發人力 / 樣機製作的估算,不等於核准)、已花費、已下單未入帳、剩餘 = 核准 − 已花費 − 已下單",
     columns: [
       { header: "階段", width: 14 },
       { header: "費用類別", width: 16 },
       { header: "核准預算", kind: "money" },
-      { header: "NRE 報價(估算)", kind: "money" },
+      { header: "預估費用(估算)", kind: "money" },
       { header: "已花費", kind: "money" },
       { header: "已下單未入帳", kind: "money" },
       { header: "剩餘", kind: "money" },

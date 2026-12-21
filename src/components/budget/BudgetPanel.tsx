@@ -7,6 +7,7 @@ import { AlertTriangle, Plus, Trash2, Check, Paperclip, X } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { formatMoney } from "@/lib/cost";
 import { CATEGORY_LABELS, COST_CATEGORIES } from "@/lib/budget";
+import { estimateByCategory, estimateTotal } from "@/lib/budgetEstimate";
 import { BASE_CURRENCY, describeForeign, isBaseCurrency } from "@/lib/currency";
 import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { SpendCurveChart } from "./SpendCurveChart";
@@ -106,8 +107,10 @@ export function BudgetPanel({ scope }: { scope: BudgetScope }) {
   if (!view) return null;
 
   const { summary } = view;
-  // NRE 報價單有金額(這個範圍的,或涵蓋整個專案的)才多出報價的卡片與欄位。
-  const hasNre = view.nre.total > 0;
+  // 預估費用(NRE 報價單 + 研發人力 / 樣機製作的估算)有金額才多出這張卡片與欄位。
+  const estimate = estimateByCategory(view.nre, scope.kind === "board" || scope.kind === "phase" ? (approval?.rows ?? []) : []);
+  const estimateSum = estimateTotal(estimate);
+  const hasNre = estimateSum > 0;
   const open = view.commitments.filter((c) => !c.settled);
 
   return (
@@ -161,9 +164,9 @@ export function BudgetPanel({ scope }: { scope: BudgetScope }) {
         <Tile label="核准預算" value={formatMoney(summary.total.budget)} />
         {hasNre && (
           <Tile
-            label="NRE 報價(估算)"
-            value={formatMoney(view.nre.total)}
-            hint="來自「NRE 報價單」的估算;要經過「預算申請單」核准才會進核准預算"
+            label="預估費用"
+            value={formatMoney(estimateSum)}
+            hint="NRE 報價單加上研發人力(人力規劃表)、樣機製作(樣機 BOM × 樣機計畫)的估算;要經過「預算申請單」核准才會進核准預算"
           />
         )}
         <Tile
@@ -720,7 +723,7 @@ const CAT_COLS: CatCol[] = ["budget", "share", "nre", "actual", "committed", "re
 const CAT_COL_LABEL: Record<CatCol, string> = {
   budget: "核准預算",
   share: "占專案預算",
-  nre: "NRE 報價",
+  nre: "預估費用",
   actual: "已花費",
   committed: "已下單",
   remaining: "剩餘",
@@ -728,7 +731,7 @@ const CAT_COL_LABEL: Record<CatCol, string> = {
 };
 const CAT_COL_TITLE: Partial<Record<CatCol, string>> = {
   share: "這一類的核准預算占整個專案核准預算合計的百分比",
-  nre: "NRE 報價單的估算金額(研發人力工時 → 人力,其餘跟報價單的類別同名)。要經過「預算申請單」核准,核准預算才會加上報價",
+  nre: "預估費用 = NRE 報價單的金額,加上研發人力(人力規劃表)與樣機製作(樣機 BOM × 樣機計畫排的台數)的估算。要經過「預算申請單」核准,核准預算才會加上去",
 };
 type CatColPrefs = { order: CatCol[]; sort: { key: CatCol; dir: "asc" | "desc" } | null };
 const CAT_COL_PREFS_KEY = "budgetCategoryColumns";
@@ -768,7 +771,8 @@ function CategoryTable({
   approval: BudgetApprovalState | null;
 }) {
   const byCategory = new Map(view.summary.lines.map((l) => [l.category, l]));
-  const hasNre = view.nre.total > 0;
+  const estimate = estimateByCategory(view.nre, scope.kind === "board" || scope.kind === "phase" ? (approval?.rows ?? []) : []);
+  const hasNre = estimateTotal(estimate) > 0;
   // 欄位順序與排序:表格是資料讀回來之後才在瀏覽器畫的,可以直接讀這台瀏覽器記的設定。
   const [colPrefs, setColPrefs] = useState<CatColPrefs>(loadCatColPrefs);
   const [dragCol, setDragCol] = useState<CatCol | null>(null);
@@ -795,7 +799,7 @@ function CategoryTable({
   };
   // NRE 報價、人力、材料進核准預算,都要經過費用申請的「專案預算申請單」簽核;這個畫面只看、不能直接帶入。
   const applyHref = approval?.boardId ? `/expense/budget/new?boardId=${approval.boardId}` : null;
-  const hasUnappliedNre = COST_CATEGORIES.some((c) => (view.nre.unappliedByCategory[c] ?? 0) > 0);
+  const hasUnappliedNre = COST_CATEGORIES.some((c) => (estimate[c]?.unapplied ?? 0) > 0);
 
   // 滑鼠移到數字上列出的細項:表格畫出來之後另外讀(人力表、樣機 BOM、NRE 報價單的明細),改了預算再重讀。
   const breakdownKey = `${scope.kind}:${scope.id}|${view.summary.total.budget}|${view.nre.total}`;
@@ -862,12 +866,8 @@ function CategoryTable({
    * 這一類的 NRE 報價進了核准預算沒有:每一筆各自帶入(帶入的金額加進核准預算),所以有「都進了」「部分進了」「都沒進」三種。
    */
   const nreStatus = (category: CostCategory): { state: "in" | "partial" | "out" } | null => {
-    const nre = Math.round(view.nre.byCategory[category] ?? 0);
-    if (nre <= 0) return null;
-    const applied = Math.round(view.nre.appliedByCategory[category] ?? 0);
-    const unapplied = Math.round(view.nre.unappliedByCategory[category] ?? 0);
-    if (unapplied <= 0 && applied > 0) return { state: "in" };
-    return { state: applied > 0 ? "partial" : "out" };
+    const cell = estimate[category];
+    return cell ? { state: cell.state } : null;
   };
 
   /** NRE 報價的細項分成「已進核准預算」「還沒進核准預算」兩段;已進的顯示帶入的金額(報價後來改了會註明)。 */
@@ -937,8 +937,47 @@ function CategoryTable({
     await run(() => unapplyNreLines(scope, [lineId]), "無法退回申請");
   }
 
-  const nreCellDetail = (category: CostCategory) => (nreStatus(category) ? nreSections([category], false) : null);
-  const nreTotalDetail = () => nreSections(COST_CATEGORIES.filter((c) => nreStatus(c)), true);
+  /** 研發人力 / 樣機製作的估算那一段(人力規劃表、樣機 BOM × 樣機計畫),分「已進」「還沒進」核准預算。 */
+  const planSection = (categories: CostCategory[]) => {
+    const rows: BreakdownRow[] = categories.flatMap((c) => {
+      const cell = estimate[c];
+      if (!cell || cell.plan <= 0) return [];
+      return [
+        {
+          group: null,
+          label: c === "LABOUR" ? "研發人力:人力規劃表的估算" : "樣機製作:樣機 BOM × 樣機計畫的估算",
+          detail: c === "LABOUR" ? "各單位人月 × 月薪" : "各產品單台成本 × 排的台數",
+          amount: cell.plan,
+        },
+      ];
+    });
+    return rows.length === 0 ? null : (
+      <div data-estimate-plan className="space-y-1.5">
+        <div className="rounded bg-neutral-100 px-2 py-1 font-medium text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100">估算(DM 估,要預算申請單核準)</div>
+        <BreakdownList title="" rows={rows} />
+      </div>
+    );
+  };
+  const nreCellDetail = (category: CostCategory) => {
+    const plan = planSection([category]);
+    const nre = estimate[category] && (view.nre.byCategory[category] ?? 0) > 0 ? nreSections([category], false) : null;
+    return plan || nre ? (
+      <div className="space-y-3">
+        {plan}
+        {nre}
+      </div>
+    ) : null;
+  };
+  const nreTotalDetail = () => {
+    const plan = planSection(COST_CATEGORIES);
+    const nre = nreSections(COST_CATEGORIES.filter((c) => (view.nre.byCategory[c] ?? 0) > 0), true);
+    return plan || nre ? (
+      <div className="space-y-3">
+        {plan}
+        {nre}
+      </div>
+    ) : null;
+  };
 
   async function edit(category: CostCategory) {
     const current = byCategory.get(category)?.budget ?? 0;
@@ -962,7 +1001,7 @@ function CategoryTable({
   /** 每一類一列;有排序就照那一欄的數字排(空的「—」不管由小到大或由大到小都放最後面)。 */
   const catRows = COST_CATEGORIES.flatMap((category) => {
     const row = byCategory.get(category);
-    if (!row && !view.canEdit && !view.nre.byCategory[category]) return [];
+    if (!row && !view.canEdit && !estimate[category]) return [];
     const budget = row?.budget ?? 0;
     const actual = row?.actual ?? 0;
     const committed = row?.committed ?? 0;
@@ -974,7 +1013,7 @@ function CategoryTable({
       case "share":
         return r.budget > 0 ? r.budget : null;
       case "nre":
-        return view.nre.byCategory[r.category] ? view.nre.byCategory[r.category]! : null;
+        return estimate[r.category]?.total ?? null;
       case "actual":
         return r.actual || null;
       case "committed":
@@ -1000,7 +1039,7 @@ function CategoryTable({
     <>
     {applyHref && hasUnappliedNre && (
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md bg-blue-50 px-3 py-2 text-xs text-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-        <span>還有 NRE 報價沒有(完全)進核准預算;要由 PMD / Project Leader 開「預算申請單」,簽核通過才會進去。</span>
+        <span>還有預估費用(NRE 報價、研發人力與樣機製作的估算)沒有(完全)進核准預算;要由 PMD / Project Leader 開「預算申請單」,簽核通過才會進去。</span>
         <a
           href={applyHref}
           data-budget-request-link
@@ -1124,7 +1163,7 @@ function CategoryTable({
                         key={key}
                         className="px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400"
                       >
-                        {view.nre.byCategory[category] ? (
+                        {estimate[category] ? (
                           <>
                             {nreStatus(category) && (
                               <span
@@ -1135,7 +1174,7 @@ function CategoryTable({
                               </span>
                             )}
                             <HoverDetail content={nreCellDetail(category)} testId={`nre-${category}`}>
-                              {formatMoney(view.nre.byCategory[category]!)}
+                              {formatMoney(estimate[category]!.total)}
                             </HoverDetail>
                           </>
                         ) : (
@@ -1222,7 +1261,7 @@ function CategoryTable({
                   return (
                     <td key={key} className="px-3 py-2 text-right tabular-nums text-neutral-500 dark:text-neutral-400">
                       <HoverDetail content={nreTotalDetail()} testId="nre-total">
-                        {formatMoney(view.nre.total)}
+                        {formatMoney(estimateTotal(estimate))}
                       </HoverDetail>
                     </td>
                   );
@@ -1264,8 +1303,8 @@ function CategoryTable({
     )}
     {hasNre && (
       <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-        「NRE 報價」來自「NRE 報價單」分頁的估算(研發人力工時 → 人力,其餘跟報價單的類別同名)。要經過費用申請的「預算申請單」簽核通過,核准預算才會加上報價。
-        要改報價請到「NRE 報價單」分頁。
+        「預估費用」= 「NRE 報價單」分頁的金額(跟報價單的大項同名),加上「研發人力」(人力規劃表的估算)與「樣機製作」(樣機 BOM × 樣機計畫排的台數)的估算;沒核准的標「未進預算」。
+        要經過費用申請的「預算申請單」簽核通過,核准預算才會加上去。要改報價請到「NRE 報價單」分頁,要改估算請到人力規劃表、樣機 BOM、樣機計畫。
       </p>
     )}
     </>
