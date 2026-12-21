@@ -32,6 +32,19 @@ export const CATEGORY_LABELS: Record<CostCategory, string> = {
   OTHER: "B 物料設備-測試",
 };
 
+/**
+ * 「各類別」表的列:一列一個報價單大項。D 委外與認證合併成一列(底下還是委外設計、委外認證兩個費用類別,
+ * 金額、花費照類別各自記,這一列是兩者相加)。其餘一列一個類別。
+ */
+export const CATEGORY_ROWS: { label: string; categories: CostCategory[] }[] = [
+  { label: CATEGORY_LABELS.LABOUR, categories: ["LABOUR"] },
+  { label: CATEGORY_LABELS.MATERIAL, categories: ["MATERIAL"] },
+  { label: CATEGORY_LABELS.OTHER, categories: ["OTHER"] },
+  { label: CATEGORY_LABELS.TOOLING, categories: ["TOOLING"] },
+  { label: "D 委外與認證", categories: ["OUTSOURCING", "CERTIFICATION"] },
+  { label: CATEGORY_LABELS.TRAVEL, categories: ["TRAVEL"] },
+];
+
 export type CategoryLine = {
   category: CostCategory;
   /** 核准預算。0 means nothing was approved for this category. */

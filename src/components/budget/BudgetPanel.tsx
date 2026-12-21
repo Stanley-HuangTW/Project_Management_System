@@ -6,8 +6,8 @@ import type { CostCategory, ReserveKind } from "@prisma/client";
 import { AlertTriangle, Plus, Trash2, Check, Paperclip, X } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { formatMoney } from "@/lib/cost";
-import { CATEGORY_LABELS, COST_CATEGORIES } from "@/lib/budget";
-import { estimateByCategory, estimateTotal } from "@/lib/budgetEstimate";
+import { CATEGORY_LABELS, CATEGORY_ROWS, COST_CATEGORIES } from "@/lib/budget";
+import { combineEstimates, estimateByCategory, estimateTotal } from "@/lib/budgetEstimate";
 import { BASE_CURRENCY, describeForeign, isBaseCurrency } from "@/lib/currency";
 import { isStaleBuildError } from "@/shared/lib/staleBuild";
 import { SpendCurveChart } from "./SpendCurveChart";
@@ -838,7 +838,11 @@ function CategoryTable({
     ];
     return notes.join("、") || "手動設定";
   };
-  const budgetCellDetail = (category: CostCategory) => {
+  const budgetCellDetail = (categories: CostCategory[]) => {
+    const parts = categories.map(budgetCellDetailOf).filter(Boolean);
+    return parts.length === 0 ? null : <div className="space-y-3">{parts}</div>;
+  };
+  const budgetCellDetailOf = (category: CostCategory) => {
     const rows = detail?.budget[category];
     if (!rows || rows.length === 0) return null;
     const baseNote =
@@ -860,14 +864,6 @@ function CategoryTable({
       return [{ group: null, label: CATEGORY_LABELS[category], detail: budgetSource(category, items), amount: items.reduce((t, r) => t + r.amount, 0) }];
     });
     return rows.length === 0 ? null : <BreakdownList title="核准預算:各類別與來源" rows={rows} showShare />;
-  };
-
-  /**
-   * 這一類的 NRE 報價進了核准預算沒有:每一筆各自帶入(帶入的金額加進核准預算),所以有「都進了」「部分進了」「都沒進」三種。
-   */
-  const nreStatus = (category: CostCategory): { state: "in" | "partial" | "out" } | null => {
-    const cell = estimate[category];
-    return cell ? { state: cell.state } : null;
   };
 
   /** NRE 報價的細項分成「已進核准預算」「還沒進核准預算」兩段;已進的顯示帶入的金額(報價後來改了會註明)。 */
@@ -958,9 +954,10 @@ function CategoryTable({
       </div>
     );
   };
-  const nreCellDetail = (category: CostCategory) => {
-    const plan = planSection([category]);
-    const nre = estimate[category] && (view.nre.byCategory[category] ?? 0) > 0 ? nreSections([category], false) : null;
+  const nreCellDetail = (categories: CostCategory[]) => {
+    const plan = planSection(categories);
+    const withNre = categories.filter((c) => estimate[c] && (view.nre.byCategory[c] ?? 0) > 0);
+    const nre = withNre.length > 0 ? nreSections(withNre, categories.length > 1) : null;
     return plan || nre ? (
       <div className="space-y-3">
         {plan}
@@ -979,10 +976,12 @@ function CategoryTable({
     ) : null;
   };
 
-  async function edit(category: CostCategory) {
-    const current = byCategory.get(category)?.budget ?? 0;
-    const answer = await prompt(`${CATEGORY_LABELS[category]}核准多少預算?輸入 0 可以取消這個類別。`, {
-      title: `設定${CATEGORY_LABELS[category]}預算`,
+  async function edit(categories: CostCategory[], label: string) {
+    const [category, ...others] = categories;
+    const othersBudget = others.reduce((t, c) => t + (byCategory.get(c)?.budget ?? 0), 0);
+    const current = (byCategory.get(category)?.budget ?? 0) + othersBudget;
+    const answer = await prompt(`${label}核准多少預算?輸入 0 可以取消這個類別。`, {
+      title: `設定${label}預算`,
       // Empty rather than "0" when nothing is set yet, so the box does not
       // have to be cleared before typing.
       defaultValue: current > 0 ? String(current) : "",
@@ -995,17 +994,24 @@ function CategoryTable({
     if (answer.trim() === "") return;
     const amount = Number(answer);
     if (!Number.isFinite(amount) || amount < 0) return;
-    await run(() => setBudget(scope, category, amount, ""), "無法儲存預算");
+    // 合併的一列(D 委外設計 + 委外認證):輸入的是兩者的合計,存在第一個類別(委外設計),另一個類別的核准預算不動。
+    if (amount < othersBudget) {
+      await run(async () => ({ error: `${label}已經有 ${formatMoney(othersBudget)} 元記在${others.map((c) => CATEGORY_LABELS[c]).join("、")},輸入的合計不能比它少` }), "無法儲存預算");
+      return;
+    }
+    await run(() => setBudget(scope, category, amount - othersBudget, ""), "無法儲存預算");
   }
 
   /** 每一類一列;有排序就照那一欄的數字排(空的「—」不管由小到大或由大到小都放最後面)。 */
-  const catRows = COST_CATEGORIES.flatMap((category) => {
-    const row = byCategory.get(category);
-    if (!row && !view.canEdit && !estimate[category]) return [];
-    const budget = row?.budget ?? 0;
-    const actual = row?.actual ?? 0;
-    const committed = row?.committed ?? 0;
-    return [{ category, row, budget, actual, committed, remaining: budget - actual - committed, used: budget > 0 ? ((actual + committed) / budget) * 100 : null }];
+  const catRows = CATEGORY_ROWS.flatMap(({ label, categories }) => {
+    const lines = categories.map((c) => byCategory.get(c)).filter((l): l is NonNullable<typeof l> => !!l);
+    const cell = combineEstimates(categories.map((c) => estimate[c]));
+    if (lines.length === 0 && !view.canEdit && !cell) return [];
+    const budget = lines.reduce((t, l) => t + l.budget, 0);
+    const actual = lines.reduce((t, l) => t + l.actual, 0);
+    const committed = lines.reduce((t, l) => t + l.committed, 0);
+    const row = lines.length > 0 ? { isOver: lines.some((l) => l.isOver) } : undefined;
+    return [{ category: categories[0], categories, label, cell, row, budget, actual, committed, remaining: budget - actual - committed, used: budget > 0 ? ((actual + committed) / budget) * 100 : null }];
   });
   const sortValue = (r: (typeof catRows)[number], key: CatCol): number | null => {
     switch (key) {
@@ -1013,7 +1019,7 @@ function CategoryTable({
       case "share":
         return r.budget > 0 ? r.budget : null;
       case "nre":
-        return estimate[r.category]?.total ?? null;
+        return r.cell?.total ?? null;
       case "actual":
         return r.actual || null;
       case "committed":
@@ -1114,10 +1120,10 @@ function CategoryTable({
           </tr>
         </thead>
         <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-          {sortedRows.map(({ category, row, budget, actual, committed, remaining, used }) => (
+          {sortedRows.map(({ category, categories, label, cell, row, budget, actual, committed, remaining, used }) => (
             <tr key={category} className={row?.isOver ? "bg-red-50/60 dark:bg-red-950/20" : ""}>
               <td className="px-3 py-1.5 text-neutral-800 dark:text-neutral-100">
-                {CATEGORY_LABELS[category]}
+                {label}
                 {category === "LABOUR" && (
                   <span className="ml-1 text-[10px] text-neutral-400 dark:text-neutral-500">
                     {view.labourFromPlan ? "(由人力規劃表計算)" : "(由工時自動計算)"}
@@ -1148,7 +1154,7 @@ function CategoryTable({
                   case "budget":
                     return (
                       <td key={key} className="px-3 py-1.5 text-right tabular-nums text-neutral-700 dark:text-neutral-200">
-                        {budget ? <HoverDetail content={budgetCellDetail(category)} testId={`budget-${category}`}>{formatMoney(budget)}</HoverDetail> : "—"}
+                        {budget ? <HoverDetail content={budgetCellDetail(categories)} testId={`budget-${category}`}>{formatMoney(budget)}</HoverDetail> : "—"}
                       </td>
                     );
                   case "share":
@@ -1163,18 +1169,16 @@ function CategoryTable({
                         key={key}
                         className="px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400"
                       >
-                        {estimate[category] ? (
+                        {cell ? (
                           <>
-                            {nreStatus(category) && (
-                              <span
-                                data-nre-status={nreStatus(category)!.state}
-                                className={`mr-1.5 text-[10px] ${nreStatus(category)!.state === "in" ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400"}`}
-                              >
-                                {nreStatus(category)!.state === "in" ? "已進預算" : nreStatus(category)!.state === "partial" ? "部分已進" : "未進預算"}
-                              </span>
-                            )}
-                            <HoverDetail content={nreCellDetail(category)} testId={`nre-${category}`}>
-                              {formatMoney(estimate[category]!.total)}
+                            <span
+                              data-nre-status={cell.state}
+                              className={`mr-1.5 text-[10px] ${cell.state === "in" ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400"}`}
+                            >
+                              {cell.state === "in" ? "已進預算" : cell.state === "partial" ? "部分已進" : "未進預算"}
+                            </span>
+                            <HoverDetail content={nreCellDetail(categories)} testId={`nre-${category}`}>
+                              {formatMoney(cell.total)}
                             </HoverDetail>
                           </>
                         ) : (
@@ -1227,7 +1231,7 @@ function CategoryTable({
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => edit(category)}
+                      onClick={() => edit(categories, label)}
                       className="rounded border border-neutral-200 dark:border-neutral-700 px-1.5 py-0.5 text-[11px] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40"
                     >
                       設定

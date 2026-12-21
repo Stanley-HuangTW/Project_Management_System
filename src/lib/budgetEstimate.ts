@@ -56,3 +56,13 @@ export function estimateByCategory(nre: NreInput, approvalRows: ApprovalRowInput
 export function estimateTotal(cells: Partial<Record<CostCategory, EstimateCell>>): number {
   return Object.values(cells).reduce((t, c) => t + (c?.total ?? 0), 0);
 }
+
+/** 合併幾個類別(D 委外設計 + 委外認證)的預估費用成一格;全部都沒有就是 undefined。 */
+export function combineEstimates(cells: (EstimateCell | undefined)[]): EstimateCell | undefined {
+  const list = cells.filter((c): c is EstimateCell => !!c);
+  if (list.length === 0) return undefined;
+  const sum = (pick: (c: EstimateCell) => number) => list.reduce((t, c) => t + pick(c), 0);
+  const total = sum((c) => c.total);
+  const applied = sum((c) => c.applied);
+  return { total, nre: sum((c) => c.nre), plan: sum((c) => c.plan), applied, unapplied: total - applied, state: applied >= total ? "in" : applied > 0 ? "partial" : "out" };
+}

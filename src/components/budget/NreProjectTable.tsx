@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { HScrollPane } from "@/components/ui/HScrollPane";
 import { formatMoney } from "@/lib/cost";
 import { getNreProject, type NreProject } from "@/lib/actions/nre";
-import { NRE_CATEGORIES, NRE_CATEGORY_GUIDE, NRE_DISPLAY_LABELS, WHOLE_PROJECT_LABEL, canCoverWholeProject, formatDateRange } from "@/lib/nre";
+import { NRE_CATEGORIES, NRE_CATEGORY_GUIDE, NRE_CATEGORY_ROWS, NRE_DISPLAY_LABELS, WHOLE_PROJECT_LABEL, canCoverWholeProject, formatDateRange } from "@/lib/nre";
 import { nextNreDetailSort, viewNreDetail, type NreDetailKey, type NreDetailSort } from "@/lib/nreDetailView";
 
 /**
@@ -235,11 +235,11 @@ export function NreProjectTable({ boardId }: { boardId: string }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-              {NRE_CATEGORIES.map((c) => {
-                const rows = linesOf(c);
+              {NRE_CATEGORY_ROWS.map(({ key: c, label, categories }) => {
+                const rows = categories.flatMap((x) => linesOf(x));
                 return (
                   <tr key={c} data-nre-category-row={c}>
-                    <td className="px-3 py-1.5 text-neutral-800 dark:text-neutral-100">{NRE_DISPLAY_LABELS[c]}</td>
+                    <td className="px-3 py-1.5 text-neutral-800 dark:text-neutral-100">{label}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums text-neutral-700 dark:text-neutral-200">{rows.length || "—"}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums text-neutral-800 dark:text-neutral-100">{money(sumOf(rows))}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400">{rows.length > 0 ? pct(sumOf(rows)) : "—"}</td>
