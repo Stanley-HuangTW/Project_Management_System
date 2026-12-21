@@ -92,7 +92,7 @@ export async function buildBudgetWorkbook(input: BudgetWorkbookInput): Promise<B
         : { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
     });
     const columns = spec.columns.length;
-    spec.columns.forEach((c, i) => (ws.getColumn(i + 1).width = c.width ?? (c.kind === "money" || c.kind === "number" ? 14 : 22)));
+    spec.columns.forEach((c, i) => (ws.getColumn(i + 1).width = c.width ?? (c.kind === "money" || c.kind === "number" ? 16 : 22)));
 
     if (columns > 1) ws.mergeCells(1, 1, 1, columns);
     const title = ws.getCell(1, 1);
@@ -105,6 +105,7 @@ export async function buildBudgetWorkbook(input: BudgetWorkbookInput): Promise<B
 
     const headerRow = 4;
     const header = ws.getRow(headerRow);
+    header.height = 30; // 欄名可以折成兩行,不被切掉
     spec.columns.forEach((c, i) => {
       const cell = header.getCell(i + 1);
       cell.value = c.header;

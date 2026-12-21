@@ -16,8 +16,8 @@ export const LOGO_WIDTH_PX = Math.round(LOGO_HEIGHT_PX * LOGO_ASPECT);
 /** 空出來給 LOGO 的列數(預設列高 15pt ≈ 20px,3 列 = 60px,放得下 36px 高的 LOGO 與上下留白)。 */
 export const LOGO_ROWS = 3;
 
-/** 標題縮排的字數:LOGO 寬 ≈ 234px,預設字型一個縮排單位約 7px,再留一點空白。 */
-const TITLE_INDENT = Math.ceil(LOGO_WIDTH_PX / 7) + 2;
+/** 標題縮排:Excel 一個縮排單位約 12.5px(實際用 Excel 量過),LOGO 寬 234px,再多留一格空白。 */
+const TITLE_INDENT = Math.ceil(LOGO_WIDTH_PX / 12.5) + 1;
 /** 第 1 列的列高(pt):比 LOGO 高一點,標題垂直置中。 */
 const TITLE_BAND_HEIGHT_PT = 34;
 
