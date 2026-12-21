@@ -121,6 +121,12 @@ export const EXPENSE_STATUS_LABELS: Record<ExpenseRequestStatus, string> = {
   SETTLED: "已請款・費用已發生",
 };
 
+/** 簽核人的名字;代理人代簽的,後面註記「(代理人 X 代簽)」。viaName 是代理人的名字(本人簽的是 null)。 */
+export function signerWithVia(name: string | null, viaName: string | null | undefined): string {
+  const who = name ?? "—";
+  return viaName ? `${who}(代理人 ${viaName} 代簽)` : who;
+}
+
 /** 專案角色在簽核關卡上的稱呼(設定頁的下拉與預設名稱)。 */
 export const ROLE_STEP_LABELS: Record<GroupRole, string> = {
   TEAM_LEADER: "Project Leader",

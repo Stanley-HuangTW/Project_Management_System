@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { FileSpreadsheet, Paperclip } from "lucide-react";
 import { parseExpenseExcel, settleExpenseRequest, uploadExpenseAttachment, type ExpenseExcelImport, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
-import { validateSettlement, type SubjectDef } from "@/systems/expense/lib/expense";
+import { signerWithVia, validateSettlement, type SubjectDef } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { ExpenseLinesEditor, draftTotal, fromDraftLines, toDraftLines, type DraftLine } from "@/systems/expense/components/ExpenseLinesEditor";
 
@@ -106,7 +106,7 @@ export function ExpenseSettleForm({ request, subjects }: { request: ExpenseReque
       <h2 className="mb-1 text-sm font-semibold text-neutral-800 dark:text-neutral-100">核銷實際費用</h2>
       {request.settleComment && (
         <p className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300" data-settle-rejected-notice>
-          上次核銷超過預估,被{request.settleDecidedByName ?? "老闆"}退回:{request.settleComment}。明細、日期、說明已帶回來,修改後可以重新核銷。
+          上次核銷超過預估,被{request.settleDecidedByName ? signerWithVia(request.settleDecidedByName, request.settleViaName) : "老闆"}退回:{request.settleComment}。明細、日期、說明已帶回來,修改後可以重新核銷。
         </p>
       )}
       <p className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">

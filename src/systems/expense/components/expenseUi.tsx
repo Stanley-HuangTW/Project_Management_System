@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Check, Circle, Clock, Pencil, X } from "lucide-react";
-import { EXPENSE_STATUS_LABELS, type ExpenseRequestStatus } from "@/systems/expense/lib/expense";
+import { EXPENSE_STATUS_LABELS, signerWithVia, type ExpenseRequestStatus } from "@/systems/expense/lib/expense";
 import type { ExpenseRequestDto } from "@/systems/expense/actions/expense";
 import { sumLines, type ExpenseLine } from "@/systems/expense/lib/expense";
 
@@ -41,7 +41,7 @@ export function StepProgress({ steps, status }: { steps: ExpenseRequestDto["step
                 ? "bg-amber-100 text-amber-800 ring-1 ring-amber-300 dark:bg-amber-900/40 dark:text-amber-200 dark:ring-amber-700"
                 : "bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400";
         const word = state === "approved" ? "已簽" : state === "rejected" ? "退回" : state === "current" ? "簽核中" : "待簽";
-        const who = s.decision ? `${s.decidedByName ?? "—"}${s.decidedAt ? ` ${s.decidedAt.slice(0, 16).replace("T", " ")}` : ""}` : `等 ${s.approverNames.join("、")}`;
+        const who = s.decision ? `${signerWithVia(s.decidedByName, s.viaName)}${s.decidedAt ? ` ${s.decidedAt.slice(0, 16).replace("T", " ")}` : ""}` : `等 ${s.approverNames.join("、")}`;
         return (
           <li key={s.order} data-step-state={state} title={`第 ${s.order} 關 ${name}:${word}(${who})`} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium ${tone}`}>
             {state === "approved" ? <Check size={11} /> : state === "rejected" ? <X size={11} /> : state === "current" ? <Clock size={11} /> : <Circle size={10} />}
@@ -142,7 +142,7 @@ export function ExpenseSteps({ request }: { request: Pick<ExpenseRequestDto, "st
             <div className="text-neutral-800 dark:text-neutral-100">
               第 {s.order} 關 · {s.kindLabel}
               <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400">
-                {s.decision ? `${s.decidedByName ?? "—"} ${s.decision === "APPROVED" ? "核准" : "退回"}${s.decidedAt ? `(${s.decidedAt.slice(0, 16).replace("T", " ")})` : ""}` : `等 ${s.approverNames.join("、")}`}
+                {s.decision ? `${signerWithVia(s.decidedByName, s.viaName)} ${s.decision === "APPROVED" ? "核准" : "退回"}${s.decidedAt ? `(${s.decidedAt.slice(0, 16).replace("T", " ")})` : ""}` : `等 ${s.approverNames.join("、")}`}
               </span>
             </div>
             {s.comment && <div className="text-xs text-neutral-500 dark:text-neutral-400">備註:{s.comment}</div>}
@@ -247,7 +247,7 @@ export function ExpenseStages({ request: r }: { request: ExpenseRequestDto }) {
             {r.settlementNote && <p className="mt-2 whitespace-pre-wrap break-words text-xs text-neutral-500 dark:text-neutral-400">說明:{r.settlementNote}</p>}
             {r.settleDecidedByName && diff > 0 && (
               <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400" data-settle-reapproved>
-                超過預估的部分已由 {r.settleDecidedByName} 再次同意{r.settleDecidedAt ? `(${r.settleDecidedAt.slice(0, 16).replace("T", " ")})` : ""}{r.settleComment ? `:${r.settleComment}` : ""}
+                超過預估的部分已由 {signerWithVia(r.settleDecidedByName, r.settleViaName)} 再次同意{r.settleDecidedAt ? `(${r.settleDecidedAt.slice(0, 16).replace("T", " ")})` : ""}{r.settleComment ? `:${r.settleComment}` : ""}
               </p>
             )}
           </>
@@ -263,7 +263,7 @@ export function ExpenseStages({ request: r }: { request: ExpenseRequestDto }) {
           <>
             {rejected && (
               <p className="mb-1 text-xs text-red-600 dark:text-red-400" data-settle-rejected>
-                上次核銷超過預估,被{r.settleDecidedByName ?? "老闆"}退回:{r.settleComment}
+                上次核銷超過預估,被{r.settleDecidedByName ? signerWithVia(r.settleDecidedByName, r.settleViaName) : "老闆"}退回:{r.settleComment}
               </p>
             )}
             <p className="mt-1 text-xs text-neutral-400 dark:text-neutral-500">尚未發生。向公司 ERP 請款(讀 ERP 報支單 Excel 或手動建立核銷)之後,這裡會顯示實際發生的明細。</p>

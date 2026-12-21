@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { EXPENSE_STATUS_LABELS, type ExpenseRequestStatus } from "@/systems/expense/lib/expense";
+import { EXPENSE_STATUS_LABELS, signerWithVia, type ExpenseRequestStatus } from "@/systems/expense/lib/expense";
 import { budgetLinesTotal, lineDelta, type BudgetLine } from "@/systems/expense/lib/expenseBudget";
 
 /**
@@ -16,6 +16,8 @@ export type BudgetWorkbookStep = {
   decision: "APPROVED" | "REJECTED" | null;
   decidedByName: string | null;
   decidedAt: string | null;
+  /** 代理人代簽時代理人的名字。 */
+  viaName?: string | null;
   comment: string;
 };
 
@@ -43,9 +45,9 @@ const BOX: Partial<ExcelJS.Borders> = { top: THIN, bottom: THIN, left: THIN, rig
 const minutes = (iso: string) => iso.slice(0, 16).replace("T", " ");
 
 /** 簽核關卡在系統上的狀態文字,例如「陳總經理 核准 2026-12-17 10:30」、「等 吳PMD」。 */
-export function stepStatusText(s: Pick<BudgetWorkbookStep, "decision" | "decidedByName" | "decidedAt" | "approverNames">): string {
+export function stepStatusText(s: Pick<BudgetWorkbookStep, "decision" | "decidedByName" | "decidedAt" | "approverNames" | "viaName">): string {
   if (!s.decision) return `等 ${s.approverNames.join("、") || "—"}`;
-  return `${s.decidedByName ?? "—"} ${s.decision === "APPROVED" ? "核准" : "退回"}${s.decidedAt ? ` ${minutes(s.decidedAt)}` : ""}`;
+  return `${signerWithVia(s.decidedByName, s.viaName)} ${s.decision === "APPROVED" ? "核准" : "退回"}${s.decidedAt ? ` ${minutes(s.decidedAt)}` : ""}`;
 }
 
 export async function buildExpenseBudgetWorkbook(input: ExpenseBudgetWorkbookInput): Promise<Buffer> {

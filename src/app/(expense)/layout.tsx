@@ -25,7 +25,7 @@ export default async function ExpenseLayout({ children }: { children: ReactNode 
     <DialogProvider>
       <ThemeSync serverTheme={parseUiPrefs(user?.uiPrefs).theme ?? null} impersonating={!!session.impersonatorId} />
       <div className="flex h-screen w-full flex-col">
-        {session.impersonatorId && <ImpersonationBanner name={session.name} adminName={session.impersonatorName ?? ""} />}
+        {session.impersonatorId && <ImpersonationBanner name={session.name} adminName={session.impersonatorName ?? ""} delegation={!!session.delegation} />}
         <div className="flex min-h-0 w-full flex-1 flex-col md:flex-row">
           <ExpenseSidebar
             userName={session.name}

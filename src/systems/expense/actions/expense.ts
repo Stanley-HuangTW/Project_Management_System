@@ -16,6 +16,8 @@ import { readExpenseExcel } from "@/systems/expense/lib/expenseExcelServer";
 import { loadPhaseBudgetNumbers } from "@/systems/expense/lib/expenseBudgetServer";
 import { loadNreSubItems } from "@/shared/lib/nreSubItemsServer";
 import { loadCategoryInfo } from "@/shared/lib/expenseCategoryInfoServer";
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
+import { viaNameOf } from "@/shared/lib/delegation";
 import { DEFAULT_CATEGORY_INFO, MAX_CATEGORY_DETAIL, MAX_CATEGORY_NAME } from "@/shared/lib/expenseSubjects";
 import { NRE_CATEGORIES_OF_EXPENSE_TYPE, expenseTypeOfNreCategory, type NreSubItemInfo } from "@/shared/lib/nreSubItems";
 import { checkPhaseBudget, phaseBudgetWarning, type PhaseBudgetCheck } from "@/systems/expense/lib/expensePhaseBudget";
@@ -120,6 +122,8 @@ export type ExpenseStepDto = {
   comment: string;
   decidedByName: string | null;
   decidedAt: string | null;
+  /** 代理人代簽時代理人的名字(畫面標「代理人 X 代簽」);本人簽的是 null。 */
+  viaName: string | null;
 };
 
 export type ExpenseRequestDto = {
@@ -167,6 +171,8 @@ export type ExpenseRequestDto = {
   settleComment: string;
   settleDecidedByName: string | null;
   settleDecidedAt: string | null;
+  /** 超過預估的核銷由代理人代為決定時代理人的名字。 */
+  settleViaName: string | null;
   /** 看的這個人現在能對「核銷超過預估」按同意 / 退回。 */
   canSignSettlement: boolean;
   /** 申請人可以撤回「核銷中」的核銷。 */
@@ -225,6 +231,7 @@ async function toDtos(
       comment: s.comment,
       decidedByName: s.decidedBy?.name ?? null,
       decidedAt: s.decidedAt?.toISOString() ?? null,
+      viaName: s.viaName,
     }));
     const mine = r.applicantId === viewer.userId;
     const status = r.status as ExpenseRequestStatus;
@@ -267,6 +274,7 @@ async function toDtos(
       settleComment: r.settleComment,
       settleDecidedByName: r.settleDecidedById ? (nameOf.get(r.settleDecidedById) ?? "(已刪除的帳號)") : null,
       settleDecidedAt: r.settleDecidedAt?.toISOString() ?? null,
+      settleViaName: r.settleViaName,
       canSignSettlement: status === "SETTLING" && r.settleApproverIds.includes(viewer.userId),
       canWithdrawSettlement: mine && status === "SETTLING",
       committed: !!r.commitmentId && (status === "APPROVED" || status === "SETTLING"),
@@ -663,7 +671,7 @@ export async function decideExpenseRequest(id: string, decision: "APPROVED" | "R
       if (isLast && !(await resolveLedgerItemId(req, tx))) return { error: NO_LEDGER_ITEM };
       await tx.expenseApprovalStep.update({
         where: { id: step.id },
-        data: { decision, comment: reason, decidedById: session.userId, decidedAt: new Date() },
+        data: { decision, comment: reason, decidedById: session.userId, decidedAt: new Date(), viaName: viaNameOf(session) },
       });
       const info = { number: req.number, title: req.title, applicantId: req.applicantId, boardId: req.boardId };
       if (decision === "REJECTED") {
@@ -808,6 +816,7 @@ export async function settleExpenseRequest(id: string, input: SettlementInput): 
               settleComment: "",
               settleDecidedById: null,
               settleDecidedAt: null,
+              settleViaName: null,
             },
           });
           return { req: info, waiting: approvers };
@@ -873,7 +882,7 @@ export async function decideExpenseSettlement(id: string, decision: "APPROVED" |
       if (req.status !== "SETTLING" || !req.settleApproverIds.includes(session.userId)) return { error: "現在還沒輪到你簽,或這張已經處理過了" };
       const actualAmount = req.actualAmount ?? 0;
       const info = { number: req.number, title: req.title, boardId: req.boardId, applicantId: req.applicantId, actualAmount };
-      const decided = { settleComment: reason, settleDecidedById: session.userId, settleDecidedAt: new Date() };
+      const decided = { settleComment: reason, settleDecidedById: session.userId, settleDecidedAt: new Date(), settleViaName: viaNameOf(session) };
       if (decision === "REJECTED") {
         await tx.expenseRequest.update({ where: { id }, data: { status: "APPROVED", settleApproverIds: [], ...decided } });
         return { req: info };
@@ -947,6 +956,7 @@ export async function uploadExpenseAttachment(requestId: string, formData: FormD
 }
 
 export async function deleteExpenseAttachment(attachmentId: string): Promise<Result> {
+  await blockDeleteWhenDelegating();
   const session = await requireExpenseActor();
   const attachment = await prisma.attachment.findUnique({ where: { id: attachmentId } });
   if (!attachment?.expenseId) return { error: "找不到這個檔案" };
@@ -1014,6 +1024,7 @@ export async function parseExpenseExcel(requestId: string, formData: FormData): 
 
 /** 刪除草稿、被退回或已撤回的申請。 */
 export async function deleteExpenseRequest(id: string): Promise<Result> {
+  await blockDeleteWhenDelegating();
   const session = await requireExpenseActor();
   const req = await prisma.expenseRequest.findUnique({ where: { id }, select: { applicantId: true, status: true } });
   if (!req) return { error: "找不到這張申請單" };

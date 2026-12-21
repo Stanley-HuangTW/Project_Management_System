@@ -22,6 +22,7 @@ import {
 import { applyManualBudgetLines, loadBudgetLines, loadManualCells } from "@/systems/expense/lib/expenseBudgetServer";
 import { canSignNow, currentStep, planSteps, progressText, stepDisplayLabel, type ExpenseRequestStatus, type ExpenseStepKind } from "@/systems/expense/lib/expense";
 import { taipeiTodayIso } from "@/shared/lib/timesheet";
+import { viaNameOf } from "@/shared/lib/delegation";
 import { buildExpenseBudgetWorkbook } from "@/systems/expense/lib/expenseBudgetWorkbook";
 import { loadDefaultDefs, nreRequesterProblem, requireExpenseActor, resolveSteps } from "@/systems/expense/lib/expenseServer";
 import type { ExpenseStepDto } from "@/systems/expense/actions/expense";
@@ -72,6 +73,7 @@ async function toDtos(rows: Awaited<ReturnType<typeof prisma.expenseBudgetReques
       comment: s.comment,
       decidedByName: s.decidedById ? (nameOf.get(s.decidedById) ?? "(已刪除的帳號)") : null,
       decidedAt: s.decidedAt?.toISOString() ?? null,
+      viaName: s.viaName,
     }));
     const status = r.status as ExpenseRequestStatus;
     const mine = r.applicantId === viewer.userId;
@@ -301,7 +303,7 @@ export async function decideExpenseBudgetRequest(id: string, decision: "APPROVED
         if (!canSignNow(req.steps, req.status as ExpenseRequestStatus, session.userId)) return { error: "現在還沒輪到你簽,或這張已經處理過了" };
         const step = currentStep(req.steps)!;
         const info = { number: req.number, boardId: req.boardId, boardName: req.board.name, applicantId: req.applicantId, total: req.total };
-        await tx.expenseBudgetStep.update({ where: { id: step.id }, data: { decision, comment: reason, decidedById: session.userId, decidedAt: new Date() } });
+        await tx.expenseBudgetStep.update({ where: { id: step.id }, data: { decision, comment: reason, viaName: viaNameOf(session), decidedById: session.userId, decidedAt: new Date() } });
         if (decision === "REJECTED") {
           await tx.expenseBudgetRequest.update({ where: { id }, data: { status: "REJECTED", decidedAt: new Date() } });
           return { req: info, done: "REJECTED" as const };

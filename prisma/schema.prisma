@@ -3226,6 +3226,8 @@ model ExpenseRequest {
   settleComment     String   @default("")
   settleDecidedById String?
   settleDecidedAt   DateTime?
+  /// 超過預估的核銷由代理人代為決定時代理人的名字;本人自己決定是 null。
+  settleViaName     String?
   settledAt      DateTime?
   expenseId      String?   @unique
   expense        Expense?  @relation(fields: [expenseId], references: [id], onDelete: SetNull)
@@ -3254,6 +3256,8 @@ model ExpenseApprovalStep {
   decidedById String?
   decidedBy   User?            @relation("ExpenseStepDecider", fields: [decidedById], references: [id], onDelete: SetNull)
   decidedAt   DateTime?
+  /// 代理人代簽:這一關的簽核人(decidedById)指定了代理人,由代理人用他的身分簽的,這裡記代理人的名字(畫面標「代理人 X 代簽」);本人自己簽是 null。
+  viaName     String?
 
   @@unique([requestId, order])
 }
@@ -3298,6 +3302,8 @@ model ExpenseBudgetStep {
   comment     String                @default("")
   decidedById String?
   decidedAt   DateTime?
+  /// 代理人代簽時代理人的名字(同 ExpenseApprovalStep.viaName)。
+  viaName     String?
 
   @@unique([requestId, order])
 }

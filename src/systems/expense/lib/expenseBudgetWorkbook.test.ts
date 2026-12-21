@@ -72,6 +72,9 @@ describe("預算申請單匯出 Excel", () => {
     expect(all).toContain("日期");
   });
 
+  it("代理人代簽:狀態文字標註代理人", () => {
+    expect(stepStatusText({ decision: "APPROVED", decidedByName: "陳總", viaName: "王代理", decidedAt: "2026-12-17T09:00:00.000Z", approverNames: ["陳總"] })).toBe("陳總(代理人 王代理 代簽) 核准 2026-12-17 09:00");
+  });
   it("stepStatusText", () => {
     expect(stepStatusText({ decision: null, decidedByName: null, decidedAt: null, approverNames: ["A", "B"] })).toBe("等 A、B");
     expect(stepStatusText({ decision: "REJECTED", decidedByName: "A", decidedAt: "2026-12-17T09:00:00.000Z", approverNames: ["A"] })).toBe("A 退回 2026-12-17 09:00");

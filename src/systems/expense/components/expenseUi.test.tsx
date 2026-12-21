@@ -78,7 +78,7 @@ describe("子項依會計科目列出", () => {
 });
 
 describe("簽核進度", () => {
-  const step = (order: number, label: string, decision: "APPROVED" | "REJECTED" | null) => ({ order, kind: "ROLE" as const, kindLabel: label, label, approverIds: [], approverNames: ["王大明"], decision, comment: "", decidedByName: decision ? "王大明" : null, decidedAt: decision ? "2026-12-11T09:00:00.000Z" : null });
+  const step = (order: number, label: string, decision: "APPROVED" | "REJECTED" | null) => ({ order, kind: "ROLE" as const, kindLabel: label, label, approverIds: [], approverNames: ["王大明"], decision, comment: "", decidedByName: decision ? "王大明" : null, decidedAt: decision ? "2026-12-11T09:00:00.000Z" : null, viaName: null as string | null });
   it("每一關一個標籤:已簽、現在輪到、待簽各有狀態", () => {
     const out = renderToStaticMarkup(<StepProgress status="PENDING" steps={[step(1, "PMD", "APPROVED"), step(2, "Project Leader", null), step(3, "總經理", null)]} />);
     expect(out).toContain('data-step-state="approved"');
