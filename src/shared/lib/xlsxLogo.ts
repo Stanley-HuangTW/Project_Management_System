@@ -36,17 +36,31 @@ function place(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet, rowOffset: number) {
   ws.addImage(logoId(wb), { tl: { col: 0.08, row: rowOffset }, ext: { width: LOGO_WIDTH_PX, height: LOGO_HEIGHT_PX }, editAs: "oneCell" });
 }
 
-/** A1 是標題的表:第 1 列拉高、LOGO 放左上、標題往右縮排(合併的標題儲存格也一樣)。其他列不動。 */
-export function addLogoToTitleBand(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet): void {
+/**
+ * 列印設定:每一頁的頁尾有「第 X 頁 / 共 Y 頁」(左邊工作表名稱、右邊列印日期),最上面的 repeatRows 列每一頁都重複列印——
+ * LOGO 放在那幾列裡,所以每一頁都有 LOGO(Excel 的頁首圖片 exceljs 不支援,用「列印標題列」達到同樣效果)。
+ */
+export function applyPrintLayout(ws: ExcelJS.Worksheet, repeatRows: number): void {
+  ws.headerFooter.oddFooter = "&L&A&C第 &P 頁 / 共 &N 頁&R&D";
+  ws.pageSetup.printTitlesRow = `1:${repeatRows}`;
+}
+
+/**
+ * A1 是標題的表:第 1 列拉高、LOGO 放左上、標題往右縮排(合併的標題儲存格也一樣)。其他列不動。
+ * repeatRows:每一頁重複列印最上面幾列(預設只有放 LOGO 的第 1 列;有表頭列的表帶表頭是第幾列)。
+ */
+export function addLogoToTitleBand(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet, repeatRows = 1): void {
   ws.getRow(1).height = TITLE_BAND_HEIGHT_PT;
   const title = ws.getCell(1, 1);
   title.alignment = { ...(title.alignment ?? {}), vertical: "middle", horizontal: "left", indent: TITLE_INDENT };
   place(wb, ws, 0.2);
+  applyPrintLayout(ws, repeatRows);
 }
 
 /** 表的內容已經往下排 LOGO_ROWS 列:LOGO 放在最上面空出來的列。 */
 export function addLogoWithReservedRows(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet): void {
   place(wb, ws, 0.3);
+  applyPrintLayout(ws, LOGO_ROWS);
 }
 
 const logoBytes = Buffer.from(LOGO_PNG_BASE64, "base64");

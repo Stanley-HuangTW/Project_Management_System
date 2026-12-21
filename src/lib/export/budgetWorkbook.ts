@@ -98,7 +98,7 @@ export async function buildBudgetWorkbook(input: BudgetWorkbookInput): Promise<B
     const title = ws.getCell(1, 1);
     title.value = `${input.boardName} ${input.scopeLabel} ${spec.title}`;
     title.font = { bold: true, size: 14 };
-    addLogoToTitleBand(wb, ws);
+    addLogoToTitleBand(wb, ws, 4); // 每一頁都重複列印第 1 ~ 4 列(LOGO、標題、表頭)
     const sub = ws.getCell(2, 1);
     sub.value = `匯出日期 ${input.exportedOn}・金額單位:新台幣(元)${spec.note ? `・${spec.note}` : ""}`;
     sub.font = { size: 9, color: { argb: "FF6B7280" } };

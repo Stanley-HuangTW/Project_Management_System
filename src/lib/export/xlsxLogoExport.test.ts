@@ -73,3 +73,20 @@ describe("Excel 匯出的 LOGO", () => {
     expect(isLogoPicture(Buffer.from("not a logo"))).toBe(false);
   });
 });
+
+describe("列印設定", () => {
+  it("預算匯出:頁尾有頁碼,每一頁重複列印 LOGO、標題與表頭(第 1 ~ 4 列)", async () => {
+    const wb = await load(
+      await buildBudgetWorkbook({ boardName: "P", scopeLabel: "整個專案", exportedOn: "2026-12-21", sheets: [{ name: "甲", title: "甲表", columns: [{ header: "a" }], rows: [["x"]] }] })
+    );
+    const ws = wb.worksheets[0];
+    expect(ws.headerFooter.oddFooter).toContain("第 &P 頁 / 共 &N 頁");
+    expect(ws.pageSetup.printTitlesRow).toBe("1:4");
+  });
+
+  it("內容往下排的檔案:每一頁重複 LOGO 那幾列", async () => {
+    const wb = await load(await buildBomWorkbook({ boardName: "P", blocks: [] }));
+    expect(wb.worksheets[0].pageSetup.printTitlesRow).toBe(`1:${LOGO_ROWS}`);
+    expect(wb.worksheets[0].headerFooter.oddFooter).toContain("&P");
+  });
+});
