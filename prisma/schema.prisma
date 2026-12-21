@@ -1581,6 +1581,8 @@ model TodoNoteEntry {
   authorId   String?
   /// 從舊的單一備註搬過來的:更新時間不詳,畫面上標「舊備註」。
   legacy     Boolean   @default(false)
+  /// 備註裡用 # 引用的工作項 / 風險 / 議題:[{ kind, id, label }](跟進度更新的 refs 同形),內文的 #名稱 靠它畫成連結。@ 提到的人不用存,畫面用名字比對。
+  refs       Json?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 

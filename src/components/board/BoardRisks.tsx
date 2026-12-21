@@ -636,7 +636,7 @@ export function BoardRisks({
               />
             )}
             {liveRow && tab === "todos" && (
-              <RiskTodosPanel riskId={liveRow.id} onStats={(s) => setTodoStats({ id: liveRow.id, ...s })} />
+              <RiskTodosPanel boardId={board.id} riskId={liveRow.id} onStats={(s) => setTodoStats({ id: liveRow.id, ...s })} />
             )}
             {liveRow && tab === "history" && <HistoryPanel history={detail.history} />}
 

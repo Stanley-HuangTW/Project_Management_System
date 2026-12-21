@@ -1,11 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { addTodoNote, deleteTodoNote, updateTodoNote } from "@/lib/actions/todoNote";
+import { listChatBoardRefs } from "@/lib/actions/chat";
+import type { BodyRef } from "@/lib/mentions";
 import { TODO_NOTE_MAX, type TodoNoteRow } from "@/lib/todoNote";
+import { noteRefCandidates, type NoteRefCandidate } from "@/lib/todoNoteRefs";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
-import { LinkifiedText } from "@/shared/components/ui/LinkifiedText";
+import { useAssignableUsers } from "./AssigneeSelect";
+import { RefText } from "./RefText";
+import { RefTextarea } from "./RefTextarea";
 import { localeDateTimeWithWeekday } from "@/shared/lib/weekdayLabel";
 
 /** 備註屬於哪一種待辦事項:工作項的(要帶工作項 id)或風險 / 議題的。 */
@@ -20,8 +25,18 @@ function wasEdited(note: TodoNoteRow): boolean {
  * 待辦事項下面的「備註」:可以有很多筆,每一筆自己記更新時間與寫的人(改內容時更新那一筆的時間)。
  * 工作項與風險 / 議題的待辦事項共用。新增、改、刪之後呼叫 onChanged 讓上層重讀;失敗的提示在這裡跳。
  */
-export function TodoNotes({ target, notes, onChanged }: { target: TodoNoteTarget; notes: TodoNoteRow[]; onChanged: () => Promise<void> | void }) {
+export function TodoNotes({ boardId, target, notes, onChanged }: { boardId: string; target: TodoNoteTarget; notes: TodoNoteRow[]; onChanged: () => Promise<void> | void }) {
   const { notify, confirm } = useDialogs();
+  // 備註裡 @ 的人選與 # 的工作項 / 風險清單:@ 用全公司人員,# 到第一次開編輯框才去讀這個看板的清單。
+  const users = useAssignableUsers();
+  const [candidates, setCandidates] = useState<NoteRefCandidate[] | null>(null);
+  const [refs, setRefs] = useState<BodyRef[]>([]);
+  const noteUsers = useMemo(() => users.map((u) => ({ id: u.id, name: u.name })), [users]);
+  function loadCandidates() {
+    if (candidates) return;
+    setCandidates([]);
+    void listChatBoardRefs(boardId).then((r) => setCandidates(r ? noteRefCandidates(r) : []));
+  }
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -45,12 +60,16 @@ export function TodoNotes({ target, notes, onChanged }: { target: TodoNoteTarget
   function startAdd() {
     setEditingId(null);
     setDraft("");
+    setRefs([]);
+    loadCandidates();
     setAdding(true);
   }
 
   function startEdit(note: TodoNoteRow) {
     setAdding(false);
     setDraft(note.text);
+    setRefs(note.refs);
+    loadCandidates();
     setEditingId(note.id);
   }
 
@@ -58,6 +77,7 @@ export function TodoNotes({ target, notes, onChanged }: { target: TodoNoteTarget
     setAdding(false);
     setEditingId(null);
     setDraft("");
+    setRefs([]);
   }
 
   async function save() {
@@ -67,8 +87,8 @@ export function TodoNotes({ target, notes, onChanged }: { target: TodoNoteTarget
       return;
     }
     const ok = editingId
-      ? await run(() => updateTodoNote(editingId, draft), "無法儲存備註")
-      : await run(() => addTodoNote(target, draft), "無法新增備註");
+      ? await run(() => updateTodoNote(editingId, draft, refs), "無法儲存備註")
+      : await run(() => addTodoNote(target, draft, refs), "無法新增備註");
     if (ok) cancel();
   }
 
@@ -79,15 +99,11 @@ export function TodoNotes({ target, notes, onChanged }: { target: TodoNoteTarget
 
   const editor = (
     <div className="mt-0.5">
-      <textarea
-        autoFocus
-        rows={2}
-        value={draft}
-        maxLength={TODO_NOTE_MAX}
+      {/* 按鍵在外層接:選單開著時 Enter / Tab / Esc 已經由輸入框自己處理(Esc 只收選單),這裡只管 Ctrl+Enter 儲存與沒開選單時的 Esc 取消。 */}
+      <div
         data-todo-note-input={target.todoId}
-        placeholder="備註:記錄目前的狀態、處理結果(Ctrl+Enter 儲存,Esc 取消)"
-        onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
             e.preventDefault();
             void save();
@@ -98,8 +114,20 @@ export function TodoNotes({ target, notes, onChanged }: { target: TodoNoteTarget
             cancel();
           }
         }}
-        className="w-full resize-y rounded border border-neutral-300 px-2 py-1 text-xs outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900"
-      />
+      >
+        <RefTextarea
+          autoFocus
+          rows={2}
+          value={draft}
+          onChange={(v) => setDraft(v.slice(0, TODO_NOTE_MAX))}
+          refs={refs}
+          onRefsChange={setRefs}
+          users={noteUsers}
+          candidates={candidates ?? []}
+          placeholder="備註:記錄目前的狀態、處理結果(Ctrl+Enter 儲存,Esc 取消)"
+          className="w-full resize-y rounded border border-neutral-300 px-2 py-1 text-xs outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900"
+        />
+      </div>
       <div className="mt-0.5 flex justify-end gap-1">
         <button type="button" onClick={cancel} className="rounded px-2 py-0.5 text-[11px] text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800">
           取消
@@ -129,9 +157,7 @@ export function TodoNotes({ target, notes, onChanged }: { target: TodoNoteTarget
             className="group/note flex items-start gap-2 rounded bg-neutral-50 px-2 py-1 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300"
           >
             {/* 備註內容在前、佔滿左邊;更新時間與寫的人放在內容後面(右邊),兩行疊著,不跟內容擠在同一行。 */}
-            <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">
-              <LinkifiedText text={note.text} />
-            </p>
+            <RefText body={note.text} users={noteUsers} refs={note.refs} boardId={boardId} className="min-w-0 flex-1 whitespace-pre-wrap break-words" />
             <div className="shrink-0 text-right text-[10px] leading-snug text-neutral-400 dark:text-neutral-500">
               <div data-todo-note-time={note.id}>
                 {note.legacy ? "舊備註(更新時間不詳)" : `${localeDateTimeWithWeekday(note.updatedAt)}${wasEdited(note) ? "(已修改)" : ""}`}

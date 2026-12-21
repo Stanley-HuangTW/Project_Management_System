@@ -33,7 +33,7 @@ const TONE_CLASS: Record<DeadlineTone, string> = {
  * 風險 / 議題的「待辦事項」:跟工作項的待辦事項(ChecklistTab)同一個樣子——勾完成、可以設期限,
  * 到期前一天、當天、逾期後各提醒一次。對話裡的訊息也可以直接轉成這裡的待辦事項。
  */
-export function RiskTodosPanel({ riskId, onStats }: { riskId: string; /** 待辦事項有變動(讀進來、新增、勾選、刪除)就回報:共幾項、完成幾項,給分頁標題顯示。 */ onStats?: (stats: { total: number; done: number }) => void }) {
+export function RiskTodosPanel({ boardId, riskId, onStats }: { boardId: string; riskId: string; /** 待辦事項有變動(讀進來、新增、勾選、刪除)就回報:共幾項、完成幾項,給分頁標題顯示。 */ onStats?: (stats: { total: number; done: number }) => void }) {
   const [todos, setTodos] = useState<RiskTodoRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState("");
@@ -211,7 +211,7 @@ export function RiskTodosPanel({ riskId, onStats }: { riskId: string; /** 待辦
               <Trash2 size={14} />
             </button>
             <div className="col-span-4 col-start-3 row-start-2 min-w-0">
-              <TodoNotes target={{ kind: "risk", todoId: t.id }} notes={t.notes} onChanged={refresh} />
+              <TodoNotes boardId={boardId} target={{ kind: "risk", todoId: t.id }} notes={t.notes} onChanged={refresh} />
             </div>
           </div>
           )}

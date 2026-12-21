@@ -1,3 +1,5 @@
+import type { BodyRef } from "@/lib/mentions";
+
 /** 待辦事項備註的長度上限(字)。 */
 export const TODO_NOTE_MAX = 1000;
 
@@ -32,6 +34,8 @@ export type TodoNoteRow = {
   authorName: string | null;
   /** 從舊的單一備註搬過來的:更新時間不詳。 */
   legacy: boolean;
+  /** 內文用 # 引用的工作項 / 風險 / 議題;沒有就是空陣列。 */
+  refs: BodyRef[];
   createdAt: string;
   /** 改過內容才不同於 createdAt。 */
   updatedAt: string;
@@ -39,7 +43,7 @@ export type TodoNoteRow = {
 
 /** 資料庫的備註列整理成畫面用的,依建立先後排(舊的在上面、新的在下面)。 */
 export function toNoteRows(
-  entries: { id: string; text: string; authorId: string | null; legacy: boolean; createdAt: Date; updatedAt: Date }[],
+  entries: { id: string; text: string; authorId: string | null; legacy: boolean; refs?: unknown; createdAt: Date; updatedAt: Date }[],
   nameOf: Map<string, string>
 ): TodoNoteRow[] {
   return [...entries]
@@ -49,7 +53,26 @@ export function toNoteRows(
       text: e.text,
       authorName: e.authorId ? (nameOf.get(e.authorId) ?? null) : null,
       legacy: e.legacy,
+      refs: parseNoteRefs(e.refs),
       createdAt: e.createdAt.toISOString(),
       updatedAt: e.updatedAt.toISOString(),
     }));
+}
+
+/** 資料庫裡存的 refs(JSON)讀回來;形狀不對的略過,不要因為一筆壞資料整個畫不出來。 */
+export function parseNoteRefs(json: unknown): BodyRef[] {
+  if (!Array.isArray(json)) return [];
+  return json.flatMap((r) => {
+    if (!r || typeof r !== "object") return [];
+    const { kind, id, label } = r as { kind?: unknown; id?: unknown; label?: unknown };
+    return (kind === "item" || kind === "risk") && typeof id === "string" && typeof label === "string" && label ? [{ kind, id, label }] : [];
+  });
+}
+
+/** 備註的 # 引用存檔前先篩:形狀對、內文裡還寫著「#名字」、最多 20 個(是不是這個看板的、看不看得到由伺服器再查)。 */
+export function wantedNoteRefs(text: string, refs: unknown): BodyRef[] {
+  return parseNoteRefs(refs)
+    .filter((r) => text.includes(`#${r.label}`))
+    .slice(0, 20)
+    .map((r) => ({ ...r, label: r.label.slice(0, 120) }));
 }
