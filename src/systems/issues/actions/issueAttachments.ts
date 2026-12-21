@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { prisma } from "@/shared/lib/prisma";
 import { UserError } from "@/shared/lib/userError";
 import { requireIssueActor } from "@/systems/issues/lib/issueServer";
@@ -57,6 +58,7 @@ export async function addIssueLink(caseId: string, url: string, title: string): 
 }
 
 export async function deleteIssueAttachment(attachmentId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const { role, userId } = await requireIssueActor();
   const a = await prisma.issueAttachment.findUnique({ where: { id: attachmentId }, select: { caseId: true, url: true, isLink: true, uploaderId: true } });
   if (!a) return { error: "找不到這個附件(可能已經被刪除)" };

@@ -56,7 +56,7 @@ export function IssueApprovalCard({ approval, showCase }: { approval: IssueAppro
         )}
         {showCase && approval.summary && <span className="truncate text-xs text-neutral-500">{approval.summary}</span>}
         <span className="ml-auto text-xs text-neutral-400">
-          {approval.requesterName ?? "—"} · {formatDateTime(approval.createdAt)}
+          {approval.requesterName ?? "—"}{approval.requesterViaName ? `(代理人 ${approval.requesterViaName} 代送)` : ""} · {formatDateTime(approval.createdAt)}
         </span>
       </div>
       {approval.closeStatus && <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">核准後案件狀態:{ISSUE_STATUS_LABELS[approval.closeStatus]}</p>}
@@ -64,7 +64,7 @@ export function IssueApprovalCard({ approval, showCase }: { approval: IssueAppro
       <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400" data-testid="approval-progress">{approval.progress}</p>
       {approval.steps.filter((s) => s.comment).map((s) => (
         <p key={s.level} className="mt-0.5 text-xs text-neutral-500">
-          {s.decidedByName ?? "—"}({levelLabel(s.level)}):{s.comment}
+          {s.decidedByName ?? "—"}{s.viaName ? `(代理人 ${s.viaName} 代簽)` : ""}({levelLabel(s.level)}):{s.comment}
         </p>
       ))}
       {approval.canSign && (

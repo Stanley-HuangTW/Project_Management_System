@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { currentViaName } from "@/systems/issues/lib/issueVia";
 import { prisma } from "@/shared/lib/prisma";
 import { logAudit } from "@/shared/lib/activityLog";
 import { UserError } from "@/shared/lib/userError";
@@ -57,6 +58,7 @@ export async function moveIssueStage(caseId: string, to: IssueStage, note?: stri
         kind: "STAGE",
         content: `${direction === "BACK" ? "退回" : "推進"}:${ISSUE_STAGE_LABELS[facts.stage]} → ${ISSUE_STAGE_LABELS[to]}${text ? `\n${text}` : ""}`,
         authorId: userId,
+        viaName: await currentViaName(),
       },
     }),
   ]);

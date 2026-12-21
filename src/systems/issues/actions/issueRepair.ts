@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { currentViaName } from "@/systems/issues/lib/issueVia";
 import { prisma } from "@/shared/lib/prisma";
 import { logAudit } from "@/shared/lib/activityLog";
 import { UserError } from "@/shared/lib/userError";
@@ -51,7 +52,7 @@ export async function saveRepairInfo(caseId: string, input: IssueRepairInfo): Pr
   if (changed.length === 0) return;
   await prisma.$transaction([
     prisma.issueCase.update({ where: { id: caseId }, data }),
-    prisma.issueLog.create({ data: { caseId, kind: "STAGE", content: "更新維修進度(送修 / 收件 / 配件清點 / 維修日期)", authorId: userId } }),
+    prisma.issueLog.create({ data: { caseId, kind: "STAGE", content: "更新維修進度(送修 / 收件 / 配件清點 / 維修日期)", authorId: userId, viaName: await currentViaName() } }),
   ]);
   await logAudit("SETTINGS", userId, `ISSUE TRACKER 案件 ${c.caseNo} 更新維修進度`);
   revalidatePath("/issues", "layout");

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { logAudit } from "@/shared/lib/activityLog";
@@ -153,6 +154,7 @@ export async function setIssueOptionActive(id: string, active: boolean): Promise
 
 /** 刪除:沒有被任何案件(或客戶預設值)用到才能刪;用過的請改用停用。 */
 export async function deleteIssueOption(id: string): Promise<void> {
+  await blockDeleteWhenDelegating();
   const actor = await requireIssueManager();
   const row = await prisma.issueOption.findUnique({ where: { id }, include: { _count: { select: COUNT_SELECT } } });
   if (!row) throw new UserError("找不到這個選項(可能已經被刪除)");

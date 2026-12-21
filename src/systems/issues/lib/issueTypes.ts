@@ -68,6 +68,8 @@ export type IssueLogDto = {
   content: string;
   authorId: string | null;
   authorName: string | null;
+  /** 代理人代寫時代理人的名字(畫面標「代理人 X 代寫」);本人寫的是 null。 */
+  viaName: string | null;
   createdAt: string;
 };
 

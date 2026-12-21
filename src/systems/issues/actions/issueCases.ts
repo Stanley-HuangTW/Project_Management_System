@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
+import { currentViaName } from "@/systems/issues/lib/issueVia";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { logAudit } from "@/shared/lib/activityLog";
@@ -242,6 +244,7 @@ function toDetail(c: DetailSource, role: IssueRole, userId: string, ctx: { mode:
       content: l.content,
       authorId: l.authorId,
       authorName: l.author?.name ?? null,
+      viaName: l.viaName,
       createdAt: l.createdAt.toISOString(),
     })),
     attachments: c.attachments.map((a) => ({
@@ -596,7 +599,7 @@ export async function updateIssueCase(id: string, input: IssueCaseInput): Promis
       await tx.issueAssignee.deleteMany({ where: { caseId: id } });
       await tx.issueAssignee.createMany({ data: data.assigneeIds.map((uid) => ({ caseId: id, userId: uid })) });
     }
-    for (const content of logs) await tx.issueLog.create({ data: { caseId: id, kind: "NOTE", content, authorId: userId } });
+    for (const content of logs) await tx.issueLog.create({ data: { caseId: id, kind: "NOTE", content, authorId: userId, viaName: await currentViaName() } });
   });
 
   if (assigneesChanged) {
@@ -619,7 +622,7 @@ export async function addIssueLog(caseId: string, kind: IssueLogKind, content: s
   const text = trimText(content, 20000, "內容");
   if (!text) throw new UserError("請輸入內容");
   await prisma.$transaction(async (tx) => {
-    await tx.issueLog.create({ data: { caseId, kind, content: text, authorId: userId } });
+    await tx.issueLog.create({ data: { caseId, kind, content: text, authorId: userId, viaName: await currentViaName() } });
     // 第一筆回應 / 安排 / 解決方案就是「首次回覆」。
     if (!c.firstResponseAt && kind !== "NOTE") await tx.issueCase.update({ where: { id: caseId }, data: { firstResponseAt: new Date() } });
     await tx.issueCase.update({ where: { id: caseId }, data: { updatedAt: new Date() } });
@@ -628,6 +631,7 @@ export async function addIssueLog(caseId: string, kind: IssueLogKind, content: s
 }
 
 export async function deleteIssueLog(logId: string): Promise<void> {
+  await blockDeleteWhenDelegating();
   const { role, userId } = await requireIssueActor();
   const log = await prisma.issueLog.findUnique({ where: { id: logId }, include: { case: { include: { assignees: { select: { userId: true } } } } } });
   if (!log || log.case.deletedAt) throw new UserError("找不到這則留言(可能已經被刪除)");
@@ -646,7 +650,7 @@ export async function claimIssueCase(caseId: string): Promise<void> {
   if (!canClaimCase(role, factsOf(c))) throw new UserError("這個案件已經有人負責,或你不能接手");
   await prisma.$transaction([
     prisma.issueAssignee.create({ data: { caseId, userId } }),
-    prisma.issueLog.create({ data: { caseId, kind: "NOTE", content: "接手負責這個案件", authorId: userId } }),
+    prisma.issueLog.create({ data: { caseId, kind: "NOTE", content: "接手負責這個案件", authorId: userId, viaName: await currentViaName() } }),
   ]);
   revalidatePath("/issues", "layout");
 }
@@ -663,7 +667,7 @@ export async function confirmIssueCase(caseId: string): Promise<void> {
   }
   await prisma.$transaction([
     prisma.issueCase.update({ where: { id: caseId }, data: { confirmedAt: new Date(), confirmedById: userId, stage: "CLOSED", stageAt: new Date(), stuckNotifiedAt: null } }),
-    prisma.issueLog.create({ data: { caseId, kind: "NOTE", content: "確認完成,案件已鎖定", authorId: userId } }),
+    prisma.issueLog.create({ data: { caseId, kind: "NOTE", content: "確認完成,案件已鎖定", authorId: userId, viaName: await currentViaName() } }),
   ]);
   await notifyFlowById(caseId, { type: "CLOSED" }, userId);
   await logAudit("SETTINGS", userId, `ISSUE TRACKER 確認案件完成 ${c.caseNo}`);
@@ -678,7 +682,7 @@ export async function unlockIssueCase(caseId: string): Promise<void> {
   if (!c.confirmedAt) throw new UserError("這個案件沒有鎖定");
   await prisma.$transaction([
     prisma.issueCase.update({ where: { id: caseId }, data: { confirmedAt: null, confirmedById: null, stage: stageAfterUnlock(c.kind), stageAt: new Date(), stuckNotifiedAt: null } }),
-    prisma.issueLog.create({ data: { caseId, kind: "NOTE", content: "解除鎖定", authorId: userId } }),
+    prisma.issueLog.create({ data: { caseId, kind: "NOTE", content: "解除鎖定", authorId: userId, viaName: await currentViaName() } }),
   ]);
   await logAudit("SETTINGS", userId, `ISSUE TRACKER 解除案件鎖定 ${c.caseNo}`);
   revalidatePath("/issues", "layout");
@@ -686,6 +690,7 @@ export async function unlockIssueCase(caseId: string): Promise<void> {
 
 /** 刪除案件(軟刪除,Case No 保留不再使用):只有管理者。 */
 export async function deleteIssueCase(caseId: string): Promise<void> {
+  await blockDeleteWhenDelegating();
   const { role, userId } = await requireIssueActor();
   if (!canManageIssues(role)) throw new UserError("權限不足:只有管理者可以刪除案件");
   const c = await loadCaseForWrite(caseId);

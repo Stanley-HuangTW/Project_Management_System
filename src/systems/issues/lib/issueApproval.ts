@@ -34,12 +34,14 @@ export type IssueApprovalDto = {
   caseNo: string;
   summary: string;
   requesterName: string | null;
+  /** 代理人代為送出申請時代理人的名字。 */
+  requesterViaName: string | null;
   requestedById: string | null;
   note: string;
   closeStatus: "TC" | "PC" | null;
   createdAt: string;
   decidedAt: string | null;
-  steps: { level: number; approverName: string | null; decision: "APPROVED" | "REJECTED" | null; comment: string; decidedByName: string | null }[];
+  steps: { level: number; approverName: string | null; decision: "APPROVED" | "REJECTED" | null; comment: string; decidedByName: string | null; viaName: string | null }[];
   /** 進度說明(各階誰簽了、誰還沒簽)。 */
   progress: string;
   /** 看的這個人現在可以簽(核准 / 退回)。 */

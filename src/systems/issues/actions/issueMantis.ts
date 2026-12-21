@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { logAudit } from "@/shared/lib/activityLog";
@@ -200,6 +201,7 @@ export async function syncIssueMantisNow(): Promise<{ error?: string; summary?: 
 
 /** 刪除連線。已經連到 Mantis 的案件保留,但不再同步與寫回(連結清掉,變成一般案件)。 */
 export async function deleteIssueMantisConnection(): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireAdmin();
   if (!(await loadConnection())) return { error: "還沒有設定 Mantis 連線" };
   await prisma.$transaction([

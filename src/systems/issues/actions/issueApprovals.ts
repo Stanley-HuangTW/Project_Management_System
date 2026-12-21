@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { currentViaName } from "@/systems/issues/lib/issueVia";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { logAudit } from "@/shared/lib/activityLog";
@@ -70,13 +71,13 @@ async function applyApproved(
       where: { id: c.id },
       data: { status: to, closeDate: c.closeDate ?? taipeiTodayIso(), confirmedAt: now, confirmedById: signerId, stage: "CLOSED", stageAt: now, stuckNotifiedAt: null },
     });
-    if (to !== c.status) await tx.issueLog.create({ data: { caseId: c.id, kind: "NOTE", content: `狀態:${ISSUE_STATUS_LABELS[c.status]} → ${ISSUE_STATUS_LABELS[to]}`, authorId: signerId } });
-    await tx.issueLog.create({ data: { caseId: c.id, kind: "STAGE", content: `結案簽核通過,案件已結案並鎖定(${ISSUE_STATUS_LABELS[to]})`, authorId: signerId } });
+    if (to !== c.status) await tx.issueLog.create({ data: { caseId: c.id, kind: "NOTE", content: `狀態:${ISSUE_STATUS_LABELS[c.status]} → ${ISSUE_STATUS_LABELS[to]}`, authorId: signerId, viaName: await currentViaName() } });
+    await tx.issueLog.create({ data: { caseId: c.id, kind: "STAGE", content: `結案簽核通過,案件已結案並鎖定(${ISSUE_STATUS_LABELS[to]})`, authorId: signerId, viaName: await currentViaName() } });
   } else if (a.kind === "TO_REPAIR") {
     await tx.issueCase.update({ where: { id: c.id }, data: { kind: "REPAIR", stage: TO_REPAIR_STAGE, stageAt: now, stuckNotifiedAt: null, shippedDate: c.shippedDate ?? taipeiTodayIso() } });
-    await tx.issueLog.create({ data: { caseId: c.id, kind: "STAGE", content: "轉維修簽核通過:Issue 轉 Repair,階段到「運送中」", authorId: signerId } });
+    await tx.issueLog.create({ data: { caseId: c.id, kind: "STAGE", content: "轉維修簽核通過:Issue 轉 Repair,階段到「運送中」", authorId: signerId, viaName: await currentViaName() } });
   } else {
-    await tx.issueLog.create({ data: { caseId: c.id, kind: "STAGE", content: `外勤簽核通過:${a.note}`, authorId: signerId } });
+    await tx.issueLog.create({ data: { caseId: c.id, kind: "STAGE", content: `外勤簽核通過:${a.note}`, authorId: signerId, viaName: await currentViaName() } });
   }
 }
 
@@ -120,6 +121,7 @@ export async function requestIssueApproval(
   const steps = planApprovalSteps({ ownerId: assigneeIds[0] ?? null, requesterId: userId, graph, levels: settings?.issueApprovalLevels ?? 1 });
   const allAuto = steps.every((s) => s.auto);
   const now = new Date();
+  const via = await currentViaName();
 
   // 申請人自己包辦所有階(自己就是最高主管):直接核准,結案要先寫回 Mantis。
   if (allAuto && kind === "CLOSE") await pushCloseToMantis(c, closeStatus);
@@ -132,6 +134,7 @@ export async function requestIssueApproval(
           caseId,
           kind,
           requestedById: userId,
+          viaName: via,
           note,
           closeStatus,
           fromStage: c.stage,
@@ -140,12 +143,12 @@ export async function requestIssueApproval(
             create: steps.map((s) => ({
               level: s.level,
               approverId: s.approverId,
-              ...(s.auto ? { decision: "APPROVED" as const, comment: "申請人本人就是這一階主管", decidedById: userId, decidedAt: now } : {}),
+              ...(s.auto ? { decision: "APPROVED" as const, comment: "申請人本人就是這一階主管", decidedById: userId, decidedAt: now, viaName: via } : {}),
             })),
           },
         },
       });
-      await tx.issueLog.create({ data: { caseId, kind: "STAGE", content: `送出${ISSUE_APPROVAL_LABELS[kind]}${closeStatus ? `(結案為${ISSUE_STATUS_LABELS[closeStatus]})` : ""}${note ? `:${note}` : ""}`, authorId: userId } });
+      await tx.issueLog.create({ data: { caseId, kind: "STAGE", content: `送出${ISSUE_APPROVAL_LABELS[kind]}${closeStatus ? `(結案為${ISSUE_STATUS_LABELS[closeStatus]})` : ""}${note ? `:${note}` : ""}`, authorId: userId, viaName: await currentViaName() } });
       if (allAuto) await applyApproved(tx, { ...a, closeStatus }, c, userId);
       else if (kind === "CLOSE") await tx.issueCase.update({ where: { id: caseId }, data: { stage: "CLOSING", stageAt: now, stuckNotifiedAt: null } });
       return a;
@@ -194,7 +197,7 @@ export async function decideIssueApproval(approvalId: string, decision: "APPROVE
   const who = await nameOf(userId);
   await prisma.$transaction(async (tx) => {
     // 同時有人簽同一階:只有第一個算數。
-    const claimed = await tx.issueApprovalStep.updateMany({ where: { id: step.id, decision: null }, data: { decision, comment: text, decidedById: userId, decidedAt: now } });
+    const claimed = await tx.issueApprovalStep.updateMany({ where: { id: step.id, decision: null }, data: { decision, comment: text, decidedById: userId, decidedAt: now, viaName: await currentViaName() } });
     if (claimed.count === 0) throw new UserError("這一階剛剛已經有人簽了");
     if (outcome === "APPROVED") {
       await tx.issueApproval.update({ where: { id: a.id }, data: { status: "APPROVED", decidedAt: now } });
@@ -202,9 +205,9 @@ export async function decideIssueApproval(approvalId: string, decision: "APPROVE
     } else if (outcome === "REJECTED") {
       await tx.issueApproval.update({ where: { id: a.id }, data: { status: "REJECTED", decidedAt: now } });
       if (a.kind === "CLOSE") await tx.issueCase.update({ where: { id: a.caseId }, data: { stage: a.fromStage, stageAt: now, stuckNotifiedAt: null } });
-      await tx.issueLog.create({ data: { caseId: a.caseId, kind: "STAGE", content: `${ISSUE_APPROVAL_LABELS[a.kind]}被退回(${who}):${text}`, authorId: userId } });
+      await tx.issueLog.create({ data: { caseId: a.caseId, kind: "STAGE", content: `${ISSUE_APPROVAL_LABELS[a.kind]}被退回(${who}):${text}`, authorId: userId, viaName: await currentViaName() } });
     } else {
-      await tx.issueLog.create({ data: { caseId: a.caseId, kind: "STAGE", content: `${ISSUE_APPROVAL_LABELS[a.kind]}:${levelLabel(step.level)}${who}已核准,尚待其他階`, authorId: userId } });
+      await tx.issueLog.create({ data: { caseId: a.caseId, kind: "STAGE", content: `${ISSUE_APPROVAL_LABELS[a.kind]}:${levelLabel(step.level)}${who}已核准,尚待其他階`, authorId: userId, viaName: await currentViaName() } });
     }
   });
 
@@ -234,7 +237,7 @@ export async function cancelIssueApproval(approvalId: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await tx.issueApproval.update({ where: { id: a.id }, data: { status: "CANCELED", decidedAt: now } });
     if (a.kind === "CLOSE") await tx.issueCase.update({ where: { id: a.caseId }, data: { stage: a.fromStage, stageAt: now, stuckNotifiedAt: null } });
-    await tx.issueLog.create({ data: { caseId: a.caseId, kind: "STAGE", content: `撤回${ISSUE_APPROVAL_LABELS[a.kind]}`, authorId: userId } });
+    await tx.issueLog.create({ data: { caseId: a.caseId, kind: "STAGE", content: `撤回${ISSUE_APPROVAL_LABELS[a.kind]}`, authorId: userId, viaName: await currentViaName() } });
   });
   await logAudit("SETTINGS", userId, `ISSUE TRACKER 案件 ${a.case.caseNo} 撤回${ISSUE_APPROVAL_LABELS[a.kind]}`);
   revalidatePath("/issues", "layout");

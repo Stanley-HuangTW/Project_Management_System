@@ -2961,6 +2961,8 @@ model IssueApproval {
   fromStage     IssueStage
   createdAt     DateTime            @default(now())
   decidedAt     DateTime?
+  /// 代理人代為送出申請時代理人的名字(畫面標「代理人 X 代送」);本人自己送是 null。
+  viaName       String?
 
   steps IssueApprovalStep[]
 
@@ -2981,6 +2983,8 @@ model IssueApprovalStep {
   decidedById String?
   decidedBy  User?                  @relation("IssueApprovalStepDecider", fields: [decidedById], references: [id], onDelete: SetNull)
   decidedAt  DateTime?
+  /// 代理人代簽:這一階的簽核人(decidedById)指定了代理人,由代理人用他的身分簽的,這裡記代理人的名字(畫面標「代理人 X 代簽」);本人簽是 null。
+  viaName    String?
 
   @@unique([approvalId, level])
 }
@@ -3042,6 +3046,8 @@ model IssueLog {
   authorId  String?
   author    User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
   createdAt DateTime     @default(now())
+  /// 代理人代寫:這則是代理人用作者(authorId)的身分寫的,這裡記代理人的名字(畫面標「代理人 X 代寫」);本人自己寫是 null。
+  viaName   String?
 
   @@index([caseId, createdAt])
 }

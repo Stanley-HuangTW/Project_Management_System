@@ -74,6 +74,7 @@ export function IssueTimeline({
             <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
               <span className={`rounded px-1.5 py-0.5 font-medium ${KIND_STYLE[l.kind]}`}>{ISSUE_LOG_KIND_LABELS[l.kind]}</span>
               <span>{l.authorName ?? "匯入 / 系統"}</span>
+              {l.viaName && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800 dark:bg-amber-950 dark:text-amber-300" data-testid="log-via">代理人 {l.viaName} 代寫</span>}
               <span>{formatDateTime(l.createdAt)}</span>
               {(isManager || (l.authorId === currentUserId && !locked)) && (
                 <button type="button" onClick={() => void remove(l.id)} title="刪除" className="ml-auto text-neutral-400 opacity-0 hover:text-red-600 group-hover:opacity-100">
