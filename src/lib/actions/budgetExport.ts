@@ -14,9 +14,8 @@ import { getProtoPlanView } from "@/lib/actions/protoPlan";
 import { getBomContext, getBomView } from "@/lib/actions/bom";
 import { getLabourPlanView } from "@/lib/actions/labourPlan";
 import { buildBudgetWorkbook, type SheetSpec } from "@/lib/export/budgetWorkbook";
-import { protoPlanSheet, protoTimelineSheet, type ProtoTimelineMachine } from "@/lib/export/protoExportSheets";
-import { getItemDateRange } from "@/lib/gantt";
-import { listHolidays, toHolidaySet } from "@/shared/lib/holidays";
+import { protoPlanSheet, protoTimelineSheet } from "@/lib/export/protoExportSheets";
+import { loadProtoTimeline } from "@/lib/protoTimelineLoad";
 import {
   BUDGET_EXPORT_PARTS,
   PART_TITLES,
@@ -150,43 +149,7 @@ export async function exportBudgetWorkbook(
         const scopePhases = view.phases.filter((p) => whole || p.id === picked!.id);
 
         // 樣機時程:每台樣機底下是使用它的工作項,起訖日照看板上的甘特圖(開始日 + 工期)算。
-        const itemIds = [...new Set(machines.flatMap((m) => m.items.map((i) => i.id)))];
-        const [boardConfig, itemRows, holidays] = await Promise.all([
-          prisma.board.findUnique({ where: { id: boardId }, select: { ganttStartColumnId: true, ganttDurationColumnId: true, ganttDurationMode: true } }),
-          itemIds.length > 0
-            ? prisma.item.findMany({
-                where: { id: { in: itemIds }, boardId, deletedAt: null },
-                select: { id: true, cellValues: true, assignments: { select: { user: { select: { name: true } } } } },
-              })
-            : Promise.resolve([]),
-          listHolidays(),
-        ]);
-        const holidaySet = toHolidaySet(holidays);
-        const taskOf = new Map(
-          itemRows.map((row) => {
-            const range =
-              boardConfig?.ganttStartColumnId && boardConfig.ganttDurationColumnId
-                ? getItemDateRange(row, boardConfig.ganttStartColumnId, boardConfig.ganttDurationColumnId, boardConfig.ganttDurationMode, holidaySet)
-                : null;
-            return [
-              row.id,
-              {
-                assignees: row.assignments.map((a) => a.user.name),
-                startDate: range ? range.start.toISOString().slice(0, 10) : null,
-                endDate: range ? range.end.toISOString().slice(0, 10) : null,
-              },
-            ] as const;
-          })
-        );
-        const timeline: ProtoTimelineMachine[] = machines.map((m) => ({
-          phaseId: m.phaseId,
-          phaseName: phaseName(m.phaseId),
-          phaseColor: phases.find((p) => p.id === m.phaseId)?.color ?? "",
-          product: m.product,
-          unit: m.unit,
-          label: m.label,
-          tasks: m.items.map((i) => ({ name: i.name, assignees: taskOf.get(i.id)?.assignees ?? [], startDate: taskOf.get(i.id)?.startDate ?? null, endDate: taskOf.get(i.id)?.endDate ?? null })),
-        }));
+        const timeline = await loadProtoTimeline(boardId, machines, phases);
         return [protoPlanSheet(machines, scopePhases, scopeLabel), protoTimelineSheet(timeline, scopeLabel, phaseIndex)];
       }
       case "bom": {

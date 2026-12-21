@@ -15,7 +15,7 @@ import { NreQuoteSheet } from "./NreQuoteSheet";
 import { NreProjectTable } from "./NreProjectTable";
 import { LabourPlanTable } from "./LabourPlanTable";
 import { LabourSheet } from "./LabourSheet";
-import { ProtoPlanTable } from "./ProtoPlanTable";
+import { ProtoSection } from "./ProtoSection";
 import { BomTable } from "./BomTable";
 
 type PhaseOption = { id: string; name: string; itemId: string | null };
@@ -123,7 +123,7 @@ export function BoardBudget({ board }: { board: BoardWithData }) {
       {view === "sheet" ? (
         <LabourSheet boardId={board.id} />
       ) : view === "proto" ? (
-        <ProtoPlanTable boardId={board.id} />
+        <ProtoSection boardId={board.id} />
       ) : view === "bom" ? (
         <BomTable boardId={board.id} />
       ) : view === "labour" ? (

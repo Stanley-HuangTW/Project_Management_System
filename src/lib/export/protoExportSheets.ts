@@ -1,5 +1,6 @@
 import type { SheetSpec } from "@/lib/export/budgetWorkbook";
 import { argbOf, inclusiveDays, sortByPhase } from "@/lib/export/budgetExportSheets";
+import type { ProtoTimelineMachine } from "@/lib/protoSchedule";
 
 /**
  * 樣機計畫的 Excel 兩張表:
@@ -59,16 +60,7 @@ export function protoPlanSheet(machines: ProtoMachine[], phases: { id: string; n
   };
 }
 
-export type ProtoTask = { name: string; assignees: string[]; startDate: string | null; endDate: string | null };
-export type ProtoTimelineMachine = {
-  phaseName: string;
-  phaseId: string;
-  phaseColor: string;
-  product: string;
-  unit: string;
-  label: string;
-  tasks: ProtoTask[];
-};
+export type { ProtoTask, ProtoTimelineMachine } from "@/lib/protoSchedule";
 
 /** 這個日期那一週的星期一 "YYYY-MM-DD"。 */
 export function mondayOf(iso: string): string {
