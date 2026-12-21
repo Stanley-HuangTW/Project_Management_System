@@ -98,11 +98,19 @@ export async function exportBudgetWorkbook(
           for (const category of COST_CATEGORIES) {
             const line = view.summary.lines.find((l) => l.category === category);
             const nre = estimate[category]?.total ?? 0;
-            if (!line || (line.budget === 0 && line.actual === 0 && line.committed === 0 && nre === 0)) continue;
-            rows.push({ phase: phase.name, category, budget: line.budget, nre, actual: line.actual, committed: line.committed, remaining: line.remaining });
+            // 沒有金額的類別也列(金額 0),整張表是完整的三階。
+            rows.push({
+              phase: phase.name,
+              category,
+              budget: line?.budget ?? 0,
+              nre,
+              actual: line?.actual ?? 0,
+              committed: line?.committed ?? 0,
+              remaining: line?.remaining ?? 0,
+            });
           }
         }
-        return budgetSheet(rows, scopeLabel);
+        return budgetSheet(rows, scopeLabel, { phases: inScope.map((p) => p.name), whole });
       }
       case "estimate": {
         let lines: NreLineRow[];

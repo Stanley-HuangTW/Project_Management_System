@@ -1,5 +1,5 @@
 import type { CostCategory } from "@prisma/client";
-import { CATEGORY_LABELS } from "@/lib/budget";
+import { CATEGORY_ROWS } from "@/lib/budget";
 import { NRE_SECTIONS, WHOLE_PROJECT_LABEL, formatDateRange } from "@/lib/nre";
 import type { BomNode } from "@/lib/bom";
 import type { SheetSpec } from "@/lib/export/budgetWorkbook";
@@ -41,23 +41,53 @@ export type BudgetRowInput = {
   remaining: number;
 };
 
-/** 階段預算:每個階段、每個有金額的費用類別一列;合計列把每一欄加起來。 */
-export function budgetSheet(rows: BudgetRowInput[], scopeLabel: string): SheetSpec {
+/**
+ * 階段預算:三階——(第一階)整個專案、(第二階)各階段 POC / EVT / DVT / PVT…、(第三階)各費用類別(研發人力、A ~ E,D 委外設計與委外認證合一列)。
+ * 每個階段、每個類別都列(沒有金額的也列,金額 0),上一階是下面的加總(粗體、可以用左邊的 1、2、3 收合)。
+ * 選單一階段時沒有「整個專案」那一階。rows 要給每個階段 × 每個費用類別。
+ */
+export function budgetSheet(rows: BudgetRowInput[], scopeLabel: string, opts: { phases: string[]; whole: boolean }): SheetSpec {
+  const out: SheetSpec["rows"] = [];
+  const outline: number[] = [];
+  const boldRows: number[] = [];
+  const base = opts.whole ? 1 : 0;
+  const sum = (list: BudgetRowInput[]) => {
+    const budget = list.reduce((t, r) => t + r.budget, 0);
+    const nre = list.reduce((t, r) => t + r.nre, 0);
+    const actual = list.reduce((t, r) => t + r.actual, 0);
+    const committed = list.reduce((t, r) => t + r.committed, 0);
+    return { budget, nre, actual, committed, remaining: budget - actual - committed };
+  };
+  const line = (phase: string, label: string, list: BudgetRowInput[], level: number, bold: boolean) => {
+    const v = sum(list);
+    if (bold) boldRows.push(out.length);
+    outline.push(level);
+    out.push([phase, label, v.budget, v.nre, v.actual, v.committed, v.remaining]);
+  };
+  if (opts.whole) line("整個專案", "全部類別", rows, 0, true);
+  for (const phase of opts.phases) {
+    const mine = rows.filter((r) => r.phase === phase);
+    line(phase, "全部類別", mine, base, true);
+    for (const group of CATEGORY_ROWS) {
+      line(phase, group.label, mine.filter((r) => group.categories.includes(r.category)), base + 1, false);
+    }
+  }
   return {
     name: PART_TITLES.budget,
     title: `${PART_TITLES.budget}(${scopeLabel})`,
-    note: "核准預算、預估費用(NRE 報價加研發人力 / 樣機製作的估算,不等於核准)、已花費、已下單未入帳、剩餘 = 核准 − 已花費 − 已下單",
+    note: "三階:整個專案 → 各階段 → 各費用類別(上一階是下面的加總,左邊的 1、2、3 按鈕可以收合)。核准預算、預估費用(NRE 報價加研發人力 / 樣機製作的估算,不等於核准)、已花費、已下單未入帳、剩餘 = 核准 − 已花費 − 已下單",
     columns: [
       { header: "階段", width: 14 },
-      { header: "費用類別", width: 16 },
+      { header: "費用類別", width: 18 },
       { header: "核准預算", kind: "money" },
       { header: "預估費用(估算)", kind: "money" },
       { header: "已花費", kind: "money" },
       { header: "已下單未入帳", kind: "money" },
       { header: "剩餘", kind: "money" },
     ],
-    rows: rows.map((r) => [r.phase, CATEGORY_LABELS[r.category], r.budget, r.nre, r.actual, r.committed, r.remaining]),
-    totals: true,
+    rows: out,
+    outline,
+    boldRows,
   };
 }
 

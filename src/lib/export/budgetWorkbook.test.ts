@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { buildBudgetWorkbook, sheetNameOf, type SheetSpec } from "./budgetWorkbook";
+import { COST_CATEGORIES } from "@/lib/budget";
 import { bomSheet, budgetSheet, inclusiveDays, labourMatrixSheet, labourPhaseSheet, labourPlanSheet, nreSheet, sortByPhase } from "./budgetExportSheets";
 import type { BomNode } from "@/lib/bom";
 
@@ -92,10 +93,37 @@ describe("buildBudgetWorkbook", () => {
 });
 
 describe("各張表", () => {
-  it("階段預算:類別用顯示名稱,剩餘等欄位照給的數字", () => {
-    const s = budgetSheet([{ phase: "POC", category: "MATERIAL", budget: 100, nre: 20, actual: 30, committed: 5, remaining: 65 }], "POC");
-    expect(s.rows).toEqual([["POC", "A 樣機製作", 100, 20, 30, 5, 65]]);
-    expect(s.totals).toBe(true);
+  it("階段預算:整個專案 → 各階段 → 各類別三階,沒有金額的也列,D 委外設計與認證一列,上一階是下面的加總", () => {
+    const rows = ["POC", "EVT"].flatMap((phase) =>
+      COST_CATEGORIES.map((category) => ({
+        phase,
+        category,
+        budget: category === "MATERIAL" ? 100 : category === "CERTIFICATION" ? 10 : 0,
+        nre: category === "MATERIAL" && phase === "POC" ? 20 : 0,
+        actual: category === "MATERIAL" && phase === "POC" ? 30 : 0,
+        committed: category === "MATERIAL" && phase === "POC" ? 5 : 0,
+        remaining: category === "MATERIAL" && phase === "POC" ? 65 : 0,
+      }))
+    );
+    const s = budgetSheet(rows, "整個專案", { phases: ["POC", "EVT"], whole: true });
+    // 1 個整個專案 + 2 個階段 × (1 個階段列 + 6 個類別列)
+    expect(s.rows).toHaveLength(1 + 2 * 7);
+    expect(s.outline).toEqual([0, ...Array(2).fill([1, 2, 2, 2, 2, 2, 2]).flat()]);
+    expect(s.rows[0]).toEqual(["整個專案", "全部類別", 220, 20, 30, 5, 185]);
+    expect(s.rows[1]).toEqual(["POC", "全部類別", 110, 20, 30, 5, 75]);
+    expect(s.rows[2]).toEqual(["POC", "研發人力", 0, 0, 0, 0, 0]);
+    expect(s.rows[3]).toEqual(["POC", "A 樣機製作", 100, 20, 30, 5, 65]);
+    expect(s.rows[6]).toEqual(["POC", "D 委外與認證", 10, 0, 0, 0, 10]);
+    expect(s.boldRows).toEqual([0, 1, 8]);
+    expect(s.totals).toBeFalsy();
+  });
+
+  it("階段預算:單一階段沒有「整個專案」那一階", () => {
+    const rows = COST_CATEGORIES.map((category) => ({ phase: "EVT", category, budget: 0, nre: 0, actual: 0, committed: 0, remaining: 0 }));
+    const s = budgetSheet(rows, "EVT", { phases: ["EVT"], whole: false });
+    expect(s.rows).toHaveLength(7);
+    expect(s.outline).toEqual([0, 1, 1, 1, 1, 1, 1]);
+    expect(s.rows[0][0]).toBe("EVT");
   });
 
   it("NRE 報價單:大項寫 A–E 與名稱、核准預算寫已進 / 未進、涵蓋整個專案的範圍", () => {
