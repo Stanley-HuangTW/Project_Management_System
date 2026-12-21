@@ -94,7 +94,7 @@ describe("buildBudgetWorkbook", () => {
 describe("各張表", () => {
   it("階段預算:類別用顯示名稱,剩餘等欄位照給的數字", () => {
     const s = budgetSheet([{ phase: "POC", category: "MATERIAL", budget: 100, nre: 20, actual: 30, committed: 5, remaining: 65 }], "POC");
-    expect(s.rows).toEqual([["POC", "樣機製作", 100, 20, 30, 5, 65]]);
+    expect(s.rows).toEqual([["POC", "A 樣機製作", 100, 20, 30, 5, 65]]);
     expect(s.totals).toBe(true);
   });
 

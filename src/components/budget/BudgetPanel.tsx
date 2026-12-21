@@ -945,7 +945,7 @@ function CategoryTable({
       return [
         {
           group: null,
-          label: c === "LABOUR" ? "研發人力:人力規劃表的估算" : "樣機製作:樣機 BOM × 樣機計畫的估算",
+          label: `${CATEGORY_LABELS[c]}:${c === "LABOUR" ? "人力規劃表的估算" : "樣機 BOM × 樣機計畫的估算"}`,
           detail: c === "LABOUR" ? "各單位人月 × 月薪" : "各產品單台成本 × 排的台數",
           amount: cell.plan,
         },

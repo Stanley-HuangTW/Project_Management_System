@@ -27,6 +27,20 @@ export const NRE_LABELS: Record<NreCategoryKey, string> = {
   TRAVEL: "出差費用",
 };
 
+/**
+ * 畫面上(NRE 報價單的各類別表、預算頁的各類別表)用的類別名稱:跟報價單的大項一樣,前面加 A ~ E。
+ * 不動 NRE_LABELS——Excel 匯出入的區塊表頭靠它認欄位;這份只管畫面。D 委外與認證有兩個類別:D 委外設計、D 委外認證。
+ */
+export const NRE_DISPLAY_LABELS: Record<NreCategoryKey, string> = {
+  LABOUR: "研發人力",
+  PROTOTYPE: "A 樣機製作",
+  EQUIPMENT: "B 物料設備-測試",
+  TOOLING: "C 模具與治具",
+  COMMISSIONED: "D 委外設計",
+  CERTIFICATION: "D 委外認證",
+  TRAVEL: "E 出差費用",
+};
+
 /** 改名之前的類別名稱:舊版匯出的 Excel 區塊表頭還是這些,匯入時要認得。 */
 export const NRE_LEGACY_LABELS: Record<string, NreCategoryKey> = {
   委託開發: "COMMISSIONED",

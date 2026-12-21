@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { HScrollPane } from "@/components/ui/HScrollPane";
 import { formatMoney } from "@/lib/cost";
 import { getNreProject, type NreProject } from "@/lib/actions/nre";
-import { NRE_CATEGORIES, NRE_CATEGORY_GUIDE, NRE_LABELS, WHOLE_PROJECT_LABEL, canCoverWholeProject, formatDateRange } from "@/lib/nre";
+import { NRE_CATEGORIES, NRE_CATEGORY_GUIDE, NRE_DISPLAY_LABELS, WHOLE_PROJECT_LABEL, canCoverWholeProject, formatDateRange } from "@/lib/nre";
 import { nextNreDetailSort, viewNreDetail, type NreDetailKey, type NreDetailSort } from "@/lib/nreDetailView";
 
 /**
@@ -132,7 +132,7 @@ export function NreProjectTable({ boardId }: { boardId: string }) {
               </th>
               {prefs.order.map((key, index) => {
                 const sorted = prefs.sort?.key === key ? prefs.sort.dir : null;
-                const label = key === "total" ? "合計(元)" : key === "share" ? "占全部報價" : NRE_LABELS[key];
+                const label = key === "total" ? "合計(元)" : key === "share" ? "占全部報價" : NRE_DISPLAY_LABELS[key];
                 return (
                   <th
                     key={key}
@@ -239,7 +239,7 @@ export function NreProjectTable({ boardId }: { boardId: string }) {
                 const rows = linesOf(c);
                 return (
                   <tr key={c} data-nre-category-row={c}>
-                    <td className="px-3 py-1.5 text-neutral-800 dark:text-neutral-100">{NRE_LABELS[c]}</td>
+                    <td className="px-3 py-1.5 text-neutral-800 dark:text-neutral-100">{NRE_DISPLAY_LABELS[c]}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums text-neutral-700 dark:text-neutral-200">{rows.length || "—"}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums text-neutral-800 dark:text-neutral-100">{money(sumOf(rows))}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums text-neutral-500 dark:text-neutral-400">{rows.length > 0 ? pct(sumOf(rows)) : "—"}</td>
@@ -300,7 +300,7 @@ export function NreProjectTable({ boardId }: { boardId: string }) {
           <section key={c} data-nre-detail={c} className="rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 px-3 py-2 dark:border-neutral-800">
               <h3 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">
-                {NRE_LABELS[c]}明細{" "}
+                {NRE_DISPLAY_LABELS[c]}明細{" "}
                 <span className="ml-1 text-xs font-normal text-neutral-400 dark:text-neutral-500">
                   {filtered ? `${rows.length} / ${allRows.length} 筆` : `${allRows.length} 筆`}
                 </span>

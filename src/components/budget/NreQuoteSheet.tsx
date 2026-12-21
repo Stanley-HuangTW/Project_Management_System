@@ -20,7 +20,7 @@ import {
 import {
   NRE_CATEGORIES,
   NRE_CATEGORY_GUIDE,
-  NRE_LABELS,
+  NRE_DISPLAY_LABELS,
   NRE_SECTIONS,
   WHOLE_PROJECT_LABEL,
   canCoverWholeProject,
@@ -726,7 +726,7 @@ export function NreQuoteSheet({ phaseId }: { phaseId: string }) {
             const share = summary.total > 0 ? Math.round((total / summary.total) * 100) : 0;
             return (
               <li key={category} className="tabular-nums">
-                {NRE_LABELS[category]} {formatMoney(total)}
+                {NRE_DISPLAY_LABELS[category]} {formatMoney(total)}
                 {summary.total > 0 && `(${share}%)`}
               </li>
             );

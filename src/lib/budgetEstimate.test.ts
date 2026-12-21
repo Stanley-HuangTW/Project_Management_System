@@ -44,3 +44,13 @@ describe("類別順序", () => {
     expect(COST_CATEGORIES).toEqual(["LABOUR", "MATERIAL", "OTHER", "TOOLING", "OUTSOURCING", "CERTIFICATION", "TRAVEL"]);
   });
 });
+
+describe("類別名稱", () => {
+  it("預算頁的類別名稱跟 NRE 報價單畫面上的名稱一致(都是報價單的 A ~ E)", async () => {
+    const { NRE_COST_CATEGORY, NRE_DISPLAY_LABELS } = await import("./nre");
+    const { CATEGORY_LABELS } = await import("./budget");
+    for (const [nreCategory, label] of Object.entries(NRE_DISPLAY_LABELS)) {
+      expect(CATEGORY_LABELS[NRE_COST_CATEGORY[nreCategory as keyof typeof NRE_COST_CATEGORY]]).toBe(label);
+    }
+  });
+});

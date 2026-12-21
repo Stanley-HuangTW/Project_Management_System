@@ -23,13 +23,13 @@ export const COST_CATEGORIES: CostCategory[] = [
 
 export const CATEGORY_LABELS: Record<CostCategory, string> = {
   LABOUR: "研發人力",
-  // 跟 NRE 報價單、費用申請的 A–E 同名:樣機製作(A)、物料設備-測試(B,記在「其他」)、模具與治具(C)、委外設計 / 委外認證(D)、出差費用(E)。
-  MATERIAL: "樣機製作",
-  TOOLING: "模具與治具",
-  CERTIFICATION: "委外認證",
-  OUTSOURCING: "委外設計",
-  TRAVEL: "出差費用",
-  OTHER: "物料設備-測試",
+  // 跟 NRE 報價單、費用申請的 A–E 同名(前面加代號):A 樣機製作、B 物料設備-測試(記在「其他」)、C 模具與治具、D 委外設計 / D 委外認證、E 出差費用。
+  MATERIAL: "A 樣機製作",
+  TOOLING: "C 模具與治具",
+  CERTIFICATION: "D 委外認證",
+  OUTSOURCING: "D 委外設計",
+  TRAVEL: "E 出差費用",
+  OTHER: "B 物料設備-測試",
 };
 
 export type CategoryLine = {
