@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
@@ -171,6 +172,7 @@ export async function restoreItem(itemId: string): Promise<{ error?: string }> {
 /** Deletes a trashed item for good, children and all. This is the one that
  *  cannot be undone. */
 export async function purgeItem(itemId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   const item = await prisma.item.findUnique({
     where: { id: itemId },

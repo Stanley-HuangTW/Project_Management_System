@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
@@ -345,6 +346,7 @@ export async function removeOrgRole(id: string): Promise<{ error?: string }> {
 
 /** 刪除部門:底下還有子部門或成員就不行,請先處理。 */
 export async function deleteOrgNode(id: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const guard = await requireAdminSession();
   if ("error" in guard) return { error: guard.error };
   const node = await prisma.orgNode.findUnique({

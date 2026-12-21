@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -52,6 +53,7 @@ export async function uploadBomFile(boardId: string, lineId: string, columnId: s
 }
 
 export async function deleteBomFile(boardId: string, attachmentId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireBomEditor(boardId);
   const attachment = await prisma.bomAttachment.findUnique({ where: { id: attachmentId } });
   if (!attachment || attachment.boardId !== boardId) return { error: "找不到這個檔案(可能已經被刪除)" };

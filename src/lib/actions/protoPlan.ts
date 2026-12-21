@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -260,6 +261,7 @@ export async function deleteProtoRow(
   product: string,
   unit: string
 ): Promise<{ error?: string; notice?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireProtoAdmin(boardId);
   const affected = await prisma.protoPlan.findMany({
     where: { boardId, product, unit },

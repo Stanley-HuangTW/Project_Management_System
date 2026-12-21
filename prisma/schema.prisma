@@ -164,6 +164,9 @@ model User {
   attachments             Attachment[]
   itemLinks               ItemLink[]
   activityLogEntries      ActivityLogEntry[]
+  /// 我指定的代理人(delegates)、以及指定我當代理人的人(delegatingFor)。
+  delegates               UserDelegate[]           @relation("DelegatePrincipal")
+  delegatingFor           UserDelegate[]           @relation("DelegateAgent")
   createdItems            Item[]                   @relation("ItemCreatedBy")
   deletedItems            Item[]                   @relation("ItemDeletedBy")
   deletedBoards           Board[]                  @relation("BoardDeletedBy")
@@ -691,12 +694,31 @@ model ActivityLogEntry {
   inWeeklyReport Boolean @default(true)
   /// 待辦事項的紀錄對到哪一個待辦事項(沒有外鍵:待辦事項刪掉,紀錄還在)。
   todoItemId     String?
+  /// 代理人代為操作時:被代理的人(actorId 是真正動手的代理人)。被代理的人可以在個人資料看到代理人替他做了什麼。
+  onBehalfOfId   String?
 
   @@index([itemId])
   @@index([riskId])
   @@index([boardId, createdAt])
   @@index([boardId, eventKind, createdAt])
   @@index([category, createdAt])
+  @@index([onBehalfOfId, createdAt])
+}
+
+/// 代理人:principal 指定 delegate 可以用他的身分處理工作項與簽核(不含刪除、改密碼與個人資料、再指定代理人)。
+/// delegate 在個人資料選「代理 principal」切過去;代理期間的紀錄註記是代理人代為操作。endDate 到期(台北日曆日,含當天)就失效,沒填 = 直到取消。
+model UserDelegate {
+  id          String   @id @default(cuid())
+  principalId String
+  principal   User     @relation("DelegatePrincipal", fields: [principalId], references: [id], onDelete: Cascade)
+  delegateId  String
+  delegate    User     @relation("DelegateAgent", fields: [delegateId], references: [id], onDelete: Cascade)
+  /// "YYYY-MM-DD";null = 不限期間。
+  endDate     String?
+  createdAt   DateTime @default(now())
+
+  @@unique([principalId, delegateId])
+  @@index([delegateId])
 }
 
 model TodoItem {
@@ -751,6 +773,8 @@ model Comment {
   createdAt DateTime @default(now())
   /// 這則更新要不要彙整進週報(預設要)。
   inWeeklyReport Boolean @default(true)
+  /// 代理人代寫的:代理人的名字(authorId 是被代理的人)。
+  viaName   String?
 
   @@index([itemId])
 }
@@ -1535,6 +1559,8 @@ model RiskUpdate {
   body      String
   /// 內文裡「#」引用的工作項 / 風險 / 議題:[{ kind: "item" | "risk", id, label }](內文裡寫的是「#label」)。沒有引用是 null。
   refs      Json?
+  /// 代理人代寫的:代理人的名字(authorId 是被代理的人)。
+  viaName   String?
   createdAt DateTime  @default(now())
 
   @@index([riskId, createdAt])

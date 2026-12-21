@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { logAudit } from "@/shared/lib/activityLog";
@@ -99,6 +100,7 @@ export async function saveNreSubItem(input: {
 }
 
 export async function deleteNreSubItem(id: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireAdmin();
   const existing = await prisma.nreSubItem.findUnique({ where: { id }, select: { name: true, category: true, _count: { select: { lines: true } } } });
   if (!existing) return { error: "找不到這個子項" };

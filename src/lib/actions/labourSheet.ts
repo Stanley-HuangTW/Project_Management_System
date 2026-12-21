@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import type { Discipline } from "@/lib/labourPlan";
 import type { OrgUnit } from "@/shared/lib/orgUnits";
@@ -372,6 +373,7 @@ export async function upsertBudgetPhase(
 }
 
 export async function deleteBudgetPhase(boardId: string, id: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireScheduleAdmin(boardId);
   const phase = await prisma.budgetPhase.findUnique({ where: { id }, select: { name: true, itemId: true } });
   if (!phase) return { error: "找不到這個階段" };
@@ -443,6 +445,7 @@ export async function upsertPlanMilestone(
 }
 
 export async function deletePlanMilestone(boardId: string, id: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireScheduleAdmin(boardId);
   const milestone = await prisma.planMilestone.findUnique({ where: { id }, select: { name: true } });
   if (!milestone) return { error: "找不到這個里程碑" };
@@ -508,6 +511,7 @@ export async function deleteMilestoneType(
   boardId: string,
   id: string
 ): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireScheduleAdmin(boardId);
   const type = await prisma.milestoneType.findFirst({ where: { id, boardId } });
   if (!type) return { error: "找不到這個類型" };
@@ -578,6 +582,7 @@ export async function upsertLabourSlot(
 }
 
 export async function deleteLabourSlot(boardId: string, id: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const slot = await prisma.labourSlot.findUnique({ where: { id }, select: { label: true, discipline: true } });
   if (!slot) return { error: "找不到這個名額" };
   const session = await requireSlotAdmin(boardId, slot.discipline);

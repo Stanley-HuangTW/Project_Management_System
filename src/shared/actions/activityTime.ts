@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import type { ApprovalStatus } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
@@ -445,6 +446,7 @@ export async function updateActivityTime(
 }
 
 export async function deleteActivityTime(entryId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   const entry = await prisma.activityTimeEntry.findUnique({
     where: { id: entryId },

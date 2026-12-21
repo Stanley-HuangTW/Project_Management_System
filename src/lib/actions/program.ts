@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -72,6 +73,7 @@ export async function renameProgram(programId: string, name: string): Promise<{ 
  * dates it already had rather than losing them.
  */
 export async function deleteProgram(programId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireAdmin();
   const doomed = await prisma.program.findUnique({
     where: { id: programId },

@@ -8,6 +8,8 @@ import {
   createSessionToken,
   verifySessionToken,
 } from "@/shared/lib/jwt";
+import { delegationActive } from "@/shared/lib/delegation";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
 
 export async function setSessionCookie(payload: SessionPayload, durationSeconds = SESSION_DURATION_SECONDS) {
   const token = await createSessionToken(payload, durationSeconds);
@@ -44,6 +46,15 @@ export async function getSession(): Promise<SessionPayload | null> {
     select: { role: true },
   });
   if (!current) return null;
+
+  // 代理人的登入狀態:對方取消代理、或代理到期,馬上失效(不等 4 小時的登入狀態自己到期)。
+  if (payload.delegation) {
+    const setting = await prisma.userDelegate.findUnique({
+      where: { principalId_delegateId: { principalId: payload.userId, delegateId: payload.impersonatorId ?? "" } },
+      select: { endDate: true },
+    });
+    if (!setting || !delegationActive(setting.endDate, taipeiTodayIso())) return null;
+  }
 
   return { ...payload, role: current.role };
 }

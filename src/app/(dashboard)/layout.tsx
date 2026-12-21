@@ -74,7 +74,7 @@ export default async function DashboardLayout({
     <BoardAdminActionsProvider>
       <div className="flex h-screen w-full flex-col">
       {session.impersonatorId && (
-        <ImpersonationBanner name={session.name} adminName={session.impersonatorName ?? ""} />
+        <ImpersonationBanner name={session.name} adminName={session.impersonatorName ?? ""} delegation={!!session.delegation} />
       )}
       <div className="flex min-h-0 w-full flex-1">
         <BoardSidebar

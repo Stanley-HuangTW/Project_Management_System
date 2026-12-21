@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -202,6 +203,7 @@ export async function deleteTodoItem(
   itemId: string,
   todoId: string
 ) {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   const boardId = await requireItemBoardAccess(itemId, session);
   const existingTodo = await prisma.todoItem.findUnique({ where: { id: todoId } });

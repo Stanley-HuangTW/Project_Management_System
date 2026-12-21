@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
@@ -171,6 +172,7 @@ export async function reorderColumns(
 }
 
 export async function deleteColumn(boardId: string, columnId: string) {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   await requireBoardAccess(boardId, session);
   requireStructureAccess(session.role);

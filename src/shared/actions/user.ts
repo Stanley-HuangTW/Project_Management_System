@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { wouldCreateCycle } from "@/shared/lib/orgChart";
@@ -323,6 +324,7 @@ export async function updateUser(
  * 由 userPm.ts 的 deleteUser 接在後面做,畫面請用那一支。
  */
 export async function deleteUserRecord(userId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   if (session.role !== "ADMIN") {
     return { error: "只有管理員可以刪除使用者" };

@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -273,6 +274,7 @@ export async function syncMantisNow(boardId: string): Promise<{ error?: string; 
  * 刪除連線。已經同步下來的議題保留,但不再是唯讀、也不再同步——變成一般的議題,可以自己維護。
  */
 export async function deleteMantisConnection(boardId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireAdmin();
   const conn = await prisma.mantisConnection.findUnique({ where: { boardId }, include: { board: { select: { name: true } } } });
   if (!conn) return { error: "找不到這個連線" };

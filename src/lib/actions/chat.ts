@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { requireSession } from "@/shared/lib/session";
 import * as chat from "@/lib/chatServer";
 import type { ChatSender } from "@/lib/chatServer";
@@ -88,6 +89,7 @@ export async function markChatRead(conversationId: string): Promise<ChatResult<{
 }
 
 export async function deleteChatMessage(messageId: string): Promise<ChatResult<{ ok: true }>> {
+  await blockDeleteWhenDelegating();
   const me = await sender();
   return "error" in me ? me : chat.deleteMessage(me, messageId);
 }

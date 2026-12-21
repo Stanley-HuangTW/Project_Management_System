@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
@@ -40,6 +41,7 @@ export async function deleteSeriesFrom(
   kind: "project" | "activity",
   entryId: string
 ): Promise<{ error?: string; deleted?: number }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   const entry =
     kind === "project"

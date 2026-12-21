@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import type { GateStatus, GateDecision, UserRole } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
@@ -268,6 +269,7 @@ export async function updateGate(
 }
 
 export async function deleteGate(gateId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const { boardId } = await requireGateOwner(gateId);
   await prisma.gate.delete({ where: { id: gateId } });
   revalidatePath(`/boards/${boardId}`);
@@ -415,6 +417,7 @@ export async function signCriterion(
 }
 
 export async function deleteCriterion(criterionId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   const criterion = await prisma.gateCriterion.findUnique({
     where: { id: criterionId },

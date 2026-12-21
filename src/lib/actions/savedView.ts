@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { requireBoardAccess } from "@/shared/lib/boardAccess";
@@ -76,6 +77,7 @@ export async function updateSavedView(
 }
 
 export async function deleteSavedView(viewId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   const view = await prisma.savedView.findUnique({ where: { id: viewId }, select: { ownerId: true } });
   if (!view) return { error: "找不到這個檢視" };

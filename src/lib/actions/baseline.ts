@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -222,6 +223,7 @@ export async function renameBaseline(baselineId: string, name: string): Promise<
  *  清除 is what removes the plan a board is being measured against, and it
  *  says so. */
 export async function deleteBaseline(baselineId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   const baseline = await prisma.baseline.findUnique({
     where: { id: baselineId },
@@ -252,6 +254,7 @@ export async function deleteBaseline(baselineId: string): Promise<{ error?: stri
 
 /** Drops the saved plan entirely — every comparison stops showing. */
 export async function clearBaseline(boardId: string): Promise<void> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   await requireBoardAccess(boardId, session);
   requireStructureAccess(session.role);

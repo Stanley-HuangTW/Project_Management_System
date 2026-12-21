@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -56,6 +57,7 @@ export async function setExchangeRate(code: string, rate: number): Promise<{ err
 }
 
 export async function deleteExchangeRate(code: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   requireBoardAdmin(session.role);
 

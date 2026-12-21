@@ -8,7 +8,7 @@ import type { ItemEventKind, StatusKind } from "@/shared/lib/itemEvents";
  * 管理者以別人的身分操作時,紀錄要記真正動手的管理者並註記。不在請求裡(排程、MCP 之類
  * 沒有 cookie 可看)就照原樣——這裡不會丟例外,稽核紀錄不能因為這個壞掉。
  */
-async function attributed(actorId: string | null, message: string) {
+async function attributed(actorId: string | null, message: string): Promise<ReturnType<typeof attributeAudit>> {
   try {
     return attributeAudit(await getSession(), actorId, message);
   } catch {
@@ -43,6 +43,7 @@ export async function logActivity(itemId: string, actorId: string | null, messag
       boardId: item?.boardId ?? null,
       actorId: entry.actorId,
       message: entry.message,
+      onBehalfOfId: entry.onBehalfOfId ?? null,
       category: "ITEM",
       eventKind: detail?.kind ?? "FIELD",
       statusKind: detail?.statusKind ?? null,
@@ -74,7 +75,7 @@ export async function logAudit(
   try {
     const entry = await attributed(actorId, message);
     await prisma.activityLogEntry.create({
-      data: { category, actorId: entry.actorId, message: entry.message, boardId: boardId ?? null },
+      data: { category, actorId: entry.actorId, message: entry.message, boardId: boardId ?? null, onBehalfOfId: entry.onBehalfOfId ?? null },
     });
   } catch {
     // Deliberately swallowed — see above.

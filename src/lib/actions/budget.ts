@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { revalidatePath } from "next/cache";
@@ -909,6 +910,7 @@ export async function deleteCommitment(
   scope: BudgetScope,
   commitmentId: string
 ): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const { session, resolved } = await requireBudgetAdmin(scope);
   const commitment = await prisma.commitment.findUnique({ where: { id: commitmentId } });
   if (!commitment || !resolved.itemIds.includes(commitment.itemId)) {
@@ -977,6 +979,7 @@ export async function deleteExpense(
   scope: BudgetScope,
   expenseId: string
 ): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const { session, resolved } = await requireBudgetAdmin(scope);
   const expense = await prisma.expense.findUnique({ where: { id: expenseId } });
   if (!expense || !resolved.itemIds.includes(expense.itemId)) return { error: "找不到這筆支出" };
@@ -1059,6 +1062,7 @@ export async function deleteBudgetAttachment(
   scope: BudgetScope,
   attachmentId: string
 ): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const { session, resolved } = await requireBudgetAdmin(scope);
   const attachment = await prisma.attachment.findUnique({ where: { id: attachmentId } });
   if (!attachment || !resolved.itemIds.includes(attachment.itemId)) {

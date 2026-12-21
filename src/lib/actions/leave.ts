@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import type { ApprovalStatus } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
@@ -75,6 +76,7 @@ export async function createLeave(
 }
 
 export async function deleteLeave(leaveId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   const leave = await prisma.leave.findUnique({ where: { id: leaveId }, select: { userId: true } });
   if (!leave) return { error: "找不到這筆休假" };

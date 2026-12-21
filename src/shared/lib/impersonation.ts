@@ -25,11 +25,19 @@ export function startImpersonationError(
  * 不是代操作、或這筆紀錄的 actorId 本來就不是被檢視的人,就照原樣。
  */
 export function attributeAudit(
-  session: Pick<SessionPayload, "userId" | "name" | "impersonatorId"> | null,
+  session: Pick<SessionPayload, "userId" | "name" | "impersonatorId" | "impersonatorName" | "delegation"> | null,
   actorId: string | null,
   message: string
-): { actorId: string | null; message: string } {
+): { actorId: string | null; message: string; onBehalfOfId?: string } {
   if (session?.impersonatorId && actorId === session.userId) {
+    // 代理人:記代理人動手,並記下被代理的人(對方可以在個人資料看到代理人替他做了什麼)。
+    if (session.delegation) {
+      return {
+        actorId: session.impersonatorId,
+        message: `${message}〔代理人「${session.impersonatorName ?? ""}」代「${session.name}」操作〕`,
+        onBehalfOfId: session.userId,
+      };
+    }
     return { actorId: session.impersonatorId, message: `${message}〔管理者以「${session.name}」的身分操作〕` };
   }
   return { actorId, message };

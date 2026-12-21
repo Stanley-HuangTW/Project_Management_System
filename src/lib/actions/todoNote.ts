@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -156,6 +157,7 @@ export async function updateTodoNote(noteId: string, rawText: string, rawRefs?: 
 }
 
 export async function deleteTodoNote(noteId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   await requireSession();
   const existing = await targetOfEntry(noteId);
   if (!existing) return { error: "備註不存在" };

@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -138,6 +139,7 @@ export async function renameBoard(boardId: string, name: string) {
  * rejoins the 專案群組 it was in.
  */
 export async function deleteBoard(boardId: string) {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   await requireBoardOwnerOrAdmin(boardId, session);
   const doomed = await prisma.board.findUnique({
@@ -225,6 +227,7 @@ export async function restoreBoard(boardId: string): Promise<{ error?: string }>
  * destroyed without having sat in there first.
  */
 export async function purgeBoard(boardId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   requireBoardAdmin(session.role);
   const board = await prisma.board.findUnique({

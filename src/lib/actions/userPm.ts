@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { logAudit } from "@/shared/lib/activityLog";
@@ -82,6 +83,7 @@ export async function updateUserHourlyRate(userId: string, rate: number | null) 
  * 所以刪完要把那些看板的人力預算重算——要在刪除之前先記下是哪些看板。
  */
 export async function deleteUser(userId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const slotBoardIds = await boardsWithSlotsOf(userId);
   const result = await deleteUserRecord(userId);
   if (result.error) return result;

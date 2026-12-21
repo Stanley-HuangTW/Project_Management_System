@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { accessibleBoardWhere, requireItemBoardAccess } from "@/shared/lib/boardAccess";
@@ -112,6 +113,7 @@ export async function createTimeTemplate(draft: TemplateDraft): Promise<{ error?
 }
 
 export async function deleteTimeTemplate(templateId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   const template = await prisma.timeTemplate.findUnique({ where: { id: templateId }, select: { ownerId: true } });
   if (!template) return { error: "找不到這個範本" };

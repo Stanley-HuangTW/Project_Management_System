@@ -349,7 +349,13 @@ export function UpdatesPanel({
           {updates.map((u) => (
             <li key={u.id} className="rounded-md border border-neutral-200 dark:border-neutral-700 px-3 py-2">
               <p className="mb-0.5 text-xs text-neutral-400 dark:text-neutral-500">
-                {u.authorName ?? "(已刪除的使用者)"}・{formatTime(u.createdAt)}
+                {u.authorName ?? "(已刪除的使用者)"}
+                {u.viaName && (
+                  <span data-via-name className="mx-1 rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300" title="這則是代理人代寫的">
+                    代理人 {u.viaName} 代寫
+                  </span>
+                )}
+                ・{formatTime(u.createdAt)}
               </p>
               <RefText body={u.body} users={mentionable} refs={u.refs ?? []} boardId={boardId} />
             </li>

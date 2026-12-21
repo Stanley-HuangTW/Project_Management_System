@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { revalidatePath } from "next/cache";
@@ -69,6 +70,7 @@ export async function deleteAttachment(
   itemId: string,
   attachmentId: string
 ) {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   const boardId = await requireItemBoardAccess(itemId, session);
 

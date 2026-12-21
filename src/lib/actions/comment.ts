@@ -1,5 +1,6 @@
 "use server";
 
+import { viaNameOf } from "@/shared/lib/delegation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -27,7 +28,7 @@ export async function createComment(
 
   const [comment, item] = await Promise.all([
     prisma.comment.create({
-      data: { itemId, authorId: session.userId, body: trimmed, inWeeklyReport: inWeeklyReport !== false },
+      data: { itemId, authorId: session.userId, body: trimmed, inWeeklyReport: inWeeklyReport !== false, viaName: viaNameOf(session) },
     }),
     prisma.item.findUnique({ where: { id: itemId } }),
   ]);

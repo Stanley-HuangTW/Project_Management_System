@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -86,6 +87,7 @@ export async function renameOrgUnit(
  * 那會丟出一句看不懂的錯誤。先數出來,告訴使用者是哪幾樣卡住。
  */
 export async function deleteOrgUnit(code: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireAdmin();
   const unit = await prisma.orgUnit.findUnique({ where: { code } });
   if (!unit) return { error: "找不到這個單位" };

@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -78,6 +79,7 @@ export async function updateResource(
 }
 
 export async function deleteResource(resourceId: string) {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   if (session.role !== "ADMIN") {
     throw new UserError("只有管理員可以刪除資源");

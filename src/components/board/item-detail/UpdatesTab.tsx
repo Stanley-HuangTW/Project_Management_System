@@ -224,6 +224,11 @@ export function UpdatesTab({
             <div className="min-w-0 flex-1 border-b border-neutral-100 dark:border-neutral-700 pb-4">
               <div className="flex items-baseline gap-2">
                 <span className="text-sm font-medium text-neutral-800 dark:text-neutral-100">{c.author.name}</span>
+                {c.viaName && (
+                  <span data-via-name className="rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300" title="這則是代理人代寫的">
+                    代理人 {c.viaName} 代寫
+                  </span>
+                )}
                 <span className="text-xs text-neutral-400 dark:text-neutral-500">
                   {localeDateTimeWithWeekday(c.createdAt)}
                 </span>

@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -147,6 +148,7 @@ export async function setWebhookActive(webhookId: string, active: boolean): Prom
 }
 
 export async function deleteWebhook(webhookId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   if (session.role !== "ADMIN") return { error: "權限不足" };
   const doomed = await prisma.webhook.findUnique({

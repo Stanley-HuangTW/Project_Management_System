@@ -1,5 +1,7 @@
 "use server";
 
+import { viaNameOf } from "@/shared/lib/delegation";
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import type { RiskKind, RiskStatus } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
@@ -100,7 +102,7 @@ export type RiskRow = RiskInput & {
   permissions: RiskPermissions;
 };
 
-export type RiskUpdateRow = { id: string; authorName: string | null; body: string; createdAt: string; refs: BodyRef[] };
+export type RiskUpdateRow = { id: string; authorName: string | null; /** 代理人代寫的:代理人的名字。 */ viaName: string | null; body: string; createdAt: string; refs: BodyRef[] };
 export type RiskHistoryRow = { id: string; actorName: string | null; message: string; createdAt: string };
 
 type Result = { error?: string };
@@ -256,6 +258,7 @@ export async function getRiskDetail(
     updates: updates.map((u) => ({
       id: u.id,
       authorName: u.author?.name ?? null,
+      viaName: u.viaName,
       body: u.body,
       createdAt: u.createdAt.toISOString(),
       refs: Array.isArray(u.refs) ? (u.refs as BodyRef[]) : [],
@@ -644,7 +647,7 @@ export async function addRiskUpdate(riskId: string, body: string, refs: BodyRef[
   const kept = await validRefs(existing.boardId, riskId, text, refs, session);
 
   await prisma.$transaction([
-    prisma.riskUpdate.create({ data: { riskId, authorId: session.userId, body: text, refs: kept.length > 0 ? kept : undefined } }),
+    prisma.riskUpdate.create({ data: { riskId, authorId: session.userId, viaName: viaNameOf(session), body: text, refs: kept.length > 0 ? kept : undefined } }),
     prisma.activityLogEntry.create({
       data: {
         riskId,
@@ -814,7 +817,7 @@ export async function reviewRiskClosure(
 
       if (decision === "REJECT") {
         await tx.riskUpdate.create({
-          data: { riskId, authorId: session.userId, body: `【退回${what}申請】${reason}` },
+          data: { riskId, authorId: session.userId, viaName: viaNameOf(session), body: `【退回${what}申請】${reason}` },
         });
         await tx.riskEntry.update({ where: { id: riskId }, data: { status: "MITIGATING", requestedStatus: null } });
         await tx.riskReviewer.updateMany({ where: { riskId }, data: { approvedAt: null } });
@@ -925,7 +928,7 @@ export async function revokeRiskApproval(riskId: string, reason: string): Promis
           ? risk.requestedStatus
           : "CLOSED";
       const what = REVIEW_TARGET_LABELS[target];
-      await tx.riskUpdate.create({ data: { riskId, authorId: session.userId, body: `【撤銷${what}同意】${why}` } });
+      await tx.riskUpdate.create({ data: { riskId, authorId: session.userId, viaName: viaNameOf(session), body: `【撤銷${what}同意】${why}` } });
       await tx.riskEntry.update({ where: { id: riskId }, data: { status: "MITIGATING", requestedStatus: null } });
       await tx.riskReviewer.updateMany({ where: { riskId }, data: { approvedAt: null } });
       await tx.activityLogEntry.create({
@@ -947,6 +950,7 @@ export async function revokeRiskApproval(riskId: string, reason: string): Promis
 }
 
 export async function deleteRisk(riskId: string): Promise<Result> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   const existing = await prisma.riskEntry.findUnique({ where: { id: riskId }, include: { reviewers: true } });
   if (!existing) return { error: "找不到這筆紀錄" };

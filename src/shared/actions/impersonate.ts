@@ -50,7 +50,7 @@ export async function startImpersonation(userId: string): Promise<{ error?: stri
   return {};
 }
 
-/** 退出,回到管理者自己。管理者帳號已經不存在或不再是管理者的話,直接登出。 */
+/** 退出,回到管理者(或代理人)自己。管理者帳號已經不存在或不再是管理者的話,直接登出。 */
 export async function stopImpersonation(): Promise<{ error?: string }> {
   const session = await requireSession();
   if (!session.impersonatorId) return {};
@@ -62,7 +62,8 @@ export async function stopImpersonation(): Promise<{ error?: string }> {
     where: { id: session.impersonatorId },
     select: { id: true, email: true, name: true, role: true },
   });
-  if (!admin || admin.role !== "ADMIN") {
+  // 管理者帳號已經不存在或不再是管理者就登出;代理人退出則是回到代理人自己,不看角色。
+  if (!admin || (!session.delegation && admin.role !== "ADMIN")) {
     await clearSessionCookie();
     return {};
   }

@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import type { ChangeStatus } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
@@ -281,6 +282,7 @@ export async function implementChangeRequest(
 }
 
 export async function deleteChangeRequest(requestId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const loaded = await loadForEdit(requestId);
   if (!loaded) return { error: "找不到這張變更單" };
   const { session, request } = loaded;

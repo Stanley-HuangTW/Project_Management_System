@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -107,6 +108,7 @@ export async function createBomBaseline(boardId: string, product: string, phaseI
 }
 
 export async function deleteBomBaseline(boardId: string, id: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   await requireBoardAccess(boardId, session);
   if (!(await canEditBoardBudget(boardId, session))) return { error: "權限不足:只有管理者、專案建立者與該分組的 Project Leader 可以刪除 BOM 基準線" };

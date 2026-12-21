@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import type { NreCategory } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -335,6 +336,7 @@ export async function saveNreLine(
 }
 
 export async function deleteNreLine(boardId: string, lineId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const guard = await requireBoardEdit(boardId);
   if ("error" in guard) return { error: guard.error };
   const { session } = guard;

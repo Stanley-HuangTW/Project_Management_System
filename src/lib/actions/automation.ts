@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
@@ -54,6 +55,7 @@ export async function createRule(
 }
 
 export async function deleteRule(ruleId: string, boardId: string) {
+  await blockDeleteWhenDelegating();
   const session = await requireSession();
   await requireBoardAccess(boardId, session);
   requireStructureAccess(session.role);

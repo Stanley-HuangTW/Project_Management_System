@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -200,6 +201,7 @@ export async function toggleRiskTodo(todoId: string, done: boolean): Promise<{ e
 }
 
 export async function deleteRiskTodo(todoId: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   await requireSession(); // 先確認登入,沒登入的人連待辦事項存不存在都不該知道
   const todo = await prisma.riskTodo.findUnique({ where: { id: todoId } });
   if (!todo) return { error: "待辦事項不存在" };

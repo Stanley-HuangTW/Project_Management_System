@@ -1,5 +1,6 @@
 "use server";
 
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
@@ -233,6 +234,7 @@ export async function getProductUsage(boardId: string, product: string): Promise
  * 受影響階段的材料預算(由 BOM 算出來的那一格)會重算。
  */
 export async function deleteProduct(boardId: string, product: string): Promise<{ error?: string; bomLines?: number; protoRows?: number }> {
+  await blockDeleteWhenDelegating();
   const guard = await productAdmin(boardId);
   if ("error" in guard) return { error: guard.error };
 
@@ -565,6 +567,7 @@ export async function resetBomColumns(boardId: string): Promise<{ error?: string
 }
 
 export async function deleteBomLine(boardId: string, id: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
   const session = await requireBomAdmin(boardId);
   const line = await prisma.bomLine.findUnique({ where: { id }, select: { boardId: true, phaseId: true, product: true, name: true } });
   if (!line || line.boardId !== boardId) return { error: "找不到這一列" };

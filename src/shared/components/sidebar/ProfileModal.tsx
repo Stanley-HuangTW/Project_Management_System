@@ -12,6 +12,7 @@ import {
   stopImpersonation,
   type ImpersonationUser,
 } from "@/shared/actions/impersonate";
+import { DelegationSection } from "@/shared/components/sidebar/DelegationSection";
 import { useTheme } from "@/shared/lib/useTheme";
 import { actionErrorMessage, knownErrorMessage } from "@/shared/lib/userError";
 
@@ -210,7 +211,7 @@ export function ProfileModal({
 
       {impersonating && (
         <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-          <p>你正以「{userName}」的身分檢視,不能更換對方的照片或密碼。</p>
+          <p>你正以「{userName}」的身分操作(管理者檢視或代理人代理),不能更換對方的照片或密碼,也不能設定代理人。</p>
           <button
             type="button"
             onClick={() => void handleStopImpersonation()}
@@ -259,6 +260,8 @@ export function ProfileModal({
         </div>
       </div>
       )}
+
+      <DelegationSection />
 
       {canSwitch && (
         <div className="mt-4 border-t border-neutral-100 pt-4 dark:border-neutral-700">

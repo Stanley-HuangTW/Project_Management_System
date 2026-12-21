@@ -15,6 +15,8 @@ export type SessionPayload = {
   /** 管理者以別人的身分檢視時:上面四個欄位是被檢視的人,這兩個才是真正在操作的管理者。 */
   impersonatorId?: string;
   impersonatorName?: string;
+  /** 是代理人以被代理的人的身分操作(不是管理者切換視角):impersonatorId / Name 是代理人。 */
+  delegation?: boolean;
 };
 
 export async function createSessionToken(payload: SessionPayload, durationSeconds = SESSION_DURATION_SECONDS) {
