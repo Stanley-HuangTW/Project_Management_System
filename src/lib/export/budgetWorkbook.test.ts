@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { buildBudgetWorkbook, sheetNameOf, type SheetSpec } from "./budgetWorkbook";
 import { bomSheet, budgetSheet, inclusiveDays, labourMatrixSheet, labourPhaseSheet, labourPlanSheet, nreSheet, protoSheet, sortByPhase } from "./budgetExportSheets";
@@ -53,6 +54,28 @@ describe("buildBudgetWorkbook", () => {
     expect(ws.properties.outlineProperties?.summaryBelow).toBe(false);
     const off = await load([{ ...spec, autoFilter: false }]);
     expect(off.getWorksheet("階段預算")!.autoFilter).toBeFalsy();
+  });
+
+  it("有群組的表:sheetPr 裡 outlinePr 在 pageSetUpPr 前面(或根本沒有 pageSetUpPr)——順序反了 Excel 開檔會報「部分內容有問題」", async () => {
+    const buffer = await buildBudgetWorkbook({
+      boardName: "T",
+      scopeLabel: "整個專案",
+      exportedOn: "2026-12-21",
+      sheets: [{ ...spec, outline: [0, 1], boldRows: [0] }, spec],
+    });
+    const zip = await JSZip.loadAsync(buffer);
+    for (const name of ["xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml"]) {
+      const xml = await zip.file(name)!.async("string");
+      const sheetPr = /<sheetPr>(.*?)<\/sheetPr>/.exec(xml)?.[1] ?? "";
+      const outline = sheetPr.indexOf("<outlinePr");
+      const fit = sheetPr.indexOf("<pageSetUpPr");
+      if (outline >= 0 && fit >= 0) expect(outline).toBeLessThan(fit);
+    }
+    // 群組的那張表不用縮放成一頁寬;沒群組的照舊。
+    const grouped = await zip.file("xl/worksheets/sheet1.xml")!.async("string");
+    const plain = await zip.file("xl/worksheets/sheet2.xml")!.async("string");
+    expect(grouped).not.toContain("pageSetUpPr");
+    expect(plain).toContain("pageSetUpPr");
   });
 
   it("沒有任何表也不會壞(放一張說明用的空表)", async () => {

@@ -80,8 +80,13 @@ export async function buildBudgetWorkbook(input: BudgetWorkbookInput): Promise<B
   const used = new Set<string>();
 
   for (const spec of input.sheets) {
+    // 有群組(outline)的表不能用「縮放成一頁寬」:ExcelJS 會把 pageSetUpPr 寫在 outlinePr 前面,
+    // 跟 OOXML 規定的順序(outlinePr 在前)相反,Excel 開檔會說「部分內容有問題」並把整張表移掉。改用固定縮放比例。
+    const grouped = (spec.outline ?? []).some((level) => level > 0);
     const ws = wb.addWorksheet(sheetNameOf(spec.name, used), {
-      pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
+      pageSetup: grouped
+        ? { orientation: "landscape", paperSize: 9, scale: 60 }
+        : { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
     });
     const columns = spec.columns.length;
     spec.columns.forEach((c, i) => (ws.getColumn(i + 1).width = c.width ?? (c.kind === "money" || c.kind === "number" ? 14 : 22)));
