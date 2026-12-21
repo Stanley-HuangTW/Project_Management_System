@@ -452,7 +452,9 @@ export async function createIssueCase(input: IssueCaseInput): Promise<{ id: stri
     ? { status: data.status, closeDate: data.closeDate, deckCount: data.deckCount, cutHours: data.cutHours, wheelHours: data.wheelHours, errorTypeId: data.errorTypeId, rma: data.rma, rmaCuttingDisk: data.rmaCuttingDisk, repairOrderNo: data.repairOrderNo }
     : { status: "OPEN" as const, closeDate: null, deckCount: null, cutHours: null, wheelHours: null, errorTypeId: null, rma: false, rmaCuttingDisk: false, repairOrderNo: null };
   const unitIds = handling ? data.unitIds : [];
-  const partIds = handling ? data.partIds : [];
+  // 維修案件的更換零件:回報人也可以在新增時先列出來(處理人之後可以在處理內容修正)。
+  const partIds = handling || data.kind === "REPAIR" ? data.partIds : [];
+  const accessories = data.kind === "REPAIR" ? trimText(input.accessories, 5000, "隨機配件") : "";
   // 處理人自己新增的案件,預設就是自己負責(不然沒人負責的案件別人也能接手,有點怪)。
   const assigneeIds = canAssign ? data.assigneeIds : role === "HANDLER" ? [userId] : [];
 
@@ -474,6 +476,7 @@ export async function createIssueCase(input: IssueCaseInput): Promise<{ id: stri
             description: data.description,
             behavior: data.behavior,
             warrantyId: data.warrantyId,
+            accessories,
             ...handlingData,
             reporterId: userId,
             assignees: { create: assigneeIds.map((id) => ({ userId: id })) },

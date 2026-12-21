@@ -20,6 +20,7 @@ describe("helpTopicFor", () => {
     expect(helpTopicFor("/issues", null, false)).toMatchObject({ label: "ISSUE TRACKER:案件列表", anchor: "ch-7" });
     expect(helpTopicFor("/issues?mine=1", null, false).anchor).toBe("ch-7");
     expect(helpTopicFor("/issues/new", null, false).anchor).toBe("ch-2");
+    expect(helpTopicFor("/issues/new/quick", null, false).anchor).toBe("s-2-1");
     expect(helpTopicFor("/issues/stats", null, false).anchor).toBe("ch-7");
     expect(helpTopicFor("/issues/admin", null, false).anchor).toBe("ch-9");
     expect(helpTopicFor("/issues/approvals", null, false).anchor).toBe("s-4-3");

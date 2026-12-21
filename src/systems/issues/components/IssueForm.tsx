@@ -1,19 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MultiSelect } from "@/shared/components/ui/MultiSelect";
 import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
-import { Paperclip, X } from "lucide-react";
 import { createIssueCase, updateIssueCase } from "@/systems/issues/actions/issueCases";
-import { uploadIssueFile } from "@/systems/issues/actions/issueAttachments";
 import { ISSUE_KIND_LABELS, ISSUE_PRIORITY_LABELS, ISSUE_STATUS_LABELS } from "@/systems/issues/lib/issueCase";
 import { partLabel, type IssueOptionDto } from "@/systems/issues/lib/issueOptions";
-import { MAX_ISSUE_FILE_SIZE, MAX_ISSUE_FILES, type IssueCaseInput, type IssueUserDto } from "@/systems/issues/lib/issueTypes";
-import { formatFileSize } from "@/shared/lib/bomFiles";
+import type { IssueCaseInput, IssueUserDto } from "@/systems/issues/lib/issueTypes";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
-import { buttonClass, inputClass, primaryButtonClass } from "./issueUi";
+import { inputClass, primaryButtonClass } from "./issueUi";
+import { IssueFilePicker } from "./IssueFilePicker";
+import { uploadFilesToCase } from "./issueUpload";
 
 function Field({ label, hint, children, wide }: { label: string; hint?: string; children: React.ReactNode; wide?: boolean }) {
   return (
@@ -67,7 +66,6 @@ export function IssueForm({
   const [saved, setSaved] = useState(false);
   // 新增時可以一起附檔案:案件建好後才上傳(案件編號要等送出才產生)。
   const [files, setFiles] = useState<File[]>([]);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const set = <K extends keyof IssueCaseInput>(k: K, value: IssueCaseInput[K]) => {
     setSaved(false);
@@ -98,17 +96,7 @@ export function IssueForm({
         // Mantis 那邊沒建成功(案件已經建好):先讓使用者看到原因再進案件頁。
         if (out.mantisNote) await notify(out.mantisNote, { title: "建立到 Mantis" });
         // 附件一個一個傳;案件已經建好,傳不成功的列出來,請到案件頁重傳。
-        const failed: string[] = [];
-        for (const f of files) {
-          try {
-            const fd = new FormData();
-            fd.append("file", f);
-            const r = await uploadIssueFile(out.id, fd);
-            if (r.error) failed.push(`${f.name}:${r.error}`);
-          } catch (err) {
-            failed.push(`${f.name}:${actionErrorMessage(err, "上傳失敗")}`);
-          }
-        }
+        const failed = await uploadFilesToCase(out.id, files);
         if (failed.length > 0) await notify(`案件已建立,但這些附件沒有傳成功,請到案件頁重新上傳:\n${failed.join("\n")}`, { title: "附件上傳" });
         router.push(`/issues/${out.id}`);
         return;
@@ -123,16 +111,7 @@ export function IssueForm({
     }
   }
 
-  function addFiles(list: FileList | null) {
-    if (!list) return;
-    const next = [...files];
-    const problems: string[] = [];
-    for (const f of Array.from(list)) {
-      if (f.size === 0) problems.push(`${f.name}:這個檔案是空的`);
-      else if (f.size > MAX_ISSUE_FILE_SIZE) problems.push(`${f.name}:檔案太大了(上限 ${MAX_ISSUE_FILE_SIZE / 1024 / 1024} MB)`);
-      else if (next.length >= MAX_ISSUE_FILES) problems.push(`${f.name}:附件太多了(最多 ${MAX_ISSUE_FILES} 個)`);
-      else next.push(f);
-    }
+  function onPicked(next: File[], problems: string[]) {
     setFiles(next);
     setError(problems.length ? problems.join(";") : null);
   }
@@ -210,36 +189,26 @@ export function IssueForm({
             <textarea disabled={reportOff || !!mantisLock?.content} rows={3} value={v.behavior} onChange={(e) => set("behavior", e.target.value)} className={inputClass} />
           </Field>
         </div>
+        {mode === "create" && v.kind === "REPAIR" && (
+          <div className="mt-3 space-y-3 rounded-md border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900 dark:bg-amber-950/20" data-testid="repair-parts-block">
+            <h3 className="text-xs font-semibold text-amber-900 dark:text-amber-200">維修的配件與零件</h3>
+            <Field label="隨機配件(這次一起送修的,例如充電器、遙控器、電池)" wide hint="會成為案件的「配件清點」,收件時再核對;缺的、壞的也寫上。">
+              <textarea rows={3} value={v.accessories ?? ""} onChange={(e) => set("accessories", e.target.value)} className={inputClass} data-testid="f-accessories" />
+            </Field>
+            <Field label="要更換的零件(可多個)" wide hint="不確定可以不選,處理人之後會在處理內容修正。">
+              <MultiSelect options={multi("PART", v.partIds)} selectedIds={new Set(v.partIds)} placeholder="沒有更換零件" summaryLimit={3} onToggle={(id) => toggle("partIds", id)} />
+            </Field>
+          </div>
+        )}
         {mode === "create" && (
-          <div className="mt-3" data-testid="new-attachments">
-            <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">附件(選填)</span>
-            <input
-              ref={fileRef}
-              type="file"
-              multiple
-              className="hidden"
-              data-testid="new-attachment-file"
-              onChange={(e) => {
-                addFiles(e.target.files);
-                e.target.value = "";
-              }}
-            />
-            <ul className="mb-2 space-y-1">
-              {files.map((f, i) => (
-                <li key={`${f.name}-${i}`} className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-200" data-testid="new-attachment-item">
-                  <Paperclip size={13} className="shrink-0 text-neutral-400" />
-                  <span className="min-w-0 truncate">{f.name}</span>
-                  <span className="shrink-0 text-xs text-neutral-400">{formatFileSize(f.size)}</span>
-                  <button type="button" onClick={() => setFiles(files.filter((_, k) => k !== i))} title="移除" className="ml-auto text-neutral-400 hover:text-red-600">
-                    <X size={13} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" onClick={() => fileRef.current?.click()} disabled={saving} className={buttonClass}>
-              <Paperclip size={13} /> 加附件
-            </button>
-            <span className="ml-2 text-[11px] text-neutral-400">照片、PDF、Excel、CSV、Word 等都可以,單檔 {MAX_ISSUE_FILE_SIZE / 1024 / 1024} MB 以內;送出案件時一起上傳。</span>
+          <div className="mt-3">
+            <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">
+              {v.kind === "REPAIR" ? "配件 / 零件照片與其他附件(選填)" : "附件(選填)"}
+            </span>
+            <IssueFilePicker files={files} onChange={onPicked} disabled={saving} />
+            <p className="mt-1.5 text-[11px] text-neutral-400">
+              手機上按「拍照」直接開相機;照片、PDF、Excel、CSV、Word 等都可以,單檔 50 MB 以內,送出案件時一起上傳。
+            </p>
           </div>
         )}
       </section>
@@ -281,9 +250,11 @@ export function IssueForm({
             <Field label="維修單號">
               <input disabled={handlingOff} value={v.repairOrderNo} onChange={(e) => set("repairOrderNo", e.target.value)} className={inputClass} />
             </Field>
+            {!(mode === "create" && v.kind === "REPAIR") && (
             <Field label="更換重要零件(可多個)" wide>
               <MultiSelect options={multi("PART", v.partIds)} selectedIds={new Set(v.partIds)} disabled={handlingOff} placeholder="沒有更換零件" summaryLimit={3} onToggle={(id) => toggle("partIds", id)} />
             </Field>
+            )}
             <div className="flex items-center gap-4 md:col-span-2">
               <label className="flex items-center gap-1.5 text-sm text-neutral-700 dark:text-neutral-200">
                 <input type="checkbox" disabled={handlingOff} checked={v.rma} onChange={(e) => set("rma", e.target.checked)} /> RMA

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Link2, Paperclip, Trash2 } from "lucide-react";
+import { Camera, FileText, Link2, Paperclip, Trash2 } from "lucide-react";
 import { addIssueLink, deleteIssueAttachment, uploadIssueFile } from "@/systems/issues/actions/issueAttachments";
 import { formatFileSize } from "@/shared/lib/bomFiles";
 import type { IssueAttachmentDto } from "@/systems/issues/lib/issueTypes";
@@ -15,6 +15,7 @@ export function IssueAttachments({ caseId, attachments, canAdd, canDelete }: { c
   const router = useRouter();
   const { confirm } = useDialogs();
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [url, setUrl] = useState("");
@@ -102,9 +103,28 @@ export function IssueAttachments({ caseId, attachments, canAdd, canDelete }: { c
               if (f) void upload(f);
             }}
           />
-          <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className={buttonClass}>
-            <Paperclip size={13} /> {busy ? "處理中..." : "上傳檔案"}
-          </button>
+          {/* 手機上「拍照」直接開相機(收件清點配件時順手拍);電腦上就是選圖片檔。 */}
+          <input
+            ref={cameraRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            data-testid="attachment-camera"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void upload(f);
+            }}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => cameraRef.current?.click()} disabled={busy} className={buttonClass}>
+              <Camera size={13} /> 拍照
+            </button>
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className={buttonClass}>
+              <Paperclip size={13} /> {busy ? "處理中..." : "上傳檔案"}
+            </button>
+          </div>
           <div className="flex flex-wrap gap-2">
             <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="貼上連結(https://…)" className={`${inputClass} flex-1`} data-testid="link-url" />
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="顯示名稱(選填)" className={`${inputClass} w-40`} />

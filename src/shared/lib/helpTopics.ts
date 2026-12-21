@@ -110,6 +110,7 @@ const ISSUE_ROUTES: [prefix: string, topic: HelpTopic][] = [
   ["/issues/approvals", { label: "ISSUE TRACKER:待我簽核", anchor: "s-4-3" }],
   ["/issues/admin", { label: "ISSUE TRACKER:選項管理與 Excel 匯入", anchor: "ch-9" }],
   ["/issues/stats", { label: "ISSUE TRACKER:各產品統整", anchor: "ch-7" }],
+  ["/issues/new/quick", { label: "ISSUE TRACKER:手機快速回報", anchor: "s-2-1" }],
   ["/issues/new", { label: "ISSUE TRACKER:回報新案件", anchor: "ch-2" }],
   ["/issues", { label: "ISSUE TRACKER:案件列表", anchor: "ch-7" }],
 ];

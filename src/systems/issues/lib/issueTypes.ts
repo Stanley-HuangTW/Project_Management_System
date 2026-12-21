@@ -206,6 +206,8 @@ export type IssueCaseInput = {
   assigneeIds: string[];
   /** 新增時同時建立到 Mantis(要有 Mantis 連線,而且是管理者或處理人)。 */
   createInMantis?: boolean;
+  /** 新增維修(Repair)案件時填的隨機配件清單(成為案件的「配件清點」);編輯時不用,在「送修與維修進度」改。 */
+  accessories?: string;
 };
 
 export const ISSUE_PAGE_SIZE = 50;
