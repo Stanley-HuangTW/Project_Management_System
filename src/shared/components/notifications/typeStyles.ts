@@ -9,5 +9,6 @@ export const NOTIFICATION_TYPE_STYLES: Record<string, { label: string; className
   DEADLINE: { label: "期限", className: "bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300" },
   APPROVAL: { label: "簽核", className: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" },
   ISSUE_FLOW: { label: "客服流程", className: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300" },
+  MATERIAL_FLOW: { label: "物料採購", className: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300" },
   CHAT: { label: "對話", className: "bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300" },
 };

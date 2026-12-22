@@ -217,3 +217,8 @@ export function validateVendor(input: VendorInput): Checked<CleanVendor> {
 export function vendorDisplayCode(v: { code: string | null; number: number }): string {
   return v.code ?? `V${String(v.number).padStart(4, "0")}`;
 }
+
+/** 畫面上的申請單號:MR-0001。 */
+export function requestNo(number: number): string {
+  return `MR-${String(number).padStart(4, "0")}`;
+}

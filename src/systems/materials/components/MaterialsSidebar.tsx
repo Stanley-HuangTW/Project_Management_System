@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, FolderKanban, LifeBuoy, Package, Receipt, Store } from "lucide-react";
+import { Boxes, ClipboardList, FilePlus2, FolderKanban, LifeBuoy, ListChecks, Package, Receipt, Store } from "lucide-react";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { NotificationBell } from "@/shared/components/notifications/NotificationBell";
 import { ProfileModal } from "@/shared/components/sidebar/ProfileModal";
@@ -20,6 +20,8 @@ export function MaterialsSidebar({
   canSwitchToPm,
   canSwitchToIssues,
   canSwitchToExpense,
+  canBuy,
+  badge = 0,
 }: {
   userName: string;
   isAdmin: boolean;
@@ -29,6 +31,10 @@ export function MaterialsSidebar({
   canSwitchToPm: boolean;
   canSwitchToIssues: boolean;
   canSwitchToExpense: boolean;
+  /** 採購與物料管理:看得到採購佇列。 */
+  canBuy: boolean;
+  /** 採購:還沒人接的待處理明細數;請購人:被退回、等我補資料的明細數。 */
+  badge?: number;
 }) {
   const pathname = usePathname();
   const [profileOpen, setProfileOpen] = useState(false);
@@ -48,6 +54,27 @@ export function MaterialsSidebar({
       </div>
 
       <nav className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-1 md:flex-col md:overflow-visible" data-testid="materials-nav">
+        <Link href="/materials" className={link(pathname === "/materials" || (/^\/materials\/(?!parts|vendors|queue|new)/.test(pathname)))} data-testid="materials-requests-link">
+          <ClipboardList size={15} /> <span className="whitespace-nowrap">備料申請</span>
+          {!canBuy && badge > 0 && (
+            <span className="ml-auto rounded-full bg-red-500 px-1.5 text-[10px] font-medium text-white" data-testid="materials-badge">
+              {badge}
+            </span>
+          )}
+        </Link>
+        <Link href="/materials/new" className={link(pathname === "/materials/new")} data-testid="materials-new-link">
+          <FilePlus2 size={15} /> <span className="whitespace-nowrap">新增備料申請</span>
+        </Link>
+        {canBuy && (
+          <Link href="/materials/queue" className={link(pathname.startsWith("/materials/queue"))} data-testid="materials-queue-link">
+            <ListChecks size={15} /> <span className="whitespace-nowrap">採購佇列</span>
+            {badge > 0 && (
+              <span className="ml-auto rounded-full bg-red-500 px-1.5 text-[10px] font-medium text-white" data-testid="materials-badge">
+                {badge}
+              </span>
+            )}
+          </Link>
+        )}
         <Link href="/materials/parts" className={link(pathname.startsWith("/materials/parts"))} data-testid="materials-parts-link">
           <Boxes size={15} /> <span className="whitespace-nowrap">料號</span>
         </Link>

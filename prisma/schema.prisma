@@ -140,6 +140,8 @@ model User {
   expenseAccess Boolean        @default(true)
   /// 在「物料採購系統」的角色(請購人 / 採購 / 物料管理)。null = 不能進;預設每個人都是請購人;管理者(ADMIN)一律等同物料管理。
   materialsRole MatRole?       @default(REQUESTER)
+  matRequests   MatRequest[]     @relation("MatApplicant")
+  matLines      MatRequestLine[] @relation("MatBuyer")
   /// 在 ISSUE TRACKER 的角色。null = 不能進 ISSUE TRACKER;管理者(ADMIN)不需要設定,一律等同管理者。
   issueRole     IssueRole?
   /// 在客服維修流程裡的角色(Sales / FAE / RD,可多個):管「輪到誰、通知誰」,不影響能改什麼(那是 issueRole)。
@@ -347,6 +349,7 @@ model Board {
   /// null = 沒有自己設定,沿用 SystemSettings.bomDefaultColumns(系統預設也沒設就是內建的)。
   bomColumns          Json?
   bomAttachments      BomAttachment[]
+  matRequests         MatRequest[]
 }
 
 /// 這塊看板指名「可以看預算金額」的人(看板分享設定);管理者、擁有者、Team Leader / PMD / PM DM 本來就看得到,不用列在這裡。
@@ -800,6 +803,8 @@ enum NotificationType {
   APPROVAL
   /// ISSUE TRACKER 客服維修流程:案件輪到你、RD 回應了、維修完成、卡關提醒…
   ISSUE_FLOW
+  /// 物料採購系統:備料申請送出、採購更新備料狀態、退回…
+  MATERIAL_FLOW
 }
 
 model AutomationRule {
@@ -1287,7 +1292,7 @@ model SystemSettings {
   emailNotificationsEnabled Boolean            @default(false)
   /// 這套系統要啟用哪些通知類型——關掉的話,不管使用者個人設定怎麼選,
   /// 那個類型的通知(站內與 email)都不會產生。
-  enabledNotificationTypes  NotificationType[] @default([ASSIGNED, UPDATED, COMMENTED, AUTOMATION, CREATED, DELETED, DEADLINE, CHAT, APPROVAL, ISSUE_FLOW])
+  enabledNotificationTypes  NotificationType[] @default([ASSIGNED, UPDATED, COMMENTED, AUTOMATION, CREATED, DELETED, DEADLINE, CHAT, APPROVAL, ISSUE_FLOW, MATERIAL_FLOW])
   levelColors               String[]           @default([])
   ganttDurationMode         GanttDurationMode  @default(BUSINESS)
   ganttOverdueColor         String             @default("#e2445c")
@@ -3356,6 +3361,8 @@ model MatPart {
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
+  requestLines MatRequestLine[]
+
   @@index([category])
   @@index([active])
   @@index([defaultVendorId])
@@ -3382,4 +3389,129 @@ model MatVendor {
   updatedAt    DateTime @updatedAt
 
   parts MatPart[]
+  requestLines MatRequestLine[]
+}
+
+/// 備料申請單的狀態:草稿 → 已送出 → 處理中 → 完成 / 已取消。送出之後由明細的狀態自動推算(見 src/systems/materials/lib/materialsFlow.ts),不手改。
+enum MatRequestStatus {
+  DRAFT
+  SUBMITTED
+  IN_PROGRESS
+  DONE
+  CANCELED
+}
+
+/// 一筆備料明細的備料狀態:採購依序更新。RETURNED = 退回申請人補資料;ON_HOLD = 暫緩。
+enum MatLineStatus {
+  PENDING
+  QUOTING
+  ORDERED
+  PARTIAL
+  RECEIVED
+  ON_HOLD
+  RETURNED
+  CANCELED
+}
+
+enum MatEventKind {
+  SUBMITTED
+  STATUS
+  ASSIGNED
+  EDITED
+  NOTE
+}
+
+/// 備料申請單(畫面上寫 MR-0001)。可以綁專案(看板)與階段、產品,也可以不綁(一般備料)。不記預算,錢走費用申請。
+model MatRequest {
+  id     String           @id @default(cuid())
+  number Int              @unique @default(autoincrement())
+  title  String
+  purpose String          @default("")
+  status MatRequestStatus @default(DRAFT)
+
+  applicantId String?
+  applicant   User?   @relation("MatApplicant", fields: [applicantId], references: [id], onDelete: SetNull)
+
+  /// 綁的專案;專案刪了申請單照留(只是不再綁專案)。
+  boardId String?
+  board   Board?  @relation(fields: [boardId], references: [id], onDelete: SetNull)
+  /// 預算階段(BudgetPhase 的 id,沒有外鍵)與產品名稱:從 BOM 帶入時記下來源,方便回頭對照。
+  phaseId String?
+  product String  @default("")
+  /// "YYYY-MM-DD":整張單希望備齊的日期;每一筆明細可以再各自填。
+  neededBy String?
+  urgent   Boolean @default(false)
+
+  submittedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  lines  MatRequestLine[]
+  events MatEvent[]
+
+  @@index([applicantId, createdAt])
+  @@index([boardId])
+  @@index([status])
+}
+
+/// 備料明細。partId 有值 = 用主檔的料號;沒有 = 「新料號待建」(partNoText / name / spec 自己填,採購或物料管理建檔後可以連上)。
+/// 採購填的部分:接單的人、廠商、ERP 採購單號、下單日、預計到貨日、已到數量。
+model MatRequestLine {
+  id        String     @id @default(cuid())
+  requestId String
+  request   MatRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  order     Int
+
+  partId     String?
+  part       MatPart? @relation(fields: [partId], references: [id], onDelete: Restrict)
+  partNoText String   @default("")
+  name       String
+  spec       String   @default("")
+  qty        Decimal  @db.Decimal(12, 3)
+  unit       String   @default("pcs")
+  /// "YYYY-MM-DD"
+  neededBy   String?
+  note       String   @default("")
+  /// 從 BOM 帶入時的來源列(BomLine 的 id,沒有外鍵;BOM 改了、刪了不影響申請單)。
+  bomLineId  String?
+
+  status      MatLineStatus @default(PENDING)
+  buyerId     String?
+  buyer       User?         @relation("MatBuyer", fields: [buyerId], references: [id], onDelete: SetNull)
+  vendorId    String?
+  vendor      MatVendor?    @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  /// 廠商主檔裡沒有時的手寫廠商名稱。
+  vendorText  String        @default("")
+  /// ERP 採購單號。
+  poNo        String        @default("")
+  orderedAt   String?
+  etaDate     String?
+  receivedQty Decimal       @default(0) @db.Decimal(12, 3)
+  receivedAt  String?
+  /// 採購對這一筆的說明(暫緩 / 退回 / 取消的原因、最新備註)。
+  buyerNote   String        @default("")
+  updatedAt   DateTime      @updatedAt
+
+  @@index([requestId, order])
+  @@index([status])
+  @@index([buyerId, status])
+  @@index([partId])
+}
+
+/// 申請單的時間軸:誰在什麼時候把哪一筆改成什麼、為什麼。actorName 另存一份,人之後被刪了還看得到。
+model MatEvent {
+  id         String         @id @default(cuid())
+  requestId  String
+  request    MatRequest     @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  /// 針對哪一筆明細;整張單的事件是 null。沒有外鍵(明細刪了事件照留)。
+  lineId     String?
+  kind       MatEventKind
+  fromStatus MatLineStatus?
+  toStatus   MatLineStatus?
+  actorId    String?
+  actorName  String         @default("")
+  text       String         @default("")
+  createdAt  DateTime       @default(now())
+
+  @@index([requestId, createdAt])
 }

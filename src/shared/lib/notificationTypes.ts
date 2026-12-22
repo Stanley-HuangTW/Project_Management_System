@@ -13,6 +13,7 @@ export const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   "CHAT",
   "APPROVAL",
   "ISSUE_FLOW",
+  "MATERIAL_FLOW",
 ];
 
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
@@ -26,6 +27,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   CHAT: "對話(被提到、私訊與群組新訊息)",
   APPROVAL: "簽核(等你簽核、簽核結果)",
   ISSUE_FLOW: "ISSUE TRACKER 客服維修流程(案件輪到你、RD 回應、維修完成、卡關提醒)",
+  MATERIAL_FLOW: "物料採購系統(備料申請送出、採購更新備料狀態、退回、到貨)",
 };
 
 /**
@@ -51,4 +53,6 @@ export const DEFAULT_NOTIFICATION_PREFERENCE: Record<
   APPROVAL: { inApp: true, email: true },
   // 案件輪到你處理:有人在等,email 預設也寄(還要系統設定「流程通知也寄 email」開著才會寄)。
   ISSUE_FLOW: { inApp: true, email: true },
+  // 備料申請送出(採購要接)、備料狀態有更新(申請人在等):有人在等,email 預設也寄(還要系統設定的 email 總開關開著才會寄)。
+  MATERIAL_FLOW: { inApp: true, email: true },
 };
