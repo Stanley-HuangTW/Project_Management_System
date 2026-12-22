@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import type ExcelJS from "exceljs";
-import { LOGO_ASPECT, LOGO_PNG_BASE64 } from "@/shared/lib/xlsxLogoData";
+import { LOGO_ASPECT, LOGO_PNG_BASE64, PREVIOUS_LOGO_SHA256 } from "@/shared/lib/xlsxLogoData";
 
 /**
  * Excel 匯出的 LOGO:放在每份報表的左上方。三個系統的匯出共用。
@@ -65,7 +66,7 @@ export function addLogoWithReservedRows(wb: ExcelJS.Workbook, ws: ExcelJS.Worksh
 
 const logoBytes = Buffer.from(LOGO_PNG_BASE64, "base64");
 
-/** 匯入時認得這張是我們自己放的 LOGO(圖片位元組完全一樣)——不是使用者的資料,不能算進「沒對到格子的圖片」。 */
+/** 匯入時認得這張是我們自己放的 LOGO(圖片位元組完全一樣,包含換 LOGO 前的舊圖)——不是使用者的資料,不能算進「沒對到格子的圖片」。 */
 export function isLogoPicture(bytes: Buffer): boolean {
-  return bytes.equals(logoBytes);
+  return bytes.equals(logoBytes) || PREVIOUS_LOGO_SHA256.includes(createHash("sha256").update(bytes).digest("hex"));
 }
