@@ -8,12 +8,13 @@ export const FEEDBACK_MAX_LENGTH = 2000;
 /** 一個人一天最多送幾則(擋手滑連按與灌水,不是限制正常使用)。 */
 export const FEEDBACK_DAILY_LIMIT = 20;
 
-/** 回報是從哪個系統送的。PM 專案管理系統、ISSUES ISSUE TRACKER、ENTRY 登入後的選系統頁 / 無權限頁。 */
-export type FeedbackSystem = "PM" | "ISSUES" | "ENTRY";
+/** 回報是從哪個系統送的。PM 專案管理系統、ISSUES ISSUE TRACKER、MATERIALS 物料採購系統、ENTRY 登入後的選系統頁 / 無權限頁。 */
+export type FeedbackSystem = "PM" | "ISSUES" | "MATERIALS" | "ENTRY";
 
 export const FEEDBACK_SYSTEM_LABELS: Record<FeedbackSystem, string> = {
   PM: "專案管理系統",
   ISSUES: "ISSUE TRACKER",
+  MATERIALS: "物料採購系統",
   ENTRY: "登入 / 選系統",
 };
 
@@ -22,13 +23,14 @@ export function feedbackSystemOf(path: string): FeedbackSystem {
   const p = path.split("?")[0].replace(/\/+$/, "") || "/";
   const under = (prefix: string) => p === prefix || p.startsWith(prefix + "/");
   if (under("/issues")) return "ISSUES";
+  if (under("/materials")) return "MATERIALS";
   if (under("/select-system") || under("/no-access")) return "ENTRY";
   return "PM";
 }
 
 /** 資料庫裡的字串轉成已知的系統;不認得的當專案管理系統(舊資料沒有這個欄位時的預設)。 */
 export function normalizeFeedbackSystem(value: unknown): FeedbackSystem {
-  return value === "ISSUES" || value === "ENTRY" ? value : "PM";
+  return value === "ISSUES" || value === "MATERIALS" || value === "ENTRY" ? value : "PM";
 }
 
 export type FeedbackInput = {

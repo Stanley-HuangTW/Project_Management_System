@@ -76,6 +76,7 @@ export async function ManualPageContent({ base, q = "", kind = "pm" }: { base: s
             <p className="mt-2">{loaded.manual.versionNotes}</p>
           </details>
         )}
+        {kind !== "materials" && (
         <Link
           href={`${base}/manual/tour`}
           data-manual-tour-link
@@ -89,6 +90,7 @@ export async function ManualPageContent({ base, q = "", kind = "pm" }: { base: s
           </span>
           <span className="shrink-0 text-blue-700 dark:text-blue-300">開始 →</span>
         </Link>
+        )}
         <div className="manual-prose mt-3" dangerouslySetInnerHTML={{ __html: loaded.introHtml }} />
 
         {/* 窄螢幕沒有左邊的目錄:搜尋與目錄收在這裡。 */}

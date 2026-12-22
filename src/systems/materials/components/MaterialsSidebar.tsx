@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, ClipboardList, FilePlus2, FolderKanban, LifeBuoy, ListChecks, Package, Receipt, Store } from "lucide-react";
+import { BookOpen, Boxes, ClipboardList, FilePlus2, FolderKanban, LifeBuoy, ListChecks, Package, Receipt, Store } from "lucide-react";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { NotificationBell } from "@/shared/components/notifications/NotificationBell";
 import { ProfileModal } from "@/shared/components/sidebar/ProfileModal";
@@ -80,6 +80,9 @@ export function MaterialsSidebar({
         </Link>
         <Link href="/materials/vendors" className={link(pathname.startsWith("/materials/vendors"))} data-testid="materials-vendors-link">
           <Store size={15} /> <span className="whitespace-nowrap">廠商</span>
+        </Link>
+        <Link href="/materials/manual" className={link(pathname.startsWith("/materials/manual"))} data-testid="materials-manual-link">
+          <BookOpen size={15} /> <span className="whitespace-nowrap">使用手冊</span>
         </Link>
       </nav>
 

@@ -73,6 +73,9 @@ const BOARD_PREFIX = "board:";
 const ISSUE_CASE_TOPIC: HelpTopic = { label: "ISSUE TRACKER:案件頁", anchor: "ch-3" };
 const ISSUE_FALLBACK: HelpTopic = { label: "認識 ISSUE TRACKER", anchor: "ch-1" };
 
+/** 網址前綴:"" 專案管理系統(費用申請是它的一章)、"/issues" ISSUE TRACKER、"/materials" 物料採購系統。每個前綴對應自己的手冊。 */
+export type SystemBase = "" | "/issues" | "/materials";
+
 /** ISSUE TRACKER 畫面上「選取元素」對應的章節(含兩個系統共用的頁面,那些頁面的說明寫在 ISSUE TRACKER 手冊自己的章節)。 */
 export const ISSUE_ELEMENT_TOPICS: [selector: string, topic: HelpTopic][] = [
   ["[data-issue-timeline]", { label: "ISSUE TRACKER:進度與解決方案時間軸", anchor: "ch-3" }],
@@ -114,6 +117,20 @@ const ISSUE_ROUTES: [prefix: string, topic: HelpTopic][] = [
   ["/issues/new", { label: "ISSUE TRACKER:回報新案件", anchor: "ch-2" }],
   ["/issues", { label: "ISSUE TRACKER:案件列表", anchor: "ch-7" }],
 ];
+
+/** 物料採購系統的路徑 → 主題(它自己的手冊:docs/物料採購系統使用手冊.md),長的前綴排前面。/materials/<單> 的詳細頁在 resolve() 裡另外處理。 */
+const MATERIALS_ROUTES: [prefix: string, topic: HelpTopic][] = [
+  ["/materials/manual", { label: "使用手冊", anchor: "" }],
+  ["/materials/parts/import", { label: "物料採購:料號 Excel 匯入", anchor: "s-5-2" }],
+  ["/materials/parts", { label: "物料採購:料號", anchor: "ch-5" }],
+  ["/materials/vendors", { label: "物料採購:廠商", anchor: "ch-6" }],
+  ["/materials/queue", { label: "物料採購:採購佇列", anchor: "ch-4" }],
+  ["/materials/new", { label: "物料採購:新增備料申請", anchor: "s-2-1" }],
+  ["/materials", { label: "物料採購:備料申請", anchor: "ch-2" }],
+];
+const MATERIALS_DETAIL_TOPIC: HelpTopic = { label: "物料採購:備料申請詳細", anchor: "s-2-3" };
+const MATERIALS_EDIT_TOPIC: HelpTopic = { label: "物料採購:修改備料申請草稿", anchor: "s-2-1" };
+const MATERIALS_FALLBACK: HelpTopic = { label: "認識物料採購系統", anchor: "ch-1" };
 
 /** 路徑 → 主題,長的前綴排前面。 */
 const ROUTES: [prefix: string, topic: HelpTopic][] = [
@@ -164,6 +181,14 @@ function resolve(pathname: string, hint: string | null | undefined): HelpTopic {
     if (issueRoute && issueRoute[0] === "/issues" && /^\/issues\/[^/]+$/.test(path)) return ISSUE_CASE_TOPIC;
     return issueRoute?.[1] ?? ISSUE_FALLBACK;
   }
+  if (systemBaseOf(path) === "/materials") {
+    const known = MATERIALS_ROUTES.find(([prefix]) => startsWithSegment(path, prefix));
+    // 已知的頁面名稱(料號、廠商…)優先;其他 /materials/<單 id> 是備料申請詳細頁,/materials/<單 id>/edit 是修改草稿。
+    if (known && known[0] !== "/materials") return known[1];
+    if (/^\/materials\/[^/]+\/edit$/.test(path)) return MATERIALS_EDIT_TOPIC;
+    if (/^\/materials\/[^/]+$/.test(path)) return MATERIALS_DETAIL_TOPIC;
+    return known?.[1] ?? MATERIALS_FALLBACK;
+  }
   const route = ROUTES.find(([prefix]) => startsWithSegment(path, prefix));
   if (route && route[0] === "/boards" && hint?.startsWith(BOARD_PREFIX)) {
     return BOARD_VIEWS[hint.slice(BOARD_PREFIX.length)] ?? BOARD_VIEWS.table;
@@ -177,7 +202,9 @@ function resolve(pathname: string, hint: string | null | undefined): HelpTopic {
  * 選到的元素對應哪一章:matches(selector) 回答「選到的元素本身或它的上層有沒有符合這個 selector」
  * (畫面那一端用 element.closest)。沒有符合的回 null,呼叫端退回整個畫面的章節。
  */
-export function helpTopicForElement(matches: (selector: string) => boolean, isAdmin: boolean, base: "" | "/issues" = ""): HelpTopic | null {
+export function helpTopicForElement(matches: (selector: string) => boolean, isAdmin: boolean, base: SystemBase = ""): HelpTopic | null {
+  // 物料採購系統目前沒有登記「選取元素」的對應,退回整個畫面的章節。
+  if (base === "/materials") return null;
   for (const [selector, topic] of base === "/issues" ? ISSUE_ELEMENT_TOPICS : ELEMENT_TOPICS) {
     if (!matches(selector)) continue;
     return topic.adminOnly && !isAdmin ? { label: topic.label, anchor: "" } : topic;
@@ -189,16 +216,24 @@ export function helpTopicForElement(matches: (selector: string) => boolean, isAd
  * 目前畫面屬於哪個系統的網址前綴:ISSUE TRACKER 的頁面都在 /issues 底下(手冊也要留在它的外框裡),
  * 其他(專案管理系統)沒有前綴。
  */
-export function systemBaseOf(pathname: string): "" | "/issues" {
-  return pathname === "/issues" || pathname.startsWith("/issues/") ? "/issues" : "";
+export function systemBaseOf(pathname: string): SystemBase {
+  if (pathname === "/issues" || pathname.startsWith("/issues/")) return "/issues";
+  if (pathname === "/materials" || pathname.startsWith("/materials/")) return "/materials";
+  return "";
 }
 
 /** 手冊網頁的連結:有錨點就跳到那一章 / 小節。base 是系統的網址前綴(見 systemBaseOf),兩個系統各有自己的手冊。 */
-export function manualHref(anchor: string, base: "" | "/issues" = ""): string {
+export function manualHref(anchor: string, base: SystemBase = ""): string {
   return anchor ? `${base}/manual#${anchor}` : `${base}/manual`;
 }
 
 /** ISSUE TRACKER 手冊用到的錨點,給測試對照真的 ISSUE TRACKER 手冊。 */
+/** 物料採購系統的說明會開到的所有錨點(測試拿去對手冊)。 */
+export function allMaterialsHelpAnchors(): string[] {
+  const topics = [...MATERIALS_ROUTES.map(([, t]) => t), MATERIALS_DETAIL_TOPIC, MATERIALS_EDIT_TOPIC, MATERIALS_FALLBACK];
+  return [...new Set(topics.map((t) => t.anchor).filter(Boolean))];
+}
+
 export function allIssueHelpAnchors(): string[] {
   const topics = [...ISSUE_ROUTES.map(([, t]) => t), ISSUE_CASE_TOPIC, ISSUE_FALLBACK, ...ISSUE_ELEMENT_TOPICS.map(([, t]) => t)];
   return [...new Set(topics.map((t) => t.anchor).filter(Boolean))];

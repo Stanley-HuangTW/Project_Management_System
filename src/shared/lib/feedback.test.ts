@@ -64,6 +64,8 @@ describe("feedbackSystemOf", () => {
     expect(feedbackSystemOf("/issues")).toBe("ISSUES");
     expect(feedbackSystemOf("/issues/stats?from=2026-01-01")).toBe("ISSUES");
     expect(feedbackSystemOf("/issues/abc123")).toBe("ISSUES");
+    expect(feedbackSystemOf("/materials/queue")).toBe("MATERIALS");
+    expect(feedbackSystemOf("/materialsx")).toBe("PM");
     expect(feedbackSystemOf("/select-system")).toBe("ENTRY");
     expect(feedbackSystemOf("/no-access/")).toBe("ENTRY");
     expect(feedbackSystemOf("/boards/b1")).toBe("PM");
@@ -74,6 +76,7 @@ describe("feedbackSystemOf", () => {
   });
   it("資料庫裡不認得的值當專案管理系統", () => {
     expect(normalizeFeedbackSystem("ISSUES")).toBe("ISSUES");
+    expect(normalizeFeedbackSystem("MATERIALS")).toBe("MATERIALS");
     expect(normalizeFeedbackSystem("ENTRY")).toBe("ENTRY");
     expect(normalizeFeedbackSystem("whatever")).toBe("PM");
     expect(normalizeFeedbackSystem(null)).toBe("PM");

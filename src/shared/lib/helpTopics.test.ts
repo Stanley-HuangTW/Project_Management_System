@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { allHelpAnchors, allIssueHelpAnchors, ELEMENT_TOPICS, helpTopicFor, helpTopicForElement, manualHref, MODAL_HELP, systemBaseOf } from "./helpTopics";
+import { allHelpAnchors, allIssueHelpAnchors, allMaterialsHelpAnchors, ELEMENT_TOPICS, helpTopicFor, helpTopicForElement, manualHref, MODAL_HELP, systemBaseOf } from "./helpTopics";
 import { parseManual } from "./manual";
 
 describe("helpTopicFor", () => {
@@ -170,6 +170,46 @@ describe("every anchor the help button can open exists in the real manual", () =
     for (const anchor of ["s-21-1", "s-21-1b", "s-21-2", "s-21-2b", "s-21-3"]) {
       expect(adminChapter?.sections.map((s) => s.id)).toContain(anchor);
     }
+  });
+});
+
+describe("物料採購系統的說明對到它自己的手冊", () => {
+  it("各頁對到對應章節;單號詳細頁與草稿修改頁另外處理", () => {
+    expect(helpTopicFor("/materials", null, false)).toMatchObject({ label: "物料採購:備料申請", anchor: "ch-2" });
+    expect(helpTopicFor("/materials?scope=board", null, false).anchor).toBe("ch-2");
+    expect(helpTopicFor("/materials/new", null, false).anchor).toBe("s-2-1");
+    expect(helpTopicFor("/materials/queue", null, false).anchor).toBe("ch-4");
+    expect(helpTopicFor("/materials/parts", null, false).anchor).toBe("ch-5");
+    expect(helpTopicFor("/materials/parts/import", null, false).anchor).toBe("s-5-2");
+    expect(helpTopicFor("/materials/vendors", null, false).anchor).toBe("ch-6");
+    expect(helpTopicFor("/materials/manual", null, false).anchor).toBe("");
+    expect(helpTopicFor("/materials/cmxy9jo6m0001169g3t8ccbf7", null, false)).toMatchObject({ label: "物料採購:備料申請詳細", anchor: "s-2-3" });
+    expect(helpTopicFor("/materials/cmxy9jo6m0001169g3t8ccbf7/edit", null, false).anchor).toBe("s-2-1");
+  });
+  it("手冊連結留在物料採購系統裡;/materialsx 不算", () => {
+    expect(systemBaseOf("/materials")).toBe("/materials");
+    expect(systemBaseOf("/materials/queue")).toBe("/materials");
+    expect(systemBaseOf("/materialsx")).toBe("");
+    expect(manualHref("ch-4", "/materials")).toBe("/materials/manual#ch-4");
+    expect(manualHref("", "/materials")).toBe("/materials/manual");
+  });
+  it("選取元素:物料採購系統沒有登記元素對應,退回整個畫面", () => {
+    expect(helpTopicForElement(() => true, true, "/materials")).toBeNull();
+  });
+});
+
+describe("every anchor the materials help button can open exists in the materials manual", () => {
+  const manual = parseManual(readFileSync(path.join(process.cwd(), "docs", "物料採購系統使用手冊.md"), "utf8"));
+  const ids = new Set(manual.chapters.flatMap((c) => [c.id, ...c.sections.map((s) => s.id)]));
+
+  it("has every chapter and section the table points at", () => {
+    expect(allMaterialsHelpAnchors().filter((a) => !ids.has(a))).toEqual([]);
+  });
+
+  it("has a version line and no admin-only chapter (roles are marked inline)", () => {
+    expect(manual.version).toBe("2026-12-22");
+    expect(manual.chapters.some((c) => c.adminOnly)).toBe(false);
+    expect(manual.chapters.length).toBe(10);
   });
 });
 

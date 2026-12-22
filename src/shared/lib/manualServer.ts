@@ -3,11 +3,12 @@ import path from "path";
 import { parseManual, renderManualHtml, type Manual } from "@/shared/lib/manual";
 
 const DOCS_DIR = path.join(process.cwd(), "docs");
-/** 兩個系統各有自己的手冊:專案管理系統(pm)與 ISSUE TRACKER(issues)。 */
-export type ManualKind = "pm" | "issues";
+/** 各系統自己的手冊:專案管理系統(pm,費用申請是它的一章)、ISSUE TRACKER(issues)、物料採購系統(materials)。 */
+export type ManualKind = "pm" | "issues" | "materials";
 const MANUAL_FILES: Record<ManualKind, string> = {
   pm: path.join(DOCS_DIR, "使用手冊.md"),
   issues: path.join(DOCS_DIR, "ISSUE-TRACKER使用手冊.md"),
+  materials: path.join(DOCS_DIR, "物料採購系統使用手冊.md"),
 };
 export const MANUAL_IMAGES_DIR = path.join(DOCS_DIR, "manual-images");
 /** 使用導覽動畫(一頁自給自足的 HTML),見 api/manual/tour。 */

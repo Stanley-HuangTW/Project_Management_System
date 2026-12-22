@@ -11,7 +11,7 @@
 | Server Actions | `src/systems/materials/actions/` |
 | 路由(Next 規定要在 `src/app`) | `src/app/(materials)/materials/*`(`/materials` 備料申請清單、`new` 新增、`[id]` 詳細與 `[id]/edit`、`queue` 採購佇列、`parts` 料號與 `parts/import` 匯入、`vendors` 廠商) |
 | 資料表 | `prisma/schema.prisma` 裡的 `Mat*`(`MatPart`、`MatVendor`、`MatRequest`、`MatRequestLine`、`MatEvent`)與 `MatRole`、`MatLineStatus` 等列舉 |
-| 使用手冊 | 之後獨立一本 `docs/物料採購系統使用手冊.md`(有自己的 PDF,像 ISSUE TRACKER) |
+| 使用手冊 | `docs/物料採購系統使用手冊.md`(有自己的 PDF,像 ISSUE TRACKER;網頁版在 `/materials/manual`,右下角「?」的對應表在 `src/shared/lib/helpTopics.ts` 的 `MATERIALS_ROUTES`,`helpTopics.test.ts` 會拿真的手冊檢查每個錨點都還在) |
 
 ## 邊界規則(`npm run lint` 會檢查)
 
@@ -33,6 +33,7 @@
 ## 做完要做的事
 
 - 專案共通規則見根目錄 `CLAUDE.md`(推送、部署、建置檢查)。
+- 改畫面或規則,同步更新 `docs/物料採購系統使用手冊.md` 並重建它的 PDF(Chrome 列印;看到 `pdf bytes:` 才算完成,並確認 `docs/_manual_build.html` 已被清掉)。
 - 改 `schema.prisma`:新欄位的 migration 獨立一份;列舉值的 `ALTER TYPE ... ADD VALUE` 放在**獨立的 migration**;不要執行 `prisma format`。
 - 測試:`npx vitest run src/systems/materials`。
 - 本機的 `localhost:3000` 會真的寄信;之後備料通知的測試請用 demo 環境或 mock。
