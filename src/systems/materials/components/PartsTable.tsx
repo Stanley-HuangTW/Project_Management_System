@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Search } from "lucide-react";
+import { FileSpreadsheet, Plus, Search } from "lucide-react";
 import { Modal } from "@/shared/components/ui/Modal";
 import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { actionErrorMessage } from "@/shared/lib/userError";
@@ -139,14 +140,19 @@ export function PartsTable({ parts, vendors, canEdit }: { parts: PartRow[]; vend
         </label>
         <span className="text-xs text-neutral-400">共 {filtered.length} 筆</span>
         {canEdit && (
-          <button
-            type="button"
-            onClick={() => open(null)}
-            data-testid="part-new"
-            className="ml-auto flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-          >
-            <Plus size={14} /> 新增料號
-          </button>
+          <div className="ml-auto flex items-center gap-2">
+            <Link href="/materials/parts/import" data-testid="part-import-link" className="flex items-center gap-1 rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800">
+              <FileSpreadsheet size={14} /> Excel 匯入
+            </Link>
+            <button
+              type="button"
+              onClick={() => open(null)}
+              data-testid="part-new"
+              className="flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              <Plus size={14} /> 新增料號
+            </button>
+          </div>
         )}
       </div>
       {error && !editing && <p className="mb-2 text-sm text-red-600">{error}</p>}
