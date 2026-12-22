@@ -138,6 +138,8 @@ model User {
   pmAccess      Boolean        @default(true)
   /// 可不可以進「費用申請系統」。預設可以(各單位都能申請);管理者一律可以進。
   expenseAccess Boolean        @default(true)
+  /// 在「物料採購系統」的角色(請購人 / 採購 / 物料管理)。null = 不能進;預設每個人都是請購人;管理者(ADMIN)一律等同物料管理。
+  materialsRole MatRole?       @default(REQUESTER)
   /// 在 ISSUE TRACKER 的角色。null = 不能進 ISSUE TRACKER;管理者(ADMIN)不需要設定,一律等同管理者。
   issueRole     IssueRole?
   /// 在客服維修流程裡的角色(Sales / FAE / RD,可多個):管「輪到誰、通知誰」,不影響能改什麼(那是 issueRole)。
@@ -3314,4 +3316,70 @@ model ExpenseBudgetStep {
   viaName     String?
 
   @@unique([requestId, order])
+}
+
+// ───────────── 物料採購系統(請購 / 採購 / 物料管理)─────────────
+// 資料表一律 Mat 開頭;程式在 src/systems/materials/。
+
+/// 物料採購系統的角色。REQUESTER 請購人:建備料申請、看自己的;BUYER 採購:接單、更新備料狀態、管廠商、建料號;
+/// MANAGER 物料管理:再加上料號主檔的維護與匯入、指派採購。
+enum MatRole {
+  REQUESTER
+  BUYER
+  MANAGER
+}
+
+/// 料號主檔。partKey 是正規化(去頭尾空白、轉大寫、連續空白合併)後的唯一鍵,partNo 保留使用者原本的寫法。
+/// 用過的料號只能停用(active = false)、不能刪除;停用後新申請看不到,舊資料照常顯示。
+model MatPart {
+  id             String     @id @default(cuid())
+  partNo         String
+  partKey        String     @unique
+  name           String
+  spec           String     @default("")
+  category       String     @default("")
+  /// 單位(pcs、set、m…)。
+  unit           String     @default("pcs")
+  manufacturer   String     @default("")
+  /// 製造商型號。
+  mpn            String     @default("")
+  /// 參考單價(幣別由 currency 決定);沒填 = 還不知道。
+  refPrice       Decimal?   @db.Decimal(14, 4)
+  currency       String     @default("TWD")
+  leadTimeDays   Int?
+  moq            Int?
+  defaultVendorId String?
+  defaultVendor   MatVendor? @relation(fields: [defaultVendorId], references: [id], onDelete: SetNull)
+  active         Boolean    @default(true)
+  note           String     @default("")
+  createdById    String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([category])
+  @@index([active])
+  @@index([defaultVendorId])
+}
+
+/// 廠商主檔。code 是使用者自訂的代號(可空;畫面上空的就顯示 number 排出來的 V0001);name 不能重複。
+model MatVendor {
+  id           String   @id @default(cuid())
+  number       Int      @unique @default(autoincrement())
+  code         String?  @unique
+  name         String   @unique
+  /// 統一編號。
+  taxId        String   @default("")
+  contact      String   @default("")
+  phone        String   @default("")
+  email        String   @default("")
+  address      String   @default("")
+  paymentTerms String   @default("")
+  currency     String   @default("TWD")
+  active       Boolean  @default(true)
+  note         String   @default("")
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  parts MatPart[]
 }

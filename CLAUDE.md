@@ -200,7 +200,7 @@ cutting costly mistakes on non-trivial work, not slowing down simple edits.
 
 
 
-# 子系統結構(專案管理 / 費用申請 / ISSUE TRACKER)
+# 子系統結構(專案管理 / 費用申請 / ISSUE TRACKER / 物料採購)
 
 同一個網址、同一個資料庫,登入後依權限選系統。程式碼分開放,**各系統只動自己的資料夾**:
 
@@ -208,16 +208,17 @@ cutting costly mistakes on non-trivial work, not slowing down simple edits.
 |---|---|---|---|
 | 費用申請 | `src/systems/expense/` | `src/app/(expense)/expense/*` | `src/systems/expense/CLAUDE.md` |
 | ISSUE TRACKER | `src/systems/issues/` | `src/app/(issues)/issues/*`、`src/app/api/issue-attachments/*` | `src/systems/issues/CLAUDE.md` |
+| 物料採購(請購 / 採購 / 物料管理) | `src/systems/materials/` | `src/app/(materials)/materials/*` | `src/systems/materials/CLAUDE.md` |
 | 專案管理 | 目前還在 `src/lib`、`src/components`、`src/types`(未來可搬進 `src/systems/pm/`) | `src/app/(dashboard)/*` | 手冊 `docs/使用手冊.md` 第 1–23 章 |
 | 共用 | `src/shared/` | — | `src/shared/CLAUDE.md` |
 
-之後新增的系統(例如物料追蹤)照同樣方式:程式放 `src/systems/<名稱>/{components,lib,actions}`,路由放 `src/app/(<名稱>)/`,並在 `scripts/check-boundaries.mjs` 的 `SYSTEMS`、`eslint.config.mjs` 的 `boundaryRules()` 各加一筆,再放一份它自己的 `CLAUDE.md`。
+之後新增的系統照同樣方式:程式放 `src/systems/<名稱>/{components,lib,actions}`,路由放 `src/app/(<名稱>)/`,並在 `scripts/check-boundaries.mjs` 的 `SYSTEMS`、`eslint.config.mjs` 的 `boundaryRules()` 各加一筆,再放一份它自己的 `CLAUDE.md`。
 
 ## 邊界規則(`npm run lint` 會檢查,違規就失敗)
 
 - 系統只能引用**自己、`src/shared`、專案管理(目前的 `src/lib` / `src/components` / `src/types`)**;**系統之間不能互相引用**。
 - `src/shared` 只能引用 `src/shared`(不能依賴任何系統或專案管理)。
-- 專案管理不能引用其他系統。
+- 專案管理不能引用其他系統(費用申請、ISSUE TRACKER、物料採購)。
 - 入口層(`app/page.tsx`、`select-system`、`no-access`、`login`、`app/api/**`、管理者的系統設定頁)本來就要認得每個系統,不受限制。
 - 兩個以上系統都要用的東西 → 搬到 `src/shared`;只有一個系統用的 → 留在它自己的資料夾。
 - 違規清單:`node scripts/check-boundaries.mjs --list`。基準檔 `scripts/boundaries-baseline.json` 目前是空的,**不要往裡面加違規**。

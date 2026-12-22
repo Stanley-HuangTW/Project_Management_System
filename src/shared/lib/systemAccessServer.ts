@@ -10,8 +10,8 @@ import type { IssueRole } from "./userSystemRoles";
 export async function loadSystemAccess(session: SessionPayload): Promise<SystemAccess & { issueRole: IssueRole | null }> {
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { role: true, pmAccess: true, issueRole: true, expenseAccess: true },
+    select: { role: true, pmAccess: true, issueRole: true, expenseAccess: true, materialsRole: true },
   });
-  if (!user) return { pm: false, issues: false, expense: false, issueRole: null };
+  if (!user) return { pm: false, issues: false, expense: false, materials: false, issueRole: null };
   return { ...systemAccess(user), issueRole: effectiveIssueRole(user) };
 }

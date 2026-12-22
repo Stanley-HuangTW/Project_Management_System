@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, BookOpen, ChevronDown, ClipboardCheck, ChevronRight, Clock, FolderKanban, LifeBuoy, ListChecks, Network, Plus, Receipt, ScrollText, Settings, Settings2, Users, UserRound } from "lucide-react";
+import { BarChart3, BookOpen, ChevronDown, ClipboardCheck, ChevronRight, Clock, FolderKanban, LifeBuoy, ListChecks, Network, Package, Plus, Receipt, ScrollText, Settings, Settings2, Users, UserRound } from "lucide-react";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { NotificationBell } from "@/shared/components/notifications/NotificationBell";
 import { ProfileModal } from "@/shared/components/sidebar/ProfileModal";
@@ -27,6 +27,7 @@ export function IssueSidebar({
   impersonating,
   canSwitchToPm,
   canSwitchToExpense = false,
+  canSwitchToMaterials = false,
   feedbackOpen = 0,
   pendingApprovals = 0,
 }: {
@@ -38,6 +39,7 @@ export function IssueSidebar({
   canSwitchToPm: boolean;
   /** 能進費用申請系統(使用者管理的「費用申請系統」勾選或管理者)。 */
   canSwitchToExpense?: boolean;
+  canSwitchToMaterials?: boolean;
   /** 管理者:還沒處理的使用者回報有幾則。 */
   feedbackOpen?: number;
   /** 等我簽核的案件簽核有幾張。 */
@@ -154,6 +156,15 @@ export function IssueSidebar({
             className="flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-amber-700 md:mb-2 hover:bg-neutral-100 dark:text-amber-400 dark:hover:bg-neutral-800"
           >
             <Receipt size={13} /> 切換到費用申請系統
+          </Link>
+        )}
+        {canSwitchToMaterials && (
+          <Link
+            href="/materials"
+            data-testid="switch-to-materials"
+            className="flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-violet-700 md:mb-2 hover:bg-neutral-100 dark:text-violet-400 dark:hover:bg-neutral-800"
+          >
+            <Package size={13} /> 切換到物料採購系統
           </Link>
         )}
         <form action={logout}>

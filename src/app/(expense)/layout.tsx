@@ -34,6 +34,7 @@ export default async function ExpenseLayout({ children }: { children: ReactNode 
             impersonating={!!session.impersonatorId}
             canSwitchToPm={access.pm}
             canSwitchToIssues={access.issues}
+            canSwitchToMaterials={access.materials}
             pendingApprovals={pending}
             canViewSpend={canViewAnySpend(spend)}
           />

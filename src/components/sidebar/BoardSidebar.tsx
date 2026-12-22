@@ -26,6 +26,7 @@ import {
   ScrollText,
   LifeBuoy,
   Receipt,
+  Package,
   FileText,
   History,
   MessageCircle,
@@ -93,6 +94,7 @@ export function BoardSidebar({
   feedbackOpen = 0,
   canSwitchToIssues = false,
   canSwitchToExpense = false,
+  canSwitchToMaterials = false,
 }: {
   boards: Board[];
   programs: Program[];
@@ -114,6 +116,7 @@ export function BoardSidebar({
   /** 也能進 ISSUE TRACKER:使用者選單多一個「切換到 ISSUE TRACKER」。 */
   canSwitchToIssues?: boolean;
   canSwitchToExpense?: boolean;
+  canSwitchToMaterials?: boolean;
 }) {
   const { unread: chatUnread } = useChat();
   const canManage = canManageBoard(userRole);
@@ -726,6 +729,15 @@ export function BoardSidebar({
             className="mb-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
           >
             <Receipt size={13} /> 切換到費用申請系統
+          </Link>
+        )}
+        {canSwitchToMaterials && (
+          <Link
+            href="/materials"
+            data-testid="switch-to-materials"
+            className="mb-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          >
+            <Package size={13} /> 切換到物料採購系統
           </Link>
         )}
         {canSwitchToIssues && (

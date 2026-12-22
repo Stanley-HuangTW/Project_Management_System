@@ -42,7 +42,7 @@ import {
 } from "@/shared/actions/user";
 import { deleteUser, updateUserHourlyRate, updateUserMonthlySalary } from "@/lib/actions/userPm";
 import type { UserRole } from "@prisma/client";
-import { ISSUE_ROLE_LABELS, type IssueRole } from "@/shared/lib/userSystemRoles";
+import { ISSUE_ROLE_LABELS, MATERIALS_ROLES, MATERIALS_ROLE_LABELS, type IssueRole, type MaterialsRole } from "@/shared/lib/userSystemRoles";
 import { ISSUE_LANES, ISSUE_LANE_LABELS, type IssueLane } from "@/shared/lib/userSystemRoles";
 import { unitLabel, type OrgUnit } from "@/shared/lib/orgUnits";
 import { flattenOrgForest, unitCodesFromOrg, type OrgNodeLite } from "@/shared/lib/orgTree";
@@ -424,6 +424,7 @@ export function UserManagement({
   const [editNoApproval, setEditNoApproval] = useState(false);
   const [editPmAccess, setEditPmAccess] = useState(true);
   const [editExpenseAccess, setEditExpenseAccess] = useState(true);
+  const [editMaterialsRole, setEditMaterialsRole] = useState<MaterialsRole | "">("REQUESTER");
   const [editIssueRole, setEditIssueRole] = useState<IssueRole | "">("");
   const [editLanes, setEditLanes] = useState<IssueLane[]>([]);
   const [editError, setEditError] = useState<string | null>(null);
@@ -528,6 +529,7 @@ export function UserManagement({
     setEditNoApproval(user.timesheetNoApproval);
     setEditPmAccess(user.pmAccess);
     setEditExpenseAccess(user.expenseAccess);
+    setEditMaterialsRole(user.materialsRole ?? "");
     setEditIssueRole(user.issueRole ?? "");
     setEditLanes(user.issueLanes as IssueLane[]);
     setEditError(null);
@@ -555,8 +557,8 @@ export function UserManagement({
         await updateUserTimesheetNoApproval(editTarget.id, editNoApproval);
       }
       const lanesChanged = editLanes.length !== editTarget.issueLanes.length || editLanes.some((l) => !(editTarget.issueLanes as IssueLane[]).includes(l));
-      if (editPmAccess !== editTarget.pmAccess || editExpenseAccess !== editTarget.expenseAccess || (editIssueRole || null) !== editTarget.issueRole || lanesChanged) {
-        await updateUserSystemAccess(editTarget.id, editPmAccess, editIssueRole || null, editLanes, editExpenseAccess);
+      if (editPmAccess !== editTarget.pmAccess || editExpenseAccess !== editTarget.expenseAccess || (editMaterialsRole || null) !== editTarget.materialsRole || (editIssueRole || null) !== editTarget.issueRole || lanesChanged) {
+        await updateUserSystemAccess(editTarget.id, editPmAccess, editIssueRole || null, editLanes, editExpenseAccess, editMaterialsRole || null);
       }
       setEditTarget(null);
     } catch (err) {
@@ -848,7 +850,7 @@ export function UserManagement({
           />
           {editRole === "ADMIN" ? (
             <p className="rounded-md bg-neutral-50 dark:bg-neutral-800 px-3 py-2 text-xs text-neutral-500 dark:text-neutral-400">
-              管理者三個系統(專案管理系統、費用申請系統、ISSUE TRACKER)都可以進,在 ISSUE TRACKER 裡等同管理者。
+              管理者四個系統(專案管理系統、費用申請系統、物料採購系統、ISSUE TRACKER)都可以進,在 ISSUE TRACKER 裡等同管理者、在物料採購系統裡等同物料管理。
             </p>
           ) : (
             <div className="space-y-2 rounded-md border border-neutral-200 dark:border-neutral-700 px-3 py-2" data-testid="system-access">
@@ -860,6 +862,22 @@ export function UserManagement({
               <label className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-200">
                 <input type="checkbox" checked={editExpenseAccess} onChange={(e) => setEditExpenseAccess(e.target.checked)} data-testid="expense-access" />
                 費用申請系統
+              </label>
+              <label className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-200">
+                物料採購系統
+                <select
+                  value={editMaterialsRole}
+                  onChange={(e) => setEditMaterialsRole(e.target.value as MaterialsRole | "")}
+                  className="rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-2 py-1 text-sm outline-none focus:border-blue-500"
+                  data-testid="materials-role"
+                >
+                  <option value="">不可進入</option>
+                  {MATERIALS_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {MATERIALS_ROLE_LABELS[r]}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-200">
                 ISSUE TRACKER

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardCheck, FilePlus2, Landmark, FolderKanban, LifeBuoy, ListChecks, ListTree, PiggyBank, Receipt, Settings2 } from "lucide-react";
+import { ClipboardCheck, FilePlus2, Landmark, FolderKanban, LifeBuoy, ListChecks, ListTree, Package, PiggyBank, Receipt, Settings2 } from "lucide-react";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { NotificationBell } from "@/shared/components/notifications/NotificationBell";
 import { ProfileModal } from "@/shared/components/sidebar/ProfileModal";
@@ -17,6 +17,7 @@ export function ExpenseSidebar({
   impersonating,
   canSwitchToPm,
   canSwitchToIssues,
+  canSwitchToMaterials = false,
   pendingApprovals = 0,
   canViewSpend = false,
 }: {
@@ -26,6 +27,7 @@ export function ExpenseSidebar({
   impersonating: boolean;
   canSwitchToPm: boolean;
   canSwitchToIssues: boolean;
+  canSwitchToMaterials?: boolean;
   /** 輪到我簽的申請有幾張。 */
   pendingApprovals?: number;
   /** 看得到專案花費總覽(管理者、總經理,或管理者在設定頁指定的角色 / 單位主管 / 人)。 */
@@ -106,6 +108,15 @@ export function ExpenseSidebar({
             className="mb-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-blue-700 hover:bg-neutral-100 dark:text-blue-400 dark:hover:bg-neutral-800"
           >
             <FolderKanban size={13} /> 切換到專案管理系統
+          </Link>
+        )}
+        {canSwitchToMaterials && (
+          <Link
+            href="/materials"
+            data-testid="expense-switch-to-materials"
+            className="mb-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-violet-700 hover:bg-neutral-100 dark:text-violet-400 dark:hover:bg-neutral-800"
+          >
+            <Package size={13} /> 切換到物料採購系統
           </Link>
         )}
         {canSwitchToIssues && (

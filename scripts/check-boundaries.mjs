@@ -1,4 +1,4 @@
-// 子系統邊界檢查:費用申請 / ISSUE TRACKER(以後還有物料追蹤)各自只能引用自己和共用的程式,
+// 子系統邊界檢查:費用申請 / ISSUE TRACKER / 物料採購各自只能引用自己和共用的程式,
 // 彼此之間不能互相引用。
 //
 //   node scripts/check-boundaries.mjs                 檢查,有「新的」違規就失敗(退出碼 1)
@@ -34,6 +34,7 @@ const SYSTEMS = {
     /^lib\/issue[A-Za-z]*\.(test\.)?tsx?$/,
     /^lib\/actions\/issue[A-Za-z]*\.ts$/,
   ],
+  materials: [/^systems\/materials\//, /^app\/\(materials\)\//],
 };
 
 // 入口層(選系統、登入、首頁分流、共用的 API 路由,以及管理者的「系統設定」頁——要放每個系統自己的設定卡片):

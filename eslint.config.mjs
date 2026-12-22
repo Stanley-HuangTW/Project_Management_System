@@ -16,8 +16,9 @@ function restrict(files, groups, message, ignores = []) {
 function boundaryRules() {
   const other = "各系統只能引用自己和共用(src/shared)的程式,不能互相引用。要用的東西兩邊都需要,請搬到 src/shared。";
   return [
-    restrict(["src/systems/expense/**"], ["**/systems/issues/**"], other),
-    restrict(["src/systems/issues/**"], ["**/systems/expense/**"], other),
+    restrict(["src/systems/expense/**"], ["**/systems/issues/**", "**/systems/materials/**"], other),
+    restrict(["src/systems/issues/**"], ["**/systems/expense/**", "**/systems/materials/**"], other),
+    restrict(["src/systems/materials/**"], ["**/systems/expense/**", "**/systems/issues/**"], other),
     // 共用不能反過來依賴任何系統,也不能依賴還沒拆出來的專案管理(src/lib、src/components、src/types)。
     restrict(
       ["src/shared/**"],
@@ -29,7 +30,7 @@ function boundaryRules() {
     restrict(
       ["src/lib/**", "src/components/**", "src/types/**", "src/app/(dashboard)/**"],
       ["**/systems/**"],
-      "專案管理的程式不能引用其他系統(費用申請、ISSUE TRACKER)。要共用的東西請搬到 src/shared。",
+      "專案管理的程式不能引用其他系統(費用申請、ISSUE TRACKER、物料採購)。要共用的東西請搬到 src/shared。",
       ["src/app/(dashboard)/settings/page.tsx"]
     ),
   ];

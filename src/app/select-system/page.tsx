@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { FolderKanban, LifeBuoy, Receipt } from "lucide-react";
+import { FolderKanban, LifeBuoy, Package, Receipt } from "lucide-react";
 import { requireSession } from "@/shared/lib/session";
 import { loadSystemAccess } from "@/shared/lib/systemAccessServer";
 import { postLoginPath } from "@/shared/lib/systemAccess";
@@ -22,7 +22,7 @@ export default async function SelectSystemPage() {
         <p className="mb-6 text-sm text-neutral-500 dark:text-neutral-400">
           {session.name},你可以使用以下系統。進去之後,隨時可以從左下角的使用者選單切換。
         </p>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {access.pm && (
           <Link
             href="/boards"
@@ -54,6 +54,17 @@ export default async function SelectSystemPage() {
             <Receipt className="mb-3 text-amber-600" size={28} />
             <div className="text-base font-semibold text-neutral-900 dark:text-neutral-100">費用申請系統</div>
             <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">專案預算申請、樣機 / 設備 / 模具 / 委外 / 出差的費用申請與簽核、核銷。</p>
+          </Link>
+          )}
+          {access.materials && (
+          <Link
+            href="/materials"
+            data-testid="enter-materials"
+            className="group rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 p-6 shadow-sm hover:border-blue-500"
+          >
+            <Package className="mb-3 text-violet-600" size={28} />
+            <div className="text-base font-semibold text-neutral-900 dark:text-neutral-100">物料採購系統</div>
+            <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">備料申請、採購備料狀態追蹤、料號與廠商管理。</p>
           </Link>
           )}
         </div>

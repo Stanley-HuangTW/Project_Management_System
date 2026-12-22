@@ -16,7 +16,7 @@
 ## 邊界規則(`npm run lint` 會檢查)
 
 - 可以引用:自己這個資料夾、`src/shared/**`、還沒拆出來的專案管理(`src/lib`、`src/components`、`src/types`)。
-- **不可以引用** `src/systems/issues/**`(ISSUE TRACKER)。兩邊都要用的東西,搬到 `src/shared/`。
+- **不可以引用** `src/systems/issues/**`(ISSUE TRACKER)、`src/systems/materials/**`(物料採購)。兩邊都要用的東西,搬到 `src/shared/`。
 - 只有「入口層」可以同時認得多個系統:`src/app/page.tsx`、`select-system`、`no-access`、`login`、`app/api/**`(除了 issue-attachments)。
 - 違規時:eslint 會報錯,`node scripts/check-boundaries.mjs --list` 列出全部。
 

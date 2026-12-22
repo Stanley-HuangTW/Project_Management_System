@@ -11,6 +11,7 @@ import { Prisma, type UserRole } from "@prisma/client";
 import { UserError } from "@/shared/lib/userError";
 import { ISSUE_ROLE_LABELS, type IssueRole } from "@/shared/lib/userSystemRoles";
 import { ISSUE_LANES, ISSUE_LANE_LABELS, type IssueLane } from "@/shared/lib/userSystemRoles";
+import { MATERIALS_ROLES, MATERIALS_ROLE_LABELS, type MaterialsRole } from "@/shared/lib/userSystemRoles";
 
 const ISSUE_ROLES: IssueRole[] = ["REPORTER", "HANDLER", "MANAGER"];
 
@@ -37,6 +38,7 @@ export async function listUsers() {
       timesheetNoApproval: true,
       pmAccess: true,
       expenseAccess: true,
+      materialsRole: true,
       issueRole: true,
       issueLanes: true,
     },
@@ -150,25 +152,27 @@ export async function updateUserTimesheetNoApproval(userId: string, noApproval: 
 }
 
 /**
- * 設定某個人能進哪個系統:專案管理系統(pmAccess)、ISSUE TRACKER(issueRole:null = 不能進)與費用申請系統(expenseAccess,不給 = 不變)。
- * 管理者(ADMIN)三個系統一律可進,這裡的設定對他沒有作用。
+ * 設定某個人能進哪個系統:專案管理系統(pmAccess)、ISSUE TRACKER(issueRole:null = 不能進)、費用申請系統(expenseAccess,不給 = 不變)
+ * 與物料採購系統(materialsRole:null = 不能進,不給 = 不變)。
+ * 管理者(ADMIN)四個系統一律可進,這裡的設定對他沒有作用。
  */
-export async function updateUserSystemAccess(userId: string, pmAccess: boolean, issueRole: IssueRole | null, issueLanes?: IssueLane[], expenseAccess?: boolean) {
+export async function updateUserSystemAccess(userId: string, pmAccess: boolean, issueRole: IssueRole | null, issueLanes?: IssueLane[], expenseAccess?: boolean, materialsRole?: MaterialsRole | null) {
   const session = await requireSession();
   if (session.role !== "ADMIN") {
     throw new UserError("只有管理員可以設定系統使用權限");
   }
   if (issueRole !== null && !ISSUE_ROLES.includes(issueRole)) throw new UserError("ISSUE TRACKER 角色不正確");
+  if (materialsRole && !MATERIALS_ROLES.includes(materialsRole)) throw new UserError("物料採購系統角色不正確");
   const target = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, role: true } });
   if (!target) throw new UserError("找不到使用者");
 
   const lanes = issueLanes === undefined ? undefined : [...new Set(issueLanes)];
   if (lanes && lanes.some((l) => !ISSUE_LANES.includes(l))) throw new UserError("流程角色不正確");
-  await prisma.user.update({ where: { id: userId }, data: { pmAccess, issueRole, ...(expenseAccess === undefined ? {} : { expenseAccess }), ...(lanes ? { issueLanes: lanes } : {}) } });
+  await prisma.user.update({ where: { id: userId }, data: { pmAccess, issueRole, ...(expenseAccess === undefined ? {} : { expenseAccess }), ...(materialsRole === undefined ? {} : { materialsRole }), ...(lanes ? { issueLanes: lanes } : {}) } });
   await logAudit(
     "ACCESS",
     session.userId,
-    `${target.name} 的系統權限:專案管理系統${pmAccess ? "可進" : "不可進"}${expenseAccess === undefined ? "" : `、費用申請系統${expenseAccess ? "可進" : "不可進"}`}、ISSUE TRACKER ${issueRole ? ISSUE_ROLE_LABELS[issueRole] : "不可進"}${lanes ? `、流程角色 ${lanes.length ? lanes.map((l) => ISSUE_LANE_LABELS[l]).join("/") : "無"}` : ""}`
+    `${target.name} 的系統權限:專案管理系統${pmAccess ? "可進" : "不可進"}${expenseAccess === undefined ? "" : `、費用申請系統${expenseAccess ? "可進" : "不可進"}`}${materialsRole === undefined ? "" : `、物料採購系統${materialsRole ? MATERIALS_ROLE_LABELS[materialsRole] : "不可進"}`}、ISSUE TRACKER ${issueRole ? ISSUE_ROLE_LABELS[issueRole] : "不可進"}${lanes ? `、流程角色 ${lanes.length ? lanes.map((l) => ISSUE_LANE_LABELS[l]).join("/") : "無"}` : ""}`
   );
   revalidatePath("/users");
 }
