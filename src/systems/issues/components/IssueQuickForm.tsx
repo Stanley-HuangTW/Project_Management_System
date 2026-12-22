@@ -144,7 +144,8 @@ export function IssueQuickForm({ options, reporterName, today }: { options: Issu
 
       {error && <div className="rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700" role="alert">{error}</div>}
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-200 bg-white/95 p-3 backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95">
+      {/* 右邊留位置給右下角的「?」說明鈕,不然會蓋住送出鈕的右端。 */}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-200 bg-white/95 p-3 pr-20 backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95">
         <button
           type="button"
           onClick={() => void submit()}

@@ -60,7 +60,7 @@ export function IssueSidebar({
 
   return (
     <aside className="flex shrink-0 flex-col border-b border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900 md:w-56 md:border-b-0 md:border-r">
-      <div className="flex items-center gap-2 px-4 py-3">
+      <div className="flex items-center gap-2 px-4 py-2 md:py-3">
         <LifeBuoy size={18} className="text-emerald-600" />
         <span className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">ISSUE TRACKER</span>
       </div>
@@ -121,8 +121,9 @@ export function IssueSidebar({
         </Link>
       </nav>
 
-      <div className="border-t border-neutral-200 px-4 py-3 dark:border-neutral-700">
-        <div className="mb-2 flex items-center justify-between">
+      {/* 手機上使用者區塊壓成兩行(名字與鈴鐺一行、切換系統與登出一行),不然佔掉半個螢幕。 */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 border-t border-neutral-200 px-4 py-2 dark:border-neutral-700 md:block md:py-3">
+        <div className="flex w-full items-center justify-between md:mb-2">
           <button
             type="button"
             onClick={() => setProfileOpen(true)}
@@ -141,7 +142,7 @@ export function IssueSidebar({
           <Link
             href="/boards"
             data-testid="switch-to-pm"
-            className="mb-2 flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-blue-700 hover:bg-neutral-100 dark:text-blue-400 dark:hover:bg-neutral-800"
+            className="flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-blue-700 md:mb-2 hover:bg-neutral-100 dark:text-blue-400 dark:hover:bg-neutral-800"
           >
             <FolderKanban size={13} /> 切換到專案管理系統
           </Link>
@@ -150,7 +151,7 @@ export function IssueSidebar({
           <Link
             href="/expense"
             data-testid="switch-to-expense"
-            className="mb-2 flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-amber-700 hover:bg-neutral-100 dark:text-amber-400 dark:hover:bg-neutral-800"
+            className="flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-amber-700 md:mb-2 hover:bg-neutral-100 dark:text-amber-400 dark:hover:bg-neutral-800"
           >
             <Receipt size={13} /> 切換到費用申請系統
           </Link>
