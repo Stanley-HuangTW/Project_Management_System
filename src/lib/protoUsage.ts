@@ -233,39 +233,3 @@ export function findOverload(
     itemIds: [...new Set(over.flatMap(([, d]) => [...d.items]))],
   };
 }
-
-/**
- * 甘特圖下方的「樣機使用負載」:每一台樣機每天被佔用幾 %(用到它的工作項的百分比相加;超過 100 = 同一天不只一個工作項在用)。
- * 跟人員負載同一套日期規則(工作日排程的看板跳過假日)。只回有被使用的樣機。
- */
-export function computeProtoDailyLoad(
-  items: BoardWithData["items"],
-  byItem: Record<string, string[]>,
-  pctByItem: Record<string, Record<string, number>> | undefined,
-  startColumnId: string,
-  durationColumnId: string,
-  mode: BoardWithData["ganttDurationMode"] = "CALENDAR",
-  holidays: Set<string> = new Set()
-): Map<string, Map<string, number>> {
-  const load = new Map<string, Map<string, number>>();
-  for (const item of items) {
-    const unitIds = byItem[item.id];
-    if (!unitIds?.length) continue;
-    const range = getItemDateRange(item, startColumnId, durationColumnId, mode, holidays);
-    if (!range) continue;
-    for (const unitId of unitIds) {
-      const pct = pctByItem?.[item.id]?.[unitId] ?? DEFAULT_PROTO_USAGE_PCT;
-      let days = load.get(unitId);
-      if (!days) load.set(unitId, (days = new Map()));
-      const cursor = new Date(range.start);
-      while (cursor <= range.end) {
-        if (mode !== "BUSINESS" || !isNonWorkingDay(cursor, holidays)) {
-          const key = toIsoDate(cursor);
-          days.set(key, (days.get(key) ?? 0) + pct);
-        }
-        cursor.setDate(cursor.getDate() + 1);
-      }
-    }
-  }
-  return load;
-}

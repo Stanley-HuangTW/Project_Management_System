@@ -38,7 +38,6 @@ import {
   CornerDownRight,
   Box,
 } from "lucide-react";
-import { computeProtoDailyLoad } from "@/lib/protoUsage";
 import { useItemProtoUnits } from "./ItemProtoUnitsContext";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
@@ -62,7 +61,6 @@ import { createTextMeasurer } from "./textMeasure";
 import {
   barIndexRange,
   computeRolledUpDateRange,
-  computeDailyLoadByUser,
   hasOwnScheduleRule,
   manualScheduleHint as buildManualScheduleHint,
   type DateRange,
@@ -249,7 +247,6 @@ export function BoardGantt({
   userRole,
   currentUserId,
   holidays,
-  ownerDefaultPct,
   active = true,
   highlightItemId,
   highlightNonce,
@@ -267,8 +264,6 @@ export function BoardGantt({
   memory?: BoardMemory["gantt"];
   /** 狀態變了就回報,由外面(BoardView)合併、延遲存到帳號上。 */
   onMemory?: (patch: BoardMemory) => void;
-  /** 只掛在負責人欄位、沒有人員分配的工作項,算幾 % 的工作量(系統設定)。 */
-  ownerDefaultPct: number;
   /** False while another view is showing. BoardView keeps this mounted so the
    *  zoom, scale, filters and collapsed rows survive a trip to the table;
    *  hiding it is display:none, which drops the scroll offsets, so those are
@@ -912,27 +907,6 @@ export function BoardGantt({
     () => board.columns.filter((c) => c.type === "PERSON").map((c) => c.id),
     [board.columns]
   );
-
-  const dailyLoad = useMemo(() => {
-    if (!startColumnId || !durationColumnId) return new Map<string, Map<string, number>>();
-    return computeDailyLoadByUser(
-      board.items,
-      startColumnId,
-      durationColumnId,
-      durationMode,
-      holidaySet,
-      { personColumnIds, defaultPct: ownerDefaultPct }
-    );
-  }, [board.items, startColumnId, durationColumnId, personColumnIds, durationMode, holidaySet, ownerDefaultPct]);
-
-  const usersWithLoad = users.filter((u) => (dailyLoad.get(u.id)?.size ?? 0) > 0);
-
-  // 樣機使用負載:每台樣機每天被工作項佔用幾 %,列在人員負載下面。
-  const protoLoad = useMemo(() => {
-    if (!protoUnits || !startColumnId || !durationColumnId) return new Map<string, Map<string, number>>();
-    return computeProtoDailyLoad(board.items, protoUnits.byItem, protoUnits.pctByItem, startColumnId, durationColumnId, durationMode, holidaySet);
-  }, [board.items, protoUnits, startColumnId, durationColumnId, durationMode, holidaySet]);
-  const protosWithLoad = (protoUnits?.options ?? []).filter((o) => (protoLoad.get(o.id)?.size ?? 0) > 0);
 
   const itemById = useMemo(() => new Map(board.items.map((i) => [i.id, i])), [board.items]);
 
@@ -2295,91 +2269,6 @@ export function BoardGantt({
             </div>
           )}
 
-          {usersWithLoad.length > 0 && (
-            <div>
-              <div className="flex border-t-2 border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 px-2 py-1.5 text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                人員負載
-              </div>
-              {usersWithLoad.map((u) => (
-                <div key={u.id} className="flex items-stretch border-b border-neutral-100 dark:border-neutral-700">
-                  <div
-                    className="sticky left-0 z-10 flex shrink-0 items-center bg-white dark:bg-neutral-900 px-2 py-1.5 text-sm"
-                    style={{ width: labelWidth }}
-                  >
-                    {u.name}
-                  </div>
-                  <div className="flex shrink-0">
-                    {days.map((d) => {
-                      const load = dailyLoad.get(u.id)?.get(toIsoDate(d)) ?? 0;
-                      const bg =
-                        load === 0
-                          ? (dayShade(d) ?? "transparent")
-                          : load > 100
-                            ? "#e2445c"
-                            : "#00c875";
-                      return (
-                        <div
-                          key={toIsoDate(d)}
-                          title={load > 0 ? `${formatDay(d)}: ${load}%` : undefined}
-                          className="shrink-0 border-r border-neutral-100 dark:border-neutral-700"
-                          style={{
-                            width: dayWidth,
-                            height: 24,
-                            backgroundColor: bg,
-                            opacity: load > 0 ? Math.min(1, 0.35 + load / 200) : 1,
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {protosWithLoad.length > 0 && (
-            <div data-proto-load>
-              <div className="flex border-t-2 border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 px-2 py-1.5 text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                樣機使用負載
-                <span className="ml-2 font-normal text-neutral-400 dark:text-neutral-500">使用它的工作項百分比相加;紅色 = 超過 100%(同一天重疊)</span>
-              </div>
-              {protosWithLoad.map((unit) => (
-                <div key={unit.id} data-proto-load-row={unit.id} className="flex items-stretch border-b border-neutral-100 dark:border-neutral-700">
-                  <div
-                    className="sticky left-0 z-10 flex shrink-0 items-center bg-white dark:bg-neutral-900 px-2 py-1.5 text-sm"
-                    style={{ width: labelWidth }}
-                    title={unit.label}
-                  >
-                    <span className="truncate">{unit.label}</span>
-                  </div>
-                  <div className="flex shrink-0">
-                    {days.map((d) => {
-                      const load = protoLoad.get(unit.id)?.get(toIsoDate(d)) ?? 0;
-                      const bg =
-                        load === 0
-                          ? (dayShade(d) ?? "transparent")
-                          : load > 100
-                            ? "#e2445c"
-                            : "#00c875";
-                      return (
-                        <div
-                          key={toIsoDate(d)}
-                          title={load > 0 ? `${formatDay(d)}: ${load}%` : undefined}
-                          className="shrink-0 border-r border-neutral-100 dark:border-neutral-700"
-                          style={{
-                            width: dayWidth,
-                            height: 24,
-                            backgroundColor: bg,
-                            opacity: load > 0 ? Math.min(1, 0.35 + load / 200) : 1,
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
           </div>
           </div>
           </div>

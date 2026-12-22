@@ -69,11 +69,11 @@ export async function syncProtoUnits(boardId: string, actorId: string): Promise<
 export async function loadProtoUnitsData(
   boardId: string,
   visibleItemIds: Set<string>
-): Promise<{ options: ProtoUnitOptionData[]; byItem: Record<string, string[]>; pctByItem: Record<string, Record<string, number>> }> {
+): Promise<{ options: ProtoUnitOptionData[]; byItem: Record<string, string[]> }> {
   const [units, phases, refs] = await Promise.all([
     prisma.protoUnit.findMany({ where: { boardId }, select: { id: true, product: true, unit: true, phaseId: true, seq: true } }),
     prisma.budgetPhase.findMany({ where: { boardId }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
-    prisma.itemProtoUnit.findMany({ where: { protoUnit: { boardId } }, select: { itemId: true, protoUnitId: true, usagePct: true } }),
+    prisma.itemProtoUnit.findMany({ where: { protoUnit: { boardId } }, select: { itemId: true, protoUnitId: true } }),
   ]);
   const phaseIndex = new Map(phases.map((p, i) => [p.id, i]));
   const phaseName = new Map(phases.map((p) => [p.id, p.name]));
@@ -95,13 +95,11 @@ export async function loadProtoUnitsData(
         a.seq - b.seq
     );
   const byItem: Record<string, string[]> = {};
-  const pctByItem: Record<string, Record<string, number>> = {};
   for (const r of refs) {
     if (!visibleItemIds.has(r.itemId)) continue;
     (byItem[r.itemId] ??= []).push(r.protoUnitId);
-    (pctByItem[r.itemId] ??= {})[r.protoUnitId] = r.usagePct;
   }
-  return { options, byItem, pctByItem };
+  return { options, byItem };
 }
 
 export type ProtoUnitOptionData = {

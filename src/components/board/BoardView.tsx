@@ -1,5 +1,6 @@
 "use client";
 
+import { BoardLoadPanels } from "./BoardLoadPanels";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Table2, LayoutGrid, GanttChartSquare, BarChart3, ShieldAlert, Bug, DoorOpen, FileDiff, Wallet } from "lucide-react";
@@ -411,6 +412,7 @@ export function BoardView({
           />
         )}
         {ganttMounted && (
+          <>
           <BoardGantt
             board={board}
             users={users}
@@ -422,10 +424,11 @@ export function BoardView({
             highlightNonce={highlightNonce}
             externalPreds={externalPreds}
             completedAtByItem={completedAtByItem}
-            ownerDefaultPct={ownerDefaultPct}
             memory={memory?.gantt}
             onMemory={remember}
           />
+          {view === "gantt" && <BoardLoadPanels board={board} />}
+          </>
         )}
         {view === "risks" && (
           <BoardRisks key={`${openRiskId ?? "none"}:${openRiskTab ?? ""}`} board={board} users={users} currentUserId={currentUserId} openRiskId={openRiskId ?? null} openRiskTab={openRiskTab ?? null} />
