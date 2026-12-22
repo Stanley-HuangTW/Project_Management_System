@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { asPickerUser } from "@/shared/lib/suspension";
 import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { currentViaName } from "@/systems/issues/lib/issueVia";
 import { Prisma } from "@prisma/client";
@@ -62,10 +63,13 @@ export async function listIssueUsers(): Promise<IssueUserDto[]> {
   await requireIssueActor();
   const users = await prisma.user.findMany({
     where: { OR: [{ role: "ADMIN" }, { issueRole: { not: null } }] },
-    select: { id: true, name: true, role: true, issueRole: true },
+    select: { id: true, name: true, role: true, issueRole: true, suspendedAt: true },
     orderBy: { order: "asc" },
   });
-  return users.map((u) => ({ id: u.id, name: u.name, issueRole: u.role === "ADMIN" ? "MANAGER" : u.issueRole }));
+  return users.map((u) => {
+    const p = asPickerUser(u);
+    return { id: p.id, name: p.name, issueRole: u.role === "ADMIN" ? ("MANAGER" as const) : u.issueRole, suspended: p.suspended };
+  });
 }
 
 // ── 列表 ──────────────────────────────────────────────────────────────
@@ -111,7 +115,7 @@ const ROW_INCLUDE = {
   region: { select: { name: true } },
   errorType: { select: { name: true } },
   reporter: { select: { name: true } },
-  assignees: { select: { user: { select: { id: true, name: true } } } },
+  assignees: { select: { user: { select: { id: true, name: true, suspendedAt: true } } } },
   units: { select: { option: { select: { name: true } } } },
 } satisfies Prisma.IssueCaseInclude;
 
@@ -130,7 +134,11 @@ function toRow(c: RowSource, ctx: { mode: IssueDayMode; holidays: Set<string>; t
     product: c.product?.name ?? null,
     region: c.region?.name ?? null,
     errorType: c.errorType?.name ?? null,
-    assignees: c.assignees.map((a) => a.user),
+    // 停用的負責人照樣顯示,名字後面標「(停用)」,方便看出哪些案件還掛在離職的人身上、需要改派。
+    assignees: c.assignees.map((a) => {
+      const p = asPickerUser(a.user);
+      return { id: p.id, name: p.name };
+    }),
     units: c.units.map((u) => u.option.name),
     ...dayFields(c, ctx),
     locked: c.confirmedAt !== null,
@@ -336,7 +344,7 @@ function numOrNull(v: unknown, label: string): number | null {
  * 整理並驗證送來的欄位。智慧必填:共同必填客戶、機型、發生日期;維修(Repair)再加機器的 QR code 或序號,
  * 問題(Issue)必須有描述。選項代號是畫面傳來的,逐一確認存在、類別正確、(新增時)仍是啟用中。
  */
-async function cleanCaseInput(input: IssueCaseInput, existing: { optionIds: Set<string> } | null) {
+async function cleanCaseInput(input: IssueCaseInput, existing: { optionIds: Set<string>; assigneeIds?: string[] } | null) {
   if (!KINDS.includes(input.kind)) throw new UserError("類型不正確");
   if (!STATUSES.includes(input.status)) throw new UserError("狀態不正確");
   if (!PRIORITIES.includes(input.priority)) throw new UserError("優先級不正確");
@@ -386,9 +394,12 @@ async function cleanCaseInput(input: IssueCaseInput, existing: { optionIds: Set<
   if (assigneeIds.length) {
     const users = await prisma.user.findMany({
       where: { id: { in: assigneeIds }, OR: [{ role: "ADMIN" }, { issueRole: { not: null } }] },
-      select: { id: true },
+      select: { id: true, name: true, suspendedAt: true },
     });
     if (users.length !== assigneeIds.length) throw new UserError("負責人必須是有 ISSUE TRACKER 權限的使用者");
+    // 停用的人不能新指派(原本就掛著的可以留著,等改派)。
+    const stuck = users.find((u) => u.suspendedAt && !existing?.assigneeIds?.includes(u.id));
+    if (stuck) throw new UserError(`「${stuck.name}」的帳號已停用,請改指派其他人`);
   }
 
   // 解決(TC/PC)就要有結案日期:沒填就用今天;重新打開(OPEN)就清掉。
@@ -504,7 +515,7 @@ export async function updateIssueCase(id: string, input: IssueCaseInput): Promis
   const optionIds = new Set(
     [existing.customerId, existing.productId, existing.regionId, existing.warrantyId, existing.errorTypeId, ...existing.units.map((u) => u.optionId), ...existing.parts.map((p) => p.partId)].filter((x): x is string => !!x)
   );
-  const data = await cleanCaseInput(input, { optionIds });
+  const data = await cleanCaseInput(input, { optionIds, assigneeIds: facts.assigneeIds });
 
   const reportChanged =
     data.kind !== existing.kind ||

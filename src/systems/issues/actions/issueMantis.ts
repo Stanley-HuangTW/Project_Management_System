@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { asPickerUser } from "@/shared/lib/suspension";
 import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -134,10 +135,19 @@ export async function getIssueMantisMapping(): Promise<
   const conn = await loadConnection();
   if (!conn) return { error: "還沒有設定 Mantis 連線" };
   const [localUsers, products] = await Promise.all([
-    prisma.user.findMany({ where: { OR: [{ role: "ADMIN" }, { issueRole: { not: null } }] }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }),
+    prisma.user.findMany({ where: { OR: [{ role: "ADMIN" }, { issueRole: { not: null } }] }, select: { id: true, name: true, email: true, suspendedAt: true }, orderBy: { name: "asc" } }),
     prisma.issueOption.findMany({ where: { kind: "PRODUCT" }, select: { id: true, name: true }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
   ]);
-  return { mapping: parseIssueMapping(conn.mapping), mantisUsers: Array.isArray(conn.users) ? (conn.users as MantisUser[]) : [], localUsers, products };
+  const mapping = parseIssueMapping(conn.mapping);
+  // 停用的人不再列出可選(不會被指派);已經對應著的照樣顯示(名字標「(停用)」),讓管理者看得到、改掉。
+  const mappedIds = JSON.stringify(mapping);
+  const pickers = localUsers
+    .filter((u) => !u.suspendedAt || mappedIds.includes(u.id))
+    .map((u) => {
+      const p = asPickerUser(u);
+      return { id: p.id, name: p.name, email: p.email };
+    });
+  return { mapping, mantisUsers: Array.isArray(conn.users) ? (conn.users as MantisUser[]) : [], localUsers: pickers, products };
 }
 
 /** 從 Mantis 讀它的狀態、嚴重度、優先權、resolution 列舉值(給對應表的下拉選單)。讀不到就用 Mantis 內建的,並說明。 */

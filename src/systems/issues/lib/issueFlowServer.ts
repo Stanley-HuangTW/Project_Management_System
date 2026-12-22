@@ -16,7 +16,8 @@ import { audienceFor, flowMessage, isStuck, type FlowAudience, type FlowEvent, t
 export type FlowCase = { id: string; caseNo: string; description: string; regionId: string | null; reporterId: string | null; assigneeIds: string[] };
 
 /** 有 ISSUE TRACKER 權限的使用者才收得到:管理者(ADMIN)一律算,其他人要有 issueRole。 */
-const HAS_ACCESS = { OR: [{ role: "ADMIN" as const }, { issueRole: { not: null } }] };
+// 停用的帳號不算(離職的人不會被通知,也不該擋住「這一角色沒人 → 通知管理者」的後備)。
+const HAS_ACCESS = { suspendedAt: null, OR: [{ role: "ADMIN" as const }, { issueRole: { not: null } }] };
 
 async function laneUserIds(lane: IssueLane, regionId: string | null): Promise<string[]> {
   // FAE 有指定負責地區的話,案件的地區有對應的 FAE 就只通知他們;沒對應(或案件沒地區)通知全部 FAE。
@@ -34,7 +35,7 @@ export async function resolveAudience(c: FlowCase, a: FlowAudience): Promise<str
   if (a.assignees) c.assigneeIds.forEach((id) => ids.add(id));
   if (a.reporter && c.reporterId) ids.add(c.reporterId);
   if (a.managers) {
-    const managers = await prisma.user.findMany({ where: { OR: [{ role: "ADMIN" }, { issueRole: "MANAGER" }] }, select: { id: true } });
+    const managers = await prisma.user.findMany({ where: { OR: [{ role: "ADMIN" }, { issueRole: "MANAGER" }], suspendedAt: null }, select: { id: true } });
     managers.forEach((u) => ids.add(u.id));
   }
   for (const lane of a.lanes) (await laneUserIds(lane, c.regionId)).forEach((id) => ids.add(id));

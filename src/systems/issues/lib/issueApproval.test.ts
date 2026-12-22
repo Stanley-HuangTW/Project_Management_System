@@ -55,6 +55,16 @@ describe("canSignStep", () => {
   it("系統管理員可以簽任何一階", () => {
     expect(canSignStep({ ...base, userId: "admin", isSystemAdmin: true })).toBe(true);
   });
+  it("簽核人帳號已停用(離職):不卡住,改由 ISSUE TRACKER 管理者簽,停用的人本人與其他人不行", () => {
+    const step = { approverId: "boss1", decision: null, approverSuspended: true } as const;
+    expect(canSignStep({ ...base, userId: "mgr", isIssueManager: true, step })).toBe(true);
+    expect(canSignStep({ ...base, userId: "handler", step })).toBe(false);
+    expect(canSignStep({ ...base, userId: "boss1", step })).toBe(false);
+    // 申請人自己不能簽自己的(不因為對方停用就放行)
+    expect(canSignStep({ ...base, userId: "emp", requesterId: "emp", isIssueManager: true, step })).toBe(false);
+    // 簽核人沒停用,管理者照舊不能代簽
+    expect(canSignStep({ ...base, userId: "mgr", isIssueManager: true, step: { approverId: "boss1", decision: null, approverSuspended: false } })).toBe(false);
+  });
   it("沒有簽核人的那階:ISSUE TRACKER 管理者可以,其他人不行", () => {
     const step = { approverId: null, decision: null } as const;
     expect(canSignStep({ ...base, userId: "mgr", isIssueManager: true, step })).toBe(true);

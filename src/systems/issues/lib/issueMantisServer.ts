@@ -161,7 +161,8 @@ async function applyIssue(
 
 async function accessUsers(): Promise<LocalUser[]> {
   // 只能把案件指派給有 ISSUE TRACKER 權限的人。
-  return prisma.user.findMany({ where: { OR: [{ role: "ADMIN" }, { issueRole: { not: null } }] }, select: { id: true, name: true, email: true } });
+  // 停用的人不會被自動指派(Mantis 的處理人對得到停用的帳號也一樣不指)。
+  return prisma.user.findMany({ where: { suspendedAt: null, OR: [{ role: "ADMIN" }, { issueRole: { not: null } }] }, select: { id: true, name: true, email: true } });
 }
 
 /** 同步整個 Mantis 專案。結果(成功的統計或失敗的原因)也記在連線上,設定畫面讀得到。 */

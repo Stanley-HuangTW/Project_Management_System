@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { asPickerUser } from "@/shared/lib/suspension";
 import { currentViaName } from "@/systems/issues/lib/issueVia";
 import { prisma } from "@/shared/lib/prisma";
 import { logAudit } from "@/shared/lib/activityLog";
@@ -91,10 +92,16 @@ export type RegionFaeRow = { regionId: string; regionName: string; userIds: stri
 /** 設定頁用:每個地區由哪些 FAE 負責,與可以選的 FAE(有 FAE 流程角色的人)。 */
 export async function getRegionFaes(): Promise<{ regions: RegionFaeRow[]; faes: { id: string; name: string }[] }> {
   await requireIssueManager();
-  const [regions, faes] = await Promise.all([
+  const [regions, faeRows] = await Promise.all([
     prisma.issueOption.findMany({ where: { kind: "REGION", active: true }, orderBy: [{ order: "asc" }, { name: "asc" }], select: { id: true, name: true, regionFaes: { select: { userId: true } } } }),
-    prisma.user.findMany({ where: { issueLanes: { has: "FAE" }, OR: [{ role: "ADMIN" }, { issueRole: { not: null } }] }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
+    prisma.user.findMany({ where: { issueLanes: { has: "FAE" }, OR: [{ role: "ADMIN" }, { issueRole: { not: null } }] }, orderBy: { order: "asc" }, select: { id: true, name: true, suspendedAt: true } }),
   ]);
+  // 停用的 FAE 不再列出可選,但已經被指定負責地區的照樣顯示(名字標「(停用)」),讓管理者看得到、取消勾選。
+  const assigned = new Set(regions.flatMap((r) => r.regionFaes.map((f) => f.userId)));
+  const faes = faeRows.filter((u) => !u.suspendedAt || assigned.has(u.id)).map((u) => {
+    const p = asPickerUser(u);
+    return { id: p.id, name: p.name };
+  });
   return { regions: regions.map((r) => ({ regionId: r.id, regionName: r.name, userIds: r.regionFaes.map((f) => f.userId) })), faes };
 }
 
@@ -104,8 +111,12 @@ export async function setRegionFaes(regionId: string, userIds: string[]): Promis
   const region = await prisma.issueOption.findFirst({ where: { id: regionId, kind: "REGION" }, select: { name: true } });
   if (!region) throw new UserError("找不到這個地區");
   const ids = [...new Set(userIds)];
-  const valid = await prisma.user.findMany({ where: { id: { in: ids }, issueLanes: { has: "FAE" } }, select: { id: true } });
+  const valid = await prisma.user.findMany({ where: { id: { in: ids }, issueLanes: { has: "FAE" } }, select: { id: true, name: true, suspendedAt: true } });
   if (valid.length !== ids.length) throw new UserError("只能指定有「FAE」流程角色的人");
+  // 停用的人不能新指定(這個地區原本就指定著的可以留著,等管理者取消)。
+  const already = new Set((await prisma.issueRegionFae.findMany({ where: { regionId }, select: { userId: true } })).map((r) => r.userId));
+  const stuck = valid.find((u) => u.suspendedAt && !already.has(u.id));
+  if (stuck) throw new UserError(`「${stuck.name}」的帳號已停用,請改指定其他人`);
   await prisma.$transaction([
     prisma.issueRegionFae.deleteMany({ where: { regionId } }),
     prisma.issueRegionFae.createMany({ data: ids.map((userId) => ({ regionId, userId })) }),

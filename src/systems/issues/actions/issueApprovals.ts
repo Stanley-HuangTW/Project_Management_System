@@ -33,11 +33,14 @@ const LINK = "/issues/approvals";
 /** 要通知的簽核人:各階簽核人、能代簽的人;找不到主管的那階通知 ISSUE TRACKER 管理者。只通知有 ISSUE TRACKER 權限的人。 */
 async function approverUserIds(steps: { approverId: string | null }[]): Promise<string[]> {
   const ids = new Set(steps.map((s) => s.approverId).filter((x): x is string => !!x));
-  if (steps.some((s) => s.approverId === null)) {
-    (await prisma.user.findMany({ where: { OR: [{ role: "ADMIN" }, { issueRole: "MANAGER" }] }, select: { id: true } })).forEach((u) => ids.add(u.id));
+  // 簽核人已停用(離職):不通知他,改通知 ISSUE TRACKER 管理者(他們可以代這一階簽)。
+  const suspended = ids.size ? await prisma.user.findMany({ where: { id: { in: [...ids] }, suspendedAt: { not: null } }, select: { id: true } }) : [];
+  suspended.forEach((u) => ids.delete(u.id));
+  if (steps.some((s) => s.approverId === null) || suspended.length > 0) {
+    (await prisma.user.findMany({ where: { OR: [{ role: "ADMIN" }, { issueRole: "MANAGER" }], suspendedAt: null }, select: { id: true } })).forEach((u) => ids.add(u.id));
   }
   for (const [deputy, principals] of await loadDelegations()) if (principals.some((p) => ids.has(p))) ids.add(deputy);
-  const ok = await prisma.user.findMany({ where: { id: { in: [...ids] }, OR: [{ role: "ADMIN" }, { issueRole: { not: null } }] }, select: { id: true } });
+  const ok = await prisma.user.findMany({ where: { id: { in: [...ids] }, suspendedAt: null, OR: [{ role: "ADMIN" }, { issueRole: { not: null } }] }, select: { id: true } });
   return ok.map((u) => u.id);
 }
 
@@ -178,12 +181,12 @@ export async function requestIssueApproval(
 export async function decideIssueApproval(approvalId: string, decision: "APPROVED" | "REJECTED", comment?: string): Promise<void> {
   const { userId } = await requireIssueActor();
   if (decision !== "APPROVED" && decision !== "REJECTED") throw new UserError("決定不正確");
-  const a = await prisma.issueApproval.findUnique({ where: { id: approvalId }, include: { steps: { orderBy: { level: "asc" } }, case: true } });
+  const a = await prisma.issueApproval.findUnique({ where: { id: approvalId }, include: { steps: { orderBy: { level: "asc" }, include: { approver: { select: { suspendedAt: true } } } }, case: true } });
   if (!a || a.case.deletedAt) throw new UserError("找不到這張簽核(可能案件已經被刪除)");
   if (a.status !== "PENDING") throw new UserError("這張簽核已經處理完成了");
   const viewer = await viewerOf(userId);
   const delegatedFor = (await loadDelegations()).get(userId) ?? [];
-  const step = stepToSign(a.steps, { ...viewer, requesterId: a.requestedById, delegatedFor });
+  const step = stepToSign(a.steps.map((s) => ({ ...s, approverSuspended: !!s.approver?.suspendedAt })), { ...viewer, requesterId: a.requestedById, delegatedFor });
   if (!step) throw new UserError("你不能簽這一張:你不是簽核人、這一階已經簽過,或這是你自己送的申請");
   const text = String(comment ?? "").trim().slice(0, 1000);
   if (decision === "REJECTED" && !text) throw new UserError("退回請填原因");

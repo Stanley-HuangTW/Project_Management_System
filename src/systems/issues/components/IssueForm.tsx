@@ -255,7 +255,7 @@ export function IssueForm({
           <div className={grid}>
             <Field label="負責人(可多人)" hint={canAssign ? undefined : "只有管理者可以指派;處理人可在案件頁「接手」沒人負責的案件。"}>
               <MultiSelect
-                options={users.map((u) => ({ id: u.id, name: u.name }))}
+                options={users.filter((u) => !u.suspended || v.assigneeIds.includes(u.id)).map((u) => ({ id: u.id, name: u.name }))}
                 selectedIds={new Set(v.assigneeIds)}
                 disabled={!canAssign}
                 placeholder="待指派"

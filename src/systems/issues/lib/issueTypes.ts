@@ -10,7 +10,8 @@ export type IssueStatus = "OPEN" | "TC" | "PC" | "NA";
 export type IssuePriority = "P0" | "P1" | "P2" | "P3";
 export type IssueLogKind = "RESPONSE" | "ARRANGEMENT" | "SOLUTION" | "NOTE" | "STAGE";
 
-export type IssueUserDto = { id: string; name: string; issueRole: IssueRole | null };
+/** suspended:帳號已停用(名字已經標「(停用)」);選單不再列出,但已指派的照樣顯示。 */
+export type IssueUserDto = { id: string; name: string; issueRole: IssueRole | null; suspended?: boolean };
 
 export type IssueCaseRow = {
   id: string;

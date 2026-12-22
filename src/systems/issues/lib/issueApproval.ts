@@ -69,7 +69,12 @@ export function planApprovalSteps(args: { ownerId: string | null; requesterId: s
   return chain.map((approverId, i) => ({ level: i + 1, approverId, auto: approverId === args.requesterId }));
 }
 
-export type SignableStep = { approverId: string | null; decision: IssueApprovalDecision | null };
+export type SignableStep = {
+  approverId: string | null;
+  decision: IssueApprovalDecision | null;
+  /** 這一階的簽核人帳號已停用(沒辦法登入):跟「找不到主管」一樣,改由 ISSUE TRACKER 管理者簽,不卡住。 */
+  approverSuspended?: boolean;
+};
 
 /**
  * 這個人能不能簽這一階:
@@ -89,7 +94,7 @@ export function canSignStep(args: {
   if (step.decision !== null) return false;
   if (args.requesterId === args.userId && !args.isSystemAdmin) return false;
   if (args.isSystemAdmin) return true;
-  if (step.approverId === null) return args.isIssueManager;
+  if (step.approverId === null || step.approverSuspended) return args.isIssueManager;
   return step.approverId === args.userId || (args.delegatedFor?.includes(step.approverId) ?? false);
 }
 
