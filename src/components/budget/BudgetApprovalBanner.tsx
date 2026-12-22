@@ -77,7 +77,7 @@ export function BudgetApprovalBanner({ approval }: { approval: BudgetApprovalSta
 
           {labour.length > 0 && (
             <div data-approval-labour className="pl-6 text-xs">
-              <b>研發人力</b>(整個專案):估算 {formatMoney(labourEstimate)} 元,目前核准 {formatMoney(labourApproved)} 元,差{" "}
+              <b>I06 研發人力</b>(整個專案):估算 {formatMoney(labourEstimate)} 元,目前核准 {formatMoney(labourApproved)} 元,差{" "}
               {formatMoney(labourEstimate - labourApproved)} 元;{labour.length} 個階段有變動
             </div>
           )}

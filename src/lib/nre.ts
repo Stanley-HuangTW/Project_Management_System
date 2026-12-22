@@ -28,11 +28,11 @@ export const NRE_LABELS: Record<NreCategoryKey, string> = {
 };
 
 /**
- * 畫面上(NRE 報價單的各類別表、預算頁的各類別表)用的類別名稱:跟報價單的大項一樣,前面加代碼 I01 ~ I05。
+ * 畫面上(NRE 報價單的各類別表、預算頁的各類別表)用的類別名稱:跟報價單的大項一樣,前面加代碼 I01 ~ I06(研發人力是 I06)。
  * 不動 NRE_LABELS——Excel 匯出入的區塊表頭靠它認欄位;這份只管畫面。I04 委外與認證有兩個類別:I04 委外設計、I04 委外認證。
  */
 export const NRE_DISPLAY_LABELS: Record<NreCategoryKey, string> = {
-  LABOUR: "研發人力",
+  LABOUR: "I06 研發人力",
   PROTOTYPE: "I01 樣機製作",
   EQUIPMENT: "I02 物料設備-測試",
   TOOLING: "I03 模具與治具",
