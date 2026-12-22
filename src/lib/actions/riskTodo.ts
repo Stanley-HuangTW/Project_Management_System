@@ -1,5 +1,6 @@
 "use server";
 
+import { doneData } from "@/lib/todoDone";
 import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
@@ -22,6 +23,9 @@ export type RiskTodoRow = {
   id: string;
   text: string;
   done: boolean;
+  /** 切成完成的時間與誰切的;沒完成(或舊資料沒紀錄)是 null。 */
+  doneAt: string | null;
+  doneByName: string | null;
   dueDate: string | null;
   assigneeId: string | null;
   /** 備註:可以有很多筆,每筆有自己的更新時間。 */
@@ -44,7 +48,7 @@ export async function listRiskTodos(riskId: string): Promise<RiskTodoRow[]> {
   const rows = await prisma.riskTodo.findMany({ where: { riskId }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] });
   const entries = await prisma.todoNoteEntry.findMany({ where: { riskTodoId: { in: rows.map((t) => t.id) } } });
   const notes = await noteRowsByTodo(entries);
-  return rows.map((t) => ({ id: t.id, text: t.text, done: t.done, dueDate: t.dueDate, assigneeId: t.assigneeId, notes: notes.get(t.id) ?? [], createdAt: t.createdAt.toISOString() }));
+  return rows.map((t) => ({ id: t.id, text: t.text, done: t.done, doneAt: t.doneAt?.toISOString() ?? null, doneByName: t.doneByName, dueDate: t.dueDate, assigneeId: t.assigneeId, notes: notes.get(t.id) ?? [], createdAt: t.createdAt.toISOString() }));
 }
 
 /** assigneeId:不給(undefined)就用預設——文字裡 @ 的人、那一筆的負責人;null = 不指定。 */
@@ -186,7 +190,7 @@ export async function toggleRiskTodo(todoId: string, done: boolean): Promise<{ e
 
   const { session, risk } = found;
   await prisma.$transaction([
-    prisma.riskTodo.update({ where: { id: todoId }, data: { done } }),
+    prisma.riskTodo.update({ where: { id: todoId }, data: doneData(done, todo.done, session) }),
     prisma.activityLogEntry.create({
       data: {
         riskId: risk.id,

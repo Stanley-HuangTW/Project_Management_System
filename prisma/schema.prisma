@@ -729,6 +729,9 @@ model TodoItem {
   item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
   text      String
   done      Boolean  @default(false)
+  /// 切成完成的時間與誰切的(取消完成就清掉;功能上線前就完成的,有紀錄的回填、沒有的是空的)。
+  doneAt     DateTime?
+  doneByName String?
   order     Int      @default(0)
   createdAt DateTime @default(now())
   /// 這個待辦事項的新增與完成要不要彙整進週報(預設要)。週報讀的是活動紀錄,改這個旗標時 todoItemId 對得上的紀錄一起改。
@@ -1576,6 +1579,9 @@ model RiskTodo {
   risk      RiskEntry @relation(fields: [riskId], references: [id], onDelete: Cascade)
   text      String
   done      Boolean   @default(false)
+  /// 切成完成的時間與誰切的(取消完成就清掉;功能上線前就完成的,有紀錄的回填、沒有的是空的)。
+  doneAt     DateTime?
+  doneByName String?
   order     Int       @default(0)
   createdAt DateTime  @default(now())
   /// 期限("YYYY-MM-DD",台北的日曆日)。null = 沒設期限。有設而且還沒完成的才提醒。
