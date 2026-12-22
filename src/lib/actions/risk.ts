@@ -1,5 +1,6 @@
 "use server";
 
+import { resolveProxySign, withProxyNote } from "@/lib/proxySign";
 import { viaNameOf } from "@/shared/lib/delegation";
 import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
@@ -777,9 +778,16 @@ export async function withdrawRiskClosure(riskId: string): Promise<Result> {
 export async function reviewRiskClosure(
   riskId: string,
   decision: "APPROVE" | "REJECT",
-  comment = ""
+  comment = "",
+  /** 管理者代停用帳號的審核人簽。 */
+  forUserId?: string
 ): Promise<Result> {
   const session = await requireSession();
+  const resolved = await resolveProxySign(session, forUserId);
+  if ("error" in resolved) return resolved;
+  // 能不能審、記成誰那一票,看的是原審核人;動手的人(稽核、更新紀錄)是自己。
+  const signer = resolved.proxy?.userId ?? session.userId;
+  const asSigner: typeof session = { ...session, userId: signer };
   const peek = await prisma.riskEntry.findUnique({ where: { id: riskId }, select: { boardId: true, mantisId: true, requestedStatus: true } });
   if (!peek) return { error: "找不到這筆紀錄" };
   // 這一輪申請的是什麼(結案、Pending、NAI);舊資料沒有記就是結案。
@@ -795,7 +803,7 @@ export async function reviewRiskClosure(
   if (peek.mantisId !== null && decision === "REJECT") {
     // 退回 → 回到處理中。「待審核」預設不寫回 Mantis,這時通常什麼都不會送;設定裡有指定才要把 Mantis 改回來。
     const pre = await findWithReviewers(riskId);
-    if (pre && permissionsFor(pre, session, writeBack).canReview) {
+    if (pre && permissionsFor(pre, asSigner, writeBack).canReview) {
       const pushed = await pushMantisChanges(riskId, { status: "MITIGATING" });
       if ("error" in pushed) return { error: pushed.error };
     }
@@ -807,8 +815,8 @@ export async function reviewRiskClosure(
       await tx.$queryRaw`SELECT id FROM "RiskEntry" WHERE id = ${riskId} FOR UPDATE`;
       const risk = await tx.riskEntry.findUnique({ where: { id: riskId }, include: { reviewers: true } });
       if (!risk) return { error: "找不到這筆紀錄" };
-      if (!permissionsFor(risk, session, writeBack).canReview) {
-        return { error: risk.status === "PENDING_REVIEW" ? "你不是這一筆的審核人,或這一輪已經同意過了" : "目前沒有待審核的結案申請" };
+      if (!permissionsFor(risk, asSigner, writeBack).canReview) {
+        return { error: risk.status === "PENDING_REVIEW" ? (resolved.proxy ? "原審核人不是這一筆的審核人,或這一輪已經簽過了" : "你不是這一筆的審核人,或這一輪已經同意過了") : "目前沒有待審核的結案申請" };
       }
       const log = (message: string) =>
         tx.activityLogEntry.create({
@@ -817,18 +825,19 @@ export async function reviewRiskClosure(
 
       if (decision === "REJECT") {
         await tx.riskUpdate.create({
-          data: { riskId, authorId: session.userId, viaName: viaNameOf(session), body: `【退回${what}申請】${reason}` },
+          data: { riskId, authorId: session.userId, viaName: viaNameOf(session), body: withProxyNote(`【退回${what}申請】${reason}`, resolved.proxy) },
         });
         await tx.riskEntry.update({ where: { id: riskId }, data: { status: "MITIGATING", requestedStatus: null } });
         await tx.riskReviewer.updateMany({ where: { riskId }, data: { approvedAt: null } });
-        await log(`退回「${risk.title}」的${what}申請:${reason}`);
+        await log(withProxyNote(`退回「${risk.title}」的${what}申請:${reason}`, resolved.proxy));
         return {};
       }
 
       await tx.riskReviewer.updateMany({
-        where: { riskId, userId: session.userId },
+        where: { riskId, userId: signer },
         data: { approvedAt: new Date() },
       });
+      if (resolved.proxy) await log(`代停用帳號的 ${resolved.proxy.name} 同意「${risk.title}」${what} ${resolved.proxy.note}`);
       const reviewers = await tx.riskReviewer.findMany({ where: { riskId } });
       const approved = reviewers.filter((r) => r.approvedAt !== null).length;
       if (allReviewersApproved(reviewers.map((r) => ({ approved: r.approvedAt !== null })))) {
@@ -851,7 +860,7 @@ export async function reviewRiskClosure(
     if ("error" in pushed) {
       // Mantis 沒有接受:這位審核人的同意收回,排除問題後他可以再按一次同意。
       await prisma.$transaction([
-        prisma.riskReviewer.updateMany({ where: { riskId, userId: session.userId }, data: { approvedAt: null } }),
+        prisma.riskReviewer.updateMany({ where: { riskId, userId: signer }, data: { approvedAt: null } }),
         prisma.activityLogEntry.create({
           data: { riskId, boardId: peek.boardId, ...attributeAudit(session, session.userId, `寫回 Mantis 失敗,尚未結案:${pushed.error}`), category: "RISK" },
         }),

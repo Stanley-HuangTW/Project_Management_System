@@ -21,6 +21,7 @@ import {
   buildOrgForest,
   descendantNodeIds,
   orgHeadcounts,
+  orgSuspendedMembers,
   resolveOrgDrop,
   unitCodesFromOrg,
   type OrgDropZone,
@@ -92,6 +93,7 @@ export function OrgChartView({ data, canEdit, units }: { data: OrgChartData; can
   }, [people]);
 
   const headcounts = useMemo(() => orgHeadcounts(nodes, people), [nodes, people]);
+  const suspendedOf = useMemo(() => orgSuspendedMembers(nodes, people), [nodes, people]);
 
   const rolesOf = useMemo(() => {
     const map = new Map<string, OrgRoleRow[]>();
@@ -195,6 +197,7 @@ export function OrgChartView({ data, canEdit, units }: { data: OrgChartData; can
           depth={depth}
           memberCount={headcounts.get(node.id)?.own ?? 0}
           totalCount={headcounts.get(node.id)?.total ?? 0}
+          suspendedNames={(suspendedOf.get(node.id) ?? []).map((p) => p.name)}
           childCount={children.length}
           collapsed={isCollapsed}
           selected={selectedId === node.id}
@@ -305,6 +308,7 @@ function OrgNodeCard({
   depth,
   memberCount,
   totalCount,
+  suspendedNames,
   childCount,
   collapsed,
   selected,
@@ -324,6 +328,8 @@ function OrgNodeCard({
   memberCount: number;
   /** 這個部門加上底下所有子部門的人數,同一個人只算一次。 */
   totalCount: number;
+  /** 這個部門帳號停用中的人(不算在人數裡)。 */
+  suspendedNames: string[];
   childCount: number;
   collapsed: boolean;
   selected: boolean;
@@ -385,6 +391,11 @@ function OrgNodeCard({
           <span>{memberCount} 人</span>
         )}
       </p>
+      {suspendedNames.length > 0 && (
+        <p data-org-suspended title="帳號停用中,不算在人數裡" className="mt-0.5 break-words text-[10px] text-amber-700 dark:text-amber-400">
+          停用 {suspendedNames.length} 人(不計入):{suspendedNames.join("、")}
+        </p>
+      )}
       {childCount > 0 && (
         <button
           type="button"
@@ -516,7 +527,7 @@ function NodePanel({
                 className={`${fieldClass} mt-1`}
               >
                 <option value="">(未設)</option>
-                {sortedPeople.map((p) => (
+                {sortedPeople.filter((p) => !p.suspended || p.id === node.headId).map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
@@ -578,13 +589,13 @@ function NodePanel({
         })()}
 
         <div>
-          <p className="mb-1 font-medium text-neutral-800 dark:text-neutral-100">成員({members.length + (head && head.orgNodeId !== node.id ? 1 : 0)})</p>
+          <p className="mb-1 font-medium text-neutral-800 dark:text-neutral-100">成員({members.filter((m) => !m.suspended).length + (head && head.orgNodeId !== node.id && !head.suspended ? 1 : 0)})</p>
           {members.length === 0 && !(head && head.orgNodeId !== node.id) ? (
             <p className="text-neutral-400 dark:text-neutral-500">還沒有成員。</p>
           ) : (
             <ul className="space-y-1">
-              {members.map((m) => (
-                <li key={m.id} className="flex items-center gap-1.5">
+              {[...members].sort((a, b) => Number(!!a.suspended) - Number(!!b.suspended)).map((m) => (
+                <li key={m.id} data-org-member={m.id} className={`flex items-center gap-1.5 ${m.suspended ? "text-neutral-400 dark:text-neutral-500" : ""}`}>
                   <span className="min-w-0 flex-1 truncate">
                     {m.name}
                     {m.id === node.headId && <span className="ml-1 text-[10px] text-blue-600 dark:text-blue-300">主管</span>}
@@ -621,7 +632,7 @@ function NodePanel({
               <select value={addUserId} onChange={(e) => setAddUserId(e.target.value)} className={fieldClass} aria-label="加入成員">
                 <option value="">加入成員…</option>
                 {sortedPeople
-                  .filter((p) => p.orgNodeId !== node.id)
+                  .filter((p) => p.orgNodeId !== node.id && !p.suspended)
                   .map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}

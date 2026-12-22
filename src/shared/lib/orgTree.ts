@@ -260,18 +260,33 @@ export function flattenOrgForest(nodes: OrgNodeLite[]): { node: OrgNodeLite; dep
  * 每個部門的人數。
  * own:這個部門本身——掛在這個部門的成員,加上這個部門的主管(主管的所屬部門是別的部門,在這裡是兼任,也算);同一個人只算一次。
  * total:這個部門加上底下所有子部門的人,同一個人只算一次(給上層部門顯示底下的總數)。
+ * 帳號停用(suspended)的人不算人力(另外用 orgSuspendedMembers 列出來)。
  */
 export function orgHeadcounts(
   nodes: OrgNodeLite[],
-  people: { id: string; orgNodeId: string | null }[]
+  people: { id: string; orgNodeId: string | null; suspended?: boolean }[]
 ): Map<string, { own: number; total: number }> {
-  const ownSet = new Map<string, Set<string>>(nodes.map((n) => [n.id, new Set(n.headId ? [n.headId] : [])]));
-  for (const person of people) ownSet.get(person.orgNodeId ?? "")?.add(person.id);
+  const inactive = new Set(people.filter((p) => p.suspended).map((p) => p.id));
+  const ownSet = new Map<string, Set<string>>(nodes.map((n) => [n.id, new Set(n.headId && !inactive.has(n.headId) ? [n.headId] : [])]));
+  for (const person of people) if (!person.suspended) ownSet.get(person.orgNodeId ?? "")?.add(person.id);
   const result = new Map<string, { own: number; total: number }>();
   for (const node of nodes) {
     const everyone = new Set<string>();
     for (const id of descendantNodeIds(nodes, node.id)) for (const personId of ownSet.get(id) ?? []) everyone.add(personId);
     result.set(node.id, { own: ownSet.get(node.id)?.size ?? 0, total: everyone.size });
+  }
+  return result;
+}
+
+/** 每個部門本身的停用帳號:掛在這個部門的成員,加上停用了的部門主管;依傳入的順序,每人一次。沒有停用的部門不在表裡。 */
+export function orgSuspendedMembers<T extends { id: string; orgNodeId: string | null; suspended?: boolean }>(
+  nodes: OrgNodeLite[],
+  people: T[]
+): Map<string, T[]> {
+  const result = new Map<string, T[]>();
+  for (const node of nodes) {
+    const list = people.filter((p) => p.suspended && (p.orgNodeId === node.id || p.id === node.headId));
+    if (list.length > 0) result.set(node.id, list);
   }
   return result;
 }

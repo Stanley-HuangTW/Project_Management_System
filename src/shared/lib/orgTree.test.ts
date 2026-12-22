@@ -6,6 +6,7 @@ import {
   flattenOrgForest,
   nodeDepth,
   orgHeadcounts,
+  orgSuspendedMembers,
   orgChildren,
   planOrgMove,
   planDisciplineSync,
@@ -343,5 +344,27 @@ describe("orgHeadcounts", () => {
   it("沒有掛部門的人不算", () => {
     const all = [...counts.values()].reduce((max, c) => Math.max(max, c.total), 0);
     expect(all).toBe(5);
+  });
+});
+
+describe("停用帳號不算人力", () => {
+  const tree: OrgNodeLite[] = [node("co", null, "boss"), node("rd", "co", "lead")];
+  const people = [
+    { id: "boss", orgNodeId: "co" },
+    { id: "lead", orgNodeId: "rd", suspended: true },
+    { id: "a", orgNodeId: "rd" },
+    { id: "b", orgNodeId: "rd", suspended: true },
+  ];
+
+  it("人數不含停用的人(主管停用也不算),上層總數一起扣", () => {
+    const counts = orgHeadcounts(tree, people);
+    expect(counts.get("rd")).toEqual({ own: 1, total: 1 });
+    expect(counts.get("co")).toEqual({ own: 1, total: 2 });
+  });
+
+  it("每個部門列出自己的停用帳號(含停用的主管),沒有停用的部門不在表裡", () => {
+    const suspended = orgSuspendedMembers(tree, people);
+    expect(suspended.get("rd")!.map((p) => p.id)).toEqual(["lead", "b"]);
+    expect(suspended.has("co")).toBe(false);
   });
 });

@@ -26,6 +26,15 @@ export function hasExtras(extras: ApprovalExtras | null): boolean {
  * 待我審核裡「工時與請假以外」等我表態的東西:出口條件要我確認、閘門要我簽核、風險 / 議題要我審核結案、變更單等我核准。
  * 同意可以寫備註(選填),不同意 / 退回一定要寫原因。
  */
+/** 代停用帳號簽的那幾列,標明是代誰簽。 */
+function ProxyTag({ name }: { name?: string }) {
+  return name ? (
+    <span data-proxy-for className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300" title="原簽核人帳號已停用,由管理者代簽">
+      代 {name}(停用)簽
+    </span>
+  ) : null;
+}
+
 export function ApprovalExtrasSections({ extras, busy, run }: { extras: ApprovalExtras; busy: boolean; run: Run }) {
   const { prompt } = useDialogs();
 
@@ -50,8 +59,9 @@ export function ApprovalExtrasSections({ extras, busy, run }: { extras: Approval
           </p>
           <ul className={listClass}>
             {extras.criteria.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
+              <li key={`${c.id}:${c.forUserId ?? ""}`} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
                 <span className="min-w-0 flex-1 text-neutral-800 dark:text-neutral-100">{c.text}</span>
+                <ProxyTag name={c.forName} />
                 <Link href={`/boards/${c.boardId}?view=gates`} className="shrink-0 text-neutral-500 hover:text-blue-600 dark:text-neutral-400">
                   {c.boardName} › {c.gateName}
                 </Link>
@@ -61,7 +71,7 @@ export function ApprovalExtrasSections({ extras, busy, run }: { extras: Approval
                     disabled={busy}
                     onClick={async () => {
                       const note = await askNote(false, c.text);
-                      if (note !== null) await run(() => signCriterion(c.id, "APPROVED", note), "無法同意");
+                      if (note !== null) await run(() => signCriterion(c.id, "APPROVED", note, c.forUserId), "無法同意");
                     }}
                     className={approveClass}
                   >
@@ -72,7 +82,7 @@ export function ApprovalExtrasSections({ extras, busy, run }: { extras: Approval
                     disabled={busy}
                     onClick={async () => {
                       const note = await askNote(true, c.text);
-                      if (note) await run(() => signCriterion(c.id, "REJECTED", note), "無法表態");
+                      if (note) await run(() => signCriterion(c.id, "REJECTED", note, c.forUserId), "無法表態");
                     }}
                     className={rejectClass}
                   >
@@ -92,7 +102,8 @@ export function ApprovalExtrasSections({ extras, busy, run }: { extras: Approval
           </h2>
           <ul className={listClass}>
             {extras.gates.map((g) => (
-              <li key={g.gateId} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
+              <li key={`${g.gateId}:${g.forUserId ?? ""}`} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
+                <ProxyTag name={g.forName} />
                 <Link href={`/boards/${g.boardId}?view=gates`} className="min-w-0 flex-1 truncate text-neutral-800 hover:text-blue-600 dark:text-neutral-100">
                   {g.gateName}
                 </Link>
@@ -104,7 +115,7 @@ export function ApprovalExtrasSections({ extras, busy, run }: { extras: Approval
                     disabled={busy}
                     onClick={async () => {
                       const note = await askNote(false, g.gateName);
-                      if (note !== null) await run(() => signGate(g.gateId, "APPROVED", note), "無法簽核");
+                      if (note !== null) await run(() => signGate(g.gateId, "APPROVED", note, g.forUserId), "無法簽核");
                     }}
                     className={approveClass}
                   >
@@ -115,7 +126,7 @@ export function ApprovalExtrasSections({ extras, busy, run }: { extras: Approval
                     disabled={busy}
                     onClick={async () => {
                       const note = await askNote(true, g.gateName);
-                      if (note) await run(() => signGate(g.gateId, "REJECTED", note), "無法簽核");
+                      if (note) await run(() => signGate(g.gateId, "REJECTED", note, g.forUserId), "無法簽核");
                     }}
                     className={rejectClass}
                   >
@@ -135,7 +146,8 @@ export function ApprovalExtrasSections({ extras, busy, run }: { extras: Approval
           </h2>
           <ul className={listClass}>
             {extras.risks.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
+              <li key={`${r.id}:${r.forUserId ?? ""}`} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
+                <ProxyTag name={r.forName} />
                 <span className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">{r.kindLabel}</span>
                 <Link href={`/boards/${r.boardId}?view=risks&risk=${r.id}`} className="min-w-0 flex-1 truncate text-neutral-800 hover:text-blue-600 dark:text-neutral-100">
                   {r.title}
@@ -143,7 +155,7 @@ export function ApprovalExtrasSections({ extras, busy, run }: { extras: Approval
                 {r.ownerName && <span className="shrink-0 text-neutral-500 dark:text-neutral-400">負責人 {r.ownerName}</span>}
                 <span className="shrink-0 text-neutral-400 dark:text-neutral-500">{r.boardName}</span>
                 <div className="flex shrink-0 items-center gap-1">
-                  <button type="button" disabled={busy} onClick={() => run(() => reviewRiskClosure(r.id, "APPROVE"), "無法同意")} className={approveClass}>
+                  <button type="button" disabled={busy} onClick={() => run(() => reviewRiskClosure(r.id, "APPROVE", "", r.forUserId), "無法同意")} className={approveClass}>
                     <Check size={12} /> 同意結案
                   </button>
                   <button
@@ -151,7 +163,7 @@ export function ApprovalExtrasSections({ extras, busy, run }: { extras: Approval
                     disabled={busy}
                     onClick={async () => {
                       const note = await askNote(true, r.title);
-                      if (note) await run(() => reviewRiskClosure(r.id, "REJECT", note), "無法退回");
+                      if (note) await run(() => reviewRiskClosure(r.id, "REJECT", note, r.forUserId), "無法退回");
                     }}
                     className={rejectClass}
                   >

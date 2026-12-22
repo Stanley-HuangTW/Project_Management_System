@@ -14,7 +14,10 @@ import { withWeekday } from "@/shared/lib/weekdayLabel";
  * 只列這個人看得到的看板上的。
  */
 
-export type PendingCriterion = {
+/** 管理者代簽:原簽核人帳號停用了,這一筆出現在管理者的待簽清單。 */
+export type ProxyFor = { forUserId?: string; forName?: string };
+
+export type PendingCriterion = ProxyFor & {
   id: string;
   text: string;
   gateName: string;
@@ -22,7 +25,7 @@ export type PendingCriterion = {
   boardName: string;
 };
 
-export type PendingGateSignoff = {
+export type PendingGateSignoff = ProxyFor & {
   gateId: string;
   gateName: string;
   boardId: string;
@@ -31,7 +34,7 @@ export type PendingGateSignoff = {
   progress: string;
 };
 
-export type PendingRiskReview = {
+export type PendingRiskReview = ProxyFor & {
   id: string;
   title: string;
   kindLabel: string;
@@ -60,23 +63,33 @@ export async function listApprovalExtras(): Promise<ApprovalExtras> {
   const session = await requireSession();
   const boardScope = { board: accessibleBoardWhere(session) };
 
+  // 自己要簽的;管理者另外加上「原簽核人已停用、沒人能簽」的(代簽)。
+  const isAdmin = session.role === "ADMIN";
+  const signerFilter = isAdmin ? { OR: [{ userId: session.userId }, { user: { suspendedAt: { not: null } } }] } : { userId: session.userId };
+  const proxyOf = (row: { userId: string; user: { name: string } }): ProxyFor =>
+    row.userId === session.userId ? {} : { forUserId: row.userId, forName: row.user.name };
+
   const [criteria, gateSignoffs, risks, changes] = await Promise.all([
     prisma.gateCriterionApprover.findMany({
       where: {
-        userId: session.userId,
+        ...signerFilter,
         decision: null,
         criterion: { gate: { status: { notIn: ["PASSED", "WAIVED"] }, ...boardScope } },
       },
       orderBy: { id: "asc" },
       select: {
+        userId: true,
+        user: { select: { name: true } },
         criterion: {
           select: { id: true, text: true, gate: { select: { name: true, board: { select: { id: true, name: true } } } } },
         },
       },
     }),
     prisma.gateApprover.findMany({
-      where: { userId: session.userId, decision: null, gate: { status: "PENDING", ...boardScope } },
+      where: { ...signerFilter, decision: null, gate: { status: "PENDING", ...boardScope } },
       select: {
+        userId: true,
+        user: { select: { name: true } },
         gate: {
           select: {
             id: true,
@@ -88,8 +101,10 @@ export async function listApprovalExtras(): Promise<ApprovalExtras> {
       },
     }),
     prisma.riskReviewer.findMany({
-      where: { userId: session.userId, approvedAt: null, risk: { status: "PENDING_REVIEW", ...boardScope } },
+      where: { ...signerFilter, approvedAt: null, risk: { status: "PENDING_REVIEW", ...boardScope } },
       select: {
+        userId: true,
+        user: { select: { name: true } },
         risk: {
           select: { id: true, title: true, kind: true, board: { select: { id: true, name: true } }, owner: { select: { name: true } } },
         },
@@ -112,6 +127,7 @@ export async function listApprovalExtras(): Promise<ApprovalExtras> {
 
   return {
     criteria: criteria.map((c) => ({
+      ...proxyOf(c),
       id: c.criterion.id,
       text: c.criterion.text,
       gateName: c.criterion.gate.name,
@@ -121,6 +137,7 @@ export async function listApprovalExtras(): Promise<ApprovalExtras> {
     gates: gateSignoffs.map((g) => {
       const required = g.gate.criteria.filter((c) => c.required);
       return {
+        ...proxyOf(g),
         gateId: g.gate.id,
         gateName: g.gate.name,
         boardId: g.gate.board.id,
@@ -129,6 +146,7 @@ export async function listApprovalExtras(): Promise<ApprovalExtras> {
       };
     }),
     risks: risks.map((r) => ({
+      ...proxyOf(r),
       id: r.risk.id,
       title: r.risk.title,
       kindLabel: r.risk.kind === "ISSUE" ? "議題" : "風險",
@@ -155,18 +173,19 @@ export async function getPendingApprovalCount(): Promise<number> {
   const session = await requireSession();
   const boardScope = { board: accessibleBoardWhere(session) };
   // 只數筆數,條件跟 listApprovalExtras / listApprovalQueue 一模一樣,不把整份清單撈出來。
+  const signerFilter = session.role === "ADMIN" ? { OR: [{ userId: session.userId }, { user: { suspendedAt: { not: null } } }] } : { userId: session.userId };
   const counts = await Promise.all([
     countApprovalQueue(),
     prisma.gateCriterionApprover.count({
       where: {
-        userId: session.userId,
+        ...signerFilter,
         decision: null,
         criterion: { gate: { status: { notIn: ["PASSED", "WAIVED"] }, ...boardScope } },
       },
     }),
-    prisma.gateApprover.count({ where: { userId: session.userId, decision: null, gate: { status: "PENDING", ...boardScope } } }),
+    prisma.gateApprover.count({ where: { ...signerFilter, decision: null, gate: { status: "PENDING", ...boardScope } } }),
     prisma.riskReviewer.count({
-      where: { userId: session.userId, approvedAt: null, risk: { status: "PENDING_REVIEW", ...boardScope } },
+      where: { ...signerFilter, approvedAt: null, risk: { status: "PENDING_REVIEW", ...boardScope } },
     }),
     canManageStructure(session.role) ? prisma.changeRequest.count({ where: { status: "SUBMITTED", ...boardScope } }) : Promise.resolve(0),
   ]);

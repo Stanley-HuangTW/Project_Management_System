@@ -1,5 +1,6 @@
 "use server";
 
+import { resolveProxySign, withProxyNote } from "@/lib/proxySign";
 import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import type { GateStatus, GateDecision, UserRole } from "@prisma/client";
@@ -373,15 +374,21 @@ export async function setCriterionApprovers(criterionId: string, userIds: string
 }
 
 /**
+ * 管理者可以代停用帳號的人簽(forUserId)。
  * 確認人對某一條出口條件表態(同意 / 不同意),可以寫備註;不同意一定要寫原因。
  * 只有被指定的人能表態,各簽各的;全部同意時這一條自動達成,有人不同意就是未達成。可以改。
  */
 export async function signCriterion(
   criterionId: string,
   decision: GateDecision,
-  comment: string
+  comment: string,
+  /** 管理者代停用帳號的確認人簽。 */
+  forUserId?: string
 ): Promise<{ error?: string }> {
   const session = await requireSession();
+  const resolved = await resolveProxySign(session, forUserId);
+  if ("error" in resolved) return resolved;
+  const signer = resolved.proxy?.userId ?? session.userId;
   const criterion = await prisma.gateCriterion.findUnique({
     where: { id: criterionId },
     select: { gate: { select: { boardId: true, status: true } } },
@@ -392,16 +399,17 @@ export async function signCriterion(
     return { error: "這個閘門已經放行,條件不能再改。要重新審查請先退回待審。" };
   }
   const mine = await prisma.gateCriterionApprover.findUnique({
-    where: { criterionId_userId: { criterionId, userId: session.userId } },
+    where: { criterionId_userId: { criterionId, userId: signer } },
   });
-  if (!mine) return { error: "你不是這一條的確認人" };
-  const note = comment.trim();
-  if (decision === "REJECTED" && !note) return { error: "不同意要寫原因,負責的人才知道要補什麼" };
-  if (note.length > 2000) return { error: "備註太長了(上限 2000 字)" };
+  if (!mine) return { error: resolved.proxy ? "原簽核人不是這一條的確認人" : "你不是這一條的確認人" };
+  const typed = comment.trim();
+  if (decision === "REJECTED" && !typed) return { error: "不同意要寫原因,負責的人才知道要補什麼" };
+  if (typed.length > 2000) return { error: "備註太長了(上限 2000 字)" };
+  const note = withProxyNote(typed, resolved.proxy);
 
   await prisma.$transaction(async (tx) => {
     await tx.gateCriterionApprover.update({
-      where: { criterionId_userId: { criterionId, userId: session.userId } },
+      where: { criterionId_userId: { criterionId, userId: signer } },
       data: { decision, decidedAt: new Date(), comment: note || null },
     });
     const all = await tx.gateCriterionApprover.findMany({ where: { criterionId }, select: { decision: true } });
@@ -410,6 +418,7 @@ export async function signCriterion(
       data: { met: metFromDecisions(all.map((a) => a.decision)) === true },
     });
   });
+  if (resolved.proxy) await logAudit("GATE", session.userId, `代停用帳號的 ${resolved.proxy.name} 確認出口條件(${decision === "APPROVED" ? "同意" : "不同意"})`, criterion.gate.boardId);
   await notifyCriterionSigned(criterionId, session.userId, decision === "APPROVED", note || null);
   revalidatePath(`/boards/${criterion.gate.boardId}`);
   revalidatePath("/approvals");
@@ -498,26 +507,33 @@ export async function reopenGate(gateId: string): Promise<{ error?: string }> {
 export async function signGate(
   gateId: string,
   decision: GateDecision,
-  comment: string
+  comment: string,
+  /** 管理者代停用帳號的簽核人簽。 */
+  forUserId?: string
 ): Promise<{ error?: string }> {
   const session = await requireSession();
+  const resolved = await resolveProxySign(session, forUserId);
+  if ("error" in resolved) return resolved;
+  const signer = resolved.proxy?.userId ?? session.userId;
   const boardId = await gateBoardId(gateId);
   if (!boardId) return { error: "找不到這個閘門" };
   await requireBoardAccess(boardId, session);
 
   const approver = await prisma.gateApprover.findUnique({
-    where: { gateId_userId: { gateId, userId: session.userId } },
+    where: { gateId_userId: { gateId, userId: signer } },
   });
-  if (!approver) return { error: "你不是這個閘門的簽核人" };
+  if (!approver) return { error: resolved.proxy ? "原簽核人不是這個閘門的簽核人" : "你不是這個閘門的簽核人" };
 
   const gate = await prisma.gate.findUnique({ where: { id: gateId }, select: { status: true } });
   if (gate?.status !== "PENDING") return { error: "這個閘門目前不在待審狀態" };
 
+  const note = withProxyNote(comment.trim(), resolved.proxy);
   await prisma.gateApprover.update({
-    where: { gateId_userId: { gateId, userId: session.userId } },
-    data: { decision, decidedAt: new Date(), comment: comment.trim() || null },
+    where: { gateId_userId: { gateId, userId: signer } },
+    data: { decision, decidedAt: new Date(), comment: note || null },
   });
-  await notifyGateSigned(gateId, session.userId, decision === "APPROVED", comment.trim() || null);
+  if (resolved.proxy) await logAudit("GATE", session.userId, `代停用帳號的 ${resolved.proxy.name} 簽核閘門(${decision === "APPROVED" ? "同意" : "不同意"})`, boardId);
+  await notifyGateSigned(gateId, session.userId, decision === "APPROVED", note || null);
   revalidatePath(`/boards/${boardId}`);
   return {};
 }
