@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardWithData } from "@/shared/types/board";
-import { computeProtoUsage, findOverload, machineLoadColor, type ProtoUsageUnit } from "./protoUsage";
+import { computeProtoDailyLoad, computeProtoUsage, findOverload, machineLoadColor, type ProtoUsageUnit } from "./protoUsage";
 import type { WeekColumn } from "./workload";
 
 const item = (id: string, name: string, start: string | null, days: number | null, groupId = "g1") => ({
@@ -242,5 +242,22 @@ describe("findOverload", () => {
 
   it("skips unscheduled items", () => {
     expect(findOverload([entry("a", 100, "2026-10-05", "2026-10-09"), entry("b", 100, null, null)])).toBeNull();
+  });
+});
+
+describe("computeProtoDailyLoad(甘特圖下方的樣機使用負載)", () => {
+  const items = board().items;
+
+  it("每台樣機每天 = 用到它的工作項百分比相加;沒給百分比算 100", () => {
+    const load = computeProtoDailyLoad(items, { i1: ["m1"], i2: ["m1", "m2"], i3: ["m1"] }, { i2: { m1: 50 } }, "s", "d");
+    expect(load.get("m1")!.get("2026-10-05")).toBe(100);
+    expect(load.get("m1")!.get("2026-10-07")).toBe(150);
+    expect(load.get("m1")!.get("2026-10-10")).toBeUndefined();
+    expect(load.get("m2")!.get("2026-10-07")).toBe(100);
+  });
+
+  it("沒排日期的工作項不算;沒有任何工作項用的樣機不出現", () => {
+    expect(computeProtoDailyLoad(items, { i3: ["m1"] }, undefined, "s", "d").size).toBe(0);
+    expect(computeProtoDailyLoad(items, {}, undefined, "s", "d").size).toBe(0);
   });
 });

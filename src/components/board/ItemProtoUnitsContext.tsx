@@ -18,6 +18,8 @@ export type ProtoUnitsData = {
   options: ProtoUnitOption[];
   /** 工作項 id → 它用到的樣機 id(只含看得到的工作項)。 */
   byItem: Record<string, string[]>;
+  /** 工作項 id → 樣機 id → 佔用百分比(甘特圖的樣機使用負載用);沒給的算 100。 */
+  pctByItem?: Record<string, Record<string, number>>;
 };
 
 const Ctx = createContext<ProtoUnitsData | null>(null);

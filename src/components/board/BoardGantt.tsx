@@ -38,6 +38,7 @@ import {
   CornerDownRight,
   Box,
 } from "lucide-react";
+import { computeProtoDailyLoad } from "@/lib/protoUsage";
 import { useItemProtoUnits } from "./ItemProtoUnitsContext";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
@@ -925,6 +926,13 @@ export function BoardGantt({
   }, [board.items, startColumnId, durationColumnId, personColumnIds, durationMode, holidaySet, ownerDefaultPct]);
 
   const usersWithLoad = users.filter((u) => (dailyLoad.get(u.id)?.size ?? 0) > 0);
+
+  // 樣機使用負載:每台樣機每天被工作項佔用幾 %,列在人員負載下面。
+  const protoLoad = useMemo(() => {
+    if (!protoUnits || !startColumnId || !durationColumnId) return new Map<string, Map<string, number>>();
+    return computeProtoDailyLoad(board.items, protoUnits.byItem, protoUnits.pctByItem, startColumnId, durationColumnId, durationMode, holidaySet);
+  }, [board.items, protoUnits, startColumnId, durationColumnId, durationMode, holidaySet]);
+  const protosWithLoad = (protoUnits?.options ?? []).filter((o) => (protoLoad.get(o.id)?.size ?? 0) > 0);
 
   const itemById = useMemo(() => new Map(board.items.map((i) => [i.id, i])), [board.items]);
 
@@ -2303,6 +2311,50 @@ export function BoardGantt({
                   <div className="flex shrink-0">
                     {days.map((d) => {
                       const load = dailyLoad.get(u.id)?.get(toIsoDate(d)) ?? 0;
+                      const bg =
+                        load === 0
+                          ? (dayShade(d) ?? "transparent")
+                          : load > 100
+                            ? "#e2445c"
+                            : "#00c875";
+                      return (
+                        <div
+                          key={toIsoDate(d)}
+                          title={load > 0 ? `${formatDay(d)}: ${load}%` : undefined}
+                          className="shrink-0 border-r border-neutral-100 dark:border-neutral-700"
+                          style={{
+                            width: dayWidth,
+                            height: 24,
+                            backgroundColor: bg,
+                            opacity: load > 0 ? Math.min(1, 0.35 + load / 200) : 1,
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {protosWithLoad.length > 0 && (
+            <div data-proto-load>
+              <div className="flex border-t-2 border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 px-2 py-1.5 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                樣機使用負載
+                <span className="ml-2 font-normal text-neutral-400 dark:text-neutral-500">使用它的工作項百分比相加;紅色 = 超過 100%(同一天重疊)</span>
+              </div>
+              {protosWithLoad.map((unit) => (
+                <div key={unit.id} data-proto-load-row={unit.id} className="flex items-stretch border-b border-neutral-100 dark:border-neutral-700">
+                  <div
+                    className="sticky left-0 z-10 flex shrink-0 items-center bg-white dark:bg-neutral-900 px-2 py-1.5 text-sm"
+                    style={{ width: labelWidth }}
+                    title={unit.label}
+                  >
+                    <span className="truncate">{unit.label}</span>
+                  </div>
+                  <div className="flex shrink-0">
+                    {days.map((d) => {
+                      const load = protoLoad.get(unit.id)?.get(toIsoDate(d)) ?? 0;
                       const bg =
                         load === 0
                           ? (dayShade(d) ?? "transparent")
