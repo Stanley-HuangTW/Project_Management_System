@@ -180,8 +180,9 @@ export async function buildExpenseBudgetWorkbook(input: ExpenseBudgetWorkbookInp
   ws.getCell(r, 1).font = { bold: true, size: 12 };
   r++;
   const sh = ws.getRow(r);
+  ws.mergeCells(r, 2, r, 3);
   ws.mergeCells(r, 4, r, 5);
-  [[1, "關卡"], [2, "簽核人 / 系統上的狀態"], [3, ""], [4, "簽名"], [6, "日期"]].forEach(([c, h]) => {
+  [[1, "關卡"], [2, "簽核人 / 系統上的狀態"], [4, "簽名"], [6, "日期"]].forEach(([c, h]) => {
     const cell = sh.getCell(c as number);
     cell.value = h as string;
     cell.font = { bold: true };
