@@ -20,11 +20,12 @@ import {
   type ManualInput,
 } from "@/systems/expense/lib/expenseBudget";
 import { applyManualBudgetLines, loadBudgetLines, loadManualCells } from "@/systems/expense/lib/expenseBudgetServer";
-import { canSignNow, currentStep, planSteps, progressText, stepDisplayLabel, type ExpenseRequestStatus, type ExpenseStepKind } from "@/systems/expense/lib/expense";
+import { allSuspended, canSignNow, currentStep, planSteps, progressText, stepDisplayLabel, type ExpenseRequestStatus, type ExpenseStepKind } from "@/systems/expense/lib/expense";
 import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import { viaNameOf } from "@/shared/lib/delegation";
+import { asPickerUser } from "@/shared/lib/suspension";
 import { buildExpenseBudgetWorkbook } from "@/systems/expense/lib/expenseBudgetWorkbook";
-import { loadDefaultDefs, nreRequesterProblem, requireExpenseActor, resolveSteps } from "@/systems/expense/lib/expenseServer";
+import { approvalRecipients, loadDefaultDefs, loadSignContext, nreRequesterProblem, pendingBudgetIdsFor, requireExpenseActor, resolveSteps } from "@/systems/expense/lib/expenseServer";
 import type { ExpenseStepDto } from "@/systems/expense/actions/expense";
 
 type Result = { error?: string };
@@ -59,8 +60,10 @@ function visibleWhere(viewer: { userId: string; role: string }) {
 
 async function toDtos(rows: Awaited<ReturnType<typeof prisma.expenseBudgetRequest.findMany<{ include: typeof include }>>>, viewer: { userId: string; role: string }): Promise<ExpenseBudgetDto[]> {
   const ids = [...new Set(rows.flatMap((r) => [...(r.applicantId ? [r.applicantId] : []), ...r.steps.flatMap((s) => [...s.approverIds, ...(s.decidedById ? [s.decidedById] : [])])]))];
-  const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
+  const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, suspendedAt: true } }) : [];
   const nameOf = new Map(users.map((u) => [u.id, u.name]));
+  const approverNameOf = new Map(users.map((u) => [u.id, asPickerUser(u).name]));
+  const signContext = await loadSignContext(viewer.userId);
   return rows.map((r) => {
     const steps: ExpenseStepDto[] = r.steps.map((s) => ({
       order: s.order,
@@ -68,7 +71,7 @@ async function toDtos(rows: Awaited<ReturnType<typeof prisma.expenseBudgetReques
       kindLabel: stepDisplayLabel(s),
       label: s.label,
       approverIds: s.approverIds,
-      approverNames: s.approverIds.map((id) => nameOf.get(id) ?? "(已刪除的帳號)"),
+      approverNames: s.approverIds.map((id) => approverNameOf.get(id) ?? "(已刪除的帳號)"),
       decision: s.decision,
       comment: s.comment,
       decidedByName: s.decidedById ? (nameOf.get(s.decidedById) ?? "(已刪除的帳號)") : null,
@@ -92,7 +95,7 @@ async function toDtos(rows: Awaited<ReturnType<typeof prisma.expenseBudgetReques
       decidedAt: r.decidedAt?.toISOString() ?? null,
       steps,
       progress: progressText(steps, status),
-      canSign: canSignNow(steps, status, viewer.userId),
+      canSign: canSignNow(steps, status, signContext, r.applicantId),
       canCancel: (mine || viewer.role === "ADMIN") && status === "PENDING",
     };
   });
@@ -142,7 +145,7 @@ export async function exportExpenseBudgetRequest(id: string): Promise<{ filename
 export async function listMyPendingBudgetSignatures(): Promise<ExpenseBudgetDto[]> {
   const session = await requireExpenseActor();
   const rows = await prisma.expenseBudgetRequest.findMany({
-    where: { status: "PENDING", steps: { some: { approverIds: { has: session.userId }, decision: null } } },
+    where: { id: { in: await pendingBudgetIdsFor(session.userId) } },
     orderBy: { submittedAt: "asc" },
     include,
   });
@@ -274,7 +277,7 @@ export async function submitExpenseBudgetRequest(boardId: string, note: string, 
   await logAudit("APPROVAL", session.userId, `送出專案預算申請 ${label}:${lines.length} 列,增減合計 ${total} 元,${status === "APPROVED" ? "不需要簽核,直接核准並帶入預算" : `共 ${plan.steps.length} 關`}`, boardId);
   if (plan.steps[0]) {
     await notifyApproval({
-      userIds: plan.steps[0].approverIds,
+      userIds: await approvalRecipients(plan.steps[0].approverIds, session.userId),
       actorId: session.userId,
       message: `${session.name}送出專案預算申請 ${label}(增減 ${total.toLocaleString("zh-TW")} 元),等你簽核`,
       link: `/expense/budget/${created.id}`,
@@ -293,6 +296,8 @@ export async function decideExpenseBudgetRequest(id: string, decision: "APPROVED
   if (decision === "REJECTED" && !reason) return { error: "退回要寫原因,申請人才知道要補什麼" };
   if (reason.length > 4000) return { error: "內容太長了(上限 4000 字)" };
 
+  const signContext = await loadSignContext(session.userId);
+  let standIn = false;
   let result: Result & { req?: { number: number; boardId: string; boardName: string; applicantId: string | null; total: number }; next?: string[]; done?: "APPROVED" | "REJECTED" };
   try {
     result = await prisma.$transaction(
@@ -300,8 +305,9 @@ export async function decideExpenseBudgetRequest(id: string, decision: "APPROVED
         await tx.$queryRaw`SELECT id FROM "ExpenseBudgetRequest" WHERE id = ${id} FOR UPDATE`;
         const req = await tx.expenseBudgetRequest.findUnique({ where: { id }, include: { board: { select: { name: true } }, steps: { orderBy: { order: "asc" } } } });
         if (!req) return { error: "找不到這張預算申請單" };
-        if (!canSignNow(req.steps, req.status as ExpenseRequestStatus, session.userId)) return { error: "現在還沒輪到你簽,或這張已經處理過了" };
+        if (!canSignNow(req.steps, req.status as ExpenseRequestStatus, signContext, req.applicantId)) return { error: "現在還沒輪到你簽,或這張已經處理過了" };
         const step = currentStep(req.steps)!;
+        standIn = allSuspended(step.approverIds, signContext.suspended) && !step.approverIds.includes(session.userId);
         const info = { number: req.number, boardId: req.boardId, boardName: req.board.name, applicantId: req.applicantId, total: req.total };
         await tx.expenseBudgetStep.update({ where: { id: step.id }, data: { decision, comment: reason, viaName: viaNameOf(session), decidedById: session.userId, decidedAt: new Date() } });
         if (decision === "REJECTED") {
@@ -327,11 +333,11 @@ export async function decideExpenseBudgetRequest(id: string, decision: "APPROVED
   await logAudit(
     "APPROVAL",
     session.userId,
-    `${decision === "APPROVED" ? "核准" : "退回"}專案預算申請 ${label}${reason ? `:${reason}` : ""}${result.done === "APPROVED" ? ",已帶入專案的核准預算" : ""}`,
+    `${decision === "APPROVED" ? "核准" : "退回"}專案預算申請 ${label}${standIn ? "(原簽核人帳號停用,管理者代簽)" : ""}${reason ? `:${reason}` : ""}${result.done === "APPROVED" ? ",已帶入專案的核准預算" : ""}`,
     result.req.boardId
   );
   if (result.next) {
-    await notifyApproval({ userIds: result.next, actorId: session.userId, message: `專案預算申請 ${label} 輪到你簽核`, link: `/expense/budget/${id}` });
+    await notifyApproval({ userIds: await approvalRecipients(result.next, result.req?.applicantId ?? null), actorId: session.userId, message: `專案預算申請 ${label} 輪到你簽核`, link: `/expense/budget/${id}` });
   } else if (result.done && result.req.applicantId) {
     await notifyApproval({
       userIds: [result.req.applicantId],

@@ -7,6 +7,7 @@ import {
   EXPENSE_TYPE_LABELS,
   NRE_SUBJECT_HINT,
   NRE_TO_EXPENSE_TYPE,
+  canActAsApprover,
   canSignNow,
   currentStep,
   needsReapproval,
@@ -198,10 +199,22 @@ describe("簽核進度", () => {
   });
 
   it("只有輪到的那一關的簽核人現在能簽;後面的關不能搶先", () => {
-    expect(canSignNow(steps, "PENDING", "pl")).toBe(true);
-    expect(canSignNow(steps, "PENDING", "supervisor")).toBe(false);
-    expect(canSignNow(steps, "PENDING", "pm")).toBe(false);
-    expect(canSignNow(steps, "APPROVED", "pl")).toBe(false);
+    const as = (userId: string) => ({ userId, isAdmin: false, suspended: new Set<string>() });
+    expect(canSignNow(steps, "PENDING", as("pl"), "applicant")).toBe(true);
+    expect(canSignNow(steps, "PENDING", as("supervisor"), "applicant")).toBe(false);
+    expect(canSignNow(steps, "PENDING", as("pm"), "applicant")).toBe(false);
+    expect(canSignNow(steps, "APPROVED", as("pl"), "applicant")).toBe(false);
+  });
+
+  it("輪到的簽核人帳號全部停用:管理者代簽;申請人與一般人不行;還有人能簽時管理者不能代", () => {
+    const suspended = new Set(["pl"]);
+    const admin = { userId: "root", isAdmin: true, suspended };
+    expect(canSignNow(steps, "PENDING", admin, "applicant")).toBe(true);
+    expect(canSignNow(steps, "PENDING", admin, "root")).toBe(false);
+    expect(canSignNow(steps, "PENDING", { ...admin, isAdmin: false }, "applicant")).toBe(false);
+    expect(canSignNow(steps, "PENDING", { ...admin, suspended: new Set<string>() }, "applicant")).toBe(false);
+    expect(canActAsApprover(["pl", "other"], admin, "applicant")).toBe(false);
+    expect(canActAsApprover([], admin, "applicant")).toBe(false);
   });
 
   it("進度文字", () => {

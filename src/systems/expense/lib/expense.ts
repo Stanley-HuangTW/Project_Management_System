@@ -222,7 +222,13 @@ export function formatExpenseNumber(n: number): string {
 }
 
 /** 解析好的一關:設定、顯示名稱、這一關誰能簽(userId;專案角色是這個專案上掛了角色的人,組織單位是主管與可代簽的副主管…)。 */
-export type ResolvedStep = { def: StepDef; label: string; holders: string[] };
+export type ResolvedStep = {
+  def: StepDef;
+  label: string;
+  holders: string[];
+  /** 這一關本來有人,但全部都停用了(holders 是空的):提示要改指定,不是「還沒設定」。 */
+  suspendedOnly?: boolean;
+};
 
 export type PlannedStep = { order: number; kind: ExpenseStepKind; label: string; approverIds: string[] };
 
@@ -235,6 +241,10 @@ export type StepPlan = {
 };
 
 function problemOf(step: ResolvedStep): string {
+  if (step.suspendedOnly) {
+    const where = step.def.kind === "ROLE" ? "專案管理系統的「分組角色設定」" : step.def.kind === "ORG_UNIT" ? "組織架構圖" : "「簽核設定」";
+    return `「${step.label}」指定的人帳號已停用,請到${where}改指定其他人`;
+  }
   switch (step.def.kind) {
     case "ROLE":
       return `這個專案還沒有設定「${step.label}」,請到專案管理系統的「分組角色設定」指定`;
@@ -306,11 +316,24 @@ export function currentStep<T extends StepState>(steps: T[]): T | null {
   return null;
 }
 
-/** 這個人現在能不能簽這張(輪到的那一關、而且他是那一關的簽核人之一)。 */
-export function canSignNow(steps: StepState[], status: ExpenseRequestStatus, userId: string): boolean {
+export type SignContext = { userId: string; isAdmin: boolean; suspended: ReadonlySet<string> };
+
+/**
+ * 這個人能不能簽「簽核人是這幾位」的那一關:他是其中一位;或者這幾位的帳號全部停用了(送出後才停用),
+ * 由管理者代簽,單子才不會卡住。申請人不能用這個方式簽自己的單。
+ */
+export function canActAsApprover(approverIds: string[], ctx: SignContext, applicantId: string | null): boolean {
+  if (approverIds.includes(ctx.userId)) return true;
+  return ctx.isAdmin && ctx.userId !== applicantId && allSuspended(approverIds, ctx.suspended);
+}
+
+export const allSuspended = (approverIds: string[], suspended: ReadonlySet<string>): boolean => approverIds.length > 0 && approverIds.every((id) => suspended.has(id));
+
+/** 這個人現在能不能簽這張(輪到的那一關、而且能當那一關的簽核人,見 canActAsApprover)。 */
+export function canSignNow(steps: StepState[], status: ExpenseRequestStatus, ctx: SignContext, applicantId: string | null): boolean {
   if (status !== "PENDING") return false;
   const cur = currentStep(steps);
-  return !!cur && cur.approverIds.includes(userId);
+  return !!cur && canActAsApprover(cur.approverIds, ctx, applicantId);
 }
 
 /** 「PM 已簽 → 目前等 PL → 直屬主管」這樣的一句進度。 */

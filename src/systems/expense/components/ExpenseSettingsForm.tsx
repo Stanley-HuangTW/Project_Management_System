@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { pickable } from "@/shared/lib/suspension";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, RotateCcw, X } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
@@ -100,7 +101,7 @@ function StepListEditor({ steps, onChange, lists }: { steps: StepDef[]; onChange
               {s.kind === "USER" && (
                 <select value={s.userId} onChange={(e) => patch(n, { ...s, userId: e.target.value })} className={inputClass} data-field="user" aria-label="指定人員">
                   <option value="">(選人)</option>
-                  {lists.users.map((u) => (
+                  {pickable(lists.users, s.userId).map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.name}
                     </option>
@@ -354,7 +355,7 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
               data-field="spendUser"
             >
               <option value="">(加入一個人)</option>
-              {initial.users
+              {pickable(initial.users)
                 .filter((u) => !spendView.userIds.includes(u.id))
                 .map((u) => (
                   <option key={u.id} value={u.id}>

@@ -18,6 +18,7 @@ import { loadNreSubItems } from "@/shared/lib/nreSubItemsServer";
 import { loadCategoryInfo } from "@/shared/lib/expenseCategoryInfoServer";
 import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { viaNameOf } from "@/shared/lib/delegation";
+import { asPickerUser } from "@/shared/lib/suspension";
 import { DEFAULT_CATEGORY_INFO, MAX_CATEGORY_DETAIL, MAX_CATEGORY_NAME } from "@/shared/lib/expenseSubjects";
 import { NRE_CATEGORIES_OF_EXPENSE_TYPE, expenseTypeOfNreCategory, type NreSubItemInfo } from "@/shared/lib/nreSubItems";
 import { checkPhaseBudget, phaseBudgetWarning, type PhaseBudgetCheck } from "@/systems/expense/lib/expensePhaseBudget";
@@ -28,6 +29,8 @@ import {
   MAX_SUBJECTS_PER_TYPE,
   NRE_SUBJECT_HINT,
   NRE_TO_EXPENSE_TYPE,
+  allSuspended,
+  canActAsApprover,
   canSignNow,
   currentStep,
   describeLines,
@@ -63,6 +66,8 @@ import {
   describeDefs,
   loadDefaultDefs,
   loadStepNames,
+  approvalRecipients,
+  loadSignContext,
   pendingSettlementIdsFor,
   resolveSettlementApprovers,
   nreRequesterProblem,
@@ -212,8 +217,11 @@ async function toDtos(
   viewer: { userId: string; role: string }
 ): Promise<ExpenseRequestDto[]> {
   const ids = [...new Set(rows.flatMap((r) => [...r.steps.flatMap((s) => s.approverIds), ...r.settleApproverIds, ...(r.settleDecidedById ? [r.settleDecidedById] : [])]))];
-  const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
+  const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, suspendedAt: true } }) : [];
   const nameOf = new Map(users.map((u) => [u.id, u.name]));
+  // 指定中的簽核人停用了要看得出來(名字後面「(停用)」);已經簽完的紀錄照原名。
+  const approverNameOf = new Map(users.map((u) => [u.id, asPickerUser(u).name]));
+  const signContext = await loadSignContext(viewer.userId);
   const phaseIds = [...new Set(rows.flatMap((r) => (r.phaseId ? [r.phaseId] : [])))];
   const phases = phaseIds.length ? await prisma.budgetPhase.findMany({ where: { id: { in: phaseIds } }, select: { id: true, name: true } }) : [];
   const phaseNameOf = new Map(phases.map((p) => [p.id, p.name]));
@@ -226,7 +234,7 @@ async function toDtos(
       kindLabel: stepDisplayLabel(s),
       label: s.label,
       approverIds: s.approverIds,
-      approverNames: s.approverIds.map((id) => nameOf.get(id) ?? "(已刪除的帳號)"),
+      approverNames: s.approverIds.map((id) => approverNameOf.get(id) ?? "(已刪除的帳號)"),
       decision: s.decision,
       comment: s.comment,
       decidedByName: s.decidedBy?.name ?? null,
@@ -270,19 +278,19 @@ async function toDtos(
       actualDate: r.actualDate,
       settlementNote: r.settlementNote,
       settledAt: r.settledAt?.toISOString() ?? null,
-      settleApproverNames: r.settleApproverIds.map((id) => nameOf.get(id) ?? "(已刪除的帳號)"),
+      settleApproverNames: r.settleApproverIds.map((id) => approverNameOf.get(id) ?? "(已刪除的帳號)"),
       settleComment: r.settleComment,
       settleDecidedByName: r.settleDecidedById ? (nameOf.get(r.settleDecidedById) ?? "(已刪除的帳號)") : null,
       settleDecidedAt: r.settleDecidedAt?.toISOString() ?? null,
       settleViaName: r.settleViaName,
-      canSignSettlement: status === "SETTLING" && r.settleApproverIds.includes(viewer.userId),
+      canSignSettlement: status === "SETTLING" && canActAsApprover(r.settleApproverIds, signContext, r.applicantId),
       canWithdrawSettlement: mine && status === "SETTLING",
       committed: !!r.commitmentId && (status === "APPROVED" || status === "SETTLING"),
       attachments: r.expense?.attachments ?? [],
       canAttach: (mine || isAdmin) && status === "SETTLED",
       steps,
       progress: progressText(steps, status),
-      canSign: canSignNow(steps, status, viewer.userId),
+      canSign: canSignNow(steps, status, signContext, r.applicantId),
       canEdit: mine && (status === "DRAFT" || status === "REJECTED"),
       canSettle: mine && status === "APPROVED",
       canCancel: (mine || isAdmin) && (status === "PENDING" || status === "APPROVED"),
@@ -640,7 +648,7 @@ export async function submitExpenseRequest(id: string): Promise<Result & { statu
   );
   if (plan.steps[0]) {
     await notifyApproval({
-      userIds: plan.steps[0].approverIds,
+      userIds: await approvalRecipients(plan.steps[0].approverIds, session.userId),
       actorId: session.userId,
       message: `${session.name}送出費用申請 ${label}(${req.amount} 元),等你簽核`,
       link: `/expense/${id}`,
@@ -658,14 +666,17 @@ export async function decideExpenseRequest(id: string, decision: "APPROVED" | "R
   const reason = comment.trim();
   if (decision === "REJECTED" && !reason) return { error: "退回要寫原因,申請人才知道要補什麼" };
   if (reason.length > 4000) return { error: "內容太長了(上限 4000 字)" };
+  const signContext = await loadSignContext(session.userId);
+  let standIn = false;
 
   const result = await prisma.$transaction(
     async (tx): Promise<Result & { req?: { number: number; title: string; applicantId: string | null; boardId: string }; next?: string[]; done?: "APPROVED" | "REJECTED" }> => {
       await tx.$queryRaw`SELECT id FROM "ExpenseRequest" WHERE id = ${id} FOR UPDATE`;
       const req = await tx.expenseRequest.findUnique({ where: { id }, include: { steps: { orderBy: { order: "asc" } } } });
       if (!req) return { error: "找不到這張申請單" };
-      if (!canSignNow(req.steps, req.status, session.userId)) return { error: "現在還沒輪到你簽,或這張已經處理過了" };
+      if (!canSignNow(req.steps, req.status, signContext, req.applicantId)) return { error: "現在還沒輪到你簽,或這張已經處理過了" };
       const step = currentStep(req.steps)!;
+      standIn = allSuspended(step.approverIds, signContext.suspended) && !step.approverIds.includes(session.userId);
       const isLast = decision === "APPROVED" && !req.steps.some((s) => s.order > step.order && s.decision === null);
       // 最後一關簽完要在預算裡記「已承諾」:沒地方記就不能核准(先檢查,免得簽了又沒記到)。
       if (isLast && !(await resolveLedgerItemId(req, tx))) return { error: NO_LEDGER_ITEM };
@@ -693,7 +704,7 @@ export async function decideExpenseRequest(id: string, decision: "APPROVED" | "R
   await logAudit(
     "APPROVAL",
     session.userId,
-    `${decision === "APPROVED" ? "核准" : "退回"}費用申請 ${label}${reason ? `:${reason}` : ""}`,
+    `${decision === "APPROVED" ? "核准" : "退回"}費用申請 ${label}${standIn ? "(原簽核人帳號停用,管理者代簽)" : ""}${reason ? `:${reason}` : ""}`,
     result.req.boardId
   );
   const link = `/expense/${id}`;
@@ -702,7 +713,7 @@ export async function decideExpenseRequest(id: string, decision: "APPROVED" | "R
   } else if (result.done === "APPROVED" && result.req.applicantId) {
     await notifyApproval({ userIds: [result.req.applicantId], actorId: session.userId, message: `你的費用申請 ${label} 已核准,可以開始執行並於事後核銷`, link });
   } else if (result.next) {
-    await notifyApproval({ userIds: result.next, actorId: session.userId, message: `費用申請 ${label} 輪到你簽核`, link });
+    await notifyApproval({ userIds: await approvalRecipients(result.next, result.req.applicantId), actorId: session.userId, message: `費用申請 ${label} 輪到你簽核`, link });
   }
   revalidatePath("/expense");
   revalidatePath(link);
@@ -832,7 +843,7 @@ export async function settleExpenseRequest(id: string, input: SettlementInput): 
   if (result.waiting) {
     await logAudit("COST", session.userId, `送出費用申請 ${label} 的核銷:核准 ${result.req.amount} → 實際 ${actualAmount} 元,超過預估,等再次同意`, result.req.boardId);
     await notifyApproval({
-      userIds: result.waiting,
+      userIds: await approvalRecipients(result.waiting, session.userId),
       actorId: session.userId,
       message: `${session.name}的費用申請 ${label} 核銷實際 ${actualAmount.toLocaleString("zh-TW")} 元,超過核准的 ${result.req.amount.toLocaleString("zh-TW")} 元,等你再次同意`,
       link: `/expense/${id}`,
@@ -873,13 +884,16 @@ export async function decideExpenseSettlement(id: string, decision: "APPROVED" |
   const reason = comment.trim();
   if (decision === "REJECTED" && !reason) return { error: "退回要寫原因,申請人才知道要補什麼" };
   if (reason.length > 4000) return { error: "內容太長了(上限 4000 字)" };
+  const signContext = await loadSignContext(session.userId);
+  let standIn = false;
 
   const result = await prisma.$transaction(
     async (tx): Promise<Result & { req?: { number: number; title: string; boardId: string; applicantId: string | null; actualAmount: number } }> => {
       await tx.$queryRaw`SELECT id FROM "ExpenseRequest" WHERE id = ${id} FOR UPDATE`;
       const req = await tx.expenseRequest.findUnique({ where: { id } });
       if (!req) return { error: "找不到這張申請單" };
-      if (req.status !== "SETTLING" || !req.settleApproverIds.includes(session.userId)) return { error: "現在還沒輪到你簽,或這張已經處理過了" };
+      if (req.status !== "SETTLING" || !canActAsApprover(req.settleApproverIds, signContext, req.applicantId)) return { error: "現在還沒輪到你簽,或這張已經處理過了" };
+      standIn = !req.settleApproverIds.includes(session.userId);
       const actualAmount = req.actualAmount ?? 0;
       const info = { number: req.number, title: req.title, boardId: req.boardId, applicantId: req.applicantId, actualAmount };
       const decided = { settleComment: reason, settleDecidedById: session.userId, settleDecidedAt: new Date(), settleViaName: viaNameOf(session) };
@@ -902,7 +916,7 @@ export async function decideExpenseSettlement(id: string, decision: "APPROVED" |
   await logAudit(
     "APPROVAL",
     session.userId,
-    `${decision === "APPROVED" ? "再次同意" : "退回"}費用申請 ${label} 的核銷(實際 ${result.req.actualAmount} 元,超過預估)${reason ? `:${reason}` : ""}`,
+    `${decision === "APPROVED" ? "再次同意" : "退回"}費用申請 ${label} 的核銷(實際 ${result.req.actualAmount} 元,超過預估)${standIn ? "(原簽核人帳號停用,管理者代簽)" : ""}${reason ? `:${reason}` : ""}`,
     result.req.boardId
   );
   await notifyApproval({
@@ -1080,7 +1094,8 @@ export type ExpenseSettingsDto = {
   manpower: { code: string; label: string; detail: string };
   /** 設定時可以選的:組織單位(含主管名字)、人員、專案角色。 */
   orgUnits: { id: string; name: string; headName: string | null }[];
-  users: { id: string; name: string }[];
+  /** 停用的人名字後面標「(停用)」、suspended = true(不能新選,已經選著的照樣顯示)。 */
+  users: { id: string; name: string; suspended: boolean }[];
   roles: { role: GroupRole; label: string }[];
 };
 
@@ -1090,8 +1105,8 @@ export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
     loadDefaultDefs(),
     loadTypeConfigs(),
     loadTypeSubjects(),
-    prisma.user.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    prisma.orgNode.findMany({ select: { id: true, name: true, head: { select: { name: true } } }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
+    prisma.user.findMany({ select: { id: true, name: true, suspendedAt: true }, orderBy: { name: "asc" } }),
+    prisma.orgNode.findMany({ select: { id: true, name: true, head: { select: { name: true, suspendedAt: true } } }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
   ]);
   const info = EXPENSE_CATEGORY_INFO;
   const categoryInfo = await loadCategoryInfo();
@@ -1115,8 +1130,8 @@ export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
       subjects: subjects[type],
     })),
     manpower: { code: info.MANPOWER.code, label: info.MANPOWER.name, detail: info.MANPOWER.detail },
-    orgUnits: orgs.map((o) => ({ id: o.id, name: o.name, headName: o.head?.name ?? null })),
-    users,
+    orgUnits: orgs.map((o) => ({ id: o.id, name: o.name, headName: o.head ? asPickerUser(o.head).name : null })),
+    users: users.map(asPickerUser),
     roles: EXPENSE_ROLES.map((role) => ({ role, label: ROLE_STEP_LABELS[role] })),
   };
 }

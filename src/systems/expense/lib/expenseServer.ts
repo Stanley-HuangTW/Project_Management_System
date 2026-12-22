@@ -4,13 +4,17 @@ import { getSession, requireSession } from "@/shared/lib/session";
 import type { SessionPayload } from "@/shared/lib/jwt";
 import { UserError } from "@/shared/lib/userError";
 import { managerChain } from "@/shared/lib/approvalLevels";
+import { skipSuspendedSupervisors } from "@/shared/lib/suspension";
 import { canViewBudgetOn } from "@/lib/budgetAccessServer";
 import { loadAllSubjectDefs } from "@/shared/lib/expenseSubjectsServer";
 import { DEFAULT_SPEND_VIEW, spendScope, type SpendScope, type SpendViewConfig } from "@/systems/expense/lib/expenseSpend";
 import {
   EXPENSE_TYPES,
   MAX_SUPERVISOR_LEVEL,
-  currentStep,
+  allSuspended,
+  canActAsApprover,
+  canSignNow,
+  type SignContext,
   defaultStepDefs,
   legacyStepDefs,
   normalizeStepDefs,
@@ -156,7 +160,9 @@ export async function resolveSteps(defs: StepDef[], ctx: { boardId: string; grou
     needChain ? prisma.user.findMany({ select: { id: true, supervisorId: true } }) : [],
     loadStepNames(defs),
   ]);
-  const chain = needChain ? managerChain(chainUsers, ctx.applicantId, MAX_SUPERVISOR_LEVEL) : [];
+  const suspended = await loadSuspendedIds();
+  // 停用的人不能簽:主管鏈上跳過他,由上一層主管簽。
+  const chain = needChain ? managerChain(skipSuspendedSupervisors(chainUsers, suspended), ctx.applicantId, MAX_SUPERVISOR_LEVEL) : [];
 
   return defs.map((def): ResolvedStep => {
     let holders: string[] = [];
@@ -174,28 +180,59 @@ export async function resolveSteps(defs: StepDef[], ctx: { boardId: string; grou
       holders = [def.userId];
     }
     const label = stepDefLabel(def, { orgName: def.kind === "ORG_UNIT" ? names.orgName.get(def.orgNodeId) : null, userName: def.kind === "USER" ? names.userName.get(def.userId) : null });
-    return { def, label, holders };
+    const active = holders.filter((id) => !suspended.has(id));
+    return { def, label, holders: active, ...(holders.length > 0 && active.length === 0 ? { suspendedOnly: true } : {}) };
   });
 }
 
+/** 停用中的帳號。 */
+export async function loadSuspendedIds(): Promise<Set<string>> {
+  const rows = await prisma.user.findMany({ where: { suspendedAt: { not: null } }, select: { id: true } });
+  return new Set(rows.map((u) => u.id));
+}
+
+/** 簽核權限要用的資料:這個人是不是管理者、目前哪些帳號停用。 */
+export async function loadSignContext(userId: string): Promise<SignContext> {
+  const [user, suspended] = await Promise.all([prisma.user.findUnique({ where: { id: userId }, select: { role: true } }), loadSuspendedIds()]);
+  return { userId, isAdmin: user?.role === "ADMIN", suspended };
+}
+
+/** 輪到某一關時要通知誰:那一關的簽核人;全部停用了就通知管理者(由管理者代簽)。 */
+export async function approvalRecipients(approverIds: string[], applicantId: string | null): Promise<string[]> {
+  if (!allSuspended(approverIds, await loadSuspendedIds())) return approverIds;
+  const admins = await prisma.user.findMany({ where: { role: "ADMIN", suspendedAt: null }, select: { id: true } });
+  return admins.map((a) => a.id).filter((id) => id !== applicantId);
+}
+
+/** 管理者的查詢要多撈「簽核人有停用帳號」的單(能不能代簽再用 canActAsApprover 判斷)。 */
+const approverWhere = (ctx: SignContext) => [
+  { approverIds: { has: ctx.userId } },
+  ...(ctx.isAdmin && ctx.suspended.size > 0 ? [{ approverIds: { hasSome: [...ctx.suspended] } }] : []),
+];
+
 /** 現在輪到這個人簽的申請單 id。 */
 export async function pendingExpenseIdsFor(userId: string): Promise<string[]> {
+  const ctx = await loadSignContext(userId);
   const rows = await prisma.expenseRequest.findMany({
-    where: { status: "PENDING", steps: { some: { approverIds: { has: userId }, decision: null } } },
+    where: { status: "PENDING", steps: { some: { OR: approverWhere(ctx), decision: null } } },
     orderBy: { submittedAt: "asc" },
-    select: { id: true, status: true, steps: { select: { order: true, kind: true, approverIds: true, decision: true } } },
+    select: { id: true, status: true, applicantId: true, steps: { select: { order: true, kind: true, approverIds: true, decision: true } } },
   });
-  return rows.filter((r) => currentStep(r.steps)?.approverIds.includes(userId)).map((r) => r.id);
+  return rows.filter((r) => canSignNow(r.steps, "PENDING", ctx, r.applicantId)).map((r) => r.id);
 }
 
 /** 核銷超過預估、等我再次同意的申請。 */
 export async function pendingSettlementIdsFor(userId: string): Promise<string[]> {
+  const ctx = await loadSignContext(userId);
   const rows = await prisma.expenseRequest.findMany({
-    where: { status: "SETTLING", settleApproverIds: { has: userId } },
+    where: {
+      status: "SETTLING",
+      OR: [{ settleApproverIds: { has: userId } }, ...(ctx.isAdmin && ctx.suspended.size > 0 ? [{ settleApproverIds: { hasSome: [...ctx.suspended] } }] : [])],
+    },
     orderBy: { updatedAt: "asc" },
-    select: { id: true },
+    select: { id: true, applicantId: true, settleApproverIds: true },
   });
-  return rows.map((r) => r.id);
+  return rows.filter((r) => canActAsApprover(r.settleApproverIds, ctx, r.applicantId)).map((r) => r.id);
 }
 
 /** 專案花費總覽誰看得到:管理者在設定頁存的;沒存過就用預設(PMD 與 Project Leader 看自己專案的)。 */
@@ -227,11 +264,12 @@ export async function spendScopeFor(session: { userId: string; role: string }): 
 
 /** 輪到我簽的專案預算申請單。 */
 export async function pendingBudgetIdsFor(userId: string): Promise<string[]> {
+  const ctx = await loadSignContext(userId);
   const rows = await prisma.expenseBudgetRequest.findMany({
-    where: { status: "PENDING", steps: { some: { approverIds: { has: userId }, decision: null } } },
-    select: { id: true, status: true, steps: { select: { order: true, kind: true, approverIds: true, decision: true } } },
+    where: { status: "PENDING", steps: { some: { OR: approverWhere(ctx), decision: null } } },
+    select: { id: true, status: true, applicantId: true, steps: { select: { order: true, kind: true, approverIds: true, decision: true } } },
   });
-  return rows.filter((r) => currentStep(r.steps)?.approverIds.includes(userId)).map((r) => r.id);
+  return rows.filter((r) => canSignNow(r.steps, "PENDING", ctx, r.applicantId)).map((r) => r.id);
 }
 
 export async function countPendingExpense(userId: string): Promise<number> {
@@ -247,7 +285,13 @@ export async function resolveSettlementApprovers(req: { applicantId: string | nu
   const last = [...req.steps].sort((a, b) => b.order - a.order)[0];
   const defaults = await loadDefaultDefs();
   const gm = [...defaults].reverse().find((d) => d.kind === "USER" && d.userId);
-  return pickSettlementApprovers({ lastStepApproverIds: last?.approverIds ?? [], fallbackIds: gm && gm.kind === "USER" ? [gm.userId] : [], applicantId: req.applicantId });
+  const lastStepApproverIds = last?.approverIds ?? [];
+  const fallbackIds = gm && gm.kind === "USER" ? [gm.userId] : [];
+  const suspended = await loadSuspendedIds();
+  const usable = (ids: string[]) => ids.filter((id) => !suspended.has(id));
+  const active = pickSettlementApprovers({ lastStepApproverIds: usable(lastStepApproverIds), fallbackIds: usable(fallbackIds), applicantId: req.applicantId });
+  // 能簽的人全部停用了也要照樣指定他(單子停在 SETTLING,由管理者代簽),不能因此當成「沒人要簽」直接入帳。
+  return active.length > 0 ? active : pickSettlementApprovers({ lastStepApproverIds, fallbackIds, applicantId: req.applicantId });
 }
 
 /**
