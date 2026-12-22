@@ -18,7 +18,7 @@ const SECTION_KEYS = ["LABOUR", "A", "B", "C", "D", "E"] as const;
 type SectionKey = (typeof SECTION_KEYS)[number];
 
 const SECTION_LABEL: Record<SectionKey, string> = {
-  LABOUR: "研發人力",
+  LABOUR: "I06 研發人力",
   A: "I01 樣機製作",
   B: "I02 物料設備-測試",
   C: "I03 模具與治具",

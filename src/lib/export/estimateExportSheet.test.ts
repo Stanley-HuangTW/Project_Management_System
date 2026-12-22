@@ -46,13 +46,13 @@ describe("estimateSheet", () => {
 
   it("段落順序:研發人力 → A → C → E,各段一列小計(粗體),沒有內容的段不出現", () => {
     const sections = sheet.rows.filter((_, i) => sheet.outline![i] === 0).map((r) => r[0]);
-    expect(sections).toEqual(["研發人力", "I01 樣機製作", "I03 模具與治具", "I05 出差費用", "全部"]);
+    expect(sections).toEqual(["I06 研發人力", "I01 樣機製作", "I03 模具與治具", "I05 出差費用", "全部"]);
     expect(sheet.boldRows).toHaveLength(5);
   });
 
   it("研發人力 = 人力規劃表估算 + 舊報價單的研發人力工時", () => {
     expect(text(0, 6)).toBe(1_007_000);
-    expect(sheet.rows.filter((r) => r[0] === "研發人力" && r[2] !== "研發人力 小計").map((r) => r[6]).sort((a, b) => Number(a) - Number(b))).toEqual([7000, 1_000_000]);
+    expect(sheet.rows.filter((r) => r[0] === "I06 研發人力" && r[2] !== "I06 研發人力 小計").map((r) => r[6]).sort((a, b) => Number(a) - Number(b))).toEqual([7000, 1_000_000]);
   });
 
   it("I01 樣機製作:樣機計畫的台數 × 單台費用 + 報價單工作項;階段先後排", () => {

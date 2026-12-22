@@ -22,7 +22,7 @@ export const COST_CATEGORIES: CostCategory[] = [
 ];
 
 export const CATEGORY_LABELS: Record<CostCategory, string> = {
-  LABOUR: "研發人力",
+  LABOUR: "I06 研發人力",
   // 跟 NRE 報價單、費用申請的大項同名(前面加代碼 I01 ~ I05):I01 樣機製作、I02 物料設備-測試(記在「其他」)、I03 模具與治具、I04 委外設計 / I04 委外認證、I05 出差費用。
   MATERIAL: "I01 樣機製作",
   TOOLING: "I03 模具與治具",
