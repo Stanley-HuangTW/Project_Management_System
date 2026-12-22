@@ -43,9 +43,17 @@ export async function getSession(): Promise<SessionPayload | null> {
   // 直到他重新登入。代操作時 userId 是被檢視者,查到的就是對方現在的角色。
   const current = await prisma.user.findUnique({
     where: { id: payload.userId },
-    select: { role: true },
+    select: { role: true, suspendedAt: true },
   });
   if (!current) return null;
+
+  // 停用的帳號:現有的登入立刻失效。例外是管理者「切換使用者視角」(要看停用者的畫面做交接),代理人則不行。
+  if (current.suspendedAt && !(payload.impersonatorId && !payload.delegation)) return null;
+  // 真正在操作的人(管理者或代理人)自己被停用了,也不能繼續。
+  if (payload.impersonatorId) {
+    const operator = await prisma.user.findUnique({ where: { id: payload.impersonatorId }, select: { suspendedAt: true } });
+    if (operator?.suspendedAt) return null;
+  }
 
   // 代理人的登入狀態:對方取消代理、或代理到期,馬上失效(不等 4 小時的登入狀態自己到期)。
   if (payload.delegation) {

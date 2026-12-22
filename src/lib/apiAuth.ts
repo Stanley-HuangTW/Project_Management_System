@@ -17,9 +17,9 @@ export async function sessionFromApiKey(request: Request): Promise<SessionPayloa
 
   const key = await prisma.apiKey.findUnique({
     where: { hashedKey: hashApiKey(token) },
-    include: { owner: { select: { id: true, email: true, name: true, role: true } } },
+    include: { owner: { select: { id: true, email: true, name: true, role: true, suspendedAt: true } } },
   });
-  if (!key) return null;
+  if (!key || key.owner.suspendedAt) return null;
 
   // Best-effort: a failed bookkeeping write must not fail the request.
   await prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } }).catch(() => {});

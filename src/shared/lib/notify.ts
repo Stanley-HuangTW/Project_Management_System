@@ -61,7 +61,11 @@ export async function filterInAppRecipients(
     select: { userId: true, inApp: true },
   });
   const prefByUserId = new Map(prefs.map((p) => [p.userId, p.inApp]));
-  return userIds.filter((id) => prefByUserId.get(id) ?? DEFAULT_IN_APP[type]);
+  // 停用帳號不通知。
+  const suspended = new Set(
+    (await tx.user.findMany({ where: { id: { in: userIds }, suspendedAt: { not: null } }, select: { id: true } })).map((u) => u.id)
+  );
+  return userIds.filter((id) => !suspended.has(id) && (prefByUserId.get(id) ?? DEFAULT_IN_APP[type]));
 }
 
 /**

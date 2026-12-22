@@ -1,3 +1,4 @@
+import { asPickerUser } from "@/shared/lib/suspension";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { getSystemSettings } from "@/shared/actions/systemSettings";
@@ -53,7 +54,7 @@ export default async function SettingsPage() {
       orderBy: { name: "asc" },
     }),
     prisma.user.findMany({
-      select: { id: true, name: true, supervisorId: true, avatarUrl: true },
+      select: { id: true, name: true, supervisorId: true, avatarUrl: true, suspendedAt: true },
       orderBy: { name: "asc" },
     }),
   ]);
@@ -145,7 +146,7 @@ export default async function SettingsPage() {
           reportStatusColumnId: b.reportStatusColumnId,
         }))}
         sharingBoards={sharingBoards}
-        users={users}
+        users={users.map(asPickerUser)}
       />
     </div>
   );

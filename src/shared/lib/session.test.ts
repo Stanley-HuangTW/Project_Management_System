@@ -10,7 +10,7 @@ type Role = "ADMIN" | "SUPERVISOR" | "MEMBER";
 const state = {
   cookie: undefined as string | undefined,
   /** 資料庫裡的使用者;沒有這個 id 就代表帳號已被刪除 */
-  users: new Map<string, { role: Role }>(),
+  users: new Map<string, { role: Role; suspendedAt?: Date | null }>(),
 };
 
 vi.mock("next/headers", () => ({
@@ -94,5 +94,31 @@ describe("getSession", () => {
     state.users.set("target", { role: "SUPERVISOR" });
     await loginAs("target", "MEMBER", { impersonatorId: "admin1", impersonatorName: "管理者" });
     expect((await getSession())?.role).toBe("SUPERVISOR");
+  });
+});
+
+describe("停用帳號", () => {
+  const suspendedAt = new Date("2026-12-22T00:00:00Z");
+
+  it("停用後,現有的登入立刻失效", async () => {
+    await loginAs("tony", "MEMBER");
+    state.users.set("tony", { role: "MEMBER", suspendedAt });
+    expect(await getSession()).toBeNull();
+  });
+
+  it("管理者切換使用者視角看停用的人(做交接)照常;代理人不行", async () => {
+    state.users.set("tony", { role: "MEMBER", suspendedAt });
+    state.users.set("boss", { role: "ADMIN" });
+    await loginAs("tony", "MEMBER", { impersonatorId: "boss", impersonatorName: "boss" });
+    expect(await getSession()).not.toBeNull();
+    await loginAs("tony", "MEMBER", { impersonatorId: "boss", impersonatorName: "boss", delegation: true as unknown as string });
+    expect(await getSession()).toBeNull();
+  });
+
+  it("正在代操作的人自己被停用,也不能繼續", async () => {
+    state.users.set("tony", { role: "MEMBER" });
+    state.users.set("boss", { role: "ADMIN", suspendedAt });
+    await loginAs("tony", "MEMBER", { impersonatorId: "boss", impersonatorName: "boss" });
+    expect(await getSession()).toBeNull();
   });
 });

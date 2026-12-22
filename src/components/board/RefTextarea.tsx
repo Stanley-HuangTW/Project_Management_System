@@ -47,7 +47,7 @@ export function RefTextarea({
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
 
   // 資源(工具、廠商)沒有帳號、不會收到通知,不能被提到。
-  const mentionable = users.filter((u) => !u.isResource);
+  const mentionable = users.filter((u) => !u.isResource && !u.suspended);
   const trigger = activeTrigger(value, caret);
   const query = trigger?.query.toLowerCase() ?? "";
   type Option = { key: string; kind: "user"; user: UserOption } | { key: string; kind: "ref"; ref: RefCandidate };

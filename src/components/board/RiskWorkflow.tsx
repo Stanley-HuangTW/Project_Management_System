@@ -50,7 +50,7 @@ export function ReviewerEditor({
   onChange: (ids: string[]) => void;
 }) {
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? "(已刪除的使用者)";
-  const candidates = users.filter((u) => !u.isResource && !value.includes(u.id));
+  const candidates = users.filter((u) => !u.isResource && !u.suspended && !value.includes(u.id));
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -297,7 +297,7 @@ export function UpdatesPanel({
   const [text, setText] = useState("");
   const [refs, setRefs] = useState<BodyRef[]>([]);
   const [busy, setBusy] = useState(false);
-  const mentionable = users.filter((u) => !u.isResource);
+  const mentionable = users.filter((u) => !u.isResource && !u.suspended);
 
   async function handlePost() {
     setBusy(true);

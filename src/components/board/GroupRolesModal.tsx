@@ -154,13 +154,15 @@ export function GroupRolesModal({
    * 還掛著這個角色卻沒有任何地方可以把他拿掉,而畫面上完全看不出來。
    */
   function optionsFor(key: string, discipline: GroupDiscipline | null, selectedIds: Set<string>) {
-    if (!discipline) return { options: realUsers, scoped: false, deptEmpty: false };
-    const inDept = realUsers.filter((u) => inDiscipline(u, discipline));
-    if (inDept.length === 0) return { options: realUsers, scoped: false, deptEmpty: true };
-    if (showAll.has(key)) return { options: realUsers, scoped: false, deptEmpty: false };
+    // 停用帳號不能新指派,但已經在角色上的要留著(才拿得掉)。
+    const people = realUsers.filter((u) => !u.suspended || selectedIds.has(u.id));
+    if (!discipline) return { options: people, scoped: false, deptEmpty: false };
+    const inDept = people.filter((u) => inDiscipline(u, discipline));
+    if (inDept.length === 0) return { options: people, scoped: false, deptEmpty: true };
+    if (showAll.has(key)) return { options: people, scoped: false, deptEmpty: false };
 
     const shown = new Set(inDept.map((u) => u.id));
-    const strays = realUsers.filter((u) => selectedIds.has(u.id) && !shown.has(u.id));
+    const strays = people.filter((u) => selectedIds.has(u.id) && !shown.has(u.id));
     return { options: [...inDept, ...strays], scoped: true, deptEmpty: false };
   }
 

@@ -1,3 +1,4 @@
+import { asPickerUser } from "@/shared/lib/suspension";
 import { notFound } from "next/navigation";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -17,7 +18,7 @@ export default async function ProgramPage({
     getProgramView(programId, session),
     listHolidays(),
     prisma.user.findMany({
-      select: { id: true, name: true, supervisorId: true, avatarUrl: true },
+      select: { id: true, name: true, supervisorId: true, avatarUrl: true, suspendedAt: true },
       orderBy: { name: "asc" },
     }),
   ]);
@@ -33,7 +34,7 @@ export default async function ProgramPage({
     <ProgramView
       view={view}
       holidays={holidays.map((h) => h.date)}
-      users={users}
+      users={users.map(asPickerUser)}
       currentUserId={session.userId}
       userRole={session.role}
     />

@@ -1,5 +1,6 @@
 "use server";
 
+import { asPickerUser } from "@/shared/lib/suspension";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { requireBoardAccess, requireItemBoardAccess } from "@/shared/lib/boardAccess";
@@ -7,9 +8,10 @@ import { suggestItemAssignee, suggestRiskAssignee } from "@/lib/todoAssigneeServ
 import type { AssigneeReason } from "@/lib/todoAssignee";
 
 /** 待辦事項處理者的人選:公司所有人員(依名字排)。 */
-export async function listAssignableUsers(): Promise<{ id: string; name: string }[]> {
+export async function listAssignableUsers(): Promise<{ id: string; name: string; suspended: boolean }[]> {
   await requireSession();
-  return prisma.user.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+  const users = await prisma.user.findMany({ select: { id: true, name: true, suspendedAt: true }, orderBy: { name: "asc" } });
+  return users.map(asPickerUser);
 }
 
 /**

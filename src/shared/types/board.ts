@@ -86,4 +86,6 @@ export type UserOption = {
   // User — they can be a PERSON-column 負責人, but have no account, so
   // anything with a real FK to User (e.g. Gantt Assignments) must exclude them.
   isResource?: boolean;
+  /** 帳號停用中:名字後面已標「(停用)」,新指派的選單不列(目前選著的仍顯示)。 */
+  suspended?: boolean;
 };

@@ -1,10 +1,11 @@
 "use client";
 
+import { pickable } from "@/shared/lib/suspension";
 import { useEffect, useRef, useState } from "react";
 import { listAssignableUsers, suggestTodoAssignee } from "@/lib/actions/todoAssignee";
 import { ASSIGNEE_REASON_LABELS, type AssigneeReason } from "@/lib/todoAssignee";
 
-export type AssignableUser = { id: string; name: string };
+export type AssignableUser = { id: string; name: string; suspended?: boolean };
 
 /** 待辦事項處理者的人選(公司所有人員),載入一次。 */
 export function useAssignableUsers(): AssignableUser[] {
@@ -111,7 +112,7 @@ export function AssigneeSelect({
     >
       <option value="">未指定</option>
       {missing && <option value={value}>(已刪除的使用者)</option>}
-      {users.map((u) => (
+      {pickable(users, value).map((u) => (
         <option key={u.id} value={u.id}>
           {u.name}
         </option>

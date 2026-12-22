@@ -36,8 +36,8 @@ export async function getDelegationState(): Promise<DelegationState> {
   const today = taipeiTodayIso();
   const [mine, asDelegateRows, users, logs] = await Promise.all([
     prisma.userDelegate.findMany({ where: { principalId: session.userId }, include: { delegate: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } }),
-    prisma.userDelegate.findMany({ where: { delegateId: session.userId }, include: { principal: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } }),
-    prisma.user.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.userDelegate.findMany({ where: { delegateId: session.userId }, include: { principal: { select: { id: true, name: true, suspendedAt: true } } }, orderBy: { createdAt: "asc" } }),
+    prisma.user.findMany({ select: { id: true, name: true, suspendedAt: true }, orderBy: { name: "asc" } }),
     prisma.activityLogEntry.findMany({
       where: { onBehalfOfId: session.userId },
       orderBy: { createdAt: "desc" },
@@ -50,8 +50,8 @@ export async function getDelegationState(): Promise<DelegationState> {
   return {
     impersonating: false,
     mine: mine.map((m) => ({ userId: m.delegate.id, name: m.delegate.name, endDate: m.endDate })),
-    asDelegate: asDelegateRows.filter((r) => delegationActive(r.endDate, today)).map((r) => ({ userId: r.principal.id, name: r.principal.name, endDate: r.endDate })),
-    candidates: users.filter((u) => u.id !== session.userId && !taken.has(u.id)),
+    asDelegate: asDelegateRows.filter((r) => !r.principal.suspendedAt && delegationActive(r.endDate, today)).map((r) => ({ userId: r.principal.id, name: r.principal.name, endDate: r.endDate })),
+    candidates: users.filter((u) => u.id !== session.userId && !taken.has(u.id) && !u.suspendedAt).map((u) => ({ id: u.id, name: u.name })),
     recent: logs.map((l) => ({ id: l.id, at: l.createdAt.toISOString(), delegateName: (l.actorId && nameOf.get(l.actorId)) || "", message: l.message })),
   };
 }
@@ -99,10 +99,11 @@ export async function startDelegation(principalId: string): Promise<{ error?: st
   const session = await requireSession();
   const [setting, principal] = await Promise.all([
     prisma.userDelegate.findUnique({ where: { principalId_delegateId: { principalId, delegateId: session.userId } }, select: { endDate: true } }),
-    prisma.user.findUnique({ where: { id: principalId }, select: { id: true, email: true, name: true, role: true } }),
+    prisma.user.findUnique({ where: { id: principalId }, select: { id: true, email: true, name: true, role: true, suspendedAt: true } }),
   ]);
   const error = startDelegationError(session, principalId, setting, taipeiTodayIso());
   if (error || !principal) return { error: error ?? "找不到這個使用者" };
+  if (principal.suspendedAt) return { error: "對方的帳號已停用,不能代理" };
 
   // 先記再換:這一筆還是用代理人自己的登入狀態寫的;對方也收到通知,知道有人開始代理他。
   await logAudit("ACCESS", session.userId, `開始以代理人的身分代「${principal.name}」(${principal.email})操作`);

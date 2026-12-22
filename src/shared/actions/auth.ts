@@ -1,5 +1,6 @@
 "use server";
 
+import { SUSPENDED_LOGIN_MESSAGE } from "@/shared/lib/suspension";
 import { redirect } from "next/navigation";
 import { safeNextPath } from "@/shared/lib/safeNext";
 import crypto from "crypto";
@@ -51,6 +52,11 @@ export async function login(
     }
     await prisma.user.update({ where: { id: user.id }, data: { failedLoginAttempts: attempts } });
     return { error: `帳號或密碼錯誤(已失敗 ${attempts}/${MAX_LOGIN_ATTEMPTS} 次)` };
+  }
+
+  // 密碼對了才講停用(不然任何人打一個 Email 就能知道他是不是停用了)。
+  if (user.suspendedAt) {
+    return { error: SUSPENDED_LOGIN_MESSAGE };
   }
 
   if (user.failedLoginAttempts > 0 || user.lockedUntil) {

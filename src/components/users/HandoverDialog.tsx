@@ -79,7 +79,8 @@ export function HandoverDialog({
   initialFromId,
   onClose,
 }: {
-  people: { id: string; name: string }[];
+  /** suspended:帳號停用的人可以當轉出者(這正是交接的用途),不能當接手者。 */
+  people: { id: string; name: string; suspended?: boolean }[];
   initialFromId: string | null;
   onClose: () => void;
 }) {
@@ -181,7 +182,7 @@ export function HandoverDialog({
           接手者(交給誰)
           <select value={toId} onChange={(e) => setToId(e.target.value)} className={`${selectClass} mt-1`} aria-label="接手者">
             <option value="">選一個人…</option>
-            {people.filter((p) => p.id !== fromId).map((p) => (
+            {people.filter((p) => p.id !== fromId && !p.suspended).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>

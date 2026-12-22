@@ -1,3 +1,4 @@
+import { asPickerUser } from "@/shared/lib/suspension";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/shared/lib/prisma";
@@ -71,10 +72,10 @@ export async function UsersPageContent({ base, tab }: { base: string; tab?: stri
       ) : (
         <ResourceManagement
           resources={await listResources()}
-          users={await prisma.user.findMany({
-            select: { id: true, name: true },
+          users={(await prisma.user.findMany({
+            select: { id: true, name: true, suspendedAt: true },
             orderBy: { name: "asc" },
-          })}
+          })).map(asPickerUser)}
         />
       )}
     </div>

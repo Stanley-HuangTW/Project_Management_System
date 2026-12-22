@@ -1,5 +1,6 @@
 "use client";
 
+import { SUSPENDED_SUFFIX } from "@/shared/lib/suspension";
 import { UserSelect } from "@/components/ui/UserSelect";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -18,7 +19,7 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowRightLeft, GripVertical, KeyRound, Lock, Pencil, Plus, Trash2, Unlock } from "lucide-react";
+import { ArrowRightLeft, GripVertical, KeyRound, Lock, PauseCircle, Pencil, PlayCircle, Plus, Trash2, Unlock } from "lucide-react";
 import { Modal } from "@/shared/components/ui/Modal";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
@@ -30,6 +31,7 @@ import {
   updateUserAvatar,
   reorderUsers,
   listUsers,
+  setUserSuspended,
   updateUserDiscipline,
   updateUserTimesheetAccess,
   updateUserBudgetApprover,
@@ -157,6 +159,8 @@ function SortableUserRow({
   onResetPassword,
   onUnlock,
   onHandover,
+  onToggleSuspend,
+  canSuspend,
 }: {
   user: UserRow;
   /** 公司組織單位(人力單位 EE、ME…),只用來顯示代號的全名。 */
@@ -178,6 +182,9 @@ function SortableUserRow({
   onResetPassword: () => void;
   onUnlock: () => void;
   onHandover: () => void;
+  onToggleSuspend: () => void;
+  /** 自己的帳號不能停用。 */
+  canSuspend: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: user.id,
@@ -188,12 +195,14 @@ function SortableUserRow({
     opacity: isDragging ? 0.6 : 1,
   };
   const isLocked = !!user.lockedUntil && new Date(user.lockedUntil) > new Date();
+  const isSuspended = !!user.suspendedAt;
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      className={`grid ${ROW_GRID} items-center gap-2 border-b border-neutral-100 dark:border-neutral-700 px-4 py-2.5 text-sm last:border-b-0`}
+      data-suspended={isSuspended || undefined}
+      className={`grid ${ROW_GRID} items-center gap-2 border-b border-neutral-100 dark:border-neutral-700 px-4 py-2.5 text-sm last:border-b-0 ${isSuspended ? "bg-neutral-50 dark:bg-neutral-800/50" : ""}`}
     >
       <button
         type="button"
@@ -215,7 +224,15 @@ function SortableUserRow({
         <Avatar name={user.name} avatarUrl={user.avatarUrl} size={32} />
       </button>
       <span className="flex min-w-0 items-center gap-1 truncate text-neutral-800 dark:text-neutral-100">
-        {user.name}
+        <span className={isSuspended ? "text-neutral-400 line-through dark:text-neutral-500" : ""}>{user.name}</span>
+        {isSuspended && (
+          <span
+            className="shrink-0 rounded bg-neutral-200 px-1 py-0.5 text-[10px] font-medium text-neutral-600 dark:bg-neutral-700 dark:text-neutral-300"
+            title="帳號已停用:不能登入、不收通知;工作項仍掛在他身上,可用「工作交接」轉給別人"
+          >
+            已停用
+          </span>
+        )}
         {user.timesheetNoApproval && (
           <span
             className="shrink-0 rounded bg-green-50 px-1 py-0.5 text-[10px] text-green-700 dark:bg-green-950 dark:text-green-300"
@@ -323,6 +340,18 @@ function SortableUserRow({
         >
           <ArrowRightLeft size={14} />
         </button>
+        {canSuspend && (
+          <button
+            type="button"
+            onClick={onToggleSuspend}
+            data-toggle-suspend={user.id}
+            className={`text-neutral-400 dark:text-neutral-500 ${isSuspended ? "hover:text-green-600" : "hover:text-amber-600"}`}
+            aria-label={isSuspended ? "啟用帳號" : "停用帳號"}
+            title={isSuspended ? "啟用帳號" : "停用帳號(離職、工作還沒人接):不能登入,資料保留"}
+          >
+            {isSuspended ? <PlayCircle size={14} /> : <PauseCircle size={14} />}
+          </button>
+        )}
         <button
           type="button"
           onClick={onEdit}
@@ -413,7 +442,7 @@ export function UserManagement({
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
   );
 
-  const supervisors = users.filter((u) => u.role === "SUPERVISOR" || u.role === "ADMIN");
+  const supervisors = users.filter((u) => (u.role === "SUPERVISOR" || u.role === "ADMIN") && !u.suspendedAt);
 
   /**
    * 三階以上開始有一種兩階時不可能出現的錯:把上層指給自己底下的人,
@@ -577,6 +606,25 @@ export function UserManagement({
     }
   }
 
+  async function handleToggleSuspend(user: UserRow) {
+    const suspend = !user.suspendedAt;
+    const ok = await confirm(
+      suspend
+        ? `停用「${user.name}」的帳號?\n\n停用後他不能登入(已登入的立刻失效)、不會收到通知與信、不會出現在新指派的人選裡,簽核改由他的上一層主管處理。指派給他的工作項、紀錄都保留,名字後面標「(停用)」,之後可以用「工作交接」轉給別人,也可以隨時啟用。`
+        : `啟用「${user.name}」的帳號?他可以再登入,也會恢復收通知。`,
+      { title: suspend ? "停用帳號" : "啟用帳號", confirmLabel: suspend ? "停用" : "啟用", danger: suspend }
+    );
+    if (!ok) return;
+    setDeleteError(null);
+    try {
+      const result = await setUserSuspended(user.id, suspend);
+      if (result.error) setDeleteError(result.error);
+      else router.refresh();
+    } catch (err) {
+      setDeleteError(actionErrorMessage(err, suspend ? "停用失敗" : "啟用失敗"));
+    }
+  }
+
   async function handleUnlock(user: UserRow) {
     setUnlockError(null);
     try {
@@ -682,6 +730,8 @@ export function UserManagement({
                 onResetPassword={() => openResetPassword(u)}
                 onHandover={() => setHandover({ fromId: u.id })}
                 onUnlock={() => handleUnlock(u)}
+                onToggleSuspend={() => void handleToggleSuspend(u)}
+                canSuspend={u.id !== currentUserId}
               />
             ))}
           </SortableContext>
@@ -690,7 +740,7 @@ export function UserManagement({
 
       {handover && (
         <HandoverDialog
-          people={users.map((u) => ({ id: u.id, name: u.name }))}
+          people={users.map((u) => ({ id: u.id, name: u.suspendedAt ? `${u.name}${SUSPENDED_SUFFIX}` : u.name, suspended: !!u.suspendedAt }))}
           initialFromId={handover.fromId}
           onClose={() => setHandover(null)}
         />

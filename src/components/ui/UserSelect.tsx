@@ -1,5 +1,6 @@
 "use client";
 
+import { pickable } from "@/shared/lib/suspension";
 import { useMemo } from "react";
 import { Avatar } from "../../shared/components/ui/Avatar";
 import { SearchableSelect, type SelectOption } from "../../shared/components/ui/SearchableSelect";
@@ -30,13 +31,13 @@ export function UserSelect({
   const options = useMemo(
     () => [
       ...(extraOptions ?? []),
-      ...users.map((u) => ({
+      ...pickable(users, value).map((u) => ({
         value: u.id,
         label: u.name,
         icon: <Avatar name={u.name} avatarUrl={u.avatarUrl} size={18} />,
       })),
     ],
-    [users, extraOptions]
+    [users, extraOptions, value]
   );
   return (
     <SearchableSelect

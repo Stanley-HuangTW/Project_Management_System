@@ -52,7 +52,7 @@ export function BudgetViewersSection({ boardId, users }: { boardId: string; user
   }
 
   const named = new Set((info?.viewers ?? []).map((v) => v.userId));
-  const candidates = users.filter((u) => !u.isResource && !named.has(u.id));
+  const candidates = users.filter((u) => !u.isResource && !u.suspended && !named.has(u.id));
 
   return (
     <div className="mt-4 border-t border-neutral-200 pt-3 dark:border-neutral-700" data-budget-viewers>

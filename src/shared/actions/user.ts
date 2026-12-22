@@ -28,6 +28,7 @@ export async function listUsers() {
       supervisor: { select: { id: true, name: true } },
       orgNodeId: true,
       lockedUntil: true,
+      suspendedAt: true,
       hourlyRate: true,
       discipline: true,
       monthlySalary: true,
@@ -491,6 +492,31 @@ export async function updateOwnPassword(currentPassword: string, newPassword: st
       resetTokenExpiresAt: null,
     },
   });
+}
+
+/**
+ * 停用 / 啟用帳號(離職、但工作還沒人接):停用後不能登入、現有的登入立刻失效、不收通知與信、不出現在新指派的人選裡;
+ * 指派、紀錄與歷史都保留,隨時可以啟用。只有管理者;不能停用自己;代理人代理期間不能做(帳號管理要本人)。
+ */
+export async function setUserSuspended(userId: string, suspended: boolean): Promise<{ error?: string }> {
+  const session = await requireSession();
+  if (session.role !== "ADMIN") return { error: "只有管理員可以停用或啟用帳號" };
+  if (session.delegation) return { error: "代理人不能停用或啟用帳號,請原本的管理者自己處理" };
+  if (userId === session.userId) return { error: "不能停用自己的帳號" };
+  const target = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true, suspendedAt: true } });
+  if (!target) return { error: "找不到這個使用者" };
+  if (!!target.suspendedAt === suspended) return {};
+
+  await prisma.user.update({
+    where: { id: userId },
+    // 停用時順便把沒用掉的重設密碼連結作廢;啟用時把登入失敗次數歸零。
+    data: suspended
+      ? { suspendedAt: new Date(), resetToken: null, resetTokenExpiresAt: null }
+      : { suspendedAt: null, failedLoginAttempts: 0, lockedUntil: null },
+  });
+  await logAudit("ACCESS", session.userId, `${suspended ? "停用" : "啟用"}帳號「${target.name}」(${target.email})`);
+  revalidatePath("/users");
+  return {};
 }
 
 export async function unlockUser(userId: string) {

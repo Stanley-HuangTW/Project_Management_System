@@ -49,7 +49,7 @@ export function UpdatesTab({
 
   // Resources (tools, vendors) can be a 負責人 but have no account, so there
   // is nobody to notify — they are not mentionable.
-  const mentionable = users.filter((u) => !u.isResource);
+  const mentionable = users.filter((u) => !u.isResource && !u.suspended);
   const query = activeMentionQuery(body, caret);
   const matches =
     query && query.at !== dismissedAt

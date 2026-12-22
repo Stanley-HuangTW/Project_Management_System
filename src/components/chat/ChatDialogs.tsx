@@ -5,7 +5,7 @@ import { Modal } from "@/shared/components/ui/Modal";
 import { MultiSelect } from "@/shared/components/ui/MultiSelect";
 import { UserSelect } from "@/components/ui/UserSelect";
 
-type ChatUser = { id: string; name: string; avatarUrl: string | null };
+type ChatUser = { id: string; name: string; avatarUrl: string | null; suspended?: boolean };
 
 const primaryButton = "rounded-md bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:opacity-50";
 const cancelButton =
@@ -77,7 +77,7 @@ export function NewGroupChatDialog({
         <div className="text-sm">
           <span className="mb-1 block text-neutral-600 dark:text-neutral-300">成員(你會自動加入)</span>
           <MultiSelect
-            options={users.map((u) => ({ id: u.id, name: u.name }))}
+            options={users.filter((u) => !u.suspended).map((u) => ({ id: u.id, name: u.name }))}
             selectedIds={selected}
             placeholder="選成員…"
             summaryLimit={6}
@@ -130,7 +130,7 @@ export function AddMembersDialog({
     <Modal open={open} onOpenChange={onOpenChange} title="加成員">
       <div className="space-y-4">
         <MultiSelect
-          options={candidates.map((u) => ({ id: u.id, name: u.name }))}
+          options={candidates.filter((u) => !u.suspended).map((u) => ({ id: u.id, name: u.name }))}
           selectedIds={selected}
           placeholder="選要加的人…"
           emptyText="所有人都已經在這個群組裡了"

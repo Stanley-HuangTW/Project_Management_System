@@ -5,6 +5,12 @@ import { defaultTodoAssignee, type AssigneeReason } from "@/lib/todoAssignee";
 
 export type AssigneeSuggestion = { userId: string; reason: AssigneeReason } | null;
 
+/** 帳號停用中的使用者。 */
+async function suspendedIds(): Promise<Set<string>> {
+  const rows = await prisma.user.findMany({ where: { suspendedAt: { not: null } }, select: { id: true } });
+  return new Set(rows.map((r) => r.id));
+}
+
 /** 文字裡 @ 到的使用者(依出現的先後)。沒有 @ 就不用去查使用者。 */
 async function mentionedIn(text: string): Promise<string[]> {
   if (!text.includes("@")) return [];
@@ -30,18 +36,26 @@ export async function suggestItemAssignee(itemId: string, text = ""): Promise<As
     ? new Set((await prisma.user.findMany({ where: { id: { in: ownerCandidates } }, select: { id: true } })).map((u) => u.id))
     : new Set<string>();
 
+  // 停用帳號的人不當預設處理者。
+  const suspended = await suspendedIds();
   return defaultTodoAssignee({
-    mentioned,
-    ownerIds: ownerCandidates.filter((id) => realOwners.has(id)),
-    assignments,
-    hours: hours.map((h) => ({ userId: h.userId, hours: Number(h._sum.hours ?? 0) })),
+    mentioned: mentioned.filter((id) => !suspended.has(id)),
+    ownerIds: ownerCandidates.filter((id) => realOwners.has(id) && !suspended.has(id)),
+    assignments: assignments.filter((a) => !suspended.has(a.userId)),
+    hours: hours.filter((h) => !suspended.has(h.userId)).map((h) => ({ userId: h.userId, hours: Number(h._sum.hours ?? 0) })),
   });
 }
 
 /** 風險 / 議題的待辦事項:文字裡 @ 的人 → 那一筆的負責人。 */
 export async function suggestRiskAssignee(riskId: string, text = ""): Promise<AssigneeSuggestion> {
   const [mentioned, risk] = await Promise.all([mentionedIn(text), prisma.riskEntry.findUnique({ where: { id: riskId }, select: { ownerId: true } })]);
-  return defaultTodoAssignee({ mentioned, ownerIds: risk?.ownerId ? [risk.ownerId] : [], assignments: [], hours: [] });
+  const suspended = await suspendedIds();
+  return defaultTodoAssignee({
+    mentioned: mentioned.filter((id) => !suspended.has(id)),
+    ownerIds: risk?.ownerId && !suspended.has(risk.ownerId) ? [risk.ownerId] : [],
+    assignments: [],
+    hours: [],
+  });
 }
 
 /** 指定的處理者要是真的使用者;回傳他的名字(寫紀錄用),找不到回 null。 */

@@ -1,3 +1,4 @@
+import { asPickerUser } from "@/shared/lib/suspension";
 import { requireSession } from "@/shared/lib/session";
 import { prisma } from "@/shared/lib/prisma";
 import { listConversations } from "@/lib/chatServer";
@@ -18,7 +19,7 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
   const initialRef = parseChatRefParam(ref);
   const [conversations, users] = await Promise.all([
     listConversations({ userId: session.userId, role: session.role, name: session.name }),
-    prisma.user.findMany({ select: { id: true, name: true, avatarUrl: true }, orderBy: { name: "asc" } }),
+    prisma.user.findMany({ select: { id: true, name: true, avatarUrl: true, suspendedAt: true }, orderBy: { name: "asc" } }),
   ]);
 
   // key=c:通知點進來換了一間對話(網址的 c 變了)就重新開一個,選到那一間。
@@ -26,7 +27,7 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
     <ChatApp
       key={`${c ?? "none"}:${ref ?? ""}`}
       initialConversations={conversations}
-      users={users}
+      users={users.map(asPickerUser)}
       currentUserId={session.userId}
       initialKey={c ?? null}
       initialRef={initialRef}

@@ -1,3 +1,4 @@
+import { asPickerUser } from "@/shared/lib/suspension";
 import { redirect } from "next/navigation";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -46,14 +47,14 @@ export default async function GroupRolesSettingsPage() {
       orderBy: { name: "asc" },
     }),
     prisma.user.findMany({
-      select: { id: true, name: true, supervisorId: true, avatarUrl: true, discipline: true },
+      select: { id: true, name: true, supervisorId: true, avatarUrl: true, discipline: true, suspendedAt: true },
       orderBy: { name: "asc" },
     }),
     prisma.resource.findMany({ orderBy: { order: "asc" } }),
   ]);
 
   const assignees: UserOption[] = [
-    ...users,
+    ...users.map(asPickerUser),
     ...resources.map((r) => ({
       id: r.id,
       name: r.category ? `${r.name} (${r.category})` : r.name,

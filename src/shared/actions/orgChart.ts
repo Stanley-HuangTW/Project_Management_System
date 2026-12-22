@@ -1,5 +1,6 @@
 "use server";
 
+import { asPickerUser } from "@/shared/lib/suspension";
 import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
@@ -31,6 +32,8 @@ export type OrgChartPerson = {
   supervisorId: string | null;
   /** 人力表的單位代號(EE、ME…),只是顯示用。 */
   discipline: string | null;
+  /** 帳號停用中:名字後面已標「(停用)」,指派職能時不列。 */
+  suspended?: boolean;
 };
 
 /** 部門裡主管以外的職能:副主管、行政……。canApprove = 可以代這個部門的主管簽核。 */
@@ -44,7 +47,7 @@ export async function getOrgChart(): Promise<OrgChartData> {
   const [nodes, people, roles] = await Promise.all([
     loadOrgNodes(),
     prisma.user.findMany({
-      select: { id: true, name: true, orgNodeId: true, supervisorId: true, discipline: true },
+      select: { id: true, name: true, orgNodeId: true, supervisorId: true, discipline: true, suspendedAt: true },
       orderBy: [{ order: "asc" }, { name: "asc" }],
     }),
     prisma.orgRole.findMany({
@@ -52,7 +55,7 @@ export async function getOrgChart(): Promise<OrgChartData> {
       orderBy: [{ createdAt: "asc" }],
     }),
   ]);
-  return { nodes, people, roles };
+  return { nodes, people: people.map(asPickerUser), roles };
 }
 
 async function requireAdminSession() {

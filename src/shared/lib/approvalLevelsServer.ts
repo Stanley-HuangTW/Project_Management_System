@@ -1,3 +1,4 @@
+import { skipSuspendedSupervisors } from "@/shared/lib/suspension";
 import type { ApprovalKind } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import {
@@ -21,7 +22,10 @@ export async function getApprovalLevelSettings(): Promise<{ leave: number; times
 
 /** 整間公司的所屬主管關係(幾十筆)撈一次,之後每個人的主管鏈都在記憶體裡算。 */
 export async function loadSupervisorGraph(): Promise<{ id: string; supervisorId: string | null }[]> {
-  return prisma.user.findMany({ select: { id: true, supervisorId: true } });
+  const rows = await prisma.user.findMany({ select: { id: true, supervisorId: true, suspendedAt: true } });
+  // 停用的主管跳過,由上一層簽(不然簽核會卡在沒辦法登入的人身上)。
+  const suspended = new Set(rows.filter((r) => r.suspendedAt).map((r) => r.id));
+  return skipSuspendedSupervisors(rows.map((r) => ({ id: r.id, supervisorId: r.supervisorId })), suspended);
 }
 
 /**

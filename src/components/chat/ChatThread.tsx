@@ -18,7 +18,7 @@ import { MAX_LINKS_PER_MESSAGE, internalRefUrl, normalizeChatLink, refLinkLabel,
 import type { ItemDetailTab } from "@/shared/lib/itemEvents";
 import { RefTabChips } from "./RefTabChips";
 
-type ChatUser = { id: string; name: string; avatarUrl: string | null };
+type ChatUser = { id: string; name: string; avatarUrl: string | null; suspended?: boolean };
 
 /** 離底部這麼近(px)就算「在最底下」,新訊息來了自動捲到底。 */
 const STICK_PX = 80;
@@ -144,8 +144,10 @@ export function ChatThread({
   // 能 @ 誰:群組只有成員、看板頻道是所有人(沒權限的人伺服器不會通知)、私訊不需要。
   const mentionable = useMemo(() => {
     if (conversation.kind === "DM") return [];
-    if (conversation.kind === "GROUP") return users.filter((u) => conversation.memberIds.includes(u.id));
-    return users;
+    // 停用帳號不能被 @(他收不到)。
+    const active = users.filter((u) => !u.suspended);
+    if (conversation.kind === "GROUP") return active.filter((u) => conversation.memberIds.includes(u.id));
+    return active;
   }, [conversation.kind, conversation.memberIds, users]);
   // @ 與 # 看起來都在打的時候,取游標前面離得比較近的那一個。# 只有看板頻道有(私訊、群組沒有所屬看板)。
   const mentionQuery = activeMentionQuery(draft, caret);

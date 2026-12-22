@@ -1,3 +1,4 @@
+import { prisma } from "@/shared/lib/prisma";
 import nodemailer from "nodemailer";
 
 let transporter: ReturnType<typeof nodemailer.createTransport> | null | undefined;
@@ -20,6 +21,23 @@ function getTransporter() {
   return transporter;
 }
 
+/** 收件人(可以是逗號分隔的好幾個)裡拿掉停用帳號的 Email;查不到資料庫時照原樣寄。 */
+export async function withoutSuspended(to: string): Promise<string> {
+  const addresses = to.split(",").map((a) => a.trim()).filter(Boolean);
+  if (addresses.length === 0) return to;
+  try {
+    const suspended = await prisma.user.findMany({
+      where: { suspendedAt: { not: null }, email: { in: addresses.map((a) => a.toLowerCase()) } },
+      select: { email: true },
+    });
+    const skip = new Set(suspended.map((u) => u.email.toLowerCase()));
+    return addresses.filter((a) => !skip.has(a.toLowerCase())).join(", ");
+  } catch (err) {
+    console.error("查停用帳號失敗,照原收件人寄:", err);
+    return to;
+  }
+}
+
 /**
  * 寄信,並且說得出結果。
  *
@@ -35,13 +53,17 @@ export async function sendMailChecked(
   const t = getTransporter();
   if (!t) return { ok: false, reason: "SMTP 未設定" };
 
+  // 停用帳號不寄信(所有系統的信都經過這裡)。回 ok:不是寄送失敗,不需要重試。
+  const recipients = await withoutSuspended(to);
+  if (recipients === "") return { ok: true };
+
   try {
     await t.sendMail({
       from: {
         name: process.env.SMTP_FROM_NAME || "Project Management System",
         address: process.env.SMTP_FROM || process.env.SMTP_USER || "",
       },
-      to,
+      to: recipients,
       subject,
       text,
     });

@@ -700,7 +700,7 @@ function RolesSection({
   if (roles.length === 0 && !canEdit) return null;
 
   const taken = new Set(roles.map((r) => r.userId));
-  const candidates = people.filter((p) => p.id !== node.headId && !taken.has(p.id));
+  const candidates = people.filter((p) => !p.suspended && p.id !== node.headId && !taken.has(p.id));
   const effectiveTitle = kind === "deputy" ? "副主管" : title;
   const effectiveApprove = kind === "deputy" ? true : canApprove;
 

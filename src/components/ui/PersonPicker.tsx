@@ -1,5 +1,6 @@
 "use client";
 
+import { pickable } from "@/shared/lib/suspension";
 import { useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Check, ChevronDown, Search } from "lucide-react";
@@ -24,7 +25,8 @@ export function PersonPicker({
   const selected = users.find((u) => u.id === selectedId) ?? null;
 
   const needle = query.trim().toLowerCase();
-  const matches = needle ? users.filter((u) => u.name.toLowerCase().includes(needle)) : users;
+  const offered = pickable(users, selectedId);
+  const matches = needle ? offered.filter((u) => u.name.toLowerCase().includes(needle)) : offered;
 
   function handleOpenChange(next: boolean) {
     setOpen(next);

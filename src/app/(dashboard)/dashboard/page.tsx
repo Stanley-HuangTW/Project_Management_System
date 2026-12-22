@@ -1,3 +1,4 @@
+import { asPickerUser } from "@/shared/lib/suspension";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { prisma } from "@/shared/lib/prisma";
@@ -67,14 +68,14 @@ export default async function DashboardPage({
   const { board: boardParam, tab: tabParam } = await searchParams;
   const savedBoardIds = decodeBoardCookie(session.userId, (await cookies()).get(DASHBOARD_BOARD_COOKIE)?.value);
 
-  const [allBoards, users, managedResources, holidayRows] = await Promise.all([
+  const [allBoards, userRows, managedResources, holidayRows] = await Promise.all([
     prisma.board.findMany({
       where: accessibleBoardWhere(session),
       ...boardWithDataArgs,
       orderBy: { createdAt: "asc" },
     }),
     prisma.user.findMany({
-      select: { id: true, name: true, supervisorId: true, avatarUrl: true },
+      select: { id: true, name: true, supervisorId: true, avatarUrl: true, suspendedAt: true },
       orderBy: { name: "asc" },
     }),
     prisma.resource.findMany({
@@ -84,6 +85,8 @@ export default async function DashboardPage({
     listHolidays(),
   ]);
   const holidays = toHolidaySet(holidayRows);
+  // 停用帳號:名字後面標「(停用)」、新指派的選單不列。
+  const users = userRows.map(asPickerUser);
 
   // 下面這些查詢彼此不相干:先全部發出去(各自在資料庫那邊同時跑),要用的時候再 await 拿結果。
   // 以前是用到才一個接一個等,十幾趟資料庫來回排成一條,儀表板大部分的時間是在等這個。

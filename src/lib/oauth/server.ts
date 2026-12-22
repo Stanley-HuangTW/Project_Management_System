@@ -140,9 +140,10 @@ export async function refreshTokens(input: {
 }): Promise<ExchangeResult> {
   const row = await prisma.oAuthToken.findUnique({
     where: { hashedRefreshToken: hashToken(input.refreshToken) },
-    include: { client: true },
+    include: { client: true, user: { select: { suspendedAt: true } } },
   });
   if (!row) return { ok: false, error: "invalid_grant", description: "更新權杖無效" };
+  if (row.user?.suspendedAt) return { ok: false, error: "invalid_grant", description: "帳號已停用" };
   if (row.revokedAt) return { ok: false, error: "invalid_grant", description: "這張權杖已經撤銷" };
   if (row.client.clientId !== input.clientId) {
     return { ok: false, error: "invalid_grant", description: "權杖不屬於這個 client" };
@@ -170,9 +171,9 @@ export async function refreshTokens(input: {
 export async function sessionFromOAuthToken(token: string): Promise<SessionPayload | null> {
   const row = await prisma.oAuthToken.findUnique({
     where: { hashedAccessToken: hashToken(token) },
-    include: { user: { select: { id: true, email: true, name: true, role: true } } },
+    include: { user: { select: { id: true, email: true, name: true, role: true, suspendedAt: true } } },
   });
-  if (!row || row.revokedAt) return null;
+  if (!row || row.revokedAt || row.user.suspendedAt) return null;
   if (row.expiresAt.getTime() < Date.now()) return null;
 
   await prisma.oAuthToken.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } });

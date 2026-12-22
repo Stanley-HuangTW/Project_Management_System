@@ -99,6 +99,8 @@ model User {
 
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
+  /// 停用的時間(離職、但工作還沒人接):停用的帳號不能登入、不收通知與信、不出現在新指派的人選裡;指派與紀錄保留。null = 正常使用。
+  suspendedAt         DateTime?
   resetToken          String?   @unique
   resetTokenExpiresAt DateTime?
 
