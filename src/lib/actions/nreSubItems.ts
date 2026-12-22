@@ -1,5 +1,6 @@
 "use server";
 
+import { loadCategoryInfo } from "@/shared/lib/expenseCategoryInfoServer";
 import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
@@ -35,13 +36,18 @@ export type NreSubjectOption = { key: string; note: string; category?: SpendCate
  * 全部子項(依類別、順序),以及每一類(A–E)可以掛的會計科目:費用申請設定頁那一類的科目清單。
  * subjects 的鑰匙是費用申請的類型(PROTO、EQUIPMENT、TOOLING、THIRD_PARTY、TRAVEL)。
  */
-export async function listNreSubItems(): Promise<{ items: NreSubItemRow[]; subjects: Record<ExpenseSubjectType, NreSubjectOption[]> }> {
+export async function listNreSubItems(): Promise<{
+  items: NreSubItemRow[];
+  subjects: Record<ExpenseSubjectType, NreSubjectOption[]>;
+  /** 每一大項目前的代碼、名稱、說明(費用申請設定頁改過的用改過的)。 */
+  categories: Awaited<ReturnType<typeof loadCategoryInfo>>;
+}> {
   await requireAdmin();
-  const [items, defs] = await Promise.all([loadNreSubItems(), loadAllSubjectDefs()]);
+  const [items, defs, categories] = await Promise.all([loadNreSubItems(), loadAllSubjectDefs(), loadCategoryInfo()]);
   const subjects = Object.fromEntries(
     TYPES.map((type) => [type, defs[type].map((d) => ({ key: subjectKey(d), note: d.note, ...(d.category ? { category: d.category } : {}) }))])
   ) as Record<ExpenseSubjectType, NreSubjectOption[]>;
-  return { items, subjects };
+  return { items, subjects, categories };
 }
 
 /** 新增(沒有 id)或修改(有 id)一個子項。驗證不過用回傳值帶回去(伺服器動作丟出的訊息在正式環境會被遮掉)。 */
