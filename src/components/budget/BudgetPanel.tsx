@@ -733,7 +733,9 @@ const CAT_COL_TITLE: Partial<Record<CatCol, string>> = {
   share: "這一類的核准預算占整個專案核准預算合計的百分比",
   nre: "預估費用 = NRE 報價單的金額,加上研發人力(人力規劃表)與樣機製作(樣機 BOM × 樣機計畫排的台數)的估算。要經過「預算申請單」核准,核准預算才會加上去",
 };
-type CatColPrefs = { order: CatCol[]; sort: { key: CatCol; dir: "asc" | "desc" } | null };
+/** 排序可以照數字欄,也可以照「類別」(代碼 I01 → I06;預設就是由小到大)。 */
+type CatSortKey = CatCol | "category";
+type CatColPrefs = { order: CatCol[]; sort: { key: CatSortKey; dir: "asc" | "desc" } | null };
 const CAT_COL_PREFS_KEY = "budgetCategoryColumns";
 
 /** 記在這台瀏覽器的欄位順序與排序(每個人自己的,不影響別人);壞掉或舊版的資料就回到預設。 */
@@ -746,7 +748,7 @@ function loadCatColPrefs(): CatColPrefs {
     // 存過之後才新增的欄位補在最後面。
     const order = [...new Set([...saved, ...CAT_COLS])];
     const sort: CatColPrefs["sort"] =
-      raw.sort && CAT_COLS.includes(raw.sort.key as CatCol) && (raw.sort.dir === "asc" || raw.sort.dir === "desc") ? { key: raw.sort.key as CatCol, dir: raw.sort.dir } : null;
+      raw.sort && (raw.sort.key === "category" || CAT_COLS.includes(raw.sort.key as CatCol)) && (raw.sort.dir === "asc" || raw.sort.dir === "desc") ? { key: raw.sort.key as CatSortKey, dir: raw.sort.dir } : null;
     return { order, sort };
   } catch {
     return fallback;
@@ -1030,16 +1032,25 @@ function CategoryTable({
         return r.used;
     }
   };
-  const sortedRows = colPrefs.sort
-    ? [...catRows].sort((x, y) => {
-        const a = sortValue(x, colPrefs.sort!.key);
-        const b = sortValue(y, colPrefs.sort!.key);
-        if (a === null && b === null) return 0;
-        if (a === null) return 1;
-        if (b === null) return -1;
-        return colPrefs.sort!.dir === "asc" ? a - b : b - a;
-      })
-    : catRows;
+  // catRows 本來就照代碼 I01 → I06;照類別由大到小就是反過來。
+  const sortedRows = !colPrefs.sort
+    ? catRows
+    : colPrefs.sort.key === "category"
+      ? colPrefs.sort.dir === "asc"
+        ? catRows
+        : [...catRows].reverse()
+      : [...catRows].sort((x, y) => {
+          const key = colPrefs.sort!.key as CatCol;
+          const a = sortValue(x, key);
+          const b = sortValue(y, key);
+          if (a === null && b === null) return 0;
+          if (a === null) return 1;
+          if (b === null) return -1;
+          return colPrefs.sort!.dir === "asc" ? a - b : b - a;
+        });
+  /** 「類別」欄目前的排序方向:沒有排序就是預設的 I01 → I06(由小到大);照別欄排時是 null。 */
+  const categoryDir = !colPrefs.sort ? "asc" : colPrefs.sort.key === "category" ? colPrefs.sort.dir : null;
+  const toggleCategorySort = () => savePrefs({ ...colPrefs, sort: categoryDir === "asc" ? { key: "category", dir: "desc" } : null });
 
   return (
     <>
@@ -1059,7 +1070,14 @@ function CategoryTable({
       <table className="w-full text-xs">
         <thead className="border-b border-neutral-200 dark:border-neutral-700 text-neutral-500 dark:text-neutral-400">
           <tr>
-            <th className="px-3 py-2 text-left font-medium">類別</th>
+            <th className="px-3 py-2 text-left font-medium">
+              <button type="button" data-col-sort="category" onClick={toggleCategorySort} title="照代碼排序:I01 → I06,再點一下反過來" className="flex items-center gap-0.5 hover:text-neutral-800 dark:hover:text-neutral-100">
+                類別
+                <span data-sort-mark={categoryDir ?? undefined} className={categoryDir ? "text-blue-600 dark:text-blue-400" : "text-neutral-300 dark:text-neutral-600"}>
+                  {categoryDir === "asc" ? "▲" : categoryDir === "desc" ? "▼" : "↕"}
+                </span>
+              </button>
+            </th>
             {shownCols.map((key, index) => {
               const sorted = colPrefs.sort?.key === key ? colPrefs.sort.dir : null;
               return (

@@ -10,15 +10,15 @@ import type { CostCategory } from "@prisma/client";
  * because the estimates added up to more than was ever approved.
  */
 
-// 順序:研發人力(第六項,放最前面),其餘照 NRE 報價單 / 費用申請的 I01 → I05:樣機製作、物料設備-測試、模具與治具、委外設計、委外認證、出差費用。
+// 順序:照代碼 I01 → I06:樣機製作、物料設備-測試、模具與治具、委外設計、委外認證、出差費用、研發人力(I06)。
 export const COST_CATEGORIES: CostCategory[] = [
-  "LABOUR",
   "MATERIAL",
   "OTHER",
   "TOOLING",
   "OUTSOURCING",
   "CERTIFICATION",
   "TRAVEL",
+  "LABOUR",
 ];
 
 export const CATEGORY_LABELS: Record<CostCategory, string> = {
@@ -37,12 +37,12 @@ export const CATEGORY_LABELS: Record<CostCategory, string> = {
  * 金額、花費照類別各自記,這一列是兩者相加)。其餘一列一個類別。
  */
 export const CATEGORY_ROWS: { label: string; categories: CostCategory[] }[] = [
-  { label: CATEGORY_LABELS.LABOUR, categories: ["LABOUR"] },
   { label: CATEGORY_LABELS.MATERIAL, categories: ["MATERIAL"] },
   { label: CATEGORY_LABELS.OTHER, categories: ["OTHER"] },
   { label: CATEGORY_LABELS.TOOLING, categories: ["TOOLING"] },
   { label: "I04 委外與認證", categories: ["OUTSOURCING", "CERTIFICATION"] },
   { label: CATEGORY_LABELS.TRAVEL, categories: ["TRAVEL"] },
+  { label: CATEGORY_LABELS.LABOUR, categories: ["LABOUR"] },
 ];
 
 export type CategoryLine = {

@@ -14,7 +14,7 @@ import { sortByPhase, type NreLineInput } from "@/lib/export/budgetExportSheets"
 export type EstimateLabourInput = { phaseId: string; amount: number; applied: boolean };
 export type EstimateProtoInput = { phaseId: string; product: string; unit: string; qty: number; unitCost: number; applied: boolean };
 
-const SECTION_KEYS = ["LABOUR", "A", "B", "C", "D", "E"] as const;
+const SECTION_KEYS = ["A", "B", "C", "D", "E", "LABOUR"] as const; // I01 → I06
 type SectionKey = (typeof SECTION_KEYS)[number];
 
 const SECTION_LABEL: Record<SectionKey, string> = {

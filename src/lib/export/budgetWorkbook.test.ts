@@ -111,9 +111,9 @@ describe("各張表", () => {
     expect(s.outline).toEqual([0, ...Array(2).fill([1, 2, 2, 2, 2, 2, 2]).flat()]);
     expect(s.rows[0]).toEqual(["整個專案", "全部類別", 220, 20, 30, 5, 185]);
     expect(s.rows[1]).toEqual(["POC", "全部類別", 110, 20, 30, 5, 75]);
-    expect(s.rows[2]).toEqual(["POC", "I06 研發人力", 0, 0, 0, 0, 0]);
-    expect(s.rows[3]).toEqual(["POC", "I01 樣機製作", 100, 20, 30, 5, 65]);
-    expect(s.rows[6]).toEqual(["POC", "I04 委外與認證", 10, 0, 0, 0, 10]);
+    expect(s.rows[2]).toEqual(["POC", "I01 樣機製作", 100, 20, 30, 5, 65]);
+    expect(s.rows[5]).toEqual(["POC", "I04 委外與認證", 10, 0, 0, 0, 10]);
+    expect(s.rows[7]).toEqual(["POC", "I06 研發人力", 0, 0, 0, 0, 0]);
     expect(s.boldRows).toEqual([0, 1, 8]);
     expect(s.totals).toBeFalsy();
   });

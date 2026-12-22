@@ -43,12 +43,12 @@ export const NRE_DISPLAY_LABELS: Record<NreCategoryKey, string> = {
 
 /** 「各類別」表的列:I04 委外與認證(委外設計 + 委外認證)合併成一列,其餘一列一個類別。明細仍分類別。 */
 export const NRE_CATEGORY_ROWS: { key: NreCategoryKey; label: string; categories: NreCategoryKey[] }[] = [
-  { key: "LABOUR", label: NRE_DISPLAY_LABELS.LABOUR, categories: ["LABOUR"] },
   { key: "PROTOTYPE", label: NRE_DISPLAY_LABELS.PROTOTYPE, categories: ["PROTOTYPE"] },
   { key: "EQUIPMENT", label: NRE_DISPLAY_LABELS.EQUIPMENT, categories: ["EQUIPMENT"] },
   { key: "TOOLING", label: NRE_DISPLAY_LABELS.TOOLING, categories: ["TOOLING"] },
   { key: "COMMISSIONED", label: "I04 委外與認證", categories: ["COMMISSIONED", "CERTIFICATION"] },
   { key: "TRAVEL", label: NRE_DISPLAY_LABELS.TRAVEL, categories: ["TRAVEL"] },
+  { key: "LABOUR", label: NRE_DISPLAY_LABELS.LABOUR, categories: ["LABOUR"] },
 ];
 
 /** 改名之前的類別名稱:舊版匯出的 Excel 區塊表頭還是這些,匯入時要認得。 */
