@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canEditMasterData, effectiveMaterialsRole, partKeyOf, validatePart, validateVendor, vendorDisplayCode } from "./materials";
+import { actorNameOf, canEditMasterData, effectiveMaterialsRole, partKeyOf, validatePart, validateVendor, vendorDisplayCode } from "./materials";
 
 describe("角色", () => {
   it("管理者等同物料管理;其他人看 materialsRole;沒有 = 不能進", () => {
@@ -12,6 +12,14 @@ describe("角色", () => {
     expect(canEditMasterData("BUYER")).toBe(true);
     expect(canEditMasterData("MANAGER")).toBe(true);
     expect(canEditMasterData(null)).toBe(false);
+  });
+});
+
+describe("actorNameOf", () => {
+  it("代理人代操作時標出代理人;本人操作就是自己的名字", () => {
+    expect(actorNameOf({ name: "王小明" })).toBe("王小明");
+    expect(actorNameOf({ name: "王小明", delegation: true, impersonatorName: "李大華" })).toBe("王小明(代理人 李大華 代)");
+    expect(actorNameOf({ name: "王小明", impersonatorName: "管理者" })).toBe("王小明");
   });
 });
 

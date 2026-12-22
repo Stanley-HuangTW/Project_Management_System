@@ -5,7 +5,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { logAudit } from "@/shared/lib/activityLog";
 import { UserError } from "@/shared/lib/userError";
 import { taipeiTodayIso } from "@/shared/lib/timesheet";
-import { requestNo } from "@/systems/materials/lib/materials";
+import { actorNameOf, requestNo } from "@/systems/materials/lib/materials";
 import { LINE_STATUS_LABELS, applyBuyerUpdate, type LinePatch, type LineStatus } from "@/systems/materials/lib/materialsFlow";
 import { notifyMaterials } from "@/systems/materials/lib/materialsNotify";
 import { requireMasterDataEditor } from "@/systems/materials/lib/materialsServer";
@@ -34,7 +34,7 @@ export async function claimLines(lineIds: string[]): Promise<{ claimed: number; 
     await prisma.$transaction(async (tx) => {
       for (const l of free) {
         await tx.matRequestLine.update({ where: { id: l.id }, data: { buyerId: session.userId } });
-        await tx.matEvent.create({ data: { requestId: l.requestId, lineId: l.id, kind: "ASSIGNED", actorId: session.userId, actorName: session.name, text: `${session.name} 接單「${l.name}」` } });
+        await tx.matEvent.create({ data: { requestId: l.requestId, lineId: l.id, kind: "ASSIGNED", actorId: session.userId, actorName: actorNameOf(session), text: `${session.name} 接單「${l.name}」` } });
       }
     });
     await notifyApplicants(free.map((l) => ({ requestId: l.requestId, applicantId: l.request.applicantId, number: l.request.number, title: l.request.title })), session.userId, (n) => `${session.name} 接了你的備料申請 ${n.no} 的 ${n.count} 筆明細`);
@@ -58,7 +58,7 @@ export async function assignLines(lineIds: string[], buyerId: string): Promise<v
   await prisma.$transaction(async (tx) => {
     for (const l of open) {
       await tx.matRequestLine.update({ where: { id: l.id }, data: { buyerId } });
-      await tx.matEvent.create({ data: { requestId: l.requestId, lineId: l.id, kind: "ASSIGNED", actorId: session.userId, actorName: session.name, text: `${session.name} 把「${l.name}」指派給 ${buyer.name}` } });
+      await tx.matEvent.create({ data: { requestId: l.requestId, lineId: l.id, kind: "ASSIGNED", actorId: session.userId, actorName: actorNameOf(session), text: `${session.name} 把「${l.name}」指派給 ${buyer.name}` } });
     }
   });
   await notifyMaterials({ userIds: [buyer.id], actorId: session.userId, message: `${session.name} 指派了 ${open.length} 筆備料明細給你`, link: "/materials/queue" });
@@ -157,7 +157,7 @@ export async function updateLines(lineIds: string[], to: LineStatus, patch: Line
           fromStatus: line.status,
           toStatus: next.status,
           actorId: session.userId,
-          actorName: session.name,
+          actorName: actorNameOf(session),
           text: `「${line.name}」${from === toLabel ? `更新(${toLabel})` : `${from} → ${toLabel}`}${bits.length ? `:${bits.join(",")}` : ""}`,
         },
       });

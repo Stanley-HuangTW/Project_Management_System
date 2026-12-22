@@ -222,3 +222,8 @@ export function vendorDisplayCode(v: { code: string | null; number: number }): s
 export function requestNo(number: number): string {
   return `MR-${String(number).padStart(4, "0")}`;
 }
+
+/** 進度紀錄上記的操作人:代理人代操作時標「(代理人 X 代)」,跟其他系統的代理人標示一致。 */
+export function actorNameOf(session: { name: string; delegation?: boolean; impersonatorName?: string }): string {
+  return session.delegation && session.impersonatorName ? `${session.name}(代理人 ${session.impersonatorName} 代)` : session.name;
+}

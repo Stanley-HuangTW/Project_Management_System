@@ -5,7 +5,8 @@ import { prisma } from "@/shared/lib/prisma";
 import { requireBoardAccess } from "@/shared/lib/boardAccess";
 import { logAudit } from "@/shared/lib/activityLog";
 import { UserError } from "@/shared/lib/userError";
-import { canEditMasterData, requestNo } from "@/systems/materials/lib/materials";
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
+import { actorNameOf, canEditMasterData, requestNo } from "@/systems/materials/lib/materials";
 import {
   LINE_STATUS_LABELS,
   canRequesterCancelLine,
@@ -114,7 +115,7 @@ export async function submitRequest(id: string): Promise<void> {
 
   await prisma.$transaction(async (tx) => {
     await tx.matRequest.update({ where: { id }, data: { submittedAt: new Date() } });
-    await tx.matEvent.create({ data: { requestId: id, kind: "SUBMITTED", actorId: session.userId, actorName: session.name, text: `送出備料申請(${req.lines.length} 筆${req.urgent ? ",急件" : ""})` } });
+    await tx.matEvent.create({ data: { requestId: id, kind: "SUBMITTED", actorId: session.userId, actorName: actorNameOf(session), text: `送出備料申請(${req.lines.length} 筆${req.urgent ? ",急件" : ""})` } });
     await syncRequestStatus(tx, id);
   });
   await notifyMaterials({
@@ -128,6 +129,7 @@ export async function submitRequest(id: string): Promise<void> {
 }
 
 export async function deleteDraft(id: string): Promise<void> {
+  await blockDeleteWhenDelegating();
   const { session, isManager } = await actorOf();
   const req = await loadOwned(id, session, isManager);
   if (req.status !== "DRAFT") throw new UserError("送出之後不能刪除,要取消請用「取消」");
@@ -150,7 +152,7 @@ export async function cancelLines(requestId: string, lineIds: string[], reason: 
   await prisma.$transaction(async (tx) => {
     for (const l of targets) {
       await tx.matRequestLine.update({ where: { id: l.id }, data: { status: "CANCELED", buyerNote: why } });
-      await tx.matEvent.create({ data: { requestId, lineId: l.id, kind: "STATUS", fromStatus: l.status, toStatus: "CANCELED", actorId: session.userId, actorName: session.name, text: `申請人取消「${l.name}」:${why}` } });
+      await tx.matEvent.create({ data: { requestId, lineId: l.id, kind: "STATUS", fromStatus: l.status, toStatus: "CANCELED", actorId: session.userId, actorName: actorNameOf(session), text: `申請人取消「${l.name}」:${why}` } });
     }
     await syncRequestStatus(tx, requestId);
   });
@@ -177,7 +179,7 @@ export async function resubmitLine(lineId: string, input: RequestLineInput): Pro
 
   await prisma.$transaction(async (tx) => {
     await tx.matRequestLine.update({ where: { id: lineId }, data: { ...lineData(v, line.order), status: "PENDING", buyerNote: "" } });
-    await tx.matEvent.create({ data: { requestId: line.requestId, lineId, kind: "STATUS", fromStatus: "RETURNED", toStatus: "PENDING", actorId: session.userId, actorName: session.name, text: `申請人補充「${v.name}」後重新送出` } });
+    await tx.matEvent.create({ data: { requestId: line.requestId, lineId, kind: "STATUS", fromStatus: "RETURNED", toStatus: "PENDING", actorId: session.userId, actorName: actorNameOf(session), text: `申請人補充「${v.name}」後重新送出` } });
     await syncRequestStatus(tx, line.requestId);
   });
   await notifyMaterials({
@@ -203,7 +205,7 @@ export async function addNote(requestId: string, text: string): Promise<void> {
   if (!isApplicant && !canEditMasterData(role)) throw new UserError("權限不足:只有申請人與採購可以留言");
   if (req.status === "DRAFT") throw new UserError("草稿還沒送出,不能留言");
 
-  await prisma.matEvent.create({ data: { requestId, kind: "NOTE", actorId: session.userId, actorName: session.name, text: body } });
+  await prisma.matEvent.create({ data: { requestId, kind: "NOTE", actorId: session.userId, actorName: actorNameOf(session), text: body } });
   const to = isApplicant
     ? [...new Set(req.lines.flatMap((l) => (l.buyerId ? [l.buyerId] : [])))]
     : req.applicantId
