@@ -21,6 +21,7 @@ import {
   NRE_PROJECT_WIDE_CATEGORIES,
   NRE_SECTIONS,
   NRE_SECTION_EXPENSE_TYPE,
+  matchImportSubItem,
   WHOLE_PROJECT_LABEL,
   canCoverWholeProject,
   describeNreChange,
@@ -407,18 +408,20 @@ export async function importNreWorkbook(phaseId: string, base64: string, apply: 
   const incoming: NreLineInput[] = [];
   const subItems = await prisma.nreSubItem.findMany({ select: { id: true, category: true, name: true, subject: true } });
   for (const { row, scope, subItemName, ...rest } of parsed.lines) {
-    // 子項欄:空白 = 清掉;寫了名字就找這一類底下同名的子項,找不到略過(不動原本選的),會計科目欄沒寫就跟著子項。
+    // 子項欄:空白 = 清掉;寫了名字就找這一類、這個會計科目底下同名的子項(見 matchImportSubItem),找不到或分不出來略過(不動原本選的),會計科目欄沒寫就跟著子項。
     let subItemId: string | null | undefined;
     let subject = rest.subject;
     if (subItemName !== undefined) {
       if (subItemName === "") subItemId = null;
       else {
-        const sub = subItems.find((s) => s.category === rest.category && s.name === subItemName);
-        if (sub) {
-          subItemId = sub.id;
-          if (subject === undefined) subject = sub.subject ?? "";
+        const match = matchImportSubItem(subItems, rest.category, subItemName, subject ?? undefined);
+        if ("sub" in match) {
+          subItemId = match.sub.id;
+          if (subject === undefined) subject = match.sub.subject ?? "";
+        } else if (match.problem === "ambiguous") {
+          warnings.push(`第 ${row} 列「${rest.description}」的子項「${subItemName}」在好幾個會計科目底下都有,請在「會計科目」欄寫清楚是哪一個;子項維持原樣(新增的列就沒有子項)。`);
         } else {
-          warnings.push(`第 ${row} 列「${rest.description}」的子項「${subItemName}」不是「${NRE_LABELS[rest.category]}」底下的子項,子項維持原樣(新增的列就沒有子項)。`);
+          warnings.push(`第 ${row} 列「${rest.description}」的子項「${subItemName}」不是「${NRE_LABELS[rest.category]}」${subject ? `、會計科目「${subject}」` : ""}底下的子項,子項維持原樣(新增的列就沒有子項)。`);
         }
       }
     }

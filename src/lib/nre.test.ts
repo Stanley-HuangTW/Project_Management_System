@@ -4,6 +4,7 @@ import {
   NRE_CATEGORIES,
   NRE_CATEGORY_GUIDE,
   NRE_LABELS,
+  matchImportSubItem,
   NRE_LEGACY_LABELS,
   NRE_SECTIONS,
   canCoverWholeProject,
@@ -454,5 +455,30 @@ describe("匯入比對:子項與會計科目", () => {
       "子項 模具廠商費用 → (空白)、會計科目 1636 模具設備成本 → 6326 雜項購置"
     );
     expect(describeNreChange(before, line({ description: "鋼模", subject: "" }))).toBe("會計科目 1636 模具設備成本 → (空白)");
+  });
+});
+
+describe("matchImportSubItem(匯入時子項名稱對哪一個)", () => {
+  const items = [
+    { id: "1", category: "PROTOTYPE", name: "物料", subject: "6360 材料費" },
+    { id: "2", category: "PROTOTYPE", name: "物料", subject: "6361 耗材" },
+    { id: "3", category: "PROTOTYPE", name: "PCB 製作", subject: "6360 材料費" },
+    { id: "4", category: "PROTOTYPE", name: "雜項", subject: null },
+  ];
+  const match = (name: string, subject: string | undefined) => matchImportSubItem(items, "PROTOTYPE", name, subject);
+
+  it("會計科目不同、同名是不同項目:有寫科目就照科目", () => {
+    expect(match("物料", "6361 耗材")).toMatchObject({ sub: { id: "2" } });
+    expect(match("物料", "6360 材料費")).toMatchObject({ sub: { id: "1" } });
+    expect(match("物料", "9999 別的")).toEqual({ problem: "missing" });
+  });
+
+  it("沒寫科目:同名只有一個才認,好幾個不猜", () => {
+    expect(match("PCB 製作", undefined)).toMatchObject({ sub: { id: "3" } });
+    expect(match("PCB 製作", "")).toMatchObject({ sub: { id: "3" } });
+    expect(match("物料", undefined)).toEqual({ problem: "ambiguous" });
+    expect(match("物料", "")).toEqual({ problem: "ambiguous" });
+    expect(match("雜項", "")).toMatchObject({ sub: { id: "4" } });
+    expect(match("沒有這個", undefined)).toEqual({ problem: "missing" });
   });
 });

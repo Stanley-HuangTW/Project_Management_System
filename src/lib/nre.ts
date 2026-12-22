@@ -484,3 +484,25 @@ export function planNreUnapply(input: {
   }
   return out;
 }
+
+/**
+ * Excel 匯入時,「子項」欄寫的名字對到哪一個子項。會計科目不同、同名的子項是不同的項目,所以:
+ *  - 列上有寫會計科目:只認掛在那個科目底下的同名子項;
+ *  - 沒寫(沒有那一欄,或空白):只有「這一類裡同名的剛好一個」才認;好幾個就不猜。
+ * subject 是 undefined = 檔案沒有會計科目欄;"" = 有欄位但沒填(先找沒掛科目的那一個)。
+ */
+export function matchImportSubItem<T extends { category: string; name: string; subject: string | null }>(
+  subItems: T[],
+  category: string,
+  name: string,
+  subject: string | undefined
+): { sub: T } | { problem: "missing" | "ambiguous" } {
+  const sameName = subItems.filter((s) => s.category === category && s.name === name);
+  if (subject !== undefined) {
+    const exact = sameName.find((s) => (s.subject ?? "") === subject);
+    if (exact) return { sub: exact };
+    if (subject !== "") return { problem: "missing" };
+  }
+  if (sameName.length === 1) return { sub: sameName[0] };
+  return { problem: sameName.length === 0 ? "missing" : "ambiguous" };
+}
