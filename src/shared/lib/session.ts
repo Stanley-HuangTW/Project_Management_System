@@ -8,8 +8,7 @@ import {
   createSessionToken,
   verifySessionToken,
 } from "@/shared/lib/jwt";
-import { delegationActive } from "@/shared/lib/delegation";
-import { taipeiTodayIso } from "@/shared/lib/timesheet";
+import { delegationActive, taipeiStamp } from "@/shared/lib/delegation";
 
 export async function setSessionCookie(payload: SessionPayload, durationSeconds = SESSION_DURATION_SECONDS) {
   const token = await createSessionToken(payload, durationSeconds);
@@ -59,9 +58,9 @@ export async function getSession(): Promise<SessionPayload | null> {
   if (payload.delegation) {
     const setting = await prisma.userDelegate.findUnique({
       where: { principalId_delegateId: { principalId: payload.userId, delegateId: payload.impersonatorId ?? "" } },
-      select: { endDate: true },
+      select: { startAt: true, endAt: true },
     });
-    if (!setting || !delegationActive(setting.endDate, taipeiTodayIso())) return null;
+    if (!setting || !delegationActive(setting, taipeiStamp())) return null;
   }
 
   return { ...payload, role: current.role };

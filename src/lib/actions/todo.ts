@@ -1,5 +1,6 @@
 "use server";
 
+import { doneData } from "@/lib/todoDone";
 import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
@@ -164,7 +165,7 @@ export async function toggleTodoItem(
   if (!existingTodo || existingTodo.itemId !== itemId) {
     throw new UserError("待辦事項不存在");
   }
-  const todo = await prisma.todoItem.update({ where: { id: todoId }, data: { done } });
+  const todo = await prisma.todoItem.update({ where: { id: todoId }, data: doneData(done, existingTodo.done, session) });
   await logActivity(
     itemId,
     session.userId,

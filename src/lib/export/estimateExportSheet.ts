@@ -3,10 +3,10 @@ import type { SheetSpec } from "@/lib/export/budgetWorkbook";
 import { sortByPhase, type NreLineInput } from "@/lib/export/budgetExportSheets";
 
 /**
- * 預估費用(預算頁匯出的一張表):依「研發人力、A 樣機製作、B 物料設備-測試、C 模具與治具、D 委外與認證、E 出差費用」分段,
+ * 預估費用(預算頁匯出的一張表):依「研發人力、I01 樣機製作、I02 物料設備-測試、I03 模具與治具、I04 委外與認證、I05 出差費用」分段,
  * 每段一列小計(粗體、可收合)、底下是明細:
  *  - 研發人力:各階段人力規劃表的估算(加上舊報價單的研發人力工時);
- *  - A 樣機製作:報價單列出來的工作項,加上「樣機計畫」——各階段各產品各用途要幾台 × 單台費用(樣機 BOM 的單台成本)= 預估費用;
+ *  - I01 樣機製作:報價單列出來的工作項,加上「樣機計畫」——各階段各產品各用途要幾台 × 單台費用(樣機 BOM 的單台成本)= 預估費用;
  *  - B ~ E:報價單的工作項。
  * 最後一列是全部的合計。每一筆標「已進預算」或「未進預算」(要經過預算申請單核准才進核准預算)。純函式。
  */
@@ -19,18 +19,18 @@ type SectionKey = (typeof SECTION_KEYS)[number];
 
 const SECTION_LABEL: Record<SectionKey, string> = {
   LABOUR: "研發人力",
-  A: "A 樣機製作",
-  B: "B 物料設備-測試",
-  C: "C 模具與治具",
-  D: "D 委外與認證",
-  E: "E 出差費用",
+  A: "I01 樣機製作",
+  B: "I02 物料設備-測試",
+  C: "I03 模具與治具",
+  D: "I04 委外與認證",
+  E: "I05 出差費用",
 };
 
 /** NRE 類別 → 預估費用的哪一段;舊資料的研發人力工時算研發人力。 */
 function sectionOfNre(category: string): SectionKey {
   if (category === "LABOUR") return "LABOUR";
   const section = NRE_SECTIONS.find((s) => (s.categories as string[]).includes(category));
-  return (section?.code as SectionKey | undefined) ?? "D";
+  return (section?.key as SectionKey | undefined) ?? "D";
 }
 
 const stateOf = (applied: boolean) => (applied ? "已進預算" : "未進預算");

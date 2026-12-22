@@ -5,26 +5,55 @@
  * 純邏輯,三個系統共用。
  */
 
-/** 這筆代理設定現在有沒有效:沒填到期日 = 直到取消;有填的話,到期日(台北日曆日)當天還有效。 */
-export function delegationActive(endDate: string | null, today: string): boolean {
-  return endDate === null || endDate >= today;
+/** 代理起訖,台北時間 "YYYY-MM-DDTHH:mm";沒填那一端 = 不限。 */
+export type DelegationPeriod = { startAt: string | null; endAt: string | null };
+
+/** 現在的台北時間 "YYYY-MM-DDTHH:mm"(跟起訖同格式,字串就能比大小)。 */
+export function taipeiStamp(now: Date = new Date()): string {
+  return new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 16);
 }
+
+/** 給人看的寫法:2026-12-25 09:00。 */
+export function formatStamp(stamp: string): string {
+  return stamp.replace("T", " ");
+}
+
+/** 「12/25 09:00 起 ~ 12/31 18:00 止」這類說明;兩端都沒填是「不限期間」。 */
+export function periodLabel({ startAt, endAt }: DelegationPeriod): string {
+  if (!startAt && !endAt) return "不限期間";
+  return [startAt ? `${formatStamp(startAt)} 起` : "即日起", endAt ? `${formatStamp(endAt)} 止` : "直到取消"].join(" ~ ");
+}
+
+export type DelegationStatus = "pending" | "active" | "expired";
+
+/** 還沒開始 / 生效中 / 已結束。起訖當下那一分鐘都算有效。 */
+export function delegationStatus({ startAt, endAt }: DelegationPeriod, now: string): DelegationStatus {
+  if (endAt && now > endAt) return "expired";
+  if (startAt && now < startAt) return "pending";
+  return "active";
+}
+
+export function delegationActive(period: DelegationPeriod, now: string): boolean {
+  return delegationStatus(period, now) === "active";
+}
+
+const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 /** 指定代理人時能不能指定這個人,回傳不能的原因(可以就 null)。 */
 export function addDelegateError(
   session: { userId: string; impersonatorId?: string },
   targetId: string,
   targetExists: boolean,
-  endDate: string | null,
-  today: string
+  { startAt, endAt }: DelegationPeriod,
+  now: string
 ): string | null {
   if (session.impersonatorId) return "代操作 / 代理期間不能設定代理人,請先退出";
   if (!targetExists) return "找不到這個使用者";
   if (targetId === session.userId) return "不能指定自己當代理人";
-  if (endDate !== null) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate)) return "到期日的格式不正確";
-    if (endDate < today) return "到期日不能早於今天";
-  }
+  if (startAt !== null && !STAMP.test(startAt)) return "開始時間的格式不正確";
+  if (endAt !== null && !STAMP.test(endAt)) return "結束時間的格式不正確";
+  if (endAt !== null && endAt <= now) return "結束時間要晚於現在";
+  if (startAt !== null && endAt !== null && endAt <= startAt) return "結束時間要晚於開始時間";
   return null;
 }
 
@@ -32,13 +61,15 @@ export function addDelegateError(
 export function startDelegationError(
   session: { userId: string; impersonatorId?: string },
   principalId: string,
-  setting: { endDate: string | null } | null,
-  today: string
+  setting: DelegationPeriod | null,
+  now: string
 ): string | null {
   if (session.impersonatorId) return "目前已經在代操作 / 代理中,請先退出再切換";
   if (principalId === session.userId) return "不能代理自己";
   if (!setting) return "對方沒有指定你當代理人";
-  if (!delegationActive(setting.endDate, today)) return "這個代理已經到期";
+  const status = delegationStatus(setting, now);
+  if (status === "expired") return "這個代理已經結束";
+  if (status === "pending") return `這個代理還沒開始(${formatStamp(setting.startAt!)} 起)`;
   return null;
 }
 

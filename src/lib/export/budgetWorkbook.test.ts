@@ -93,7 +93,7 @@ describe("buildBudgetWorkbook", () => {
 });
 
 describe("各張表", () => {
-  it("階段預算:整個專案 → 各階段 → 各類別三階,沒有金額的也列,D 委外設計與認證一列,上一階是下面的加總", () => {
+  it("階段預算:整個專案 → 各階段 → 各類別三階,沒有金額的也列,I04 委外設計與認證一列,上一階是下面的加總", () => {
     const rows = ["POC", "EVT"].flatMap((phase) =>
       COST_CATEGORIES.map((category) => ({
         phase,
@@ -112,8 +112,8 @@ describe("各張表", () => {
     expect(s.rows[0]).toEqual(["整個專案", "全部類別", 220, 20, 30, 5, 185]);
     expect(s.rows[1]).toEqual(["POC", "全部類別", 110, 20, 30, 5, 75]);
     expect(s.rows[2]).toEqual(["POC", "研發人力", 0, 0, 0, 0, 0]);
-    expect(s.rows[3]).toEqual(["POC", "A 樣機製作", 100, 20, 30, 5, 65]);
-    expect(s.rows[6]).toEqual(["POC", "D 委外與認證", 10, 0, 0, 0, 10]);
+    expect(s.rows[3]).toEqual(["POC", "I01 樣機製作", 100, 20, 30, 5, 65]);
+    expect(s.rows[6]).toEqual(["POC", "I04 委外與認證", 10, 0, 0, 0, 10]);
     expect(s.boldRows).toEqual([0, 1, 8]);
     expect(s.totals).toBeFalsy();
   });
@@ -136,9 +136,9 @@ describe("各張表", () => {
       "整個專案"
     );
     // 預設排序:階段先、涵蓋整個專案放最後。
-    expect(s.rows[0].slice(0, 5)).toEqual(["POC", "A 樣機製作", "6360 材料費", "物料", "ID設計"]);
+    expect(s.rows[0].slice(0, 5)).toEqual(["POC", "I01 樣機製作", "6360 材料費", "物料", "ID設計"]);
     expect(s.rows[0][11]).toBe("未進預算");
-    expect(s.rows[1].slice(0, 7)).toEqual(["整個專案", "D 委外與認證", "6390-01 勞務費(申報扣繳)", null, "底盤開發", "工研院", "2026-08-03(週一) ~ 2026-11-30(週一)"]);
+    expect(s.rows[1].slice(0, 7)).toEqual(["整個專案", "I04 委外與認證", "6390-01 勞務費(申報扣繳)", null, "底盤開發", "工研院", "2026-08-03(週一) ~ 2026-11-30(週一)"]);
     expect(s.rows[1][11]).toBe("已進 1,500,000");
   });
 

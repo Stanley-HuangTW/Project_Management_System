@@ -139,10 +139,10 @@ describe("關卡設定", () => {
     expect((defaultStepDefs(null)[2] as { orgNodeId: string }).orgNodeId).toBe("");
   });
 
-  it("A–E 五類各有名稱、預算類別與會計科目;F 人力費用只列出不能申請", () => {
+  it("I01–I05 五類各有名稱、預算類別與會計科目;F 人力費用只列出不能申請", () => {
     expect(EXPENSE_TYPES).toEqual(["PROTO", "EQUIPMENT", "TOOLING", "THIRD_PARTY", "TRAVEL"]);
-    expect(EXPENSE_TYPE_LABELS.PROTO).toBe("A 樣機製作 (Proto Plan)");
-    expect(EXPENSE_TYPE_LABELS.TRAVEL).toBe("E 出差費用 (Travel Expenses)");
+    expect(EXPENSE_TYPE_LABELS.PROTO).toBe("I01 樣機製作 (Proto Plan)");
+    expect(EXPENSE_TYPE_LABELS.TRAVEL).toBe("I05 出差費用 (Travel Expenses)");
     expect(EXPENSE_CATEGORY_INFO.MANPOWER.code).toBe("F");
     expect(EXPENSE_TYPES.map((t) => EXPENSE_TYPE_CATEGORY[t])).toEqual(["MATERIAL", "OTHER", "TOOLING", "OUTSOURCING", "TRAVEL"]);
     for (const t of EXPENSE_TYPES) expect(DEFAULT_SUBJECTS[t].length).toBeGreaterThan(0);

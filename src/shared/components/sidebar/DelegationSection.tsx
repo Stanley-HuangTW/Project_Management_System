@@ -8,6 +8,7 @@ import {
   startDelegation,
   type DelegationState,
 } from "@/shared/actions/delegation";
+import { periodLabel } from "@/shared/lib/delegation";
 import { localeDateTimeWithWeekday } from "@/shared/lib/weekdayLabel";
 import { knownErrorMessage } from "@/shared/lib/userError";
 
@@ -16,7 +17,7 @@ const field =
 
 /**
  * 個人資料視窗的「代理人」:
- *  - 我的代理人:指定誰可以用我的身分處理工作項與簽核(可以訂到期日),隨時可以取消;
+ *  - 我的代理人:指定誰可以用我的身分處理工作項與簽核(可以訂開始與結束時間,台北時間),隨時可以取消;
  *  - 我可以代理:別人指定我當代理人的,按「切換」就以他的身分操作(畫面最上方有常駐橫幅、可一鍵退出);
  *  - 代理人替我做的事:最近 20 筆,代理人動的手都在這裡(也在稽核軌跡,註記「代理人代為操作」)。
  * 代理期間不能刪除資料、不能改對方的密碼與個人資料、不能再指定代理人。三個系統共用。
@@ -24,7 +25,8 @@ const field =
 export function DelegationSection() {
   const [state, setState] = useState<DelegationState | null>(null);
   const [pick, setPick] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [startAt, setStartAt] = useState("");
+  const [endAt, setEndAt] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -78,7 +80,10 @@ export function DelegationSection() {
             <li key={m.userId} data-delegate-row={m.userId} className="flex items-center justify-between gap-2 rounded bg-neutral-50 px-2 py-1 text-sm dark:bg-neutral-800">
               <span className="min-w-0 truncate text-neutral-800 dark:text-neutral-100">
                 {m.name}
-                <span className="ml-1 text-[11px] text-neutral-400">{m.endDate ? `到 ${m.endDate} 為止` : "不限期間"}</span>
+                <span className="ml-1 text-[11px] text-neutral-400">
+                  {periodLabel(m)}
+                  {m.status !== "active" && `(${m.status === "pending" ? "尚未開始" : "已結束"})`}
+                </span>
               </span>
               <button
                 type="button"
@@ -102,16 +107,24 @@ export function DelegationSection() {
             </option>
           ))}
         </select>
-        <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={field} aria-label="代理到期日(可不填)" title="到期日(含當天);不填 = 不限期間,直到取消" />
+        <label className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+          開始
+          <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} className={field} title="開始時間(台北時間);不填 = 立刻開始" />
+        </label>
+        <label className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+          結束
+          <input type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} className={field} title="結束時間(台北時間);不填 = 直到取消" />
+        </label>
         <button
           type="button"
           disabled={!pick || busy}
           onClick={() =>
             void run(async () => {
-              const result = await addDelegate(pick, endDate || null);
+              const result = await addDelegate(pick, { startAt: startAt || null, endAt: endAt || null });
               if (!result.error) {
                 setPick("");
-                setEndDate("");
+                setStartAt("");
+                setEndAt("");
               }
               return result;
             })
@@ -130,11 +143,14 @@ export function DelegationSection() {
               <li key={p.userId} className="flex items-center justify-between gap-2 rounded bg-amber-50 px-2 py-1 text-sm dark:bg-amber-950/30">
                 <span className="min-w-0 truncate text-neutral-800 dark:text-neutral-100">
                   {p.name}
-                  <span className="ml-1 text-[11px] text-neutral-400">{p.endDate ? `到 ${p.endDate} 為止` : "不限期間"}</span>
+                  <span className="ml-1 text-[11px] text-neutral-400">
+                    {periodLabel(p)}
+                    {p.status === "pending" && "(尚未開始)"}
+                  </span>
                 </span>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || p.status !== "active"}
                   data-start-delegation={p.userId}
                   onClick={() => void run(() => startDelegation(p.userId), true)}
                   className="shrink-0 rounded-md bg-amber-400 px-2.5 py-1 text-xs font-medium text-neutral-900 hover:bg-amber-300 disabled:opacity-50"

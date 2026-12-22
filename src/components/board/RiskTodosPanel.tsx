@@ -1,5 +1,6 @@
 "use client";
 
+import { TodoDoneStamp } from "./TodoDoneStamp";
 import { useEffect, useState } from "react";
 import { CalendarPlus, GripVertical, Plus, Trash2, X } from "lucide-react";
 import {
@@ -150,6 +151,7 @@ export function RiskTodosPanel({ boardId, riskId, onStats }: { boardId: string; 
             <input type="checkbox" checked={t.done} onChange={(e) => void handleToggle(t.id, e.target.checked)} className="shrink-0" />
             <div className="min-w-0">
               <TodoTitle todoId={t.id} value={t.text} done={t.done} onSave={(next) => changeTitle(t.id, next)} />
+              <TodoDoneStamp done={t.done} doneAt={t.doneAt} doneByName={t.doneByName} />
             </div>
             <AssigneeSelect value={t.assigneeId ?? ""} users={users} onChange={(v) => void changeAssignee(t.id, v)} data-todo-assignee={t.id} />
             {editingDueId === t.id ? (

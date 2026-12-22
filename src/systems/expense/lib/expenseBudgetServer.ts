@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
-import { buildBudgetLines, MANUAL_BUDGET_CATEGORIES, type BudgetLine, type ManualCell } from "@/systems/expense/lib/expenseBudget";
+import { manualCategoryOfLabel, buildBudgetLines, MANUAL_BUDGET_CATEGORIES, type BudgetLine, type ManualCell } from "@/systems/expense/lib/expenseBudget";
 import type { NreCategoryKey } from "@/lib/nre";
 import { labourBreakdownForBoard } from "@/lib/labourBreakdown";
 
@@ -48,7 +48,7 @@ export async function applyManualBudgetLines(
 ): Promise<void> {
   const approvedAt = new Date();
   for (const l of lines.filter((x) => x.source === "MANUAL")) {
-    const category = l.label.startsWith("E ") ? "TRAVEL" : "OTHER";
+    const category = manualCategoryOfLabel(l.label) ?? "OTHER";
     if (l.amount <= 0) {
       await tx.budget.deleteMany({ where: { phaseId: l.phaseId, category } });
       continue;

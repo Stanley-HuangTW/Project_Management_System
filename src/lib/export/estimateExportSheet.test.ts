@@ -46,7 +46,7 @@ describe("estimateSheet", () => {
 
   it("段落順序:研發人力 → A → C → E,各段一列小計(粗體),沒有內容的段不出現", () => {
     const sections = sheet.rows.filter((_, i) => sheet.outline![i] === 0).map((r) => r[0]);
-    expect(sections).toEqual(["研發人力", "A 樣機製作", "C 模具與治具", "E 出差費用", "全部"]);
+    expect(sections).toEqual(["研發人力", "I01 樣機製作", "I03 模具與治具", "I05 出差費用", "全部"]);
     expect(sheet.boldRows).toHaveLength(5);
   });
 
@@ -55,13 +55,13 @@ describe("estimateSheet", () => {
     expect(sheet.rows.filter((r) => r[0] === "研發人力" && r[2] !== "研發人力 小計").map((r) => r[6]).sort((a, b) => Number(a) - Number(b))).toEqual([7000, 1_000_000]);
   });
 
-  it("A 樣機製作:樣機計畫的台數 × 單台費用 + 報價單工作項;階段先後排", () => {
+  it("I01 樣機製作:樣機計畫的台數 × 單台費用 + 報價單工作項;階段先後排", () => {
     const protoRows = sheet.rows.filter((r) => String(r[2]).startsWith("樣機計畫:"));
     expect(protoRows.map((r) => [r[1], r[2], r[4], r[5], r[6], r[7]])).toEqual([
       ["POC", "樣機計畫:P100 / HW", 2, 8000, 16_000, "已進預算"],
       ["EVT1", "樣機計畫:P100 / SW", 3, 10_000, 30_000, "未進預算"],
     ]);
-    const a = sheet.rows.find((r) => r[2] === "A 樣機製作 小計");
+    const a = sheet.rows.find((r) => r[2] === "I01 樣機製作 小計");
     expect(a?.[6]).toBe(16_000 + 30_000 + 200_000);
   });
 

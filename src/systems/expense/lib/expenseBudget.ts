@@ -14,7 +14,13 @@ export type BudgetLineSource = "NRE" | "LABOUR" | "MATERIAL" | "MANUAL";
 /** 預算申請單可以手動設定的類別:NRE、人力表、BOM 都沒有的「出差費用」與「物料設備-測試」。 */
 export const MANUAL_BUDGET_CATEGORIES = ["TRAVEL", "OTHER"] as const;
 export type ManualBudgetCategory = (typeof MANUAL_BUDGET_CATEGORIES)[number];
-export const MANUAL_BUDGET_LABELS: Record<ManualBudgetCategory, string> = { TRAVEL: "E 出差費用", OTHER: "B 物料設備-測試" };
+export const MANUAL_BUDGET_LABELS: Record<ManualBudgetCategory, string> = { TRAVEL: "I05 出差費用", OTHER: "I02 物料設備-測試" };
+
+/** 手動設定列的標籤屬於哪一類。只比名稱、不比前面的代碼:改代碼之前送出、還在簽核的單(「E 出差費用」)也要認得。 */
+export function manualCategoryOfLabel(label: string): ManualBudgetCategory | null {
+  const bare = (l: string) => l.slice(l.indexOf(" ") + 1);
+  return MANUAL_BUDGET_CATEGORIES.find((c) => bare(MANUAL_BUDGET_LABELS[c]) === bare(label)) ?? null;
+}
 
 /** 手動設定的一格:某階段某類別目前的核准預算。 */
 export type ManualCell = { phaseId: string; phaseName: string; category: ManualBudgetCategory; current: number };
@@ -57,7 +63,7 @@ export type BudgetLine = {
   nreLineId: string | null;
   phaseId: string;
   phaseName: string;
-  /** 畫面上的類別:「A 打樣與樣品」「F 研發人力工時」…(A–F 對應費用申請的類別)。 */
+  /** 畫面上的類別:「I01 樣機製作」「F 人力表人力」…(I01–I05、F 對應費用申請的類別)。 */
   label: string;
   description: string;
   vendor: string | null;
@@ -86,8 +92,8 @@ export type BudgetBuildInput = {
   labourBreakdown?: LabourBreakdownInput;
 };
 
-/** NRE 報價單類別 → 費用申請的 A–F。用 Record<string, string>:專案管理新增類別(EQUIPMENT、TRAVEL)前後的型別都能過。 */
-const NRE_CODE: Record<string, string> = { PROTOTYPE: "A", EQUIPMENT: "B", TOOLING: "C", COMMISSIONED: "D", CERTIFICATION: "D", TRAVEL: "E", LABOUR: "F" };
+/** NRE 報價單類別 → 費用申請的類別代碼。用 Record<string, string>:專案管理新增類別(EQUIPMENT、TRAVEL)前後的型別都能過。 */
+const NRE_CODE: Record<string, string> = { PROTOTYPE: "I01", EQUIPMENT: "I02", TOOLING: "I03", COMMISSIONED: "I04", CERTIFICATION: "I04", TRAVEL: "I05", LABOUR: "F" };
 
 export const lineDelta = (l: Pick<BudgetLine, "amount" | "previous">): number => l.amount - l.previous;
 export const budgetLinesTotal = (lines: BudgetLine[]): number => lines.reduce((t, l) => t + lineDelta(l), 0);
@@ -124,7 +130,7 @@ export function buildBudgetLines(input: BudgetBuildInput): { lines: BudgetLine[]
     input.nreLines.filter((n) => n.phaseId === phaseId && NRE_COST_CATEGORY[n.category] === category).reduce((t, n) => t + (n.appliedAmount ?? 0), 0);
   for (const [source, category, label, what] of [
     ["LABOUR", "LABOUR", "F 人力表人力", "各職能的人力估算(人力表)"],
-    ["MATERIAL", "MATERIAL", "A BOM 材料", "樣機材料估算(樣機 BOM)"],
+    ["MATERIAL", "MATERIAL", "I01 BOM 材料", "樣機材料估算(樣機 BOM)"],
   ] as const) {
     for (const e of input.estimates.filter((x) => x.category === category)) {
       const name = phaseName.get(e.phaseId);
@@ -141,7 +147,9 @@ export function buildBudgetLines(input: BudgetBuildInput): { lines: BudgetLine[]
   }
 
   const order = new Map(input.phases.map((p, i) => [p.id, i]));
-  lines.sort((a, b) => (order.get(a.phaseId) ?? 0) - (order.get(b.phaseId) ?? 0) || a.label.localeCompare(b.label, "zh-Hant"));
+  // 同一階段照類別代碼排,人力(F)放最後。
+  const labourLast = (l: BudgetLine) => Number(l.label.startsWith("F "));
+  lines.sort((a, b) => (order.get(a.phaseId) ?? 0) - (order.get(b.phaseId) ?? 0) || labourLast(a) - labourLast(b) || a.label.localeCompare(b.label, "zh-Hant"));
   return { lines, skipped };
 }
 
@@ -203,7 +211,7 @@ export function budgetSnapshotProblem(snapshotAll: BudgetLine[], live: BudgetLin
 /** 手動設定的列,核准時目前的核准預算還要跟送出時的「之前已核准」一樣,不一樣就請重新送出。 */
 export function manualSnapshotProblem(snapshot: BudgetLine[], cells: ManualCell[]): string | null {
   for (const l of snapshot.filter((x) => x.source === "MANUAL")) {
-    const cell = cells.find((c) => c.phaseId === l.phaseId && MANUAL_BUDGET_LABELS[c.category] === l.label);
+    const cell = cells.find((c) => c.phaseId === l.phaseId && c.category === manualCategoryOfLabel(l.label));
     if (!cell || cell.current !== l.previous) return `「${l.phaseName} · ${l.label}」的核准預算在送出之後變動了,請申請人重新送出`;
   }
   return null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetLinesTotal, budgetSnapshotProblem, buildBudgetLines, buildManualLines, manualSnapshotProblem, normalizeBudgetLines, type BudgetBuildInput, type ManualCell } from "./expenseBudget";
+import { budgetLinesTotal, budgetSnapshotProblem, buildBudgetLines, buildManualLines, manualCategoryOfLabel, manualSnapshotProblem, normalizeBudgetLines, type BudgetBuildInput, type ManualCell } from "./expenseBudget";
 
 const phases = [
   { id: "p1", name: "EVT1" },
@@ -17,10 +17,10 @@ describe("buildBudgetLines", () => {
         { id: "c", phaseId: "p2", category: "CERTIFICATION", description: "CE", vendor: null, amount: 300_000, appliedAmount: 200_000 },
       ],
     });
-    // 標籤是「A–F 代碼 + NRE 類別名稱」;專案管理改類別顯示名稱不影響這個測試,只比對代碼字母。
-    expect(r.lines.map((l) => [l.nreLineId, l.amount, l.previous, l.label.slice(0, 2)])).toEqual([
-      ["a", 100_000, 0, "A "],
-      ["c", 300_000, 200_000, "D "],
+    // 標籤是「類別代碼 + NRE 類別名稱」;專案管理改類別顯示名稱不影響這個測試,只比對代碼。
+    expect(r.lines.map((l) => [l.nreLineId, l.amount, l.previous, l.label.slice(0, 3)])).toEqual([
+      ["a", 100_000, 0, "I01"],
+      ["c", 300_000, 200_000, "I04"],
     ]);
     expect(budgetLinesTotal(r.lines)).toBe(200_000);
   });
@@ -111,7 +111,7 @@ describe("手動設定預算(差旅、其他)", () => {
     const r = buildManualLines([{ phaseId: "p1", category: "TRAVEL", amount: 50000 }, { phaseId: "p1", category: "OTHER", amount: 120000, description: "測試設備" }], cells);
     if ("error" in r) throw new Error(r.error);
     expect(r.lines).toHaveLength(1);
-    expect(r.lines[0]).toMatchObject({ source: "MANUAL", label: "B 物料設備-測試", amount: 120000, previous: 0, description: "測試設備" });
+    expect(r.lines[0]).toMatchObject({ source: "MANUAL", label: "I02 物料設備-測試", amount: 120000, previous: 0, description: "測試設備" });
     expect(budgetLinesTotal(r.lines)).toBe(120000);
   });
   it("階段 / 類別不對、金額不是整數、重複設定都擋下", () => {
@@ -126,6 +126,14 @@ describe("手動設定預算(差旅、其他)", () => {
     expect(budgetSnapshotProblem(manual, [])).toBeNull();
     expect(manualSnapshotProblem(manual, cells)).toBeNull();
     expect(manualSnapshotProblem(manual, [{ ...cells[0], current: 60000 }, cells[1]])).toContain("變動");
+  });
+
+  it("手動列的類別只看名稱:改代碼之前送出的單(E / B)跟現在的(I05 / I02)都認得", () => {
+    expect(manualCategoryOfLabel("E 出差費用")).toBe("TRAVEL");
+    expect(manualCategoryOfLabel("I05 出差費用")).toBe("TRAVEL");
+    expect(manualCategoryOfLabel("B 物料設備-測試")).toBe("OTHER");
+    expect(manualCategoryOfLabel("I02 物料設備-測試")).toBe("OTHER");
+    expect(manualCategoryOfLabel("I01 樣機製作")).toBeNull();
   });
 });
 

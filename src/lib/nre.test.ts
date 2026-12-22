@@ -260,7 +260,7 @@ describe("委託開發", () => {
   const commissioned = (overrides: Partial<NreLineInput> = {}) =>
     line({ category: "COMMISSIONED", description: "主控板硬體設計", vendor: "弘泰工程", amount: 300000, ...overrides });
 
-  it("類別設定:委託單位、委託項目,排在模具與治具之後(畫面上屬於 D 委外與認證)", () => {
+  it("類別設定:委託單位、委託項目,排在模具與治具之後(畫面上屬於 I04 委外與認證)", () => {
     expect(NRE_LABELS.COMMISSIONED).toBe("委外設計");
     expect(NRE_CATEGORY_GUIDE.COMMISSIONED.vendorLabel).toBe("委託單位");
     expect(NRE_CATEGORY_GUIDE.COMMISSIONED.descriptionLabel).toBe("委託項目");
@@ -415,9 +415,9 @@ describe("對照費用申請的 A–E(NRE 報價單的大項)", () => {
     }
   });
 
-  it("畫面的大項:A 樣機製作、B 物料設備-測試、C 模具與治具、D 委外與認證(兩個類別)、E 出差費用,每個類別都只出現一次", () => {
-    expect(NRE_SECTIONS.map((s) => s.code)).toEqual(["A", "B", "C", "D", "E"]);
-    // 外部研發工時併進 D(舊資料的類別 LABOUR 也顯示在 D 區)。
+  it("畫面的大項:I01 樣機製作、I02 物料設備-測試、I03 模具與治具、I04 委外與認證(兩個類別)、I05 出差費用,每個類別都只出現一次", () => {
+    expect(NRE_SECTIONS.map((s) => s.code)).toEqual(["I01", "I02", "I03", "I04", "I05"]);
+    // 外部研發工時併進 I04(舊資料的類別 LABOUR 也顯示在 I04 區)。
     expect(NRE_SECTIONS.find((s) => s.key === "D")?.categories).toEqual(["COMMISSIONED", "CERTIFICATION", "LABOUR"]);
     expect(NRE_SECTIONS.flatMap((s) => s.categories).sort()).toEqual([...NRE_CATEGORIES].sort());
   });

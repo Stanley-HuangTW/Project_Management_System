@@ -4,16 +4,23 @@ import { prisma } from "@/shared/lib/prisma";
 import { requireSession, setSessionCookie } from "@/shared/lib/session";
 import { logAudit } from "@/shared/lib/activityLog";
 import { IMPERSONATION_SECONDS } from "@/shared/lib/impersonation";
-import { addDelegateError, delegationActive, startDelegationError } from "@/shared/lib/delegation";
+import {
+  addDelegateError,
+  delegationStatus,
+  periodLabel,
+  startDelegationError,
+  taipeiStamp,
+  type DelegationPeriod,
+  type DelegationStatus,
+} from "@/shared/lib/delegation";
 import { filterInAppRecipients } from "@/shared/lib/notify";
-import { taipeiTodayIso } from "@/shared/lib/timesheet";
 
 /**
  * 代理人設定(個人資料視窗用,三個系統共用)。
  * 錯誤用回傳值帶回去(正式環境丟出來的訊息會被洗成一句通用的話)。
  */
 
-export type DelegationEntry = { userId: string; name: string; endDate: string | null };
+export type DelegationEntry = { userId: string; name: string; startAt: string | null; endAt: string | null; status: DelegationStatus };
 export type DelegatedLog = { id: string; at: string; delegateName: string; message: string };
 export type DelegationState = {
   /** 現在正在代操作(管理者切換視角或代理)中:不能設定代理人,也不能再切換。 */
@@ -33,7 +40,7 @@ const EMPTY: DelegationState = { impersonating: false, mine: [], asDelegate: [],
 export async function getDelegationState(): Promise<DelegationState> {
   const session = await requireSession();
   if (session.impersonatorId) return { ...EMPTY, impersonating: true };
-  const today = taipeiTodayIso();
+  const now = taipeiStamp();
   const [mine, asDelegateRows, users, logs] = await Promise.all([
     prisma.userDelegate.findMany({ where: { principalId: session.userId }, include: { delegate: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } }),
     prisma.userDelegate.findMany({ where: { delegateId: session.userId }, include: { principal: { select: { id: true, name: true, suspendedAt: true } } }, orderBy: { createdAt: "asc" } }),
@@ -49,8 +56,11 @@ export async function getDelegationState(): Promise<DelegationState> {
   const taken = new Set(mine.map((m) => m.delegateId));
   return {
     impersonating: false,
-    mine: mine.map((m) => ({ userId: m.delegate.id, name: m.delegate.name, endDate: m.endDate })),
-    asDelegate: asDelegateRows.filter((r) => !r.principal.suspendedAt && delegationActive(r.endDate, today)).map((r) => ({ userId: r.principal.id, name: r.principal.name, endDate: r.endDate })),
+    mine: mine.map((m) => ({ userId: m.delegate.id, name: m.delegate.name, startAt: m.startAt, endAt: m.endAt, status: delegationStatus(m, now) })),
+    // 已經結束的不列;還沒開始的列出來(按鈕不能按),才知道什麼時候輪到自己。
+    asDelegate: asDelegateRows
+      .map((r) => ({ userId: r.principal.id, name: r.principal.name, startAt: r.startAt, endAt: r.endAt, status: delegationStatus(r, now), suspended: !!r.principal.suspendedAt }))
+      .filter((r) => !r.suspended && r.status !== "expired"),
     candidates: users.filter((u) => u.id !== session.userId && !taken.has(u.id) && !u.suspendedAt).map((u) => ({ id: u.id, name: u.name })),
     recent: logs.map((l) => ({ id: l.id, at: l.createdAt.toISOString(), delegateName: (l.actorId && nameOf.get(l.actorId)) || "", message: l.message })),
   };
@@ -65,19 +75,20 @@ async function notifyOne(userId: string, actorId: string, message: string) {
   }
 }
 
-/** 指定(或更新到期日)代理人。endDate = "YYYY-MM-DD"(含當天)或 null(不限期間)。 */
-export async function addDelegate(delegateUserId: string, endDate: string | null): Promise<{ error?: string }> {
+/** 指定(或更新起訖)代理人。起訖是台北時間 "YYYY-MM-DDTHH:mm",null = 那一端不限。 */
+export async function addDelegate(delegateUserId: string, period: DelegationPeriod): Promise<{ error?: string }> {
+  const { startAt, endAt } = period;
   const session = await requireSession();
   const target = await prisma.user.findUnique({ where: { id: delegateUserId }, select: { id: true, name: true } });
-  const error = addDelegateError(session, delegateUserId, target !== null, endDate, taipeiTodayIso());
+  const error = addDelegateError(session, delegateUserId, target !== null, { startAt, endAt }, taipeiStamp());
   if (error || !target) return { error: error ?? "找不到這個使用者" };
   await prisma.userDelegate.upsert({
     where: { principalId_delegateId: { principalId: session.userId, delegateId: target.id } },
-    create: { principalId: session.userId, delegateId: target.id, endDate },
-    update: { endDate },
+    create: { principalId: session.userId, delegateId: target.id, startAt, endAt },
+    update: { startAt, endAt },
   });
-  await logAudit("ACCESS", session.userId, `指定「${target.name}」為代理人${endDate ? `,到 ${endDate} 為止` : ",不限期間"}`);
-  await notifyOne(target.id, session.userId, `${session.name} 指定你為他的代理人${endDate ? `(到 ${endDate} 為止)` : ""};在個人資料可以切換成代理他的身分`);
+  await logAudit("ACCESS", session.userId, `指定「${target.name}」為代理人(${periodLabel({ startAt, endAt })})`);
+  await notifyOne(target.id, session.userId, `${session.name} 指定你為他的代理人(${periodLabel({ startAt, endAt })});在個人資料可以切換成代理他的身分`);
   return {};
 }
 
@@ -98,10 +109,10 @@ export async function removeDelegate(delegateUserId: string): Promise<{ error?: 
 export async function startDelegation(principalId: string): Promise<{ error?: string }> {
   const session = await requireSession();
   const [setting, principal] = await Promise.all([
-    prisma.userDelegate.findUnique({ where: { principalId_delegateId: { principalId, delegateId: session.userId } }, select: { endDate: true } }),
+    prisma.userDelegate.findUnique({ where: { principalId_delegateId: { principalId, delegateId: session.userId } }, select: { startAt: true, endAt: true } }),
     prisma.user.findUnique({ where: { id: principalId }, select: { id: true, email: true, name: true, role: true, suspendedAt: true } }),
   ]);
-  const error = startDelegationError(session, principalId, setting, taipeiTodayIso());
+  const error = startDelegationError(session, principalId, setting, taipeiStamp());
   if (error || !principal) return { error: error ?? "找不到這個使用者" };
   if (principal.suspendedAt) return { error: "對方的帳號已停用,不能代理" };
 

@@ -1,40 +1,57 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { addDelegateError, delegationActive, startDelegationError, viaNameOf } from "./delegation";
+import { addDelegateError, delegationActive, delegationStatus, periodLabel, startDelegationError, taipeiStamp, viaNameOf } from "./delegation";
 import { attributeAudit } from "./impersonation";
 
-describe("delegationActive", () => {
-  it("沒填到期日 = 直到取消;到期日當天還有效,隔天失效", () => {
-    expect(delegationActive(null, "2026-12-21")).toBe(true);
-    expect(delegationActive("2026-12-21", "2026-12-21")).toBe(true);
-    expect(delegationActive("2026-12-20", "2026-12-21")).toBe(false);
+const NOW = "2026-12-22T14:00";
+const open = { startAt: null, endAt: null };
+
+describe("代理起訖", () => {
+  it("沒填那一端 = 不限;起訖當下那一分鐘都算有效", () => {
+    expect(delegationStatus(open, NOW)).toBe("active");
+    expect(delegationStatus({ startAt: NOW, endAt: NOW }, NOW)).toBe("active");
+    expect(delegationStatus({ startAt: "2026-12-22T14:01", endAt: null }, NOW)).toBe("pending");
+    expect(delegationStatus({ startAt: null, endAt: "2026-12-22T13:59" }, NOW)).toBe("expired");
+    expect(delegationActive({ startAt: "2026-12-25T09:00", endAt: "2026-12-31T18:00" }, "2026-12-28T00:00")).toBe(true);
+  });
+
+  it("台北時間的現在:UTC 加 8 小時", () => {
+    expect(taipeiStamp(new Date("2026-12-22T16:30:00Z"))).toBe("2026-12-23T00:30");
+  });
+
+  it("畫面上的期間說明", () => {
+    expect(periodLabel(open)).toBe("不限期間");
+    expect(periodLabel({ startAt: "2026-12-25T09:00", endAt: null })).toBe("2026-12-25 09:00 起 ~ 直到取消");
+    expect(periodLabel({ startAt: null, endAt: "2026-12-31T18:00" })).toBe("即日起 ~ 2026-12-31 18:00 止");
   });
 });
 
 describe("addDelegateError", () => {
   const me = { userId: "u1" };
-  it("不能指定自己、不存在的人、過去的到期日、錯誤格式;代操作 / 代理中不能設定", () => {
-    expect(addDelegateError(me, "u1", true, null, "2026-12-21")).toMatch(/自己/);
-    expect(addDelegateError(me, "u2", false, null, "2026-12-21")).toMatch(/找不到/);
-    expect(addDelegateError(me, "u2", true, "2026-12-20", "2026-12-21")).toMatch(/早於今天/);
-    expect(addDelegateError(me, "u2", true, "12/25", "2026-12-21")).toMatch(/格式/);
-    expect(addDelegateError({ userId: "u1", impersonatorId: "x" }, "u2", true, null, "2026-12-21")).toMatch(/不能設定代理人/);
+  it("不能指定自己、不存在的人、過去的結束時間、結束早於開始、錯誤格式;代操作 / 代理中不能設定", () => {
+    expect(addDelegateError(me, "u1", true, open, NOW)).toMatch(/自己/);
+    expect(addDelegateError(me, "u2", false, open, NOW)).toMatch(/找不到/);
+    expect(addDelegateError(me, "u2", true, { startAt: null, endAt: NOW }, NOW)).toMatch(/晚於現在/);
+    expect(addDelegateError(me, "u2", true, { startAt: "2026-12-30T09:00", endAt: "2026-12-29T09:00" }, NOW)).toMatch(/晚於開始/);
+    expect(addDelegateError(me, "u2", true, { startAt: "12/25", endAt: null }, NOW)).toMatch(/格式/);
+    expect(addDelegateError({ userId: "u1", impersonatorId: "x" }, "u2", true, open, NOW)).toMatch(/不能設定代理人/);
   });
-  it("正常指定回 null", () => {
-    expect(addDelegateError(me, "u2", true, null, "2026-12-21")).toBeNull();
-    expect(addDelegateError(me, "u2", true, "2026-12-21", "2026-12-21")).toBeNull();
+  it("正常指定回 null(開始時間可以是未來或過去)", () => {
+    expect(addDelegateError(me, "u2", true, open, NOW)).toBeNull();
+    expect(addDelegateError(me, "u2", true, { startAt: "2026-12-20T09:00", endAt: "2026-12-31T18:00" }, NOW)).toBeNull();
   });
 });
 
 describe("startDelegationError", () => {
   const me = { userId: "u2" };
-  it("要對方有指定、沒到期、自己不在代操作中", () => {
-    expect(startDelegationError(me, "u1", null, "2026-12-21")).toMatch(/沒有指定/);
-    expect(startDelegationError(me, "u1", { endDate: "2026-12-20" }, "2026-12-21")).toMatch(/到期/);
-    expect(startDelegationError({ userId: "u2", impersonatorId: "a" }, "u1", { endDate: null }, "2026-12-21")).toMatch(/先退出/);
-    expect(startDelegationError(me, "u2", { endDate: null }, "2026-12-21")).toMatch(/代理自己/);
-    expect(startDelegationError(me, "u1", { endDate: null }, "2026-12-21")).toBeNull();
+  it("要對方有指定、在期間內、自己不在代操作中", () => {
+    expect(startDelegationError(me, "u1", null, NOW)).toMatch(/沒有指定/);
+    expect(startDelegationError(me, "u1", { startAt: null, endAt: "2026-12-21T23:59" }, NOW)).toMatch(/結束/);
+    expect(startDelegationError(me, "u1", { startAt: "2026-12-25T09:00", endAt: null }, NOW)).toMatch(/2026-12-25 09:00 起/);
+    expect(startDelegationError({ userId: "u2", impersonatorId: "a" }, "u1", open, NOW)).toMatch(/先退出/);
+    expect(startDelegationError(me, "u2", open, NOW)).toMatch(/代理自己/);
+    expect(startDelegationError(me, "u1", open, NOW)).toBeNull();
   });
 });
 

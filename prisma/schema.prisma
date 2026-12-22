@@ -713,15 +713,16 @@ model ActivityLogEntry {
 }
 
 /// 代理人:principal 指定 delegate 可以用他的身分處理工作項與簽核(不含刪除、改密碼與個人資料、再指定代理人)。
-/// delegate 在個人資料選「代理 principal」切過去;代理期間的紀錄註記是代理人代為操作。endDate 到期(台北日曆日,含當天)就失效,沒填 = 直到取消。
+/// delegate 在個人資料選「代理 principal」切過去;代理期間的紀錄註記是代理人代為操作。只有在 startAt ~ endAt(台北時間)之間有效,沒填那一端 = 不限。
 model UserDelegate {
   id          String   @id @default(cuid())
   principalId String
   principal   User     @relation("DelegatePrincipal", fields: [principalId], references: [id], onDelete: Cascade)
   delegateId  String
   delegate    User     @relation("DelegateAgent", fields: [delegateId], references: [id], onDelete: Cascade)
-  /// "YYYY-MM-DD";null = 不限期間。
-  endDate     String?
+  /// 代理起訖,台北時間 "YYYY-MM-DDTHH:mm";startAt null = 立刻開始,endAt null = 直到取消。
+  startAt     String?
+  endAt       String?
   createdAt   DateTime @default(now())
 
   @@unique([principalId, delegateId])
@@ -734,6 +735,9 @@ model TodoItem {
   item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
   text      String
   done      Boolean  @default(false)
+  /// 切成完成的時間與誰切的(取消完成就清掉;功能上線前就完成的,有紀錄的回填、沒有的是空的)。
+  doneAt     DateTime?
+  doneByName String?
   order     Int      @default(0)
   createdAt DateTime @default(now())
   /// 這個待辦事項的新增與完成要不要彙整進週報(預設要)。週報讀的是活動紀錄,改這個旗標時 todoItemId 對得上的紀錄一起改。
@@ -1583,6 +1587,9 @@ model RiskTodo {
   risk      RiskEntry @relation(fields: [riskId], references: [id], onDelete: Cascade)
   text      String
   done      Boolean   @default(false)
+  /// 切成完成的時間與誰切的(取消完成就清掉;功能上線前就完成的,有紀錄的回填、沒有的是空的)。
+  doneAt     DateTime?
+  doneByName String?
   order     Int       @default(0)
   createdAt DateTime  @default(now())
   /// 期限("YYYY-MM-DD",台北的日曆日)。null = 沒設期限。有設而且還沒完成的才提醒。

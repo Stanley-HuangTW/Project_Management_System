@@ -55,7 +55,7 @@ describe("類別名稱", () => {
   });
 });
 
-describe("D 委外與認證合併成一列", () => {
+describe("I04 委外與認證合併成一列", () => {
   it("combineEstimates 把委外設計、委外認證的預估費用加成一格,狀態重算", () => {
     const cells = estimateByCategory(
       { byCategory: { OUTSOURCING: 5000, CERTIFICATION: 1000 }, appliedByCategory: { OUTSOURCING: 5000 }, unappliedByCategory: {} },
@@ -69,9 +69,9 @@ describe("D 委外與認證合併成一列", () => {
   it("各類別表的列:預算與 NRE 都是 D 一列,其餘一類一列,涵蓋所有類別", async () => {
     const { CATEGORY_ROWS, COST_CATEGORIES } = await import("./budget");
     const { NRE_CATEGORY_ROWS, NRE_CATEGORIES } = await import("./nre");
-    expect(CATEGORY_ROWS.map((r) => r.label)).toEqual(["研發人力", "A 樣機製作", "B 物料設備-測試", "C 模具與治具", "D 委外與認證", "E 出差費用"]);
+    expect(CATEGORY_ROWS.map((r) => r.label)).toEqual(["研發人力", "I01 樣機製作", "I02 物料設備-測試", "I03 模具與治具", "I04 委外與認證", "I05 出差費用"]);
     expect(CATEGORY_ROWS.flatMap((r) => r.categories).sort()).toEqual([...COST_CATEGORIES].sort());
-    expect(NRE_CATEGORY_ROWS.map((r) => r.label)).toEqual(["研發人力", "A 樣機製作", "B 物料設備-測試", "C 模具與治具", "D 委外與認證", "E 出差費用"]);
+    expect(NRE_CATEGORY_ROWS.map((r) => r.label)).toEqual(["研發人力", "I01 樣機製作", "I02 物料設備-測試", "I03 模具與治具", "I04 委外與認證", "I05 出差費用"]);
     expect(NRE_CATEGORY_ROWS.flatMap((r) => r.categories).sort()).toEqual([...NRE_CATEGORIES].sort());
   });
 });
