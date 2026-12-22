@@ -13,7 +13,7 @@ import { withWeekday } from "@/shared/lib/weekdayLabel";
  * 而且可以指定是哪一個階段、或是涵蓋整個專案(不屬於任何一個階段)。
  */
 
-/** 報價單的類別(照畫面上的先後):對照費用申請的 A 樣機製作、B 物料設備-測試、C 模具與治具、D 委外與認證(委託開發 + 認證)、E 出差費用。 */
+/** 報價單的類別(照畫面上的先後):對照費用申請的 I01 樣機製作、I02 物料設備-測試、I03 模具與治具、I04 委外與認證(委託開發 + 認證)、I05 出差費用。 */
 export const NRE_CATEGORIES = ["LABOUR", "PROTOTYPE", "EQUIPMENT", "TOOLING", "COMMISSIONED", "CERTIFICATION", "TRAVEL"] as const;
 export type NreCategoryKey = (typeof NRE_CATEGORIES)[number];
 
@@ -28,26 +28,26 @@ export const NRE_LABELS: Record<NreCategoryKey, string> = {
 };
 
 /**
- * 畫面上(NRE 報價單的各類別表、預算頁的各類別表)用的類別名稱:跟報價單的大項一樣,前面加 A ~ E。
- * 不動 NRE_LABELS——Excel 匯出入的區塊表頭靠它認欄位;這份只管畫面。D 委外與認證有兩個類別:D 委外設計、D 委外認證。
+ * 畫面上(NRE 報價單的各類別表、預算頁的各類別表)用的類別名稱:跟報價單的大項一樣,前面加代碼 I01 ~ I05。
+ * 不動 NRE_LABELS——Excel 匯出入的區塊表頭靠它認欄位;這份只管畫面。I04 委外與認證有兩個類別:I04 委外設計、I04 委外認證。
  */
 export const NRE_DISPLAY_LABELS: Record<NreCategoryKey, string> = {
   LABOUR: "研發人力",
-  PROTOTYPE: "A 樣機製作",
-  EQUIPMENT: "B 物料設備-測試",
-  TOOLING: "C 模具與治具",
-  COMMISSIONED: "D 委外設計",
-  CERTIFICATION: "D 委外認證",
-  TRAVEL: "E 出差費用",
+  PROTOTYPE: "I01 樣機製作",
+  EQUIPMENT: "I02 物料設備-測試",
+  TOOLING: "I03 模具與治具",
+  COMMISSIONED: "I04 委外設計",
+  CERTIFICATION: "I04 委外認證",
+  TRAVEL: "I05 出差費用",
 };
 
-/** 「各類別」表的列:D 委外與認證(委外設計 + 委外認證)合併成一列,其餘一列一個類別。明細仍分類別。 */
+/** 「各類別」表的列:I04 委外與認證(委外設計 + 委外認證)合併成一列,其餘一列一個類別。明細仍分類別。 */
 export const NRE_CATEGORY_ROWS: { key: NreCategoryKey; label: string; categories: NreCategoryKey[] }[] = [
   { key: "LABOUR", label: NRE_DISPLAY_LABELS.LABOUR, categories: ["LABOUR"] },
   { key: "PROTOTYPE", label: NRE_DISPLAY_LABELS.PROTOTYPE, categories: ["PROTOTYPE"] },
   { key: "EQUIPMENT", label: NRE_DISPLAY_LABELS.EQUIPMENT, categories: ["EQUIPMENT"] },
   { key: "TOOLING", label: NRE_DISPLAY_LABELS.TOOLING, categories: ["TOOLING"] },
-  { key: "COMMISSIONED", label: "D 委外與認證", categories: ["COMMISSIONED", "CERTIFICATION"] },
+  { key: "COMMISSIONED", label: "I04 委外與認證", categories: ["COMMISSIONED", "CERTIFICATION"] },
   { key: "TRAVEL", label: NRE_DISPLAY_LABELS.TRAVEL, categories: ["TRAVEL"] },
 ];
 
@@ -59,17 +59,17 @@ export const NRE_LEGACY_LABELS: Record<string, NreCategoryKey> = {
 };
 
 /**
- * 報價單畫面上的大項(跟費用申請的 A–E 一樣),一個大項可以含好幾個類別:D 委外與認證 = 委外設計(委託開發)+ 委外認證,
- * 選的會計科目決定存成哪一個。外部單位的研發工時(LABOUR)併進 D:新的工時直接填在 D(存成委外設計),
- * 以前填在「研發人力工時」的舊資料類別不變、也顯示在 D 區,金額與已進核准預算的標記都不動。
+ * 報價單畫面上的大項(跟費用申請的 A–E 一樣),一個大項可以含好幾個類別:I04 委外與認證 = 委外設計(委託開發)+ 委外認證,
+ * 選的會計科目決定存成哪一個。外部單位的研發工時(LABOUR)併進 I04:新的工時直接填在 I04(存成委外設計),
+ * 以前填在「研發人力工時」的舊資料類別不變、也顯示在 I04 區,金額與已進核准預算的標記都不動。
  */
 export type NreSection = { key: string; code: string; label: string; hint: string; categories: NreCategoryKey[] };
 export const NRE_SECTIONS: NreSection[] = [
-  { key: "A", code: "A", label: "樣機製作 (Proto Plan)", hint: "開發階段樣品製作相關費用,如:物料、PCB 製作、機台模型購買、客製件單體 / 模具費用。", categories: ["PROTOTYPE"] },
-  { key: "B", code: "B", label: "物料設備-測試 (Material & Equipment / 雜費)", hint: "RD 測試用設備與材料、競品(工程分析 / 拆解研究)、市場宣傳 / 文宣費用、工廠生產用設備 / 治具。", categories: ["EQUIPMENT"] },
-  { key: "C", code: "C", label: "模具與治具 (Tooling)", hint: "模具廠商費用(開模 / 開模相關治具)。", categories: ["TOOLING"] },
-  { key: "D", code: "D", label: "委外與認證 (3rd Party Services)", hint: "委外設計費用(勞務費 / NRE)、委外認證費用,外部單位或外部人員投入的研發工時(電路、機構、韌體、軟體設計等)也填在這裡——數量填工時、單價填時薪,金額自動相乘。可以填委託單位、時間範圍,以及範圍——哪一個階段、或涵蓋整個專案(涵蓋整個專案的每個階段都看得到,整個專案的合計只算一次)。", categories: ["COMMISSIONED", "CERTIFICATION", "LABOUR"] },
-  { key: "E", code: "E", label: "出差費用 (Travel Expenses)", hint: "國內外出差相關費用。", categories: ["TRAVEL"] },
+  { key: "A", code: "I01", label: "樣機製作 (Proto Plan)", hint: "開發階段樣品製作相關費用,如:物料、PCB 製作、機台模型購買、客製件單體 / 模具費用。", categories: ["PROTOTYPE"] },
+  { key: "B", code: "I02", label: "物料設備-測試 (Material & Equipment / 雜費)", hint: "RD 測試用設備與材料、競品(工程分析 / 拆解研究)、市場宣傳 / 文宣費用、工廠生產用設備 / 治具。", categories: ["EQUIPMENT"] },
+  { key: "C", code: "I03", label: "模具與治具 (Tooling)", hint: "模具廠商費用(開模 / 開模相關治具)。", categories: ["TOOLING"] },
+  { key: "D", code: "I04", label: "委外與認證 (3rd Party Services)", hint: "委外設計費用(勞務費 / NRE)、委外認證費用,外部單位或外部人員投入的研發工時(電路、機構、韌體、軟體設計等)也填在這裡——數量填工時、單價填時薪,金額自動相乘。可以填委託單位、時間範圍,以及範圍——哪一個階段、或涵蓋整個專案(涵蓋整個專案的每個階段都看得到,整個專案的合計只算一次)。", categories: ["COMMISSIONED", "CERTIFICATION", "LABOUR"] },
+  { key: "E", code: "I05", label: "出差費用 (Travel Expenses)", hint: "國內外出差相關費用。", categories: ["TRAVEL"] },
 ];
 
 /** 畫面上的大項 → 費用申請的類型(會計科目清單用那一類設定的)。研發人力工時沒有。 */
@@ -81,7 +81,7 @@ export const NRE_SECTION_EXPENSE_TYPE: Record<string, ExpenseSubjectType> = {
   E: "TRAVEL",
 };
 
-/** 可以涵蓋整個專案(不掛階段)、有時間範圍的類別:D 委外與認證的兩個。 */
+/** 可以涵蓋整個專案(不掛階段)、有時間範圍的類別:I04 委外與認證的兩個。 */
 export const NRE_PROJECT_WIDE_CATEGORIES = ["COMMISSIONED", "CERTIFICATION"] as const satisfies readonly NreCategoryKey[];
 export const canCoverWholeProject = (category: NreCategoryKey): boolean => (NRE_PROJECT_WIDE_CATEGORIES as readonly string[]).includes(category);
 

@@ -10,7 +10,7 @@ import type { CostCategory } from "@prisma/client";
  * because the estimates added up to more than was ever approved.
  */
 
-// 順序:研發人力(第六項,放最前面),其餘照 NRE 報價單 / 費用申請的 A → E:樣機製作、物料設備-測試、模具與治具、委外設計、委外認證、出差費用。
+// 順序:研發人力(第六項,放最前面),其餘照 NRE 報價單 / 費用申請的 I01 → I05:樣機製作、物料設備-測試、模具與治具、委外設計、委外認證、出差費用。
 export const COST_CATEGORIES: CostCategory[] = [
   "LABOUR",
   "MATERIAL",
@@ -23,17 +23,17 @@ export const COST_CATEGORIES: CostCategory[] = [
 
 export const CATEGORY_LABELS: Record<CostCategory, string> = {
   LABOUR: "研發人力",
-  // 跟 NRE 報價單、費用申請的 A–E 同名(前面加代號):A 樣機製作、B 物料設備-測試(記在「其他」)、C 模具與治具、D 委外設計 / D 委外認證、E 出差費用。
-  MATERIAL: "A 樣機製作",
-  TOOLING: "C 模具與治具",
-  CERTIFICATION: "D 委外認證",
-  OUTSOURCING: "D 委外設計",
-  TRAVEL: "E 出差費用",
-  OTHER: "B 物料設備-測試",
+  // 跟 NRE 報價單、費用申請的大項同名(前面加代碼 I01 ~ I05):I01 樣機製作、I02 物料設備-測試(記在「其他」)、I03 模具與治具、I04 委外設計 / I04 委外認證、I05 出差費用。
+  MATERIAL: "I01 樣機製作",
+  TOOLING: "I03 模具與治具",
+  CERTIFICATION: "I04 委外認證",
+  OUTSOURCING: "I04 委外設計",
+  TRAVEL: "I05 出差費用",
+  OTHER: "I02 物料設備-測試",
 };
 
 /**
- * 「各類別」表的列:一列一個報價單大項。D 委外與認證合併成一列(底下還是委外設計、委外認證兩個費用類別,
+ * 「各類別」表的列:一列一個報價單大項。I04 委外與認證合併成一列(底下還是委外設計、委外認證兩個費用類別,
  * 金額、花費照類別各自記,這一列是兩者相加)。其餘一列一個類別。
  */
 export const CATEGORY_ROWS: { label: string; categories: CostCategory[] }[] = [
@@ -41,7 +41,7 @@ export const CATEGORY_ROWS: { label: string; categories: CostCategory[] }[] = [
   { label: CATEGORY_LABELS.MATERIAL, categories: ["MATERIAL"] },
   { label: CATEGORY_LABELS.OTHER, categories: ["OTHER"] },
   { label: CATEGORY_LABELS.TOOLING, categories: ["TOOLING"] },
-  { label: "D 委外與認證", categories: ["OUTSOURCING", "CERTIFICATION"] },
+  { label: "I04 委外與認證", categories: ["OUTSOURCING", "CERTIFICATION"] },
   { label: CATEGORY_LABELS.TRAVEL, categories: ["TRAVEL"] },
 ];
 
