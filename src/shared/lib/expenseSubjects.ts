@@ -9,13 +9,13 @@ export type ExpenseSubjectType = "PROTO" | "EQUIPMENT" | "TOOLING" | "THIRD_PART
 
 export const MAX_SUBJECTS_PER_TYPE = 50;
 
-/** NRE 大項(A–E)內建的代碼、名稱(中文 + 英文)與說明;管理者可以在費用申請的設定頁改名稱與說明(存在 ExpenseTypeConfig)。 */
+/** NRE 大項(I01–I05)內建的代碼、名稱(中文 + 英文)與說明;管理者可以在費用申請的設定頁改名稱與說明(存在 ExpenseTypeConfig)。 */
 export const DEFAULT_CATEGORY_INFO: Record<ExpenseSubjectType, { code: string; name: string; detail: string }> = {
-  PROTO: { code: "A", name: "樣機製作 (Proto Plan)", detail: "開發階段樣品製作相關費用,如:物料、PCB 製作、機台模型購買、客製件單體 / 模具費用。" },
-  EQUIPMENT: { code: "B", name: "物料設備-測試 (Material & Equipment / 雜費)", detail: "RD 測試用設備與材料、競品(工程分析 / 拆解研究)、市場宣傳 / 文宣費用、工廠生產用設備 / 治具。" },
-  TOOLING: { code: "C", name: "模具與治具 (Tooling)", detail: "模具廠商費用(開模 / 開模相關治具)。" },
-  THIRD_PARTY: { code: "D", name: "委外與認證 (3rd Party Services)", detail: "委外設計費用(勞務費 / NRE)、委外認證費用。" },
-  TRAVEL: { code: "E", name: "出差費用 (Travel Expenses)", detail: "國內外出差相關費用。" },
+  PROTO: { code: "I01", name: "樣機製作 (Proto Plan)", detail: "開發階段樣品製作相關費用,如:物料、PCB 製作、機台模型購買、客製件單體 / 模具費用。" },
+  EQUIPMENT: { code: "I02", name: "物料設備-測試 (Material & Equipment / 雜費)", detail: "RD 測試用設備與材料、競品(工程分析 / 拆解研究)、市場宣傳 / 文宣費用、工廠生產用設備 / 治具。" },
+  TOOLING: { code: "I03", name: "模具與治具 (Tooling)", detail: "模具廠商費用(開模 / 開模相關治具)。" },
+  THIRD_PARTY: { code: "I04", name: "委外與認證 (3rd Party Services)", detail: "委外設計費用(勞務費 / NRE)、委外認證費用。" },
+  TRAVEL: { code: "I05", name: "出差費用 (Travel Expenses)", detail: "國內外出差相關費用。" },
 };
 
 export const MAX_CATEGORY_NAME = 60;
