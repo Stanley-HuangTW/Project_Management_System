@@ -1,5 +1,6 @@
 "use client";
 
+import { taipeiDateTime } from "@/shared/lib/taipeiDateTime";
 import { useEffect, useState, useTransition } from "react";
 import { AlertTriangle, DatabaseBackup, Download, RefreshCw, Upload } from "lucide-react";
 import { Modal } from "@/shared/components/ui/Modal";
@@ -272,8 +273,10 @@ export function BackupSettingsCard({ initial }: { initial: BackupScheduleInput }
         <ul className="mb-4 divide-y divide-neutral-100 dark:divide-neutral-700 rounded-md border border-neutral-200 dark:border-neutral-700">
           {backups.map((b) => (
             <li key={b.timestamp} className="flex items-center gap-3 px-3 py-2 text-sm">
+              {/* 時間照檔案本身換算成台北時間(舊檔名是用 UTC 取的,不能直接看檔名);檔名小字放旁邊,還原確認要打它。 */}
               <span className="min-w-0 flex-1 truncate tabular-nums text-neutral-700 dark:text-neutral-100">
-                {b.timestamp}
+                <span data-backup-time>{taipeiDateTime(b.dbCreatedAt)}</span>
+                <span className="ml-2 text-[11px] text-neutral-400 dark:text-neutral-500" title="備份檔的名稱">{b.timestamp}</span>
               </span>
               <span className="shrink-0 text-xs text-neutral-400 dark:text-neutral-500">
                 DB {formatSize(b.dbSize)}
@@ -340,7 +343,7 @@ export function BackupSettingsCard({ initial }: { initial: BackupScheduleInput }
       <RestoreConfirmModal
         open={restoreTarget !== null}
         onOpenChange={(open) => !open && setRestoreTarget(null)}
-        description={`即將還原到備份「${restoreTarget?.timestamp}」。`}
+        description={restoreTarget ? `即將還原到 ${taipeiDateTime(restoreTarget.dbCreatedAt)}(台北時間)的備份「${restoreTarget.timestamp}」。` : ""}
         requiredText={restoreTarget?.timestamp ?? ""}
         busy={restoring}
         onConfirm={() => handleRestoreExisting(restoreTarget?.timestamp ?? "")}

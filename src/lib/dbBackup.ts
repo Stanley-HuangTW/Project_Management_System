@@ -1,3 +1,4 @@
+import { taipeiDateTime } from "@/shared/lib/taipeiDateTime";
 import { execFile, spawn } from "child_process";
 import { promisify } from "util";
 import { pipeline } from "stream/promises";
@@ -35,10 +36,9 @@ function dbConnection(): DbConnection {
   };
 }
 
+/** 檔名用的時間戳記 "YYYY-MM-DD_HHmmss",台北時間——伺服器(容器)是 UTC,用本機時間會差 8 小時。 */
 function timestamp(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return taipeiDateTime(new Date()).replace(" ", "_").replace(/:/g, "");
 }
 
 /** 把 pg_dump 的輸出經 gzip 串流直接寫檔——不假設系統裝了 gzip 執行檔。 */

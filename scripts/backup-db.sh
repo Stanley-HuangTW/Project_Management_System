@@ -37,7 +37,8 @@ POSTGRES_USER="${POSTGRES_USER:-hrapp}"
 POSTGRES_DB="${POSTGRES_DB:-hrapp_db}"
 
 mkdir -p "$BACKUP_DIR"
-TIMESTAMP="$(date +%Y-%m-%d_%H%M%S)"
+# 檔名用台北時間(跟程式裡的備份一致);CST-8 是 POSIX 時區寫法,不需要 tzdata。
+TIMESTAMP="$(TZ=CST-8 date +%Y-%m-%d_%H%M%S)"
 DB_FILE="$BACKUP_DIR/${POSTGRES_DB}_${TIMESTAMP}.sql.gz"
 UPLOADS_FILE="$BACKUP_DIR/uploads_${TIMESTAMP}.tgz"
 
