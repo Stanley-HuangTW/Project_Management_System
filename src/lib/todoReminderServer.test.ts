@@ -40,6 +40,7 @@ const state = {
   queries: [] as unknown[],
   riskTodos: [] as RiskTodo[],
   riskClaims: [] as { id: string; stage: number }[],
+  criteria: [] as { id: string; text: string; dueDate: string; remindedStage: number; ownerId: string | null; gate: { name: string; boardId: string; createdById: string | null } }[],
 };
 
 vi.mock("@/shared/lib/prisma", () => ({
@@ -63,6 +64,7 @@ vi.mock("@/shared/lib/prisma", () => ({
         return { count: 1 };
       },
     },
+    gateCriterion: { findMany: async () => state.criteria, updateMany: async () => ({ count: state.claimable ? 1 : 0 }) },
     cellValue: { findMany: async () => state.personCells },
     assignment: { findMany: async () => state.assignments },
     user: {
@@ -108,6 +110,7 @@ beforeEach(() => {
   state.claimable = true;
   state.claims = [];
   state.personCells = [{ value: ["u1"] }];
+  state.criteria = [];
   state.assignments = [{ userId: "u2" }];
   state.realUsers = ["u1", "u2", "u3"];
   state.inAppAllowed = true;
@@ -317,5 +320,21 @@ describe("處理者", () => {
     ];
     await sendTodoDeadlineReminders(MORNING);
     expect(state.notifications.map((n) => n.userId)).toEqual(["u3"]);
+  });
+});
+
+describe("閘門出口條件的期限提醒", () => {
+  it("提醒負責人與建立閘門的人,連結開到閘門", async () => {
+    state.criteria = [{ id: "c1", text: "跌落測試報告", dueDate: "2026-10-22", remindedStage: 0, ownerId: "u2", gate: { name: "EVT", boardId: "b1", createdById: "u3" } }];
+    await sendTodoDeadlineReminders(MORNING);
+    expect(state.notifications.map((n) => n.userId).sort()).toEqual(["u2", "u3"]);
+    expect(state.notifications[0].message).toContain("閘門「EVT」的出口條件「跌落測試報告」明天");
+    expect(state.emails[0].link).toBe("/boards/b1?view=gates");
+  });
+
+  it("同一階段提醒過就不再提醒", async () => {
+    state.criteria = [{ id: "c1", text: "x", dueDate: "2026-10-22", remindedStage: 1, ownerId: "u2", gate: { name: "EVT", boardId: "b1", createdById: null } }];
+    await sendTodoDeadlineReminders(MORNING);
+    expect(state.notifications).toEqual([]);
   });
 });

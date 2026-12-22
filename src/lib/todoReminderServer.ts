@@ -2,6 +2,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { getPersonIds } from "@/shared/types/column";
 import { filterInAppRecipients, notifyEmailIfNeeded } from "@/shared/lib/notify";
 import { REMINDER_HOUR, deadlineStage, reminderLink, reminderMessage, taipeiClock } from "@/lib/todoDeadline";
+import { criterionReminderMessage } from "@/lib/gateCriterionDeadline";
 
 /**
  * 待辦事項的期限提醒:排程心跳(todo-deadline-tick,每五分鐘一次)每次都會問這一支。
@@ -85,7 +86,33 @@ export async function sendTodoDeadlineReminders(now = new Date()): Promise<TodoR
     notified += recipients.length;
   }
 
-  return { ran: true, todos: todos.length + riskTodos.length, notified };
+  // 閘門出口條件的期限:還沒達成、閘門還沒放行的;提醒負責人(加上建立閘門的人,沒指定負責人時至少有人知道)。
+  const criteria = await prisma.gateCriterion.findMany({
+    where: { met: false, remindedStage: { lt: 3 }, dueDate: { not: null, lte: tomorrow }, gate: { status: { notIn: ["PASSED", "WAIVED"] }, board: { deletedAt: null } } },
+    select: { id: true, text: true, dueDate: true, remindedStage: true, ownerId: true, gate: { select: { name: true, boardId: true, createdById: true } } },
+  });
+  for (const criterion of criteria) {
+    const stage = deadlineStage(today, criterion.dueDate!);
+    if (stage === 0 || stage <= criterion.remindedStage) continue;
+
+    const claimed = await prisma.gateCriterion.updateMany({
+      where: { id: criterion.id, remindedStage: { lt: stage } },
+      data: { remindedStage: stage },
+    });
+    if (claimed.count === 0) continue;
+
+    const message = criterionReminderMessage(stage, { gateName: criterion.gate.name, text: criterion.text, dueDate: criterion.dueDate! });
+    const recipients = await realUserIds([criterion.ownerId, criterion.gate.createdById]);
+    const link = `/boards/${criterion.gate.boardId}?view=gates`;
+    const inApp = await filterInAppRecipients(prisma, "DEADLINE", recipients);
+    if (inApp.length > 0) {
+      await prisma.notification.createMany({ data: inApp.map((userId) => ({ userId, actorId: null, type: "DEADLINE" as const, message, link })) });
+    }
+    for (const userId of recipients) await notifyEmailIfNeeded(userId, "DEADLINE", message, link);
+    notified += recipients.length;
+  }
+
+  return { ran: true, todos: todos.length + riskTodos.length + criteria.length, notified };
 }
 
 /** 只留真的有帳號的人(去掉空值與重複)。 */

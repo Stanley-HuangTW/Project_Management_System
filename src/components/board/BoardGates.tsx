@@ -1,6 +1,7 @@
 "use client";
 
 import { UserSelect } from "@/components/ui/UserSelect";
+import { CriterionTracking } from "./CriterionTracking";
 import { useCallback, useEffect, useState } from "react";
 import type { GateStatus } from "@prisma/client";
 import { AlertTriangle, Check, Pencil, Plus, Trash2, X, ChevronRight, ChevronDown } from "lucide-react";
@@ -589,6 +590,7 @@ function GateCard({
                         <X size={12} />
                       </button>
                     )}
+                    <CriterionTracking criterion={criterion} staff={staff} canEdit={canEdit && !decided} busy={busy} run={run} confirm={confirm} />
                     <CriterionApprovers
                       criterion={criterion}
                       staff={staff}

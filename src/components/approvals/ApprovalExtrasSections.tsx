@@ -5,6 +5,7 @@ import { Check, DoorOpen, FilePenLine, ShieldAlert, X } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { signCriterion, signGate } from "@/lib/actions/gate";
 import { reviewRiskClosure, revokeRiskApproval } from "@/lib/actions/risk";
+import { withWeekday } from "@/shared/lib/weekdayLabel";
 import { decideChangeRequest } from "@/lib/actions/changeRequest";
 import { decideActivityTime, decideLeave, decideTimeEntry } from "@/shared/actions/approval";
 import type { ApprovalExtras, ApprovalHistoryRow } from "@/shared/actions/approvalExtras";
@@ -62,6 +63,12 @@ export function ApprovalExtrasSections({ extras, busy, run }: { extras: Approval
               <li key={`${c.id}:${c.forUserId ?? ""}`} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
                 <span className="min-w-0 flex-1 text-neutral-800 dark:text-neutral-100">{c.text}</span>
                 <ProxyTag name={c.forName} />
+                {c.dueDate && <span className="shrink-0 text-neutral-400 dark:text-neutral-500">期限 {withWeekday(c.dueDate)}</span>}
+                {c.files.map((f) => (
+                  <a key={f.id} href={`/api/gate-attachments/${f.id}`} target="_blank" rel="noreferrer" data-approval-file={f.id} className="max-w-48 shrink-0 truncate text-blue-600 hover:underline dark:text-blue-400" title={f.fileName}>
+                    📎 {f.fileName}
+                  </a>
+                ))}
                 <Link href={`/boards/${c.boardId}?view=gates`} className="shrink-0 text-neutral-500 hover:text-blue-600 dark:text-neutral-400">
                   {c.boardName} › {c.gateName}
                 </Link>

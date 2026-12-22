@@ -20,6 +20,9 @@ export type ProxyFor = { forUserId?: string; forName?: string };
 export type PendingCriterion = ProxyFor & {
   id: string;
   text: string;
+  /** 附給審核者看的文件。 */
+  files: { id: string; fileName: string }[];
+  dueDate: string | null;
   gateName: string;
   boardId: string;
   boardName: string;
@@ -81,7 +84,13 @@ export async function listApprovalExtras(): Promise<ApprovalExtras> {
         userId: true,
         user: { select: { name: true } },
         criterion: {
-          select: { id: true, text: true, gate: { select: { name: true, board: { select: { id: true, name: true } } } } },
+          select: {
+            id: true,
+            text: true,
+            dueDate: true,
+            attachments: { select: { id: true, fileName: true }, orderBy: { createdAt: "asc" } },
+            gate: { select: { name: true, board: { select: { id: true, name: true } } } },
+          },
         },
       },
     }),
@@ -129,6 +138,8 @@ export async function listApprovalExtras(): Promise<ApprovalExtras> {
     criteria: criteria.map((c) => ({
       ...proxyOf(c),
       id: c.criterion.id,
+      files: c.criterion.attachments,
+      dueDate: c.criterion.dueDate,
       text: c.criterion.text,
       gateName: c.criterion.gate.name,
       boardId: c.criterion.gate.board.id,

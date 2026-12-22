@@ -20,9 +20,21 @@ import {
   notifyGateSigned,
 } from "@/shared/lib/approvalNotify";
 import { MAX_CRITERION_APPROVERS, metFromDecisions } from "@/lib/gateCriterion";
+import { isValidDueDate } from "@/lib/todoDeadline";
+import { removeGateFiles } from "@/lib/gateFilesServer";
+import { filterInAppRecipients, notifyEmailIfNeeded } from "@/shared/lib/notify";
+
+export type GateAttachmentRow = { id: string; fileName: string; size: number; uploaderId: string | null; canDelete: boolean };
 
 export type GateCriterionRow = {
   id: string;
+  /** 負責把這一條做到的人、期限,與附給審核者看的文件。 */
+  ownerId: string | null;
+  ownerName: string | null;
+  dueDate: string | null;
+  attachments: GateAttachmentRow[];
+  /** 能不能上傳文件(看得到看板、閘門還沒放行)。 */
+  canUpload: boolean;
   text: string;
   required: boolean;
   met: boolean;
@@ -80,7 +92,10 @@ export async function listGates(boardId: string): Promise<GateBoardView> {
       include: {
         criteria: {
           orderBy: { order: "asc" },
-          include: { approvers: { include: { user: { select: { name: true } } }, orderBy: { id: "asc" } } },
+          include: {
+            approvers: { include: { user: { select: { name: true } } }, orderBy: { id: "asc" } },
+            attachments: { orderBy: { createdAt: "asc" } },
+          },
         },
         approvers: { include: { user: { select: { name: true } } } },
         decidedBy: { select: { name: true } },
@@ -108,6 +123,9 @@ export async function listGates(boardId: string): Promise<GateBoardView> {
   ]);
 
   const items = board?.items ?? [];
+  const ownerIds = [...new Set(gates.flatMap((g) => g.criteria.map((c) => c.ownerId)).filter((id): id is string => !!id))];
+  const owners = ownerIds.length ? await prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, name: true } }) : [];
+  const ownerName = new Map(owners.map((u) => [u.id, u.name]));
   // 統計只算看得到的:一個私人工作項不該從閘門警告裡被推敲出來。
   const visibleIds = await visibleItemIdsForBoard(boardId, session);
   const itemNameById = new Map(items.filter((i) => visibleIds.has(i.id)).map((i) => [i.id, i.name]));
@@ -157,6 +175,17 @@ export async function listGates(boardId: string): Promise<GateBoardView> {
         decisionNote: gate.decisionNote,
         criteria: gate.criteria.map((c) => ({
           id: c.id,
+          ownerId: c.ownerId,
+          ownerName: c.ownerId ? (ownerName.get(c.ownerId) ?? "(已刪除的使用者)") : null,
+          dueDate: c.dueDate,
+          attachments: c.attachments.map((a) => ({
+            id: a.id,
+            fileName: a.fileName,
+            size: a.size,
+            uploaderId: a.uploaderId,
+            canDelete: gate.status !== "PASSED" && gate.status !== "WAIVED" && (a.uploaderId === session.userId || canManageStructure(session.role)),
+          })),
+          canUpload: gate.status !== "PASSED" && gate.status !== "WAIVED",
           text: c.text,
           required: c.required,
           met: c.met,
@@ -272,7 +301,9 @@ export async function updateGate(
 export async function deleteGate(gateId: string): Promise<{ error?: string }> {
   await blockDeleteWhenDelegating();
   const { boardId } = await requireGateOwner(gateId);
+  const files = await prisma.gateCriterionAttachment.findMany({ where: { criterion: { gateId } }, select: { url: true } });
   await prisma.gate.delete({ where: { id: gateId } });
+  await removeGateFiles(files.map((x) => x.url));
   revalidatePath(`/boards/${boardId}`);
   return {};
 }
@@ -293,6 +324,49 @@ export async function addCriterion(
   });
   revalidatePath(`/boards/${boardId}`);
   return {};
+}
+
+/** 指定(或清掉)這一條的負責人:跟改條件同一個權限;換人時新負責人收到通知。 */
+export async function setCriterionOwner(criterionId: string, ownerId: string | null): Promise<{ error?: string }> {
+  const criterion = await prisma.gateCriterion.findUnique({ where: { id: criterionId }, select: { gateId: true, text: true, ownerId: true, gate: { select: { name: true, status: true } } } });
+  if (!criterion) return { error: "找不到這個條件" };
+  const { session, boardId } = await requireGateEditor(criterion.gateId);
+  if (criterion.gate.status === "PASSED" || criterion.gate.status === "WAIVED") return { error: "這個閘門已經放行,條件不能再改。要重新審查請先退回待審。" };
+  if (ownerId === criterion.ownerId) return {};
+  const owner = ownerId ? await prisma.user.findUnique({ where: { id: ownerId }, select: { name: true, suspendedAt: true } }) : null;
+  if (ownerId && !owner) return { error: "找不到這個使用者" };
+  if (owner?.suspendedAt) return { error: "這個帳號已停用,不能指定為負責人" };
+  await prisma.gateCriterion.update({ where: { id: criterionId }, data: { ownerId, remindedStage: 0 } });
+  await logAudit("GATE", session.userId, `閘門「${criterion.gate.name}」的條件「${criterion.text}」負責人改為 ${owner?.name ?? "(未指定)"}`, boardId);
+  if (ownerId && ownerId !== session.userId) await notifyCriterionAssigned(ownerId, session.userId, session.name, boardId, criterion.gate.name, criterion.text);
+  revalidatePath(`/boards/${boardId}`);
+  return {};
+}
+
+/** 設定(或清掉)這一條的期限;改期限後提醒從頭算起。 */
+export async function setCriterionDueDate(criterionId: string, dueDate: string | null): Promise<{ error?: string }> {
+  if (dueDate !== null && !isValidDueDate(dueDate)) return { error: "期限的日期格式不正確" };
+  const criterion = await prisma.gateCriterion.findUnique({ where: { id: criterionId }, select: { gateId: true, text: true, gate: { select: { name: true, status: true } } } });
+  if (!criterion) return { error: "找不到這個條件" };
+  const { session, boardId } = await requireGateEditor(criterion.gateId);
+  if (criterion.gate.status === "PASSED" || criterion.gate.status === "WAIVED") return { error: "這個閘門已經放行,條件不能再改。要重新審查請先退回待審。" };
+  await prisma.gateCriterion.update({ where: { id: criterionId }, data: { dueDate, remindedStage: 0 } });
+  await logAudit("GATE", session.userId, `閘門「${criterion.gate.name}」的條件「${criterion.text}」期限改為 ${dueDate ?? "(未設定)"}`, boardId);
+  revalidatePath(`/boards/${boardId}`);
+  return {};
+}
+
+/** 被指定為出口條件負責人的通知(站內與 Email 照個人設定;停用帳號共用層會擋掉)。 */
+async function notifyCriterionAssigned(userId: string, actorId: string, actorName: string, boardId: string, gateName: string, text: string) {
+  try {
+    const message = `${actorName} 指定你負責閘門「${gateName}」的出口條件「${text}」`;
+    const link = `/boards/${boardId}?view=gates`;
+    const [inApp] = await filterInAppRecipients(prisma, "ASSIGNED", [userId]);
+    if (inApp) await prisma.notification.create({ data: { userId, actorId, type: "ASSIGNED", message, link } });
+    await notifyEmailIfNeeded(userId, "ASSIGNED", message, link);
+  } catch (err) {
+    console.error("[gate] 通知負責人失敗", err);
+  }
 }
 
 /**
@@ -438,7 +512,9 @@ export async function deleteCriterion(criterionId: string): Promise<{ error?: st
     throw new UserError("權限不足:只有管理者、主管、這塊看板的 Project Leader / PMD,或建立這個閘門的人可以修改閘門");
   }
 
+  const files = await prisma.gateCriterionAttachment.findMany({ where: { criterionId }, select: { url: true } });
   await prisma.gateCriterion.delete({ where: { id: criterionId } });
+  await removeGateFiles(files.map((x) => x.url));
   revalidatePath(`/boards/${criterion.gate.boardId}`);
   return {};
 }
