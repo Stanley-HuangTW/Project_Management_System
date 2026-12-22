@@ -1,15 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { pickable } from "@/shared/lib/suspension";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, RotateCcw, X } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { saveExpenseSettings, type ExpenseSettingsDto } from "@/systems/expense/actions/expense";
 import { defaultSubjectDefs, defaultStepDefs, MAX_SUPERVISOR_LEVEL, stepDefLabel, type StepDef } from "@/systems/expense/lib/expense";
-import { ExpenseCategoryEditor } from "@/systems/expense/components/ExpenseCategoryEditor";
-import { buildTypeRows, planSubItemOps, toSubjectDefs, type TypeRows } from "@/systems/expense/lib/expenseTaxonomy";
-import { subjectKey } from "@/shared/lib/expenseSubjects";
+import { ExpenseCategoryEditor, invalidClass } from "@/systems/expense/components/ExpenseCategoryEditor";
+import { buildTypeRows, fieldKey, findTaxonomyProblems, forgetSubs, markSubSaved, planSubItemOps, toSubjectDefs, type TaxonomyProblem, type TypeRows } from "@/systems/expense/lib/expenseTaxonomy";
 import { deleteNreSubItem, saveNreSubItem } from "@/lib/actions/nreSubItems";
 import { actionErrorMessage } from "@/shared/lib/userError";
 
@@ -23,6 +22,16 @@ const KIND_OPTIONS: { kind: StepDef["kind"]; label: string }[] = [
   { kind: "USER", label: "指定人員" },
 ];
 const LEVEL_LABELS = ["直屬主管(第 1 階)", "二階主管", "三階主管", "四階主管", "五階主管"];
+
+const stepKey = (scope: string, n: number) => `${scope}:step:${n}`;
+
+/** 一份簽核流程裡還沒選組織單位 / 人的關卡。 */
+function stepProblems(scope: string, scopeLabel: string, steps: StepDef[]): TaxonomyProblem[] {
+  return steps.flatMap((s, n) => {
+    const what = s.kind === "ORG_UNIT" && !s.orgNodeId ? "組織單位" : s.kind === "USER" && !s.userId ? "人" : null;
+    return what ? [{ targets: [stepKey(scope, n)], message: `${scopeLabel} › 第 ${n + 1} 關:還沒有選${what}` }] : [];
+  });
+}
 
 /** 換關卡種類:名稱與金額門檻保留,其餘用那一種的預設。 */
 function withKind(old: StepDef, kind: StepDef["kind"]): StepDef {
@@ -40,7 +49,11 @@ type Lists = Pick<ExpenseSettingsDto, "orgUnits" | "users" | "roles">;
  * 每一關可以自己取名、設「金額超過多少元才需要簽」(不設就是一律要簽);用箭頭調順序、新增、刪除。
  * 預設流程與「不沿用預設」的類別自己的流程都用這個。
  */
-function StepListEditor({ steps, onChange, lists }: { steps: StepDef[]; onChange: (next: StepDef[]) => void; lists: Lists }) {
+function StepListEditor({ steps, onChange, lists, scope, invalid }: { steps: StepDef[]; onChange: (next: StepDef[]) => void; lists: Lists; scope: string; invalid: ReadonlySet<string> }) {
+  const field = (n: number) => {
+    const key = stepKey(scope, n);
+    return { className: `${inputClass} ${invalid.has(key) ? invalidClass : ""}`, "data-field-key": key, "aria-invalid": invalid.has(key) || undefined };
+  };
   const orgById = new Map(lists.orgUnits.map((o) => [o.id, o]));
   const userById = new Map(lists.users.map((u) => [u.id, u.name]));
   const patch = (n: number, next: StepDef) => onChange(steps.map((s, k) => (k === n ? next : s)));
@@ -79,7 +92,7 @@ function StepListEditor({ steps, onChange, lists }: { steps: StepDef[]; onChange
                 </select>
               )}
               {s.kind === "ORG_UNIT" && (
-                <select value={s.orgNodeId} onChange={(e) => patch(n, { ...s, orgNodeId: e.target.value })} className={inputClass} data-field="org" aria-label="組織單位">
+                <select value={s.orgNodeId} onChange={(e) => patch(n, { ...s, orgNodeId: e.target.value })} {...field(n)} data-field="org" aria-label="組織單位">
                   <option value="">(選組織單位)</option>
                   {lists.orgUnits.map((o) => (
                     <option key={o.id} value={o.id}>
@@ -99,7 +112,7 @@ function StepListEditor({ steps, onChange, lists }: { steps: StepDef[]; onChange
                 </select>
               )}
               {s.kind === "USER" && (
-                <select value={s.userId} onChange={(e) => patch(n, { ...s, userId: e.target.value })} className={inputClass} data-field="user" aria-label="指定人員">
+                <select value={s.userId} onChange={(e) => patch(n, { ...s, userId: e.target.value })} {...field(n)} data-field="user" aria-label="指定人員">
                   <option value="">(選人)</option>
                   {pickable(lists.users, s.userId).map((u) => (
                     <option key={u.id} value={u.id}>
@@ -161,7 +174,7 @@ function StepListEditor({ steps, onChange, lists }: { steps: StepDef[]; onChange
 
 /**
  * 簽核設定:上面是「預設簽核流程」(各類別沿用);下面是 A–E 各類別的表格 ——
- * NRE Category / Detail / 會計科目(可新增、刪除)/ 是否沿用預設流程(不沿用才另外編自己的人員與順序)。F 人力費用只列出。
+ * NRE Category / Detail / 會計科目(可新增、刪除)/ 是否沿用預設流程(不沿用才另外編自己的人員與順序)。I06 人力費用只列出。
  */
 export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }) {
   const router = useRouter();
@@ -174,6 +187,27 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
     Object.fromEntries(initial.types.map((t) => [t.type, buildTypeRows(t.subjects, initial.subItems.filter((i) => i.type === t.type))]))
   );
   const [spendView, setSpendView] = useState(initial.spendView);
+  // 資料庫裡目前有哪些子項:每存成功一筆就更新,同一頁再存一次才比得對(initial 是打開頁面當下的)。
+  const known = useRef(initial.subItems);
+  const [attempted, setAttempted] = useState(false);
+  /** 伺服器退回的問題;value 是退回時那一格的內容,改過就不再標示。 */
+  const [rejected, setRejected] = useState<(TaxonomyProblem & { type?: string; uid?: string; value?: string })[]>([]);
+
+  const subName = (type: string, uid: string) => [...(taxonomy[type]?.subjects.flatMap((s) => s.subs) ?? []), ...(taxonomy[type]?.orphans ?? [])].find((s) => s.uid === uid)?.name.trim();
+  const checkProblems = (): TaxonomyProblem[] => [
+    ...stepProblems("default", "預設簽核流程", defaultSteps),
+    ...types.flatMap((t) => [...findTaxonomyProblems(t.type, `${t.code} ${t.label}`, taxonomy[t.type]), ...(t.followDefault ? [] : stepProblems(t.type, `${t.code} ${t.label}`, t.steps))]),
+  ];
+  const problems = attempted ? [...checkProblems(), ...rejected.filter((p) => !p.uid || subName(p.type!, p.uid) === p.value)] : [];
+  const invalid = new Set(problems.flatMap((p) => p.targets));
+
+  /** 捲到第一個有問題的欄位並選到它。等對話框關掉、焦點回到按鈕之後再做。 */
+  const jumpTo = (key: string) =>
+    setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-field-key="${CSS.escape(key)}"]`);
+      el?.scrollIntoView({ block: "center" });
+      el?.focus({ preventScroll: true });
+    }, 50);
   const lists: Lists = { orgUnits: initial.orgUnits, users: initial.users, roles: initial.roles };
 
   const patchType = (i: number, p: Partial<(typeof types)[number]>) => setTypes((prev) => prev.map((t, idx) => (idx === i ? { ...t, ...p } : t)));
@@ -185,22 +219,13 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
   }
 
   async function save() {
-    const problems = (name: string, steps: StepDef[]) => {
-      for (const [n, s] of steps.entries()) {
-        if (s.kind === "ORG_UNIT" && !s.orgNodeId) return `${name}的第 ${n + 1} 關還沒有選組織單位`;
-        if (s.kind === "USER" && !s.userId) return `${name}的第 ${n + 1} 關還沒有選人`;
-      }
-      return null;
-    };
-    const defaultProblem = problems("預設簽核流程", defaultSteps);
-    if (defaultProblem) return void (await notify(defaultProblem, { title: "無法儲存" }));
-    for (const t of types) {
-      const subs = taxonomy[t.type].subjects;
-      if (subs.length === 0) return void (await notify(`${t.code} ${t.label}至少要有一個會計科目`, { title: "無法儲存" }));
-      if (subs.some((x) => !subjectKey(x))) return void (await notify(`${t.code} ${t.label}有會計科目是空白的,請填代碼或名稱,或把那一列刪掉`, { title: "無法儲存" }));
-      if (new Set(subs.map(subjectKey)).size !== subs.length) return void (await notify(`${t.code} ${t.label}有重複的會計科目`, { title: "無法儲存" }));
-      const own = t.followDefault ? null : problems(`${t.code} ${t.label}`, t.steps);
-      if (own) return void (await notify(own, { title: "無法儲存" }));
+    setRejected([]);
+    setAttempted(true);
+    const found = checkProblems();
+    if (found.length > 0) {
+      await notify(`有 ${found.length} 個地方要修正,欄位已用紅框標示,清單在「儲存設定」按鈕上方。\n${found.slice(0, 5).map((p) => `・${p.message}`).join("\n")}${found.length > 5 ? "\n…" : ""}`, { title: "無法儲存" });
+      jumpTo(found[0].targets[0]);
+      return;
     }
     setBusy(true);
     try {
@@ -210,31 +235,46 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
         types: types.map((t) => ({ type: t.type, label: t.label, detail: t.detail, followDefault: t.followDefault, steps: t.steps, subjects: toSubjectDefs(taxonomy[t.type].subjects) })),
       });
       if (result.error) {
+        setRejected([{ targets: [], message: result.error }]);
         await notify(result.error, { title: "無法儲存" });
         return;
       }
-      // 科目存好之後再存子項(子項掛的科目要在剛存好的清單裡):先改 / 新增,再刪除;有失敗的一起回報。
-      const failures: string[] = [];
+      // 科目存好之後再存子項(子項掛的科目要在剛存好的清單裡):先刪除,再修改,最後新增;有失敗的一起回報並標示。
+      const failures: (TaxonomyProblem & { type: string; uid?: string; value?: string })[] = [];
       for (const t of types) {
-        const ops = planSubItemOps(taxonomy[t.type], initial.subItems.filter((i) => i.type === t.type));
-        for (const u of ops.upserts) {
-          const r = await saveNreSubItem({ id: u.id, type: t.type, subject: u.subject, name: u.name }).catch((e) => ({ error: actionErrorMessage(e, "儲存失敗") }));
-          if (r.error) failures.push(`${t.code} 子項「${u.name}」:${r.error}`);
-        }
+        const ops = planSubItemOps(taxonomy[t.type], known.current.filter((i) => i.type === t.type));
+        const gone = new Set<string>();
         for (const id of ops.deletes) {
           const r = await deleteNreSubItem(id).catch((e) => ({ error: actionErrorMessage(e, "刪除失敗") }));
-          if (r.error) failures.push(`${t.code} 刪除子項:${r.error}`);
+          if (r.error) failures.push({ type: t.type, targets: [], message: `${t.code} 刪除子項:${r.error}` });
+          else gone.add(id);
+        }
+        known.current = known.current.filter((i) => !gone.has(i.id));
+        setTaxonomy((prev) => ({ ...prev, [t.type]: forgetSubs(prev[t.type], gone) }));
+        for (const u of [...ops.upserts].sort((x, y) => Number(!x.id) - Number(!y.id))) {
+          const r: { error?: string; id?: string } = await saveNreSubItem({ id: u.id, type: t.type, subject: u.subject, name: u.name }).catch((e) => ({ error: actionErrorMessage(e, "儲存失敗") }));
+          if (r.error || !r.id) {
+            failures.push({ type: t.type, uid: u.uid, value: u.name, targets: [fieldKey(t.type, u.uid, "sub")], message: `${t.code} › ${u.subject || "不指定科目"} › 子項「${u.name}」:${r.error ?? "儲存失敗"}` });
+            continue;
+          }
+          const id = r.id;
+          known.current = [...known.current.filter((i) => i.id !== id), { id, type: t.type, name: u.name, subject: u.subject }];
+          setTaxonomy((prev) => ({ ...prev, [t.type]: markSubSaved(prev[t.type], u.uid, id, u.subject, u.name) }));
         }
       }
+      router.refresh();
       if (failures.length > 0) {
-        await notify(`設定已儲存,但有幾個子項沒存成功:\n${failures.join("\n")}`, { title: "部分沒存成功" });
-        router.refresh();
+        setRejected(failures);
+        await notify(`設定已儲存,但有 ${failures.length} 個子項沒存成功,欄位已用紅框標示:\n${failures.map((f) => `・${f.message}`).join("\n")}`, { title: "部分沒存成功" });
+        if (failures[0].targets[0]) jumpTo(failures[0].targets[0]);
         return;
       }
+      setAttempted(false);
       await notify("已儲存。之後送出的申請依新的設定簽核;已經送審的申請不受影響。", { title: "簽核設定" });
-      router.refresh();
     } catch (err) {
-      await notify(actionErrorMessage(err, "儲存失敗,請稍後再試"), { title: "無法儲存" });
+      const message = actionErrorMessage(err, "儲存失敗,請稍後再試");
+      setRejected([{ targets: [], message }]);
+      await notify(message, { title: "無法儲存" });
     } finally {
       setBusy(false);
     }
@@ -255,12 +295,14 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
           </button>
         </div>
         <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">下面各類別勾「沿用預設」的,都照這個流程依序簽核(一關簽完才輪到下一關,任何一關退回整張就退回)。改這裡,所有沿用的類別一起跟著改。</p>
-        <StepListEditor steps={defaultSteps} onChange={setDefaultSteps} lists={lists} />
+        <StepListEditor steps={defaultSteps} onChange={setDefaultSteps} lists={lists} scope="default" invalid={invalid} />
       </section>
 
       {types.map((t, i) => (
         <ExpenseCategoryEditor
           key={t.type}
+          scope={t.type}
+          invalid={invalid}
           code={t.code}
           label={t.label}
           detail={t.detail}
@@ -277,7 +319,7 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
               <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">
                 {t.code} {t.label} 自己的簽核人員與順序:
               </p>
-              <StepListEditor steps={t.steps} onChange={(next) => patchType(i, { steps: next })} lists={lists} />
+              <StepListEditor steps={t.steps} onChange={(next) => patchType(i, { steps: next })} lists={lists} scope={t.type} invalid={invalid} />
             </>
           }
           onResetSubjects={() => setTaxonomy((prev) => ({ ...prev, [t.type]: { ...prev[t.type], subjects: buildTypeRows(defaultSubjectDefs(t.type), []).subjects, orphans: [...prev[t.type].orphans, ...prev[t.type].subjects.flatMap((x) => x.subs.map((y) => ({ ...y, moved: true })))] } }))}
@@ -370,6 +412,25 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
       <p className="text-xs text-neutral-500 dark:text-neutral-400">
         專案角色是這個專案(申請上選了階段就是那個階段)「分組角色設定」裡掛了那個角色的人;組織單位是它的主管,加上組織架構圖上勾了「可代簽」的副主管(任何一位簽了就算);申請人自己就是那一關、或申請人沒有那一階主管的,那一關自動略過。會計科目刪掉只是不能再選,已送出的申請上原本的科目不受影響。
       </p>
+
+      {problems.length > 0 && (
+        <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200" data-setting-problems>
+          <p className="mb-1 font-semibold">還有 {problems.length} 個地方要修正(點一下跳到欄位)</p>
+          <ol className="list-decimal space-y-0.5 pl-5">
+            {problems.map((p, n) => (
+              <li key={n}>
+                {p.targets.length > 0 ? (
+                  <button type="button" onClick={() => jumpTo(p.targets[0])} className="text-left underline decoration-dotted hover:decoration-solid">
+                    {p.message}
+                  </button>
+                ) : (
+                  p.message
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       <button type="button" disabled={busy} onClick={() => void save()} data-expense-settings-save className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40">
         儲存設定

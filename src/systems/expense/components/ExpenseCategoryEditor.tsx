@@ -3,10 +3,13 @@
 import { useState, type ReactNode } from "react";
 import { Plus, RotateCcw, X } from "lucide-react";
 import { MAX_SUBJECTS_PER_TYPE, SPEND_CATEGORIES, SPEND_CATEGORY_LABELS, subjectKey, type SpendCategory } from "@/systems/expense/lib/expense";
-import type { SubjectRow, SubRow, TypeRows } from "@/systems/expense/lib/expenseTaxonomy";
+import { fieldKey, type SubjectRow, type SubRow, type TypeRows } from "@/systems/expense/lib/expenseTaxonomy";
 
 const inputClass =
   "w-full rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
+
+/** 有問題的欄位:紅框 + 淡紅底。 */
+export const invalidClass = "!border-red-500 !bg-red-50 ring-1 ring-red-500 dark:!bg-red-950/30";
 
 let seq = 0;
 const newUid = () => `n${Date.now().toString(36)}${++seq}`;
@@ -31,7 +34,13 @@ export function ExpenseCategoryEditor({
   onFollowDefault,
   flowEditor,
   onResetSubjects,
+  scope,
+  invalid,
 }: {
+  /** 申請類型,用來組欄位代號。 */
+  scope: string;
+  /** 要標示成有問題的欄位代號。 */
+  invalid: ReadonlySet<string>;
   code: string;
   label: string;
   detail: string;
@@ -84,6 +93,13 @@ export function ExpenseCategoryEditor({
     setSubDrafts((d) => ({ ...d, __orphan: "" }));
   };
 
+  /** 一個欄位的 class 與定位屬性;有問題就標紅,錯誤清單點了可以跳到它。 */
+  const field = (key: string, extra = "") => ({
+    className: `${inputClass} ${extra} ${invalid.has(key) ? invalidClass : ""}`,
+    "data-field-key": key,
+    "aria-invalid": invalid.has(key) || undefined,
+  });
+
   const th = "px-2 py-1.5 text-left text-xs font-medium text-neutral-500 dark:text-neutral-400";
   const catSelect = (value: string, onPick: (v: string) => void, aria: string) => (
     <select value={value} onChange={(e) => onPick(e.target.value)} className={`${inputClass} text-xs`} aria-label={aria} data-field="subjectCategory" title="這個科目記進專案預算的哪個類別;「依類別預設」就跟這一類的預設一樣">
@@ -97,7 +113,7 @@ export function ExpenseCategoryEditor({
   );
   const subCell = (s: SubRow, onName: (v: string) => void, onRemove: () => void) => (
     <div className="flex items-center gap-1.5" data-subitem>
-      <input value={s.name} onChange={(e) => onName(e.target.value)} maxLength={100} placeholder="項目名稱" className={inputClass} aria-label="子項(項目名稱)" data-field="subItemName" />
+      <input value={s.name} onChange={(e) => onName(e.target.value)} maxLength={100} placeholder="項目名稱" {...field(fieldKey(scope, s.uid, "sub"))} aria-label="子項(項目名稱)" data-field="subItemName" />
       <button type="button" aria-label={`刪除子項「${s.name}」`} onClick={onRemove} className="shrink-0 rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
         <X size={13} />
       </button>
@@ -173,10 +189,10 @@ export function ExpenseCategoryEditor({
                     {k === 0 && (
                       <>
                         <td rowSpan={span} className="p-1 align-top">
-                          <input value={s.code} onChange={(e) => patchSubject(s.uid, { code: e.target.value })} maxLength={12} placeholder="代碼" className={`${inputClass} font-mono font-semibold`} aria-label="會計代碼" data-field="subjectCode" />
+                          <input value={s.code} onChange={(e) => patchSubject(s.uid, { code: e.target.value })} maxLength={12} placeholder="代碼" {...field(fieldKey(scope, s.uid, "code"), "font-mono font-semibold")} aria-label="會計代碼" data-field="subjectCode" />
                         </td>
                         <td rowSpan={span} className="p-1 align-top">
-                          <input value={s.name} onChange={(e) => patchSubject(s.uid, { name: e.target.value })} maxLength={27} placeholder="科目名稱" className={inputClass} aria-label="會計名稱" data-field="subjectName" />
+                          <input value={s.name} onChange={(e) => patchSubject(s.uid, { name: e.target.value })} maxLength={27} placeholder="科目名稱" {...field(fieldKey(scope, s.uid, "name"))} aria-label="會計名稱" data-field="subjectName" />
                         </td>
                         <td rowSpan={span} className="p-1 align-top">
                           <input value={s.note} onChange={(e) => patchSubject(s.uid, { note: e.target.value })} maxLength={200} placeholder="備註" className={`${inputClass} text-neutral-500 dark:text-neutral-400`} aria-label="備註" data-field="subjectNote" />
@@ -200,10 +216,10 @@ export function ExpenseCategoryEditor({
                   {s.subs.length === 0 && (
                     <>
                       <td rowSpan={span} className="p-1 align-top">
-                        <input value={s.code} onChange={(e) => patchSubject(s.uid, { code: e.target.value })} maxLength={12} placeholder="代碼" className={`${inputClass} font-mono font-semibold`} aria-label="會計代碼" data-field="subjectCode" />
+                        <input value={s.code} onChange={(e) => patchSubject(s.uid, { code: e.target.value })} maxLength={12} placeholder="代碼" {...field(fieldKey(scope, s.uid, "code"), "font-mono font-semibold")} aria-label="會計代碼" data-field="subjectCode" />
                       </td>
                       <td rowSpan={span} className="p-1 align-top">
-                        <input value={s.name} onChange={(e) => patchSubject(s.uid, { name: e.target.value })} maxLength={27} placeholder="科目名稱" className={inputClass} aria-label="會計名稱" data-field="subjectName" />
+                        <input value={s.name} onChange={(e) => patchSubject(s.uid, { name: e.target.value })} maxLength={27} placeholder="科目名稱" {...field(fieldKey(scope, s.uid, "name"))} aria-label="會計名稱" data-field="subjectName" />
                       </td>
                       <td rowSpan={span} className="p-1 align-top">
                         <input value={s.note} onChange={(e) => patchSubject(s.uid, { note: e.target.value })} maxLength={200} placeholder="備註" className={`${inputClass} text-neutral-500 dark:text-neutral-400`} aria-label="備註" data-field="subjectNote" />
@@ -225,7 +241,7 @@ export function ExpenseCategoryEditor({
               ];
             })}
             {rows.subjects.length === 0 && (
-              <tr>
+              <tr data-field-key={`${scope}:subjects`}>
                 <td colSpan={6} className="px-2 py-2 text-xs text-red-500">
                   至少要有一個會計科目
                 </td>

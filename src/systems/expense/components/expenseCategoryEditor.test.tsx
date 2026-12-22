@@ -15,9 +15,11 @@ const rows = buildTypeRows(
   ]
 );
 
-function html(over: { followDefault?: boolean } = {}) {
+function html(over: { followDefault?: boolean; invalid?: string[] } = {}) {
   return renderToStaticMarkup(
     <ExpenseCategoryEditor
+      scope="PROTO"
+      invalid={new Set(over.invalid ?? [])}
       code="A"
       label="樣機製作 (Proto Plan)"
       detail="開發階段樣品製作相關費用"
@@ -69,5 +71,12 @@ describe("NRE 大項 → 會計科目 → 子項 編輯器", () => {
     expect(out).toContain("新增會計科目");
     expect(out).toContain('value="通用"'); // 不指定科目的子項
     expect(out).toContain("不指定科目的子項");
+  });
+
+  it("有問題的欄位標紅(aria-invalid),其他欄位不受影響", () => {
+    const out = html({ invalid: ["PROTO:ia:sub", "PROTO:s1:code"] });
+    expect(out.match(/aria-invalid="true"/g)).toHaveLength(2);
+    expect(out).toMatch(/data-field-key="PROTO:ia:sub" aria-invalid="true"/);
+    expect(out).not.toMatch(/data-field-key="PROTO:ib:sub" aria-invalid/);
   });
 });

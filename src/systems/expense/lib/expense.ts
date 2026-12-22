@@ -57,15 +57,15 @@ export type ExpenseRequestStatus = "DRAFT" | "PENDING" | "APPROVED" | "REJECTED"
 
 export const EXPENSE_TYPES: ExpenseRequestType[] = ["PROTO", "EQUIPMENT", "TOOLING", "THIRD_PARTY", "TRAVEL"];
 
-/** 各類別的名稱(中文 + 英文)與說明;F 人力費用由專案管理的人力表預估,在設定表格只列出、不能在這裡申請。 */
+/** 各類別的名稱(中文 + 英文)與說明;I06 人力費用由專案管理的人力表預估,在設定表格只列出、不能在這裡申請。 */
 export const EXPENSE_CATEGORY_INFO: Record<ExpenseRequestType | "MANPOWER", { code: string; name: string; detail: string }> = {
   ...DEFAULT_CATEGORY_INFO,
-  MANPOWER: { code: "F", name: "人力費用 (Manpower)", detail: "內部員工開發時程預估:依專案管理的人力表預估審核,不在這裡申請。" },
+  MANPOWER: { code: "I06", name: "人力費用 (Manpower)", detail: "內部員工開發時程預估:依專案管理的人力表預估審核,不在這裡申請。" },
 };
 
 /**
- * 專案管理系統 NRE 報價單的類別 → 費用申請類型。研發人力工時是 F 人力費用(由人力表預估審核,不能在這裡申請),所以是 null。
- * 驗證與認證、委託開發都歸 D 委外與認證。
+ * 專案管理系統 NRE 報價單的類別 → 費用申請類型。研發人力工時是 I06 人力費用(由人力表預估審核,不能在這裡申請),所以是 null。
+ * 驗證與認證、委託開發都歸 I04 委外與認證。
  */
 export const NRE_TO_EXPENSE_TYPE: Record<string, ExpenseRequestType | null> = {
   PROTOTYPE: "PROTO",

@@ -489,7 +489,7 @@ export async function getExpenseNrePrefill(nreLineId: string): Promise<{ prefill
   const problem = await nreRequesterProblem(session, line.boardId);
   if (problem) return { notice: problem };
   const type = NRE_TO_EXPENSE_TYPE[line.category];
-  if (!type) return { notice: "研發人力工時(F 人力費用)由專案管理的人力表預估審核,不在費用申請裡申請" };
+  if (!type) return { notice: "研發人力工時(I06 人力費用)由專案管理的人力表預估審核,不在費用申請裡申請" };
   const item = line.phase?.itemId ? await prisma.item.findFirst({ where: { id: line.phase.itemId, boardId: line.boardId, deletedAt: null }, select: { id: true, groupId: true } }) : null;
   const subjects = (await loadTypeSubjects())[type];
   const hint = NRE_SUBJECT_HINT[line.category];
@@ -1090,7 +1090,7 @@ export type ExpenseSettingsDto = {
   subItems: { id: string; type: ExpenseRequestType; name: string; subject: string }[];
   /** 專案花費總覽誰看得到:這些專案角色的人看自己專案的;這些組織單位的主管與指定的人看全部。 */
   spendView: { roles: GroupRole[]; orgIds: string[]; userIds: string[] };
-  /** F 人力費用:只列出,不能在這裡申請(由專案管理的人力表預估審核)。 */
+  /** I06 人力費用:只列出,不能在這裡申請(由專案管理的人力表預估審核)。 */
   manpower: { code: string; label: string; detail: string };
   /** 設定時可以選的:組織單位(含主管名字)、人員、專案角色。 */
   orgUnits: { id: string; name: string; headName: string | null }[];

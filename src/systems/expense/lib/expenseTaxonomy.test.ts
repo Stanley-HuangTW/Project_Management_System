@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTypeRows, planSubItemOps, toSubjectDefs } from "./expenseTaxonomy";
+import { buildTypeRows, findTaxonomyProblems, forgetSubs, markSubSaved, planSubItemOps, toSubjectDefs } from "./expenseTaxonomy";
 
 const subjects = [
   { code: "6360", name: "材料費", note: "" },
@@ -29,7 +29,7 @@ describe("NRE 大項 → 會計科目 → 子項", () => {
     rows.subjects[0].subs.splice(1, 1);
     rows.subjects[1].subs.push({ uid: "n1", name: "新子項" });
     expect(planSubItemOps(rows, items)).toEqual({
-      upserts: [{ id: "a", subject: "6360 材料費", name: "物料(改)" }, { subject: "6326 雜項購置", name: "新子項" }],
+      upserts: [{ uid: "ia", id: "a", subject: "6360 材料費", name: "物料(改)" }, { uid: "n1", subject: "6326 雜項購置", name: "新子項" }],
       deletes: ["b"],
     });
   });
@@ -41,9 +41,9 @@ describe("NRE 大項 → 會計科目 → 子項", () => {
     rows.subjects[1].subs.push({ uid: "n1", name: "新的" });
     const ops = planSubItemOps(rows, items);
     expect(ops.upserts).toEqual([
-      { id: "a", subject: "6360 材料費用", name: "物料" },
-      { id: "b", subject: "6360 材料費用", name: "PCB 製作" },
-      { subject: "6326 雜項購置", name: "新的" },
+      { uid: "ia", id: "a", subject: "6360 材料費用", name: "物料" },
+      { uid: "ib", id: "b", subject: "6360 材料費用", name: "PCB 製作" },
+      { uid: "n1", subject: "6326 雜項購置", name: "新的" },
     ]);
   });
 
@@ -53,11 +53,54 @@ describe("NRE 大項 → 會計科目 → 子項", () => {
     rows.orphans.push(...gone.subs.map((s) => ({ ...s, moved: true })));
     rows.orphans[0].name = "  ";
     const ops = planSubItemOps(rows, items);
-    expect(ops.upserts).toEqual([{ id: "a", subject: "", name: "物料" }, { id: "b", subject: "", name: "PCB 製作" }]);
+    expect(ops.upserts).toEqual([{ uid: "ia", id: "a", subject: "", name: "物料" }, { uid: "ib", id: "b", subject: "", name: "PCB 製作" }]);
     expect(ops.deletes).toEqual(["c"]);
   });
 
   it("存檔的科目清單不帶畫面專用欄位", () => {
     expect(toSubjectDefs(buildTypeRows(subjects, items).subjects)).toEqual(subjects);
+  });
+});
+
+describe("子項重複與存檔後的狀態", () => {
+  it("不同會計科目底下的同名子項是不同項目;同一個科目底下同名才擋,兩格都標示", () => {
+    const rows = buildTypeRows(subjects, items);
+    rows.subjects[1].subs.push({ uid: "n1", name: "物料" });
+    expect(findTaxonomyProblems("PROTO", "I01", rows)).toEqual([]);
+    rows.subjects[0].subs.push({ uid: "n2", name: " 物料 " });
+    const found = findTaxonomyProblems("PROTO", "I01", rows);
+    expect(found).toHaveLength(1);
+    expect(found[0].targets).toEqual(["PROTO:ia:sub", "PROTO:n2:sub"]);
+    expect(found[0].message).toContain("6360 材料費");
+  });
+
+  it("科目空白、科目重複、沒有科目都指出欄位", () => {
+    const rows = buildTypeRows(subjects, []);
+    rows.subjects[1] = { ...rows.subjects[1], code: "6360", name: "材料費" };
+    rows.subjects.push({ uid: "x", code: " ", name: "", note: "", subs: [] });
+    expect(findTaxonomyProblems("PROTO", "I01", rows).map((p) => p.targets)).toEqual([["PROTO:x:code", "PROTO:x:name"], ["PROTO:s0:code", "PROTO:s0:name", "PROTO:s1:code", "PROTO:s1:name"]]);
+    expect(findTaxonomyProblems("PROTO", "I01", { subjects: [], orphans: [] })[0].targets).toEqual(["PROTO:subjects"]);
+  });
+
+  it("刪掉又打了同名的子項沿用原本那一筆,不刪也不新增", () => {
+    const rows = buildTypeRows(subjects, items);
+    rows.subjects[0].subs.splice(0, 1);
+    rows.subjects[0].subs.push({ uid: "n1", name: "物料" });
+    expect(planSubItemOps(rows, items)).toEqual({ upserts: [{ uid: "n1", id: "a", subject: "6360 材料費", name: "物料" }], deletes: [] });
+  });
+
+  it("存成功的記下 id:再存一次不會重建,也不會把剛建的刪掉", () => {
+    let rows = buildTypeRows(subjects, items);
+    rows.subjects[1].subs.push({ uid: "n1", name: "新子項" });
+    rows = markSubSaved(rows, "n1", "new-id", "6326 雜項購置", "新子項");
+    expect(planSubItemOps(rows, [...items, { id: "new-id", name: "新子項", subject: "6326 雜項購置" }])).toEqual({ upserts: [], deletes: [] });
+  });
+
+  it("刪成功的忘掉 id:名稱清空的那一格之後再打字是新增", () => {
+    let rows = buildTypeRows(subjects, items);
+    rows.subjects[0].subs[0].name = "";
+    rows = forgetSubs(rows, new Set(["a"]));
+    rows.subjects[0].subs[0].name = "又打了";
+    expect(planSubItemOps(rows, items.slice(1))).toEqual({ upserts: [{ uid: "ia", subject: "6360 材料費", name: "又打了" }], deletes: [] });
   });
 });
