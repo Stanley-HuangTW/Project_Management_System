@@ -116,6 +116,25 @@ export function ApprovalExtrasSections({ extras, busy, run }: { extras: Approval
                 </Link>
                 <span className="shrink-0 text-neutral-500 dark:text-neutral-400">必要條件 {g.progress}</span>
                 <span className="shrink-0 text-neutral-400 dark:text-neutral-500">{g.boardName}</span>
+                {g.criteria.length > 0 && (
+                  <details data-gate-criteria className="order-last w-full">
+                    <summary className="cursor-pointer text-neutral-500 dark:text-neutral-400">出口條件與文件({g.criteria.length})</summary>
+                    <ul className="mt-1 space-y-0.5 pl-3">
+                      {g.criteria.map((c, i) => (
+                        <li key={i} className="text-neutral-600 dark:text-neutral-300">
+                          {c.met ? <Check size={11} className="mr-1 inline text-green-600" /> : <X size={11} className="mr-1 inline text-neutral-400" />}
+                          {c.text}
+                          {!c.required && <span className="ml-1 text-neutral-400">(選填)</span>}
+                          {c.files.map((file) => (
+                            <a key={file.id} href={`/api/gate-attachments/${file.id}`} target="_blank" rel="noopener noreferrer" className="ml-2 text-blue-600 hover:underline dark:text-blue-400">
+                              {file.fileName}
+                            </a>
+                          ))}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
                 <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"

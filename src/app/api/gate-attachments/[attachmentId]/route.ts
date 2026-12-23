@@ -9,10 +9,12 @@ import { readGateFile } from "@/lib/gateFilesServer";
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ attachmentId: string }> }) {
   const session = await requireSession();
   const { attachmentId } = await params;
-  const attachment = await prisma.gateCriterionAttachment.findUnique({ where: { id: attachmentId }, select: { boardId: true, fileName: true, url: true } });
+  const attachment = await prisma.gateCriterionAttachment.findUnique({ where: { id: attachmentId }, select: { boardId: true, fileName: true, url: true, criterion: { select: { gateId: true } } } });
   if (!attachment) return NextResponse.json({ error: "找不到檔案" }, { status: 404 });
   try {
-    await requireBoardAccess(attachment.boardId, session);
+    // 必簽單位的簽核人不一定是看板成員,但要能看他要審的那一關的文件。
+    const unitSigner = await prisma.gateApprover.findFirst({ where: { gateId: attachment.criterion.gateId, userId: session.userId, required: true }, select: { id: true } });
+    if (!unitSigner) await requireBoardAccess(attachment.boardId, session);
   } catch {
     return NextResponse.json({ error: "權限不足" }, { status: 403 });
   }

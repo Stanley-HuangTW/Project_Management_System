@@ -22,6 +22,8 @@ import {
 import { MAX_CRITERION_APPROVERS, metFromDecisions } from "@/lib/gateCriterion";
 import { isValidDueDate } from "@/lib/todoDeadline";
 import { removeGateFiles } from "@/lib/gateFilesServer";
+import { canLeadBoard, missingUnitBlockers, syncSigners, type SignerUnit } from "@/lib/gateSignersServer";
+import { carryOverBlockers, traceBlockers } from "@/lib/traceability";
 import { filterInAppRecipients, notifyEmailIfNeeded } from "@/shared/lib/notify";
 
 export type GateAttachmentRow = { id: string; fileName: string; size: number; uploaderId: string | null; canDelete: boolean };
@@ -35,6 +37,8 @@ export type GateCriterionRow = {
   attachments: GateAttachmentRow[];
   /** 能不能上傳文件(看得到看板、閘門還沒放行)。 */
   canUpload: boolean;
+  /** 範本帶入的必要條件,不能刪。 */
+  locked: boolean;
   text: string;
   required: boolean;
   met: boolean;
@@ -47,6 +51,8 @@ export type GateCriterionRow = {
 };
 
 export type GateApproverRow = {
+  /** 依必簽單位帶入的(不能移除)。 */
+  required?: boolean;
   userId: string;
   userName: string;
   decision: GateDecision | null;
@@ -66,6 +72,12 @@ export type GateRow = {
   decisionNote: string | null;
   criteria: GateCriterionRow[];
   approvers: GateApproverRow[];
+  /** 由哪個範本建立;有值的是制度化閘門(不能有條件放行、只有管理者能刪)。 */
+  templateName: string | null;
+  signerUnits: SignerUnit[];
+  /** 掛在這一關的追溯表列數。 */
+  traceCount: number;
+  canDelete: boolean;
   /** Whether PASSED would be honest, and what is missing if not. */
   canPass: boolean;
   blockers: string[];
@@ -84,7 +96,12 @@ export async function listGates(boardId: string): Promise<GateBoardView> {
   const session = await requireSession();
   await requireBoardAccess(boardId, session);
 
-  const holdsLeadRole = canManageStructure(session.role) ? true : await holdsProjectLeadRole(boardId, session.userId);
+  const holdsLeadRole = await canLeadBoard(session, boardId);
+  // 有必簽單位的閘門先把簽核人對齊現況,再讀。
+  const unitsByGate = new Map<string, SignerUnit[]>();
+  const institutional = await prisma.gate.findMany({ where: { boardId, templateName: { not: null } }, select: { id: true } });
+  for (const g of institutional ?? []) unitsByGate.set(g.id, await syncSigners(g.id));
+  const traceRows = (await prisma.traceRow.findMany({ where: { boardId, gateId: { not: null } } })) ?? [];
   const [gates, board] = await Promise.all([
     prisma.gate.findMany({
       where: { boardId },
@@ -163,7 +180,19 @@ export async function listGates(boardId: string): Promise<GateBoardView> {
         gate.criteria.map((c) => ({ required: c.required, met: c.met })),
         gate.approvers.map((a) => ({ decision: a.decision }))
       );
+      const units = unitsByGate.get(gate.id) ?? [];
+      const rows = traceRows.filter((r) => r.gateId === gate.id);
+      const blockers = [
+        ...readiness.blockers,
+        ...missingUnitBlockers(units),
+        ...traceBlockers(rows),
+        ...(gate.templateName ? carryOverBlockers(gate.criteria) : []),
+      ];
       return {
+        templateName: gate.templateName ?? null,
+        signerUnits: units,
+        traceCount: rows.length,
+        canDelete: canManageStructure(session.role) && (!gate.templateName || session.role === "ADMIN"),
         id: gate.id,
         name: gate.name,
         status: gate.status,
@@ -186,6 +215,7 @@ export async function listGates(boardId: string): Promise<GateBoardView> {
             canDelete: gate.status !== "PASSED" && gate.status !== "WAIVED" && (a.uploaderId === session.userId || canManageStructure(session.role)),
           })),
           canUpload: gate.status !== "PASSED" && gate.status !== "WAIVED",
+          locked: c.locked,
           text: c.text,
           required: c.required,
           met: c.met,
@@ -202,14 +232,15 @@ export async function listGates(boardId: string): Promise<GateBoardView> {
             gate.status !== "PASSED" && gate.status !== "WAIVED" && c.approvers.some((a) => a.userId === session.userId),
         })),
         approvers: gate.approvers.map((a) => ({
+          required: a.required,
           userId: a.userId,
           userName: a.user.name,
           decision: a.decision,
           decidedAt: a.decidedAt?.toISOString() ?? null,
           comment: a.comment,
         })),
-        canPass: readiness.canPass,
-        blockers: readiness.blockers,
+        canPass: blockers.length === 0,
+        blockers,
         canEdit: holdsLeadRole || gate.createdById === session.userId,
       };
     }),
@@ -221,19 +252,13 @@ async function gateBoardId(gateId: string): Promise<string | null> {
   return gate?.boardId ?? null;
 }
 
-/** 這塊看板上擔任 Team Leader(專案負責人)或 PMD(專案 PM)的人:看板層級的角色已複製進各分組。 */
-async function holdsProjectLeadRole(boardId: string, userId: string): Promise<boolean> {
-  return (await prisma.groupRoleAssignment.count({ where: { userId, role: { in: ["TEAM_LEADER", "PMD"] }, group: { boardId } } })) > 0;
-}
-
 /**
  * 能不能改閘門的設定(名稱、階段、預計日、出口條件、簽核人):管理者與主管,加上這塊看板的
  * Team Leader / PMD,以及建立這個閘門的人。放行、不通過、退回、送審、刪除閘門仍是管理者與主管的事。
  */
 async function canEditGateSetup(session: { role: UserRole; userId: string }, boardId: string, createdById: string | null): Promise<boolean> {
-  if (canManageStructure(session.role)) return true;
   if (createdById && createdById === session.userId) return true;
-  return holdsProjectLeadRole(boardId, session.userId);
+  return canLeadBoard(session, boardId);
 }
 
 async function requireGateEditor(gateId: string) {
@@ -260,15 +285,18 @@ async function requireGateOwner(gateId: string) {
 
 export async function createGate(
   boardId: string,
-  input: { name: string; itemId: string | null; plannedDate: string | null }
+  input: { name: string; itemId: string | null; plannedDate: string | null; templateId?: string | null }
 ): Promise<{ error?: string; id?: string }> {
   const session = await requireSession();
   await requireBoardAccess(boardId, session);
   requireStructureAccess(session.role);
 
-  const name = input.name.trim();
+  const template = input.templateId ? await prisma.gateTemplate.findUnique({ where: { id: input.templateId } }) : null;
+  if (input.templateId && !template) return { error: "找不到這個範本,請重新整理" };
+  const name = input.name.trim() || template?.name || "";
   if (!name) return { error: "請輸入閘門名稱" };
 
+  const criteria = (template?.criteria ?? []) as { text: string; required: boolean }[];
   const gate = await prisma.gate.create({
     data: {
       boardId,
@@ -276,8 +304,15 @@ export async function createGate(
       itemId: input.itemId || null,
       plannedDate: input.plannedDate || null,
       createdById: session.userId,
+      ...(template && {
+        templateName: template.name,
+        signerRoles: template.signerRoles,
+        signerOrgNodeIds: template.signerOrgNodeIds,
+        criteria: { create: criteria.map((c, order) => ({ text: c.text, required: c.required, locked: c.required, order })) },
+      }),
     },
   });
+  if (template) await syncSigners(gate.id);
   revalidatePath(`/boards/${boardId}`);
   return { id: gate.id };
 }
@@ -294,13 +329,18 @@ export async function updateGate(
     where: { id: gateId },
     data: { name, itemId: input.itemId || null, plannedDate: input.plannedDate || null },
   });
+  // 換了綁定的階段,分組角色可能是另一組人。
+  await syncSigners(gateId);
   revalidatePath(`/boards/${boardId}`);
   return {};
 }
 
 export async function deleteGate(gateId: string): Promise<{ error?: string }> {
   await blockDeleteWhenDelegating();
-  const { boardId } = await requireGateOwner(gateId);
+  const { session, boardId } = await requireGateOwner(gateId);
+  const target = await prisma.gate.findUnique({ where: { id: gateId }, select: { name: true, templateName: true } });
+  if (target?.templateName && session.role !== "ADMIN") return { error: "這是依範本建立的閘門,只有系統管理者可以刪除" };
+  if (target?.templateName) await logAudit("GATE", session.userId, `刪除範本閘門「${target.name}」`, boardId);
   const files = await prisma.gateCriterionAttachment.findMany({ where: { criterion: { gateId } }, select: { url: true } });
   await prisma.gate.delete({ where: { id: gateId } });
   await removeGateFiles(files.map((x) => x.url));
@@ -504,10 +544,11 @@ export async function deleteCriterion(criterionId: string): Promise<{ error?: st
   const session = await requireSession();
   const criterion = await prisma.gateCriterion.findUnique({
     where: { id: criterionId },
-    select: { gateId: true, gate: { select: { boardId: true, createdById: true } } },
+    select: { gateId: true, locked: true, gate: { select: { boardId: true, createdById: true } } },
   });
   if (!criterion) return { error: "找不到這個條件" };
   await requireBoardAccess(criterion.gate.boardId, session);
+  if (criterion.locked) return { error: "這是範本的必要條件,不能刪除" };
   if (!(await canEditGateSetup(session, criterion.gate.boardId, criterion.gate.createdById))) {
     throw new UserError("權限不足:只有管理者、主管、這塊看板的 Project Leader / PMD,或建立這個閘門的人可以修改閘門");
   }
@@ -525,8 +566,9 @@ export async function setApprovers(gateId: string, userIds: string[]): Promise<{
   // Replacing the list keeps the decisions of anybody who stays on it — their
   // signature was about this gate, and re-typing the list is not a reason to
   // ask them again.
-  const existing = await prisma.gateApprover.findMany({ where: { gateId }, select: { userId: true } });
+  const existing = await prisma.gateApprover.findMany({ where: { gateId }, select: { userId: true, required: true } });
   const keep = new Set(userIds);
+  if (existing.some((a) => a.required && !keep.has(a.userId))) return { error: "必簽單位帶入的簽核人不能移除" };
   const removed = existing.filter((a) => !keep.has(a.userId)).map((a) => a.userId);
   const added = userIds.filter((id) => !existing.some((a) => a.userId === id));
 
@@ -541,6 +583,8 @@ export async function setApprovers(gateId: string, userIds: string[]): Promise<{
 /** 送審 — from DRAFT (or back from FAILED) into PENDING. */
 export async function submitGate(gateId: string): Promise<{ error?: string }> {
   const { session, boardId } = await requireGateOwner(gateId);
+  const missing = missingUnitBlockers(await syncSigners(gateId, { notify: false }));
+  if (missing.length > 0) return { error: `${missing.join("、")}。請先在看板的分組角色或組織圖指定人員。` };
   const gate = await prisma.gate.findUnique({
     where: { id: gateId },
     select: { approvers: { select: { id: true } } },
@@ -570,6 +614,7 @@ export async function reopenGate(gateId: string): Promise<{ error?: string }> {
       data: { status: "PENDING", decidedAt: null, decidedById: null, decisionNote: null },
     }),
   ]);
+  await syncSigners(gateId, { notify: false });
   await notifyGateApprovalNeeded(gateId, session.userId);
   revalidatePath(`/boards/${boardId}`);
   return {};
@@ -593,11 +638,14 @@ export async function signGate(
   const signer = resolved.proxy?.userId ?? session.userId;
   const boardId = await gateBoardId(gateId);
   if (!boardId) return { error: "找不到這個閘門" };
-  await requireBoardAccess(boardId, session);
+  await syncSigners(gateId);
 
   const approver = await prisma.gateApprover.findUnique({
     where: { gateId_userId: { gateId, userId: signer } },
   });
+  // 必簽單位的人不一定是看板成員,簽自己那一份不需要看板權限;垃圾桶裡的看板仍然不行。
+  const unitSigner = !!approver?.required && !(await prisma.board.findUnique({ where: { id: boardId }, select: { deletedAt: true } }))?.deletedAt;
+  if (!unitSigner) await requireBoardAccess(boardId, session);
   if (!approver) return { error: resolved.proxy ? "原簽核人不是這個閘門的簽核人" : "你不是這個閘門的簽核人" };
 
   const gate = await prisma.gate.findUnique({ where: { id: gateId }, select: { status: true } });
@@ -625,6 +673,7 @@ export async function decideGate(
   note: string
 ): Promise<{ error?: string }> {
   const { session, boardId } = await requireGateOwner(gateId);
+  const units = await syncSigners(gateId);
 
   const gate = await prisma.gate.findUnique({
     where: { id: gateId },
@@ -636,8 +685,14 @@ export async function decideGate(
     gate.criteria.map((c) => ({ required: c.required, met: c.met })),
     gate.approvers.map((a) => ({ decision: a.decision }))
   );
-  if (status === "PASSED" && !readiness.canPass) {
-    return { error: `還不能放行:${readiness.blockers.join("、")}。若要照樣往下走,請選「有條件放行」並寫下理由。` };
+  if (status === "WAIVED" && gate.templateName) {
+    return { error: "依範本建立的閘門不能有條件放行:必要條件與必簽單位都要完成。" };
+  }
+  const trace = traceBlockers((await prisma.traceRow.findMany({ where: { gateId } })) ?? []);
+  if (status !== "FAILED" && trace.length > 0) return { error: `還不能放行:${trace.join("、")}。` };
+  const blockers = [...readiness.blockers, ...missingUnitBlockers(units), ...(gate.templateName ? carryOverBlockers(gate.criteria) : [])];
+  if (status === "PASSED" && blockers.length > 0) {
+    return { error: `還不能放行:${blockers.join("、")}。${gate.templateName ? "" : "若要照樣往下走,請選「有條件放行」並寫下理由。"}` };
   }
   const trimmedNote = note.trim();
   if (status === "WAIVED" && !trimmedNote) {

@@ -97,17 +97,18 @@ export async function notifyApprovalDecided(params: {
 }
 
 /** 閘門送審 / 重新送審:通知每一位簽核人。 */
-export async function notifyGateApprovalNeeded(gateId: string, actorId: string) {
+export async function notifyGateApprovalNeeded(gateId: string, actorId: string, onlyUserIds?: string[]) {
   try {
     const gate = await prisma.gate.findUnique({
       where: { id: gateId },
-      select: { name: true, boardId: true, approvers: { select: { userId: true } } },
+      select: { name: true, boardId: true, templateName: true, approvers: { select: { userId: true } } },
     });
     if (!gate) return;
     await notifyApproval({
-      userIds: gate.approvers.map((a) => a.userId),
+      userIds: onlyUserIds ?? gate.approvers.map((a) => a.userId),
       actorId,
-      link: `/boards/${gate.boardId}?view=gates`,
+      // 制度化閘門的必簽單位不一定是看板成員,連到「待我審核」。
+      link: gate.templateName ? "/approvals" : `/boards/${gate.boardId}?view=gates`,
       message: `${await nameOf(actorId)}送審閘門「${gate.name}」,等你簽核`,
     });
   } catch {

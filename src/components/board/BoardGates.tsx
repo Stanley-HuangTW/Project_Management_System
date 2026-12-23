@@ -1,6 +1,8 @@
 "use client";
 
 import { UserSelect } from "@/components/ui/UserSelect";
+import { TraceTable } from "./TraceTable";
+import { listGateTemplates, type GateTemplateRow } from "@/lib/actions/gateTemplate";
 import { CriterionTracking } from "./CriterionTracking";
 import { useCallback, useEffect, useState } from "react";
 import type { GateStatus } from "@prisma/client";
@@ -77,6 +79,18 @@ export function BoardGates({
   const [newName, setNewName] = useState("");
   const [newItemId, setNewItemId] = useState("");
   const [newDate, setNewDate] = useState("");
+  const [templates, setTemplates] = useState<GateTemplateRow[]>([]);
+  const [templateId, setTemplateId] = useState("");
+  useEffect(() => {
+    if (!adding) return;
+    let cancelled = false;
+    void listGateTemplates().then((d) => {
+      if (!cancelled) setTemplates(d.templates);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [adding]);
 
   const canManage = canManageStructure(userRole);
   // Only real people can sign — a Resource (tool, vendor) has no account.
@@ -117,13 +131,14 @@ export function BoardGates({
 
   async function handleCreate() {
     const ok = await run(
-      () => createGate(board.id, { name: newName, itemId: newItemId || null, plannedDate: newDate || null }),
+      () => createGate(board.id, { name: newName, itemId: newItemId || null, plannedDate: newDate || null, templateId: templateId || null }),
       "無法建立閘門"
     );
     if (ok) {
       setNewName("");
       setNewItemId("");
       setNewDate("");
+      setTemplateId("");
       setAdding(false);
     }
   }
@@ -184,6 +199,25 @@ export function BoardGates({
 
       {adding && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 p-3">
+          <select
+            data-gate-template
+            value={templateId}
+            onChange={(e) => {
+              const next = templates.find((t) => t.id === e.target.value);
+              // 名稱還沒自己改過就帶範本名稱。
+              if (!newName.trim() || templates.some((t) => t.name === newName)) setNewName(next?.name ?? "");
+              setTemplateId(e.target.value);
+            }}
+            aria-label="套用範本"
+            className={fieldClass}
+          >
+            <option value="">不套用範本</option>
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>
+                範本:{t.name}
+              </option>
+            ))}
+          </select>
           <input
             autoFocus
             value={newName}
@@ -250,6 +284,8 @@ export function BoardGates({
           ))}
         </ul>
       )}
+
+      <TraceTable boardId={board.id} staff={staff} version={view} onChanged={reload} />
     </div>
   );
 }
@@ -438,6 +474,11 @@ function GateCard({
         <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${STATUS_CLASS[gate.status]}`}>
           {STATUS_LABELS[gate.status]}
         </span>
+        {gate.templateName && (
+          <span data-gate-template-badge title="依範本建立:必要條件不能刪,必簽單位全部同意才能放行" className="rounded bg-violet-100 px-1.5 py-0.5 text-[11px] text-violet-800 dark:bg-violet-950 dark:text-violet-200">
+            範本:{gate.templateName}
+          </span>
+        )}
         {gate.itemName && (
           <span className="text-xs text-neutral-400 dark:text-neutral-500">{gate.itemName}</span>
         )}
@@ -449,6 +490,7 @@ function GateCard({
         <span className="text-xs text-neutral-500 dark:text-neutral-400">
           必要條件 {requiredMet}/{requiredTotal} · 簽核 {gate.approvers.filter((a) => a.decision === "APPROVED").length}/
           {gate.approvers.length}
+          {gate.traceCount > 0 && ` · 追溯表 ${gate.traceCount} 列`}
         </span>
 
         {canEdit && (
@@ -486,14 +528,16 @@ function GateCard({
                 >
                   放行
                 </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => handleDecide("WAIVED")}
-                  className={smallButton}
-                >
-                  有條件放行
-                </button>
+                {!gate.templateName && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleDecide("WAIVED")}
+                    className={smallButton}
+                  >
+                    有條件放行
+                  </button>
+                )}
                 <button type="button" disabled={busy} onClick={() => handleDecide("FAILED")} className={smallButton}>
                   不通過
                 </button>
@@ -515,22 +559,24 @@ function GateCard({
                 退回重審
               </button>
             )}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={async () => {
-                const ok = await confirm(`刪除閘門「${gate.name}」?條件與簽核紀錄會一起消失。`, {
-                  title: "刪除閘門",
-                  confirmLabel: "刪除",
-                  danger: true,
-                });
-                if (ok) await run(() => deleteGate(gate.id), "無法刪除");
-              }}
-              className="rounded p-1 text-neutral-400 dark:text-neutral-500 hover:text-red-600 disabled:opacity-40"
-              aria-label="刪除閘門"
-            >
-              <Trash2 size={13} />
-            </button>
+            {gate.canDelete && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  const ok = await confirm(`刪除閘門「${gate.name}」?條件與簽核紀錄會一起消失。`, {
+                    title: "刪除閘門",
+                    confirmLabel: "刪除",
+                    danger: true,
+                  });
+                  if (ok) await run(() => deleteGate(gate.id), "無法刪除");
+                }}
+                className="rounded p-1 text-neutral-400 dark:text-neutral-500 hover:text-red-600 disabled:opacity-40"
+                aria-label="刪除閘門"
+              >
+                <Trash2 size={13} />
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -579,7 +625,7 @@ function GateCard({
                     ) : (
                       <span className="text-[10px] text-neutral-400 dark:text-neutral-500">選填</span>
                     )}
-                    {canEdit && (
+                    {canEdit && !criterion.locked && (
                       <button
                         type="button"
                         disabled={busy}
@@ -632,6 +678,16 @@ function GateCard({
 
           <div>
             <p className="mb-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-300">簽核人</p>
+            {gate.signerUnits.length > 0 && (
+              <ul data-gate-units className="mb-1.5 space-y-0.5">
+                {gate.signerUnits.map((unit) => (
+                  <li key={unit.key} className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    必簽單位 <b>{unit.label}</b>:
+                    {unit.names.length > 0 ? unit.names.join("、") : <span className="text-amber-700 dark:text-amber-300">還沒有指定人員,不能送審與放行</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
             {gate.approvers.length === 0 ? (
               <p className="text-xs text-neutral-400 dark:text-neutral-500">
                 還沒有簽核人——沒有簽核人的閘門只是一張清單,不能放行。
@@ -643,6 +699,7 @@ function GateCard({
                     <span className="w-24 shrink-0 truncate text-neutral-700 dark:text-neutral-200">
                       {approver.userName}
                     </span>
+                    {approver.required && <span className="rounded bg-violet-100 px-1 text-[10px] text-violet-800 dark:bg-violet-950 dark:text-violet-200">必簽</span>}
                     {approver.decision === "APPROVED" ? (
                       <span className="flex items-center gap-0.5 text-green-600">
                         <Check size={12} /> 同意
@@ -717,7 +774,7 @@ function GateCard({
             </div>
           )}
 
-          {gate.status === "PENDING" && !gate.canPass && canManage && (
+          {gate.status !== "PASSED" && gate.status !== "WAIVED" && !gate.canPass && canManage && (gate.status === "PENDING" || gate.templateName || gate.traceCount > 0) && (
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               目前不能直接放行:{gate.blockers.join("、")}。
             </p>

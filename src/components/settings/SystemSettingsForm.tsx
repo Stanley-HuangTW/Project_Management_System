@@ -20,6 +20,7 @@ import type { WorkloadThresholdSettings } from "@/lib/workload";
 import type { UserOption } from "@/shared/types/board";
 import { GanttColumnMappingCard, type GanttMappingBoard } from "./GanttColumnMappingCard";
 import { ReportSettingsCard, type ReportSettingsBoardWithName } from "./ReportSettingsCard";
+import { GateTemplateCard } from "./GateTemplateCard";
 import { BaselineCard, type BaselineBoard } from "./BaselineCard";
 import { ProgramCard, type ProgramBoard } from "./ProgramCard";
 import { ProgramReportSubscriptionCard } from "./ProgramReportSubscriptionCard";
@@ -616,6 +617,7 @@ export function SystemSettingsForm({
           <StatusColorCard boards={statusColorBoards} />
           <PredLampColorCard initial={predLampColors} />
           <WorkloadThresholdCard threshold={workloadThreshold} />
+          <GateTemplateCard />
           <BaselineCard boards={baselineBoards} />
           <ProgramCard programs={programs} boards={programBoards} />
           <WeeklyReportScheduleCard initial={weeklyReportSchedule} lastRun={weeklyReportLastRun} todayIso={todayIso} />

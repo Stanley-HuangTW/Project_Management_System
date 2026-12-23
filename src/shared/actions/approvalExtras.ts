@@ -1,5 +1,6 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { UserError } from "@/shared/lib/userError";
@@ -35,6 +36,8 @@ export type PendingGateSignoff = ProxyFor & {
   boardName: string;
   /** 必要條件達成幾條 / 共幾條。 */
   progress: string;
+  /** 出口條件與文件:必簽單位的人不一定進得了看板,在這裡就能審。 */
+  criteria: { text: string; required: boolean; met: boolean; files: { id: string; fileName: string }[] }[];
 };
 
 export type PendingRiskReview = ProxyFor & {
@@ -61,6 +64,15 @@ export type ApprovalExtras = {
   risks: PendingRiskReview[];
   changes: PendingChange[];
 };
+
+/** 待簽的閘門:看得到看板的,加上自己是必簽單位帶入的(垃圾桶裡的看板除外)。 */
+function pendingGateWhere(signerFilter: Prisma.GateApproverWhereInput, boardScope: { board: Prisma.BoardWhereInput }): Prisma.GateApproverWhereInput {
+  return {
+    AND: [signerFilter, { OR: [{ gate: boardScope }, { required: true, gate: { board: { deletedAt: null } } }] }],
+    decision: null,
+    gate: { status: "PENDING" },
+  };
+}
 
 export async function listApprovalExtras(): Promise<ApprovalExtras> {
   const session = await requireSession();
@@ -95,7 +107,7 @@ export async function listApprovalExtras(): Promise<ApprovalExtras> {
       },
     }),
     prisma.gateApprover.findMany({
-      where: { ...signerFilter, decision: null, gate: { status: "PENDING", ...boardScope } },
+      where: pendingGateWhere(signerFilter, boardScope),
       select: {
         userId: true,
         user: { select: { name: true } },
@@ -104,7 +116,10 @@ export async function listApprovalExtras(): Promise<ApprovalExtras> {
             id: true,
             name: true,
             board: { select: { id: true, name: true } },
-            criteria: { select: { required: true, met: true } },
+            criteria: {
+              orderBy: { order: "asc" },
+              select: { text: true, required: true, met: true, attachments: { select: { id: true, fileName: true }, orderBy: { createdAt: "asc" } } },
+            },
           },
         },
       },
@@ -154,6 +169,7 @@ export async function listApprovalExtras(): Promise<ApprovalExtras> {
         boardId: g.gate.board.id,
         boardName: g.gate.board.name,
         progress: `${required.filter((c) => c.met).length}/${required.length}`,
+        criteria: g.gate.criteria.map((c) => ({ text: c.text, required: c.required, met: c.met, files: c.attachments ?? [] })),
       };
     }),
     risks: risks.map((r) => ({
@@ -194,7 +210,7 @@ export async function getPendingApprovalCount(): Promise<number> {
         criterion: { gate: { status: { notIn: ["PASSED", "WAIVED"] }, ...boardScope } },
       },
     }),
-    prisma.gateApprover.count({ where: { ...signerFilter, decision: null, gate: { status: "PENDING", ...boardScope } } }),
+    prisma.gateApprover.count({ where: pendingGateWhere(signerFilter, boardScope) }),
     prisma.riskReviewer.count({
       where: { ...signerFilter, approvedAt: null, risk: { status: "PENDING_REVIEW", ...boardScope } },
     }),

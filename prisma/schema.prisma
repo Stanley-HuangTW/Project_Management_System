@@ -320,6 +320,7 @@ model Board {
   savedViews     SavedView[]
   risks          RiskEntry[]
   gates          Gate[]
+  traceRows TraceRow[]
   changeRequests ChangeRequest[]
   activityLog    ActivityLogEntry[]
   webhooks       Webhook[]
@@ -2026,6 +2027,14 @@ model Gate {
 
   criteria  GateCriterion[]
   approvers GateApprover[]
+  traceRows TraceRow[]
+
+  /// 由哪個閘門範本建立的(留名稱當紀錄,範本之後改名或刪掉不影響)。有值的是「制度化閘門」:
+  /// 必要條件不能刪、不能有條件放行、只有管理者能刪除閘門。
+  templateName     String?
+  /// 必簽單位(建立時從範本複製):分組角色,以及組織圖部門(由部門主管簽)。
+  signerRoles      GroupRole[] @default([])
+  signerOrgNodeIds String[]    @default([])
 
   createdById String?
   createdAt   DateTime @default(now())
@@ -2045,6 +2054,8 @@ model GateCriterion {
   /// 佐證的工作項,有的話。同樣存純 id。
   itemId   String?
   order    Int     @default(0)
+  /// 範本帶入的必要條件:不能從閘門上刪除。
+  locked   Boolean @default(false)
   /// 負責把這一條做到的人(追蹤用,跟「確認人」不同:確認人是表態同不同意)。null = 沒指定。
   ownerId  String?
   /// 期限("YYYY-MM-DD",台北的日曆日)。到期前一天、當天、逾期後各提醒一次;改期限會歸零重來。
@@ -2100,6 +2111,8 @@ model GateApprover {
   decision  GateDecision?
   decidedAt DateTime?
   comment   String?
+  /// 依必簽單位帶入的簽核人:不能移除;單位換人時跟著換。
+  required  Boolean       @default(false)
 
   @@unique([gateId, userId])
   @@index([gateId])
@@ -3542,4 +3555,47 @@ model MatEvent {
   createdAt  DateTime       @default(now())
 
   @@index([requestId, createdAt])
+}
+
+/// 公司共用的閘門範本(系統設定維護)。
+model GateTemplate {
+  id               String      @id @default(cuid())
+  name             String
+  description      String?
+  /// [{ "text": "...", "required": true }]
+  criteria         Json
+  signerRoles      GroupRole[] @default([])
+  signerOrgNodeIds String[]    @default([])
+  order            Int         @default(0)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+}
+
+enum TraceStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+}
+
+/// DFM / DFR 追溯表的一列:需求/風險 → 失效模式 → 設計對策 → 驗證方法 → 允收標準 → 負責人 → 關卡 → 狀態。
+model TraceRow {
+  id             String      @id @default(cuid())
+  boardId        String
+  board          Board       @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  order          Int         @default(0)
+  requirement    String      @default("")
+  failureMode    String      @default("")
+  countermeasure String      @default("")
+  verification   String      @default("")
+  acceptance     String      @default("")
+  ownerId        String?
+  gateId         String?
+  gate           Gate?       @relation(fields: [gateId], references: [id], onDelete: SetNull)
+  status         TraceStatus @default(OPEN)
+  createdById    String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([boardId])
+  @@index([gateId])
 }
