@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { pickable } from "@/shared/lib/suspension";
+import { UserSelect } from "@/components/ui/UserSelect";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, RotateCcw, X } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
@@ -112,14 +112,16 @@ function StepListEditor({ steps, onChange, lists, scope, invalid }: { steps: Ste
                 </select>
               )}
               {s.kind === "USER" && (
-                <select value={s.userId} onChange={(e) => patch(n, { ...s, userId: e.target.value })} {...field(n)} data-field="user" aria-label="指定人員">
-                  <option value="">(選人)</option>
-                  {pickable(lists.users, s.userId).map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
-                    </option>
-                  ))}
-                </select>
+                <span data-field="user" data-field-key={stepKey(scope, n)} aria-invalid={invalid.has(stepKey(scope, n)) || undefined}>
+                  <UserSelect
+                    users={lists.users}
+                    value={s.userId}
+                    onChange={(userId) => patch(n, { ...s, userId })}
+                    placeholder="(選人)"
+                    aria-label="指定人員"
+                    className={`${field(n).className} w-44`}
+                  />
+                </span>
               )}
               <input
                 value={s.label ?? ""}
@@ -206,7 +208,8 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
     setTimeout(() => {
       const el = document.querySelector<HTMLElement>(`[data-field-key="${CSS.escape(key)}"]`);
       el?.scrollIntoView({ block: "center" });
-      el?.focus({ preventScroll: true });
+      // 選人的欄位外面包了一層,焦點要放在裡面的按鈕上。
+      (el?.querySelector("button") ?? el)?.focus({ preventScroll: true });
     }, 50);
   const lists: Lists = { orgUnits: initial.orgUnits, users: initial.users, roles: initial.roles };
 
@@ -389,22 +392,16 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
               ))}
               {spendView.userIds.length === 0 && <li className="text-xs text-neutral-400">還沒有指定</li>}
             </ul>
-            <select
-              value=""
-              onChange={(e) => e.target.value && setSpendView((v) => (v.userIds.includes(e.target.value) ? v : { ...v, userIds: [...v.userIds, e.target.value] }))}
-              className={`${inputClass} w-44`}
-              aria-label="加入有權限的人"
-              data-field="spendUser"
-            >
-              <option value="">(加入一個人)</option>
-              {pickable(initial.users)
-                .filter((u) => !spendView.userIds.includes(u.id))
-                .map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-            </select>
+            <span data-field="spendUser">
+              <UserSelect
+                users={initial.users.filter((u) => !spendView.userIds.includes(u.id))}
+                value=""
+                onChange={(id) => setSpendView((v) => (v.userIds.includes(id) ? v : { ...v, userIds: [...v.userIds, id] }))}
+                placeholder="(加入一個人)"
+                aria-label="加入有權限的人"
+                className={`${inputClass} w-44`}
+              />
+            </span>
           </div>
         </div>
       </section>
