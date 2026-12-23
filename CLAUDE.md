@@ -226,7 +226,7 @@ cutting costly mistakes on non-trivial work, not slowing down simple edits.
 ## 各系統共通的做事規則
 
 - 回覆與說明用繁體中文;commit 結尾加 `Co-Authored-By` 行;完成後推送到 **origin 與 gitlab 兩個遠端**。
-- 正式環境只在排程時間(9:03 / 12:03 / 15:03 / 17:03)部署,推送不等於上線。
+- 正式環境只在排程時間(8:03 / 12:03 / 14:03 / 16:03 / 18:03)部署,推送不等於上線。
 - 部署前要跑過正式建置(`next build` 或 Docker 建置):tsc / eslint / vitest 通過,正式建置仍可能失敗("use server" 檔案只能匯出 async 函式)。
 - 不要執行 `prisma format`(會重排整份 schema);加列舉值的 migration 要獨立一份。
 - Server Action 預期的錯誤用 `UserError` 丟、用 `actionErrorMessage()` 接——正式環境會洗掉一般 Error 的訊息。
