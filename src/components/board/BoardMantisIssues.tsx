@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { RiskStatus } from "@prisma/client";
 import { ExternalLink, RefreshCw } from "lucide-react";
@@ -203,14 +204,14 @@ export function BoardMantisIssues({
               placeholder="搜尋標題、編號、處理人、分類…"
               className={`${selectClass} w-60`}
             />
-            <select value={handler} onChange={(e) => setHandler(e.target.value)} className={selectClass} aria-label="處理人">
-              <option value="all">全部處理人</option>
-              {people.map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.name}({p.open + p.working})
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              options={people.map((p) => ({ value: p.key, label: `${p.name}(${p.open + p.working})` }))}
+              value={handler === "all" ? "" : handler}
+              onChange={(v) => setHandler(v || "all")}
+              emptyLabel="全部處理人"
+              className={`${selectClass} min-w-[9rem]`}
+              aria-label="處理人"
+            />
             <label className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
               <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
               顯示已結案

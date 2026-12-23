@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -520,19 +521,15 @@ function NodePanel({
 
             <label className="block text-neutral-500 dark:text-neutral-400">
               主管
-              <select
+              <SearchableSelect
                 value={node.headId ?? ""}
                 disabled={busy}
-                onChange={(e) => void run(() => setOrgNodeHead(node.id, e.target.value || null))}
-                className={`${fieldClass} mt-1`}
-              >
-                <option value="">(未設)</option>
-                {sortedPeople.filter((p) => !p.suspended || p.id === node.headId).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => void run(() => setOrgNodeHead(node.id, v || null))}
+                options={sortedPeople.filter((p) => !p.suspended || p.id === node.headId).map((p) => ({ value: p.id, label: p.name }))}
+                emptyLabel="(未設)"
+                className={`${fieldClass} mt-1 w-full`}
+                aria-label="主管"
+              />
               {head && head.orgNodeId !== node.id && (
                 <span data-org-concurrent-note className="mt-1 block text-[11px] text-amber-700 dark:text-amber-400">
                   {head.name} 的所屬部門是「{homeName(head, nodeById)}」,在這裡是兼任主管,人數與成員都有算他;他的主管關係與簽核照常。
@@ -629,17 +626,16 @@ function NodePanel({
           )}
           {canEdit && (
             <div className="mt-2 flex gap-2">
-              <select value={addUserId} onChange={(e) => setAddUserId(e.target.value)} className={fieldClass} aria-label="加入成員">
-                <option value="">加入成員…</option>
-                {sortedPeople
+              <SearchableSelect
+                value={addUserId}
+                onChange={setAddUserId}
+                options={sortedPeople
                   .filter((p) => p.orgNodeId !== node.id && !p.suspended)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                      {p.orgNodeId ? `(現在:${nodeById.get(p.orgNodeId)?.name ?? "?"})` : ""}
-                    </option>
-                  ))}
-              </select>
+                  .map((p) => ({ value: p.id, label: p.name, hint: p.orgNodeId ? `現在:${nodeById.get(p.orgNodeId)?.name ?? "?"}` : undefined }))}
+                placeholder="加入成員…"
+                className={fieldClass}
+                aria-label="加入成員"
+              />
               <button
                 type="button"
                 disabled={busy || !addUserId}
@@ -763,14 +759,14 @@ function RolesSection({
               <option value="deputy">副主管(可代簽)</option>
               <option value="other">其它職能…</option>
             </select>
-            <select value={userId} onChange={(e) => setUserId(e.target.value)} className={fieldClass} aria-label="職能人員">
-              <option value="">選一個人…</option>
-              {candidates.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              value={userId}
+              onChange={setUserId}
+              options={candidates.map((p) => ({ value: p.id, label: p.name }))}
+              placeholder="選一個人…"
+              className={fieldClass}
+              aria-label="職能人員"
+            />
           </div>
           {kind === "other" && (
             <div className="flex items-center gap-2">

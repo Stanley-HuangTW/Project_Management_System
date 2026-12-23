@@ -1,5 +1,6 @@
 "use client";
 
+import { UserSelect } from "@/components/ui/UserSelect";
 import { useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { cellFieldClass } from "@/components/board/cell-editors/cellFieldClass";
@@ -338,15 +339,19 @@ export function BomRow({
         const current = String(value ?? "");
         const known = users.some((u) => u.id === current);
         return (
-          <select {...common} value={current} onChange={(e) => setField(column.id, e.target.value)} className={`${inputClass}${flag}`}>
-            <option value=""></option>
-            {current && !known && <option value={current}>(已刪除的使用者)</option>}
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </select>
+          <UserSelect
+            {...common}
+            users={users}
+            extraOptions={
+              current
+                ? [{ value: "", label: "— 清除 —" }, ...(known ? [] : [{ value: current, label: "(已刪除的使用者)" }])]
+                : undefined
+            }
+            value={current}
+            onChange={(v) => setField(column.id, v)}
+            placeholder=""
+            className={`${inputClass}${flag}`}
+          />
         );
       }
       case "CHECKBOX":

@@ -1,7 +1,7 @@
 "use client";
 
-import { pickable } from "@/shared/lib/suspension";
 import { useEffect, useRef, useState } from "react";
+import { UserSelect } from "@/components/ui/UserSelect";
 import { listAssignableUsers, suggestTodoAssignee } from "@/lib/actions/todoAssignee";
 import { ASSIGNEE_REASON_LABELS, type AssigneeReason } from "@/lib/todoAssignee";
 
@@ -102,21 +102,16 @@ export function AssigneeSelect({
   // 處理者的帳號已經不在人選裡(被刪除)時,選單還是要顯示出「有人」,不能默默變成未指定。
   const missing = value && !users.some((u) => u.id === value);
   return (
-    <select
+    <UserSelect
+      users={users}
+      extraOptions={missing ? [{ value, label: "(已刪除的使用者)" }] : undefined}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={onChange}
+      emptyLabel="未指定"
       title={title ?? "處理者:這個待辦事項由誰完成(到期提醒會通知他)"}
       aria-label="處理者"
-      className={`rounded border border-neutral-300 bg-white px-1 py-0.5 text-xs text-neutral-700 outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-200 ${className}`}
+      className={`min-w-[7rem] max-w-[12rem] rounded border border-neutral-300 bg-white px-1 py-0.5 text-xs text-neutral-700 outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-200 ${className}`}
       {...rest}
-    >
-      <option value="">未指定</option>
-      {missing && <option value={value}>(已刪除的使用者)</option>}
-      {pickable(users, value).map((u) => (
-        <option key={u.id} value={u.id}>
-          {u.name}
-        </option>
-      ))}
-    </select>
+    />
   );
 }

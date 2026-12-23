@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { useCallback, useEffect, useState } from "react";
 import {
   addDelegate,
@@ -99,14 +100,14 @@ export function DelegationSection() {
       )}
 
       <div className="flex flex-wrap gap-2">
-        <select value={pick} onChange={(e) => setPick(e.target.value)} className={`${field} flex-1`} aria-label="代理人">
-          <option value="">指定代理人…</option>
-          {state.candidates.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
-        </select>
+        <SearchableSelect
+          value={pick}
+          onChange={setPick}
+          options={state.candidates.map((u) => ({ value: u.id, label: u.name }))}
+          placeholder="指定代理人…"
+          className={`${field} flex-1`}
+          aria-label="代理人"
+        />
         <label className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
           開始
           <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} className={field} title="開始時間(台北時間);不填 = 立刻開始" />

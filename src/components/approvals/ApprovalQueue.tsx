@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, X, Clock, CalendarDays } from "lucide-react";
@@ -270,24 +271,19 @@ export function ApprovalQueue() {
             <button type="button" disabled={busy || picked.size === 0} onClick={() => setSelected(new Set())} className={rejectClass}>
               全部取消
             </button>
-            <select
+            <SearchableSelect
               value=""
               disabled={busy}
-              onChange={(e) => {
-                const person = people.find((p) => p.userId === e.target.value);
+              onChange={(userId) => {
+                const person = people.find((p) => p.userId === userId);
                 if (person) setSelected((prev) => togglePerson(prev, person.keys));
               }}
+              options={people.map((person) => ({ value: person.userId, label: personOptionLabel(person, picked) }))}
+              placeholder="依人員選取…"
               aria-label="依人員選取"
               title="選一個人,就選他所有待審的項目;已經全選的人再選一次就取消"
-              className="rounded-md border border-neutral-300 px-2 py-1 text-xs text-neutral-700 outline-none focus:border-blue-500 disabled:opacity-40 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100"
-            >
-              <option value="">依人員選取…</option>
-              {people.map((person) => (
-                <option key={person.userId} value={person.userId}>
-                  {personOptionLabel(person, picked)}
-                </option>
-              ))}
-            </select>
+              className="min-w-[10rem] rounded-md border border-neutral-300 px-2 py-1 text-xs text-neutral-700 outline-none focus:border-blue-500 disabled:opacity-40 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100"
+            />
             <span className="tabular-nums text-neutral-500 dark:text-neutral-400">
               已選 {picked.size} / {total} 筆
             </span>

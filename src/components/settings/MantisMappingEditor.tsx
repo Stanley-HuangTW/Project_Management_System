@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/shared/components/ui/Modal";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
@@ -394,23 +395,18 @@ export function MantisMappingEditor({
                           </td>
                           <td className="px-2 py-0.5 text-sm text-neutral-500 dark:text-neutral-400">{count > 0 ? `${count} 筆` : "—"}</td>
                           <td className="px-2 py-0.5">
-                            <select
+                            <SearchableSelect
                               value={manual}
-                              onChange={(e) => {
+                              onChange={(picked) => {
                                 const next = { ...mapping.handlerOverrides };
                                 for (const [userId, mantisId] of Object.entries(next)) if (mantisId === u.id) delete next[userId];
-                                if (e.target.value) next[e.target.value] = u.id;
+                                if (picked) next[picked] = u.id;
                                 set({ handlerOverrides: next });
                               }}
-                              className={selectClass}
-                            >
-                              <option value="">{auto && autoName ? `自動:${autoName}(${MATCH_HOW_LABELS[auto.how]})` : "自動:對不到"}</option>
-                              {loaded.localUsers.map((l) => (
-                                <option key={l.id} value={l.id}>
-                                  {l.name}({l.email})
-                                </option>
-                              ))}
-                            </select>
+                              options={loaded.localUsers.map((l) => ({ value: l.id, label: l.name, hint: l.email }))}
+                              emptyLabel={auto && autoName ? `自動:${autoName}(${MATCH_HOW_LABELS[auto.how]})` : "自動:對不到"}
+                              className={`${selectClass} min-w-[12rem]`}
+                            />
                             {unmatched && count > 0 && <span className="ml-2 text-xs text-red-600 dark:text-red-400">對不上,這 {count} 筆沒有負責人</span>}
                           </td>
                         </tr>

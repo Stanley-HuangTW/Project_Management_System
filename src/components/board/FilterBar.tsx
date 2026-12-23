@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
+import * as Popover from "@radix-ui/react-popover";
+import { ChevronDown, ChevronRight, Plus, X, Search } from "lucide-react";
 import type { ColumnData, UserOption } from "@/shared/types/board";
 import { getStatusOptions } from "@/shared/types/column";
 import { orgUnitToGroupDiscipline } from "@/lib/groupRoles";
@@ -325,6 +325,12 @@ function PersonFilterDropdown({
 }) {
   const groups = useMemo(() => groupUsersByDiscipline(users), [users]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  // 搜尋時只留姓名符合的人,有符合的組直接展開。
+  const shownGroups = needle
+    ? groups.map((g) => ({ ...g, users: g.users.filter((u) => u.name.toLowerCase().includes(needle)) })).filter((g) => g.users.length > 0)
+    : groups;
 
   function toggleGroup(key: string) {
     setExpanded((prev) => {
@@ -343,9 +349,10 @@ function PersonFilterDropdown({
   const label =
     selectedNames.length === 0 ? "全部" : selectedNames.length <= 2 ? selectedNames.join("、") : `${selectedNames.length} 人`;
 
+  // 用 Popover 而不是 DropdownMenu:選單會攔截打字的按鍵(typeahead),搜尋框打不了字。
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
+    <Popover.Root onOpenChange={(open) => !open && setQuery("")}>
+      <Popover.Trigger asChild>
         <button
           type="button"
           className="flex max-w-[160px] items-center gap-1 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2 py-0.5 text-[11px] text-neutral-600 dark:text-neutral-300 outline-none hover:bg-neutral-50 dark:hover:bg-neutral-800"
@@ -353,21 +360,35 @@ function PersonFilterDropdown({
           <span className="min-w-0 flex-1 truncate text-left">{label}</span>
           <ChevronDown size={11} className="shrink-0 text-neutral-400 dark:text-neutral-500" />
         </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
           align="start"
-          className="z-50 max-h-80 w-64 overflow-y-auto rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 p-1 shadow-md"
-          onWheel={(e) => {
-            e.stopPropagation();
-            e.currentTarget.scrollTop += e.deltaY;
-          }}
+          sideOffset={4}
+          className="z-[60] flex max-h-80 w-64 flex-col overflow-hidden rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shadow-md"
         >
-          {groups.length === 0 && (
-            <p className="px-2 py-2 text-xs text-neutral-400 dark:text-neutral-500">沒有可選的人</p>
+          <div className="flex shrink-0 items-center gap-1.5 border-b border-neutral-100 dark:border-neutral-700 px-2 py-1.5">
+            <Search size={12} className="shrink-0 text-neutral-400" />
+            <input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜尋姓名..."
+              className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-neutral-400"
+            />
+          </div>
+          <div
+            className="min-h-0 flex-1 overflow-y-auto p-1"
+            onWheel={(e) => {
+              e.stopPropagation();
+              e.currentTarget.scrollTop += e.deltaY;
+            }}
+          >
+          {shownGroups.length === 0 && (
+            <p className="px-2 py-2 text-xs text-neutral-400 dark:text-neutral-500">{needle ? "找不到符合的人" : "沒有可選的人"}</p>
           )}
-          {groups.map((group) => {
-            const isOpen = expanded.has(group.key);
+          {shownGroups.map((group) => {
+            const isOpen = needle !== "" || expanded.has(group.key);
             const selectedInGroup = group.users.filter((u) => selected.includes(u.id)).length;
             return (
               <div key={group.key}>
@@ -390,17 +411,15 @@ function PersonFilterDropdown({
                     {group.users.map((u) => {
                       const active = selected.includes(u.id);
                       return (
-                        <DropdownMenu.Item
+                        <button
+                          type="button"
                           key={u.id}
-                          onSelect={(e) => {
-                            e.preventDefault();
-                            toggleUser(u.id);
-                          }}
-                          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs text-neutral-700 dark:text-neutral-100 outline-none hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                          onClick={() => toggleUser(u.id)}
+                          className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left text-xs text-neutral-700 dark:text-neutral-100 outline-none hover:bg-neutral-100 dark:hover:bg-neutral-800"
                         >
                           <input type="checkbox" checked={active} readOnly className="h-3 w-3" />
                           <span className="min-w-0 flex-1 truncate">{u.name}</span>
-                        </DropdownMenu.Item>
+                        </button>
                       );
                     })}
                   </div>
@@ -408,8 +427,9 @@ function PersonFilterDropdown({
               </div>
             );
           })}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

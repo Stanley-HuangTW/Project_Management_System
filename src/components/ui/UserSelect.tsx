@@ -16,6 +16,7 @@ export function UserSelect({
   disabled,
   className,
   title,
+  ...rest
 }: {
   users: { id: string; name: string; avatarUrl?: string | null }[];
   /** 排在人員前面的特殊選項(例如「— 清除 —」)。 */
@@ -27,7 +28,8 @@ export function UserSelect({
   disabled?: boolean;
   className?: string;
   title?: string;
-}) {
+  "aria-label"?: string;
+} & Record<`data-${string}`, string | undefined>) {
   const options = useMemo(
     () => [
       ...(extraOptions ?? []),
@@ -49,6 +51,7 @@ export function UserSelect({
       disabled={disabled}
       className={className}
       title={title}
+      {...rest}
     />
   );
 }

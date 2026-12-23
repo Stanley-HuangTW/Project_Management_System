@@ -1,5 +1,6 @@
 "use client";
 
+import { UserSelect } from "@/components/ui/UserSelect";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/shared/components/ui/Modal";
@@ -169,25 +170,11 @@ export function HandoverDialog({
       <div className="mb-4 grid grid-cols-2 gap-3">
         <label className="block text-xs text-neutral-500 dark:text-neutral-400">
           轉出者(誰要把工作交出去)
-          <select value={fromId} onChange={(e) => setFromId(e.target.value)} className={`${selectClass} mt-1`} aria-label="轉出者">
-            <option value="">選一個人…</option>
-            {people.filter((p) => p.id !== toId).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <UserSelect users={people.filter((p) => p.id !== toId)} value={fromId} onChange={setFromId} emptyLabel="選一個人…" className={`${selectClass} mt-1 w-full`} aria-label="轉出者" />
         </label>
         <label className="block text-xs text-neutral-500 dark:text-neutral-400">
           接手者(交給誰)
-          <select value={toId} onChange={(e) => setToId(e.target.value)} className={`${selectClass} mt-1`} aria-label="接手者">
-            <option value="">選一個人…</option>
-            {people.filter((p) => p.id !== fromId && !p.suspended).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <UserSelect users={people.filter((p) => p.id !== fromId && !p.suspended)} value={toId} onChange={setToId} emptyLabel="選一個人…" className={`${selectClass} mt-1 w-full`} aria-label="接手者" />
         </label>
       </div>
 

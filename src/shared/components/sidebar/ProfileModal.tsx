@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/shared/components/ui/Modal";
@@ -271,18 +272,14 @@ export function ProfileModal({
           </p>
           {switchError && <div className="mb-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{switchError}</div>}
           <div className="flex gap-2">
-            <select
+            <SearchableSelect
               value={targetId}
-              onChange={(e) => setTargetId(e.target.value)}
+              onChange={setTargetId}
+              options={(users ?? []).map((u) => ({ value: u.id, label: u.name, hint: u.email }))}
+              placeholder={users ? "選擇使用者…" : "載入中..."}
               className="min-w-0 flex-1 rounded-md border border-neutral-300 px-2 py-2 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900"
-            >
-              <option value="">{users ? "選擇使用者…" : "載入中..."}</option>
-              {users?.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}({u.email})
-                </option>
-              ))}
-            </select>
+              aria-label="要切換的使用者"
+            />
             <button
               type="button"
               disabled={!targetId || switching}

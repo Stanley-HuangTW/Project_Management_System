@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { UserRole } from "@prisma/client";
@@ -111,14 +112,14 @@ export function UpdateFeed({
             </option>
           ))}
         </select>
-        <select value={actor} onChange={(e) => setActor(e.target.value)} className={selectClass} aria-label="人">
-          <option value="">所有人</option>
-          {actors.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+        <SearchableSelect
+          options={actors.map((name) => ({ value: name, label: name }))}
+          value={actor}
+          onChange={setActor}
+          emptyLabel="所有人"
+          className={`${selectClass} min-w-[8rem]`}
+          aria-label="人"
+        />
         <select value={type} onChange={(e) => setType(e.target.value)} className={selectClass} aria-label="類型">
           <option value="">全部類型</option>
           {types.map((label) => (

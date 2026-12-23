@@ -1,5 +1,6 @@
 "use client";
 
+import { UserSelect } from "@/components/ui/UserSelect";
 import { useState } from "react";
 import { Modal } from "@/shared/components/ui/Modal";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
@@ -203,14 +204,7 @@ export function BomBulkEditDialog({
       );
     } else if (col.type === "PERSON") {
       control = (
-        <select data-bom-bulk-value value={text} disabled={disabled} onChange={(e) => setText(e.target.value)} className={inputClass}>
-          <option value="">選一個人…</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
-        </select>
+        <UserSelect data-bom-bulk-value="" users={users} value={text} disabled={disabled} onChange={setText} emptyLabel="選一個人…" className={inputClass} />
       );
     } else if (col.type === "CHECKBOX") {
       control = (

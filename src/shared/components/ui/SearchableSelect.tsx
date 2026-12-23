@@ -31,6 +31,7 @@ export function SearchableSelect({
   disabled,
   className = "",
   title,
+  ...rest
 }: {
   options: SelectOption[];
   value: string;
@@ -41,7 +42,8 @@ export function SearchableSelect({
   /** 加在按鈕上的外觀(邊框、字級、寬度),沿用原本 <select> 的 class 即可。 */
   className?: string;
   title?: string;
-}) {
+  "aria-label"?: string;
+} & Record<`data-${string}`, string | undefined>) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const selected = value ? (options.find((o) => o.value === value) ?? null) : null;
@@ -66,6 +68,7 @@ export function SearchableSelect({
           type="button"
           disabled={disabled}
           title={title}
+          {...rest}
           className={`flex min-w-0 items-center justify-between gap-1 text-left ${className}`}
         >
           <span
