@@ -1894,10 +1894,10 @@ export function BoardGantt({
           type="button"
           onClick={() => setShowCriticalPath((on) => !on)}
           title={`要徑上的工作項延一天,整個專案就延一天。目前有 ${criticalCount} 項總浮時為 0`}
-          className={`ml-2 flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${
+          className={`ml-2 flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${
             showCriticalPath
-              ? "border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300"
-              : "border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+              ? "border-red-600 bg-red-600 text-white hover:bg-red-700"
+              : "border-red-300 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-950"
           }`}
         >
           <Zap size={13} /> 要徑 {criticalCount > 0 && `(${criticalCount})`}
@@ -1906,10 +1906,10 @@ export function BoardGantt({
           type="button"
           onClick={() => setShowArrows((on) => !on)}
           title="在長條之間畫出前置依賴的箭頭"
-          className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${
+          className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${
             showArrows
-              ? "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300"
-              : "border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+              ? "border-blue-600 bg-blue-600 text-white hover:bg-blue-700"
+              : "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950"
           }`}
         >
           <Share2 size={13} /> 相依箭頭
@@ -1932,10 +1932,10 @@ export function BoardGantt({
               setArrowMenu(null);
             }}
             title="建立連結:先點前置任務、再點後續任務。也可以直接拖曳長條兩端的圓點(拖到對方的左端或右端,決定是哪一種關係)"
-            className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${
+            className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${
               linkMode
-                ? "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                : "border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                ? "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
+                : "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950"
             }`}
           >
             <Link2 size={13} /> 建立連結
@@ -1946,7 +1946,7 @@ export function BoardGantt({
           data-schedule-compare-button
           onClick={() => setCompareOpen(true)}
           title="新舊時程比較:選兩個時間點(基準線的各版,或目前時程),列出日期有變動的工作項"
-          className="flex items-center gap-1.5 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2.5 py-1 text-xs text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+          className="flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs border-violet-600 bg-violet-600 font-medium text-white hover:bg-violet-700 dark:border-violet-500 dark:bg-violet-600 dark:hover:bg-violet-500"
         >
           <GitCompareArrows size={13} /> 時程比較
         </button>

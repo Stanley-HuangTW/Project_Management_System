@@ -599,7 +599,7 @@ export function ProgramGantt({
           data-schedule-compare-button
           onClick={() => setCompareOpen(true)}
           title="新舊時程比較:選一個看板的兩個時間點(基準線的各版,或目前時程),列出日期有變動的工作項"
-          className="flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-400 dark:hover:bg-neutral-800"
+          className="flex items-center gap-1 rounded-md border px-2 py-1 text-xs border-violet-600 bg-violet-600 font-medium text-white hover:bg-violet-700 dark:border-violet-500 dark:bg-violet-600 dark:hover:bg-violet-500"
         >
           <GitCompareArrows size={13} /> 時程比較
         </button>
