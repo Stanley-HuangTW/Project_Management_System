@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { localeDateTimeWithWeekday } from "@/shared/lib/weekdayLabel";
 import { useRouter } from "next/navigation";
 import {
@@ -401,16 +402,19 @@ function MappingEditor({ onSaved }: { onSaved: () => void }) {
               <tr key={u.id}>
                 <td className="py-0.5 pr-3">{u.name}({u.email})</td>
                 <td>
-                  <select
-                    value={mapping.handlerOverrides[u.id] ?? ""}
-                    onChange={(ev) => { const next = { ...mapping.handlerOverrides }; if (ev.target.value) next[u.id] = Number(ev.target.value); else delete next[u.id]; patch({ handlerOverrides: next }); }}
+                  <SearchableSelect
+                    options={mantisUsers.map((m) => ({ value: String(m.id), label: `${m.realName || m.name}${m.email ? `(${m.email})` : ""}` }))}
+                    value={mapping.handlerOverrides[u.id] ? String(mapping.handlerOverrides[u.id]) : ""}
+                    onChange={(v) => {
+                      const next = { ...mapping.handlerOverrides };
+                      if (v) next[u.id] = Number(v);
+                      else delete next[u.id];
+                      patch({ handlerOverrides: next });
+                    }}
+                    emptyLabel="自動比對(Email、名稱)"
+                    placeholder="自動比對(Email、名稱)"
                     className={input}
-                  >
-                    <option value="">自動比對(Email、名稱)</option>
-                    {mantisUsers.map((m) => (
-                      <option key={m.id} value={m.id}>{m.realName || m.name}{m.email ? `(${m.email})` : ""}</option>
-                    ))}
-                  </select>
+                  />
                 </td>
               </tr>
             ))}
