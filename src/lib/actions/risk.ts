@@ -88,8 +88,12 @@ export type RiskMantisInfo = {
   descriptionTruncated: boolean;
 };
 
+/** 清單上列的待辦事項(只看,要改到那一筆的「待辦事項」分頁)。 */
+export type RiskRowTodo = { id: string; text: string; done: boolean; dueDate: string | null; assigneeName: string | null };
+
 export type RiskRow = RiskInput & {
   id: string;
+  todos: RiskRowTodo[];
   mantis: RiskMantisInfo | null;
   ownerName: string | null;
   itemName: string | null;
@@ -167,11 +171,17 @@ export async function listRisks(boardId: string): Promise<RiskRow[]> {
     where: { id: { in: risks.map((r) => r.itemId).filter((id): id is string => !!id) } },
     select: { id: true, name: true },
   });
-  const creators = await prisma.user.findMany({
-    where: { id: { in: risks.map((r) => r.createdById).filter((id): id is string => !!id) } },
+  const todos = await prisma.riskTodo.findMany({
+    where: { riskId: { in: risks.map((r) => r.id) } },
+    orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+    select: { id: true, riskId: true, text: true, done: true, dueDate: true, assigneeId: true },
+  });
+  // 建立者與待辦事項的處理者都只存 id,名字一次查好。
+  const people = await prisma.user.findMany({
+    where: { id: { in: [...risks.map((r) => r.createdById), ...todos.map((t) => t.assigneeId)].filter((id): id is string => !!id) } },
     select: { id: true, name: true },
   });
-  const creatorNameById = new Map(creators.map((u) => [u.id, u.name]));
+  const nameById = new Map(people.map((u) => [u.id, u.name]));
   const visibleIds = await visibleItemIdsForBoard(boardId, session);
   // The link stays; only the name of a private item is withheld.
   const itemNameById = new Map(
@@ -226,8 +236,11 @@ export async function listRisks(boardId: string): Promise<RiskRow[]> {
     itemName: risk.itemId ? (itemNameById.get(risk.itemId) ?? null) : null,
     createdAt: risk.createdAt.toISOString(),
     createdById: risk.createdById,
-    createdByName: risk.createdById ? (creatorNameById.get(risk.createdById) ?? null) : null,
+    createdByName: risk.createdById ? (nameById.get(risk.createdById) ?? null) : null,
     requestedStatus: risk.requestedStatus,
+    todos: todos
+      .filter((t) => t.riskId === risk.id)
+      .map((t) => ({ id: t.id, text: t.text, done: t.done, dueDate: t.dueDate, assigneeName: t.assigneeId ? (nameById.get(t.assigneeId) ?? null) : null })),
     permissions: permissionsFor(risk, session, writeBack),
     };
   });

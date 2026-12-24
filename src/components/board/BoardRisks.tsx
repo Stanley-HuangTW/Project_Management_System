@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, Fragment } from "react";
 import type { RiskKind, RiskStatus } from "@prisma/client";
-import { CircleCheck, Clock, ExternalLink, Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import { CircleCheck, Clock, ExternalLink, Pencil, Plus, Trash2, UserRound, Square, SquareCheck } from "lucide-react";
 import { Modal } from "@/shared/components/ui/Modal";
 import { PersonPicker } from "@/components/ui/PersonPicker";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
@@ -189,10 +189,15 @@ export function BoardRisks({
     setRisks(await listRisks(board.id));
   }
 
-  function openEditor(next: { id: string | null; input: RiskInput }) {
-    setTab("content");
+  function openEditor(next: { id: string | null; input: RiskInput }, openTab: (typeof TABS)[number]["key"] = "content") {
+    setTab(openTab);
     setDetail({ updates: [], history: [] });
     setEditing(next);
+  }
+
+  function closeEditor() {
+    setEditing(null);
+    void reload();
   }
 
   /** 申請結案、審核、進度更新之後:列表、這一筆的更新與紀錄一起重讀,表單上的狀態也跟著現況走。 */
@@ -406,8 +411,8 @@ export function BoardRisks({
                 const score = riskScore(risk.probability, risk.impact);
                 const band = riskBand(score);
                 return (
+                  <Fragment key={risk.id}>
                   <tr
-                    key={risk.id}
                     // 點到這一列任何地方就打開(能改的人直接編輯,不能改的檢視);列裡面的連結、狀態選單、按鈕各做各的事,不連帶打開。
                     onClick={() => openEditor({ id: risk.id, input: risk })}
                     onKeyDown={(e) => {
@@ -419,7 +424,7 @@ export function BoardRisks({
                     }}
                     tabIndex={0}
                     data-risk-row={risk.id}
-                    className={`${isResolvedRiskStatus(risk.status) ? "opacity-50" : ""} cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800`}
+                    className={`${isResolvedRiskStatus(risk.status) ? "opacity-50" : ""} ${risk.todos.length > 0 ? "!border-b-0" : ""} cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800`}
                   >
                     <td className="px-3 py-2 text-neutral-500 dark:text-neutral-400">
                       {riskKindLabel({ kind: risk.kind, mantisId: risk.mantis?.id ?? null })}
@@ -581,6 +586,47 @@ export function BoardRisks({
                       )}
                     </td>
                   </tr>
+                  {risk.todos.length > 0 && (
+                    <tr
+                      data-risk-row-todos={risk.id}
+                      // 這一列接在上面那一筆下面:不畫分隔線;點了直接開「待辦事項」分頁。
+                      onClick={() => openEditor({ id: risk.id, input: risk }, "todos")}
+                      className={`${isResolvedRiskStatus(risk.status) ? "opacity-50" : ""} cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800`}
+                    >
+                      <td />
+                      <td colSpan={12} className="px-3 pb-2 pt-0">
+                        <p className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                          待辦事項 {risk.todos.filter((t) => t.done).length} / {risk.todos.length} 已完成
+                        </p>
+                        <ul className="mt-0.5 space-y-0.5">
+                          {risk.todos.map((t) => (
+                            <li key={t.id} data-risk-row-todo={t.id} className="flex items-baseline gap-2 text-xs">
+                              {t.done ? (
+                                <SquareCheck size={12} aria-label="已完成" className="shrink-0 translate-y-0.5 text-green-600 dark:text-green-400" />
+                              ) : (
+                                <Square size={12} aria-label="未完成" className="shrink-0 translate-y-0.5 text-neutral-400 dark:text-neutral-500" />
+                              )}
+                              <span className={t.done ? "text-neutral-400 line-through dark:text-neutral-500" : "text-neutral-700 dark:text-neutral-200"}>
+                                {t.text}
+                              </span>
+                              {t.assigneeName && <span className="shrink-0 text-neutral-500 dark:text-neutral-400">{t.assigneeName}</span>}
+                              {t.dueDate && (
+                                <span
+                                  className={
+                                    "shrink-0 " +
+                                    (!t.done && t.dueDate <= today ? "font-medium text-red-600 dark:text-red-400" : "text-neutral-400 dark:text-neutral-500")
+                                  }
+                                >
+                                  期限 {withWeekday(t.dueDate)}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -590,7 +636,7 @@ export function BoardRisks({
 
       <Modal
         open={!!editing}
-        onOpenChange={(open) => !open && setEditing(null)}
+        onOpenChange={(open) => !open && closeEditor()}
         title={editing?.id ? "編輯風險 / 議題" : "新增風險 / 議題"}
         size="lg"
       >
@@ -972,7 +1018,7 @@ export function BoardRisks({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setEditing(null)}
+                onClick={closeEditor}
                 className="rounded-md border border-neutral-300 dark:border-neutral-600 px-3 py-1.5 text-sm text-neutral-700 dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-800"
               >
                 {canEditContent ? "取消" : "關閉"}
