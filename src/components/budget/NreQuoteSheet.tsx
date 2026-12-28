@@ -190,6 +190,16 @@ function FieldCells({
   const subjectNote = subjectDef(fields.subject)?.note;
   // 子項:先選會計科目,選了就只列掛在那個科目底下的(跟費用申請的申請表單一樣);還沒選科目才列全部(含沒指定科目的)。目前選的永遠留著。
   const subItems = allSubItems.filter((s) => fields.subject === "" || s.subject === fields.subject || s.id === fields.subItemId);
+  // 還沒選科目:清單依子項掛的科目分組,挑的時候就看得到對到哪一個(挑了之後科目欄自動帶出)。
+  const subItemGroups =
+    fields.subject === ""
+      ? ["", ...subjectOptions].map((key) => ({ key, items: subItems.filter((s) => s.subject === key) })).filter((g) => g.items.length > 0)
+      : null;
+  const subItemOption = (s: NreSubItemRow) => (
+    <option key={s.id} value={s.id} title={s.name}>
+      {s.name}
+    </option>
+  );
   /** 選了會計科目:D 的類別跟著科目走;已經選的子項不是這個科目底下的就清掉。 */
   const pickSubject = (key: string) => {
     const sub = allSubItems.find((s) => s.id === fields.subItemId);
@@ -219,11 +229,13 @@ function FieldCells({
         <td className="px-1.5 py-1">
           <select value={fields.subItemId} onChange={(e) => pickSubItem(e.target.value)} disabled={disabled} className={`${fieldClass} min-w-[9rem]`} aria-label="子項(費用內容說明)">
             <option value="">(未選)</option>
-            {subItems.map((s) => (
-              <option key={s.id} value={s.id} title={s.name}>
-                {s.name}
-              </option>
-            ))}
+            {subItemGroups
+              ? subItemGroups.map((g) => (
+                  <optgroup key={g.key} label={g.key || "(未指定科目)"}>
+                    {g.items.map(subItemOption)}
+                  </optgroup>
+                ))
+              : subItems.map(subItemOption)}
           </select>
         </td>
       )}
