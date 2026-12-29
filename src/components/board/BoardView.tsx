@@ -373,7 +373,9 @@ export function BoardView({
           scrollMemo.current[view] = pos;
           remember({ scroll: { [view]: pos } });
         }}
-        className={`flex-1 p-3 sm:p-6 ${view === "table" ? "overflow-hidden" : "overflow-auto"}`}
+        // 預算頁的樣機 BOM 表高度是照它離視窗底部多遠算的:外層捲軸一出現、寬度變窄,上面的說明折行、表格下移,
+        // 重算高度後捲軸又消失,畫面就一直跳。預留捲軸的位置,寬度就不受影響。
+        className={`flex-1 p-3 sm:p-6 ${view === "table" ? "overflow-hidden" : "overflow-auto"} ${view === "budget" ? "[scrollbar-gutter:stable]" : ""}`}
       >
         {view === "table" && (
           <BoardTable
