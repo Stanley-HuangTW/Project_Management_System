@@ -3221,6 +3221,8 @@ model ExpenseSetting {
   spendViewRoles   GroupRole[] @default([PMD, TEAM_LEADER])
   spendViewOrgIds  String[]    @default([])
   spendViewUserIds String[]    @default([])
+  /// 有新的「待我簽核」項目時寄 Email 給簽核人(還要專案管理系統的寄信設定允許:總開關、「簽核」類型、個人偏好、SMTP)。
+  signEmail Boolean @default(true)
   updatedAt DateTime @updatedAt
 }
 

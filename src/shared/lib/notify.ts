@@ -203,6 +203,8 @@ export async function notifyApproval(params: {
   link: string;
   riskId?: string;
   dedupeUnread?: boolean;
+  /** false = 只發站內通知、不寄信(呼叫端自己的寄信開關關著時)。 */
+  email?: boolean;
 }) {
   const { actorId, message, link, riskId } = params;
   try {
@@ -223,6 +225,7 @@ export async function notifyApproval(params: {
         data: inApp.map((userId) => ({ userId, actorId, type: "APPROVAL" as const, riskId: riskId ?? null, link, message })),
       });
     }
+    if (params.email === false) return;
     for (const userId of userIds) {
       try {
         await notifyEmailIfNeeded(userId, "APPROVAL", message, link);

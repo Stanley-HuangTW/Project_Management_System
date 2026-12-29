@@ -3,6 +3,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { getSession, requireSession } from "@/shared/lib/session";
 import type { SessionPayload } from "@/shared/lib/jwt";
 import { UserError } from "@/shared/lib/userError";
+import { notifyApproval } from "@/shared/lib/notify";
 import { managerChain } from "@/shared/lib/approvalLevels";
 import { skipSuspendedSupervisors } from "@/shared/lib/suspension";
 import { canViewBudgetOn } from "@/lib/budgetAccessServer";
@@ -195,6 +196,15 @@ export async function loadSuspendedIds(): Promise<Set<string>> {
 export async function loadSignContext(userId: string): Promise<SignContext> {
   const [user, suspended] = await Promise.all([prisma.user.findUnique({ where: { id: userId }, select: { role: true } }), loadSuspendedIds()]);
   return { userId, isAdmin: user?.role === "ADMIN", suspended };
+}
+
+/**
+ * 「輪到你簽」的通知(待我簽核多了一筆):站內通知照發;要不要寄 Email 看簽核設定的開關,開著的話照專案管理系統的寄信設定
+ * (Email 總開關、「簽核」通知類型、個人偏好、SMTP)。跟 notifyApproval 一樣,通知失敗不影響簽核。
+ */
+export async function notifySigners(params: Omit<Parameters<typeof notifyApproval>[0], "email">): Promise<void> {
+  const setting = await prisma.expenseSetting.findUnique({ where: { id: "global" }, select: { signEmail: true } }).catch(() => null);
+  await notifyApproval({ ...params, email: setting?.signEmail ?? true });
 }
 
 /** 輪到某一關時要通知誰:那一關的簽核人;全部停用了就通知管理者(由管理者代簽)。 */

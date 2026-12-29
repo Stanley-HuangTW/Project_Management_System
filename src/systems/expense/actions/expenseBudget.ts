@@ -25,7 +25,7 @@ import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import { viaNameOf } from "@/shared/lib/delegation";
 import { asPickerUser } from "@/shared/lib/suspension";
 import { buildExpenseBudgetWorkbook } from "@/systems/expense/lib/expenseBudgetWorkbook";
-import { approvalRecipients, loadDefaultDefs, loadSignContext, nreRequesterProblem, pendingBudgetIdsFor, requireExpenseActor, resolveSteps } from "@/systems/expense/lib/expenseServer";
+import { approvalRecipients, loadDefaultDefs, loadSignContext, notifySigners, nreRequesterProblem, pendingBudgetIdsFor, requireExpenseActor, resolveSteps } from "@/systems/expense/lib/expenseServer";
 import type { ExpenseStepDto } from "@/systems/expense/actions/expense";
 
 type Result = { error?: string };
@@ -276,7 +276,7 @@ export async function submitExpenseBudgetRequest(boardId: string, note: string, 
   const label = `${formatBudgetNumber(created.number)}(${board.name})`;
   await logAudit("APPROVAL", session.userId, `送出專案預算申請 ${label}:${lines.length} 列,增減合計 ${total} 元,${status === "APPROVED" ? "不需要簽核,直接核准並帶入預算" : `共 ${plan.steps.length} 關`}`, boardId);
   if (plan.steps[0]) {
-    await notifyApproval({
+    await notifySigners({
       userIds: await approvalRecipients(plan.steps[0].approverIds, session.userId),
       actorId: session.userId,
       message: `${session.name}送出專案預算申請 ${label}(增減 ${total.toLocaleString("zh-TW")} 元),等你簽核`,
@@ -337,7 +337,7 @@ export async function decideExpenseBudgetRequest(id: string, decision: "APPROVED
     result.req.boardId
   );
   if (result.next) {
-    await notifyApproval({ userIds: await approvalRecipients(result.next, result.req?.applicantId ?? null), actorId: session.userId, message: `專案預算申請 ${label} 輪到你簽核`, link: `/expense/budget/${id}` });
+    await notifySigners({ userIds: await approvalRecipients(result.next, result.req?.applicantId ?? null), actorId: session.userId, message: `專案預算申請 ${label} 輪到你簽核`, link: `/expense/budget/${id}` });
   } else if (result.done && result.req.applicantId) {
     await notifyApproval({
       userIds: [result.req.applicantId],

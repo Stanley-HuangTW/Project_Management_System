@@ -11,6 +11,7 @@ import { buildApprovalBudget, subUsage, type SubUsage } from "@/systems/expense/
 import type { SessionPayload } from "@/shared/lib/jwt";
 import { logAudit } from "@/shared/lib/activityLog";
 import { notifyApproval } from "@/shared/lib/notify";
+import { mailConfigured } from "@/shared/lib/mail";
 import { UserError } from "@/shared/lib/userError";
 import { crossCheck, describeParsed, suggestLinesFromExcel } from "@/systems/expense/lib/expenseExcel";
 import { buildProjectOverview, type ProjectOverviewRow } from "@/systems/expense/lib/expenseOverview";
@@ -70,6 +71,7 @@ import {
   loadDefaultDefs,
   loadStepNames,
   approvalRecipients,
+  notifySigners,
   loadSignContext,
   pendingSettlementIdsFor,
   resolveSettlementApprovers,
@@ -770,7 +772,7 @@ export async function submitExpenseRequest(id: string): Promise<Result & { statu
     req.boardId
   );
   if (plan.steps[0]) {
-    await notifyApproval({
+    await notifySigners({
       userIds: await approvalRecipients(plan.steps[0].approverIds, session.userId),
       actorId: session.userId,
       message: `${session.name}送出費用申請 ${label}(${req.amount} 元),等你簽核`,
@@ -836,7 +838,7 @@ export async function decideExpenseRequest(id: string, decision: "APPROVED" | "R
   } else if (result.done === "APPROVED" && result.req.applicantId) {
     await notifyApproval({ userIds: [result.req.applicantId], actorId: session.userId, message: `你的費用申請 ${label} 已核准,可以開始執行並於事後核銷`, link });
   } else if (result.next) {
-    await notifyApproval({ userIds: await approvalRecipients(result.next, result.req.applicantId), actorId: session.userId, message: `費用申請 ${label} 輪到你簽核`, link });
+    await notifySigners({ userIds: await approvalRecipients(result.next, result.req.applicantId), actorId: session.userId, message: `費用申請 ${label} 輪到你簽核`, link });
   }
   revalidatePath("/expense");
   revalidatePath(link);
@@ -965,7 +967,7 @@ export async function settleExpenseRequest(id: string, input: SettlementInput): 
   const label = `${formatExpenseNumber(result.req.number)}「${result.req.title}」`;
   if (result.waiting) {
     await logAudit("COST", session.userId, `送出費用申請 ${label} 的核銷:核准 ${result.req.amount} → 實際 ${actualAmount} 元,超過預估,等再次同意`, result.req.boardId);
-    await notifyApproval({
+    await notifySigners({
       userIds: await approvalRecipients(result.waiting, session.userId),
       actorId: session.userId,
       message: `${session.name}的費用申請 ${label} 核銷實際 ${actualAmount.toLocaleString("zh-TW")} 元,超過核准的 ${result.req.amount.toLocaleString("zh-TW")} 元,等你再次同意`,
@@ -1213,6 +1215,10 @@ export type ExpenseSettingsDto = {
   subItems: { id: string; type: ExpenseRequestType; name: string; subject: string }[];
   /** 專案花費總覽誰看得到:這些專案角色的人看自己專案的;這些組織單位的主管與指定的人看全部。 */
   spendView: { roles: GroupRole[]; orgIds: string[]; userIds: string[] };
+  /** 有新的「待我簽核」項目時寄 Email 給簽核人。 */
+  signEmail: boolean;
+  /** 專案管理系統的寄信設定現況(唯讀):任何一項是 false 就不會寄出信。 */
+  mail: { enabled: boolean; approvalType: boolean; smtp: boolean };
   /** I06 人力費用:只列出,不能在這裡申請(由專案管理的人力表預估審核)。 */
   manpower: { code: string; label: string; detail: string };
   /** 設定時可以選的:組織單位(含主管名字)、人員、專案角色。 */
@@ -1231,6 +1237,10 @@ export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
     prisma.user.findMany({ select: { id: true, name: true, suspendedAt: true }, orderBy: { name: "asc" } }),
     prisma.orgNode.findMany({ select: { id: true, name: true, head: { select: { name: true, suspendedAt: true } } }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
   ]);
+  const [setting, system] = await Promise.all([
+    prisma.expenseSetting.findUnique({ where: { id: "global" }, select: { signEmail: true } }),
+    prisma.systemSettings.findUnique({ where: { id: "global" }, select: { emailNotificationsEnabled: true, enabledNotificationTypes: true } }),
+  ]);
   const info = EXPENSE_CATEGORY_INFO;
   const categoryInfo = await loadCategoryInfo();
   const subItems = (await loadNreSubItems()).flatMap((i) => {
@@ -1240,6 +1250,8 @@ export async function getExpenseSettings(): Promise<ExpenseSettingsDto> {
   return {
     subItems,
     spendView: await loadSpendViewConfig(),
+    signEmail: setting?.signEmail ?? true,
+    mail: { enabled: system?.emailNotificationsEnabled ?? false, approvalType: system?.enabledNotificationTypes.includes("APPROVAL") ?? true, smtp: mailConfigured() },
     defaultSteps,
     types: EXPENSE_TYPES.map((type) => ({
       type,
@@ -1263,6 +1275,8 @@ const MAX_STEPS_PER_TYPE = 10;
 
 export async function saveExpenseSettings(input: {
   spendView: { roles: GroupRole[]; orgIds: string[]; userIds: string[] };
+  /** 不帶就維持原本的設定。 */
+  signEmail?: boolean;
   defaultSteps: StepDef[];
   types: { type: ExpenseRequestType; label?: string; detail?: string; followDefault: boolean; steps: StepDef[]; subjects: SubjectDef[] }[];
 }): Promise<Result> {
@@ -1324,11 +1338,12 @@ export async function saveExpenseSettings(input: {
   if (users.length !== userIds.length) return { error: "有關卡指定的人員已經不存在,請重新選擇" };
 
   const json = (steps: StepDef[]) => steps as unknown as Prisma.InputJsonValue;
+  const signEmail = typeof input.signEmail === "boolean" ? { signEmail: input.signEmail } : {};
   await prisma.$transaction([
     prisma.expenseSetting.upsert({
       where: { id: "global" },
-      create: { id: "global", defaultStepDefs: json(def.steps), spendViewRoles: spendRoles, spendViewOrgIds: spendOrgIds, spendViewUserIds: spendUserIds },
-      update: { defaultStepDefs: json(def.steps), spendViewRoles: spendRoles, spendViewOrgIds: spendOrgIds, spendViewUserIds: spendUserIds },
+      create: { id: "global", defaultStepDefs: json(def.steps), spendViewRoles: spendRoles, spendViewOrgIds: spendOrgIds, spendViewUserIds: spendUserIds, ...signEmail },
+      update: { defaultStepDefs: json(def.steps), spendViewRoles: spendRoles, spendViewOrgIds: spendOrgIds, spendViewUserIds: spendUserIds, ...signEmail },
     }),
     ...rows.map((r) =>
       prisma.expenseTypeConfig.upsert({
@@ -1345,7 +1360,7 @@ export async function saveExpenseSettings(input: {
   await logAudit(
     "SETTINGS",
     session.userId,
-    `更新費用申請系統的簽核設定:專案花費可見範圍(角色 ${spendRoles.join("、") || "無"};單位 ${spendOrgIds.length} 個;指定 ${spendUserIds.length} 人);預設流程「${flow(def.steps)}」;${rows.map((r) => `${EXPENSE_TYPE_LABELS[r.type]}${r.followDefault ? "沿用預設" : `自己的流程「${flow(r.steps)}」`},會計科目:${subjectKeys(r.subjects).join("、")}`).join(";")}`
+    `更新費用申請系統的簽核設定:${typeof input.signEmail === "boolean" ? `待我簽核寄信${input.signEmail ? "開" : "關"};` : ""}專案花費可見範圍(角色 ${spendRoles.join("、") || "無"};單位 ${spendOrgIds.length} 個;指定 ${spendUserIds.length} 人);預設流程「${flow(def.steps)}」;${rows.map((r) => `${EXPENSE_TYPE_LABELS[r.type]}${r.followDefault ? "沿用預設" : `自己的流程「${flow(r.steps)}」`},會計科目:${subjectKeys(r.subjects).join("、")}`).join(";")}`
   );
   revalidatePath("/expense/settings");
   return {};

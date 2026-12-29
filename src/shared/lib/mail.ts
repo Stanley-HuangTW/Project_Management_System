@@ -21,6 +21,9 @@ function getTransporter() {
   return transporter;
 }
 
+/** 寄件信箱(SMTP)有沒有設定好;沒設定的話任何信都寄不出去。 */
+export const mailConfigured = (): boolean => getTransporter() !== null;
+
 /** 收件人(可以是逗號分隔的好幾個)裡拿掉停用帳號的 Email;查不到資料庫時照原樣寄。 */
 export async function withoutSuspended(to: string): Promise<string> {
   const addresses = to.split(",").map((a) => a.trim()).filter(Boolean);

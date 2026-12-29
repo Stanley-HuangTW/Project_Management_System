@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { UserSelect } from "@/components/ui/UserSelect";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { ArrowDown, ArrowUp, Plus, RotateCcw, X } from "lucide-react";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { saveExpenseSettings, type ExpenseSettingsDto } from "@/systems/expense/actions/expense";
@@ -174,6 +175,35 @@ function StepListEditor({ steps, onChange, lists, scope, invalid }: { steps: Ste
   );
 }
 
+/** 寄信通知:費用申請自己的開關,加上專案管理系統寄信設定的現況(寄信沿用那邊,這裡不另外設定信箱)。 */
+function MailSettingCard({ checked, onChange, mail }: { checked: boolean; onChange: (v: boolean) => void; mail: ExpenseSettingsDto["mail"] }) {
+  const blocked = [
+    !mail.enabled && "系統設定的「啟用 Email 通知」沒有開",
+    !mail.approvalType && "系統設定的通知類型「簽核」被關掉了",
+    !mail.smtp && "伺服器還沒有設定寄件信箱(SMTP)",
+  ].filter(Boolean);
+  return (
+    <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900" data-setting-mail>
+      <h2 className="mb-2 text-sm font-semibold text-neutral-800 dark:text-neutral-100">寄信通知</h2>
+      <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-neutral-800 dark:text-neutral-100">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} data-setting-sign-email />
+        「待我簽核」有新項目時,寄 Email 通知簽核人
+      </label>
+      <p className="mt-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+        寄件信箱與規則跟專案管理系統相同:系統設定的 Email 通知總開關、「簽核」通知類型,以及每個人自己的通知偏好。關掉這裡只停費用申請的「等你簽核」信;站內通知照發,申請人收到的簽核結果信不受影響。
+      </p>
+      {checked && blocked.length > 0 && (
+        <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200" data-setting-mail-blocked>
+          目前不會寄出任何信:{blocked.join(";")}。
+          <Link href="/settings" className="ml-1 underline">
+            到系統設定
+          </Link>
+        </p>
+      )}
+    </section>
+  );
+}
+
 /**
  * 簽核設定:上面是「預設簽核流程」(各類別沿用);下面是 A–E 各類別的表格 ——
  * NRE Category / Detail / 會計科目(可新增、刪除)/ 是否沿用預設流程(不沿用才另外編自己的人員與順序)。I06 人力費用只列出。
@@ -189,6 +219,7 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
     Object.fromEntries(initial.types.map((t) => [t.type, buildTypeRows(t.subjects, initial.subItems.filter((i) => i.type === t.type))]))
   );
   const [spendView, setSpendView] = useState(initial.spendView);
+  const [signEmail, setSignEmail] = useState(initial.signEmail);
   // 資料庫裡目前有哪些子項:每存成功一筆就更新,同一頁再存一次才比得對(initial 是打開頁面當下的)。
   const known = useRef(initial.subItems);
   const [attempted, setAttempted] = useState(false);
@@ -234,6 +265,7 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
     try {
       const result = await saveExpenseSettings({
         spendView,
+        signEmail,
         defaultSteps,
         types: types.map((t) => ({ type: t.type, label: t.label, detail: t.detail, followDefault: t.followDefault, steps: t.steps, subjects: toSubjectDefs(taxonomy[t.type].subjects) })),
       });
@@ -285,6 +317,8 @@ export function ExpenseSettingsForm({ initial }: { initial: ExpenseSettingsDto }
 
   return (
     <div className="space-y-4" data-expense-settings>
+      <MailSettingCard checked={signEmail} onChange={setSignEmail} mail={initial.mail} />
+
       <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900" data-setting-default>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">預設簽核流程</h2>

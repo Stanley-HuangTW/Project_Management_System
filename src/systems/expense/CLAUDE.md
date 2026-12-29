@@ -30,6 +30,7 @@
 - 從專案管理 NRE 報價單「申請」來的(`/expense/new?nreLineId=`、`/expense/budget/new?boardId=`):一律在伺服器端重新讀資料,不信網址上的數字;只有該專案的 PMD / Project Leader(管理者)、看得到預算金額的人能用。
 - 新增申請頁的「歸屬的 NRE 項目」清單:**看得到專案的人都能挑**(使用者決定);金額、廠商、估算基礎只給看得到預算金額的人,在伺服器端拿掉(`withoutNreMoney`)。
 - 申請單頁的「專案預算與這次花費」(`getExpenseApprovalBudget` / `ApprovalBudgetPanel`):**這張單的簽核人看得到整個專案各大項的預算**(使用者要求),即使平常看不到預算金額;其他人要有預算可見權限。
+- 「待我簽核」多一筆的通知一律走 `notifySigners`(`expenseServer.ts`),不要直接用 `notifyApproval`:它看簽核設定的寄信開關(`ExpenseSetting.signEmail`,預設開),開著才照專案管理系統的寄信設定寄 Email。給申請人的結果通知仍用 `notifyApproval`。
 - ERP 報支單 Excel 匯入只**預填**,按「核銷」才真的寫入。
 - 管理者的專案花費總覽(`/expense/projects`)只算費用類別,不含人力,跟預算頁同一份帳。
 
