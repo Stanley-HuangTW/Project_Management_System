@@ -37,6 +37,39 @@ export function subItemsForSubject(subItems: NreSubItemInfo[], subject: string):
   return subItems.filter((s) => s.subject === subject);
 }
 
+type NreFields = { title: string; vendor: string; purpose: string; lines: DraftLine[] };
+
+/**
+ * 挑了一個 NRE 報價項目之後,表單要變成什麼:空著的、或還是上一次挑選帶進來沒改過的欄位換成新項目的內容;
+ * 使用者自己打過的不蓋掉,只補明細第一列還空著的科目與細部資訊。換類型後不在清單裡的科目清掉。
+ */
+export function applyNreOption(current: NreFields, picked: NreFields, previous: NreFields | null, allowedSubjects: string[]): NreFields {
+  const text = (mine: string, theirs: string, before: string | undefined) => (!mine.trim() || mine === before ? theirs : mine);
+  const blank = current.lines.every((l) => !l.subject && !l.amount && !l.note.trim());
+  const untouched = !!previous && JSON.stringify(current.lines) === JSON.stringify(previous.lines);
+  const first = picked.lines[0];
+  const lines =
+    blank || untouched
+      ? picked.lines
+      : current.lines.map((l, i) => {
+          const subject = l.subject && allowedSubjects.includes(l.subject) ? l.subject : "";
+          return i === 0 && first ? { ...l, subject: subject || first.subject, note: l.note.trim() ? l.note : first.note } : { ...l, subject };
+        });
+  return {
+    title: text(current.title, picked.title, previous?.title),
+    vendor: text(current.vendor, picked.vendor, previous?.vendor),
+    purpose: text(current.purpose, picked.purpose, previous?.purpose),
+    lines,
+  };
+}
+
+/** 挑選清單要列哪些 NRE 項目:選了「階段」而且它有對應的預算階段就列那些,否則看「預算階段」,都沒選就全部;涵蓋整個專案的一律列。 */
+export function nreOptionsFor<T extends { phaseId: string | null }>(options: T[], phases: { id: string; groupId: string | null }[], groupId: string, phaseId: string): T[] {
+  const ofGroup = groupId ? phases.filter((p) => p.groupId === groupId).map((p) => p.id) : [];
+  const wanted = ofGroup.length > 0 ? ofGroup : phaseId ? [phaseId] : null;
+  return wanted ? options.filter((o) => o.phaseId === null || wanted.includes(o.phaseId)) : options;
+}
+
 export const draftTotal = (draft: DraftLine[]): number => draft.reduce((t, l) => t + (Number.isFinite(Number(l.amount)) ? Number(l.amount) : 0), 0);
 
 /**

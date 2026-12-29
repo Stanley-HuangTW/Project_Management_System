@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
-import { getExpensePhaseBudget, saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type ExpenseNrePrefill, type ExpensePhaseBudget, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
+import { getExpenseNreOptions, getExpensePhaseBudget, saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type ExpenseNrePrefill, type ExpensePhaseBudget, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
 import { PhaseBudgetPanel } from "@/systems/expense/components/PhaseBudgetPanel";
 import { checkPhaseBudget, phaseBudgetWarning, phaseForDate } from "@/systems/expense/lib/expensePhaseBudget";
 import {
@@ -16,7 +16,8 @@ import {
   type ExpenseRequestType,
 } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/shared/lib/userError";
-import { ExpenseLinesEditor, draftTotal, fromDraftLines, toDraftLines, type DraftLine } from "@/systems/expense/components/ExpenseLinesEditor";
+import { ExpenseLinesEditor, applyNreOption, draftTotal, fromDraftLines, nreOptionsFor, toDraftLines, type DraftLine } from "@/systems/expense/components/ExpenseLinesEditor";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 
 const inputClass =
   "w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
@@ -79,6 +80,43 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
       cancelled = true;
     };
   }, [boardId, phaseId]);
+  // 這個專案的 NRE 報價項目(只有看得到預算的 PMD / Project Leader 拿得到):挑一項,費用就歸到那一項。
+  const [nreLineId, setNreLineId] = useState<string | null>(initial?.nreLineId ?? prefill?.nreLineId ?? null);
+  const [nre, setNre] = useState<{ boardId: string; options: ExpenseNrePrefill[] }>({ boardId: "", options: [] });
+  useEffect(() => {
+    let cancelled = false;
+    getExpenseNreOptions(boardId)
+      .then((options) => !cancelled && setNre({ boardId, options }))
+      .catch(() => !cancelled && setNre({ boardId, options: [] }));
+    return () => {
+      cancelled = true;
+    };
+  }, [boardId]);
+  const nreAll = nre.boardId === boardId ? nre.options : [];
+  const nreShown = nreOptionsFor(nreAll, phases, groupId, phaseId);
+  const picked = nreAll.find((o) => o.nreLineId === nreLineId) ?? null;
+  /** 換了階段之後,原本挑的那一項不在清單裡就不再歸到它(已經帶入的內容留著)。 */
+  const dropPickOutside = (nextGroupId: string, nextPhaseId: string) => {
+    if (picked && !nreOptionsFor(nreAll, phases, nextGroupId, nextPhaseId).includes(picked)) setNreLineId(null);
+  };
+
+  function pickNre(id: string) {
+    const option = nreAll.find((o) => o.nreLineId === id) ?? null;
+    setNreLineId(option?.nreLineId ?? null);
+    if (!option) return;
+    const fields = (o: ExpenseNrePrefill) => ({ title: o.title, vendor: o.vendor, purpose: o.purpose, lines: toDraftLines(o.lines) });
+    const next = applyNreOption({ title, vendor, purpose, lines }, fields(option), picked ? fields(picked) : null, subjectKeys(context.subjects[option.type]));
+    setType(option.type);
+    setTitle(next.title);
+    setVendor(next.vendor);
+    setPurpose(next.purpose);
+    setLines(next.lines);
+    if (option.phaseId) {
+      setPhaseChoice(option.phaseId);
+      setPhaseTouched(true);
+    }
+  }
+
   const amountNum = draftTotal(lines);
   const subjects = context.subjects[type];
   // 簽核順序的預告:每一關的名稱;設了「超過多少元才簽」的標出這張要不要簽。
@@ -93,7 +131,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
       groupId: groupId || null,
       itemId: initial?.itemId ?? prefill?.itemId ?? null,
       phaseId: phaseId || null,
-      nreLineId: initial ? null : (prefill?.nreLineId ?? null),
+      nreLineId,
       title,
       purpose,
       lines: fromDraftLines(lines),
@@ -153,6 +191,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
             onChange={(e) => {
               const next = e.target.value as ExpenseRequestType;
               setType(next);
+              if (picked && picked.type !== next) setNreLineId(null);
               // 換類型:不在新類型清單裡的科目清掉,請重新選。
               setLines((prev) => prev.map((l) => (l.subject && !subjectKeys(context.subjects[next]).includes(l.subject) ? { ...l, subject: "" } : l)));
             }}
@@ -172,6 +211,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
             value={boardId}
             onChange={(e) => {
               setBoardId(e.target.value);
+              setNreLineId(null);
               setGroupId("");
               setPhaseChoice("");
               setPhaseTouched(false);
@@ -187,7 +227,15 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
           </select>
         </Field>
         <Field label="階段" hint="選了階段,就由那個階段的 PMD、Project Leader 簽核;不選就看整個專案。">
-          <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className={inputClass} data-field="group">
+          <select
+            value={groupId}
+            onChange={(e) => {
+              setGroupId(e.target.value);
+              dropPickOutside(e.target.value, phaseId);
+            }}
+            className={inputClass}
+            data-field="group"
+          >
             <option value="">(整個專案)</option>
             {board?.groups.map((g) => (
               <option key={g.id} value={g.id}>
@@ -202,6 +250,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
             onChange={(e) => {
               setPhaseChoice(e.target.value);
               setPhaseTouched(true);
+              dropPickOutside(groupId, e.target.value);
             }}
             className={inputClass}
             data-field="phase"
@@ -214,6 +263,29 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
             ))}
           </select>
         </Field>
+        {nreAll.length > 0 && (
+          <div className="sm:col-span-2" data-field="nreLine">
+            <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">NRE 預算項目</span>
+            <SearchableSelect
+              options={nreShown.map((o) => ({
+                value: o.nreLineId,
+                label: `${context.typeLabels[o.type].split(" ")[0]} ${o.title}${o.lines[0]?.note ? `(${o.lines[0].note})` : ""} · ${(o.lines[0]?.amount ?? 0).toLocaleString("zh-TW")} 元`,
+                hint: o.phaseName ?? "整個專案",
+              }))}
+              value={nreLineId ?? ""}
+              onChange={pickNre}
+              emptyLabel="(不指定 NRE 項目)"
+              placeholder="(原本歸的項目不在清單裡)"
+              aria-label="NRE 預算項目"
+              className={inputClass}
+            />
+            <span className="mt-1 block text-[11px] text-neutral-400 dark:text-neutral-500">
+              {nreShown.length > 0
+                ? "這個專案 NRE 報價單上的項目(依上面選的階段篩選);挑一項會帶入類型、會計科目、子項與金額,費用就歸到這一項,帶入後可以再改。"
+                : "這個階段的 NRE 報價單沒有項目;換一個階段看看,或直接填下面的欄位。"}
+            </span>
+          </div>
+        )}
         <Field label="費用產生日期" required hint="費用預計發生的日子,核銷與預算依這一天入帳。">
           <input type="date" value={costDate} onChange={(e) => setCostDate(e.target.value)} className={inputClass} data-field="costDate" />
         </Field>
