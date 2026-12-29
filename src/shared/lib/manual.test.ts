@@ -265,6 +265,30 @@ describe("the real manual (docs/使用手冊.md)", () => {
   });
 });
 
+describe("the expense manual (docs/費用申請系統使用手冊.md)", () => {
+  const docs = path.join(process.cwd(), "docs");
+  const manual = parseManual(readFileSync(path.join(docs, "費用申請系統使用手冊.md"), "utf8"));
+
+  it("is its own manual, with chapters numbered in order and a version line", () => {
+    expect(manual.title).toBe("費用申請系統使用手冊");
+    expect(manual.version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(manual.chapters.map((c) => c.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    const pm = parseManual(readFileSync(path.join(docs, "使用手冊.md"), "utf8"));
+    expect(pm.chapters.some((c) => c.title.startsWith("費用申請"))).toBe(false);
+  });
+
+  it("shows screenshots, only references images that exist, and has distinct section anchors", () => {
+    const images = manual.chapters.flatMap((c) => manualImageNames(c.markdown));
+    expect(images.length).toBeGreaterThan(0);
+    expect(images.filter((name) => !existsSync(path.join(docs, "manual-images", name)))).toEqual([]);
+    for (const chapter of manual.chapters) {
+      expect(renderManualHtml(chapter.markdown)).not.toContain('src="manual-images/');
+      const ids = chapter.sections.map((s) => s.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+});
+
 describe("the ISSUE TRACKER manual (docs/ISSUE-TRACKER使用手冊.md)", () => {
   const docs = path.join(process.cwd(), "docs");
   const manual = parseManual(readFileSync(path.join(docs, "ISSUE-TRACKER使用手冊.md"), "utf8"));

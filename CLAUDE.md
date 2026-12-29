@@ -209,7 +209,7 @@ cutting costly mistakes on non-trivial work, not slowing down simple edits.
 | 費用申請 | `src/systems/expense/` | `src/app/(expense)/expense/*` | `src/systems/expense/CLAUDE.md` |
 | ISSUE TRACKER | `src/systems/issues/` | `src/app/(issues)/issues/*`、`src/app/api/issue-attachments/*` | `src/systems/issues/CLAUDE.md` |
 | 物料採購(請購 / 採購 / 物料管理) | `src/systems/materials/` | `src/app/(materials)/materials/*` | `src/systems/materials/CLAUDE.md` |
-| 專案管理 | 目前還在 `src/lib`、`src/components`、`src/types`(未來可搬進 `src/systems/pm/`) | `src/app/(dashboard)/*` | 手冊 `docs/使用手冊.md` 第 1–23 章 |
+| 專案管理 | 目前還在 `src/lib`、`src/components`、`src/types`(未來可搬進 `src/systems/pm/`) | `src/app/(dashboard)/*` | 手冊 `docs/使用手冊.md` |
 | 共用 | `src/shared/` | — | `src/shared/CLAUDE.md` |
 
 之後新增的系統照同樣方式:程式放 `src/systems/<名稱>/{components,lib,actions}`,路由放 `src/app/(<名稱>)/`,並在 `scripts/check-boundaries.mjs` 的 `SYSTEMS`、`eslint.config.mjs` 的 `boundaryRules()` 各加一筆,再放一份它自己的 `CLAUDE.md`。

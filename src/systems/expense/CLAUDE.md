@@ -11,7 +11,7 @@
 | Server Actions | `src/systems/expense/actions/expense.ts` |
 | 路由(Next 規定要在 `src/app`) | `src/app/(expense)/expense/*`:申請、新增、簽核、全部、專案花費總覽、設定、預算申請(`budget/*`) |
 | 資料表 | `prisma/schema.prisma` 裡的 `Expense*`(`ExpenseRequest`、`ExpenseApprovalStep`、`ExpenseTypeConfig`、`ExpenseSetting`、`ExpenseBudgetRequest`、`ExpenseBudgetStep`)與 `ExpenseStepKind` 等列舉 |
-| 使用手冊 | `docs/使用手冊.md` 第 24 章(改了要重建 PDF) |
+| 使用手冊 | `docs/費用申請系統使用手冊.md`(系統裡的 `/expense/manual`;畫面圖在 `docs/manual-images/expense-*.jpg`;改了要重建 PDF) |
 
 ## 邊界規則(`npm run lint` 會檢查)
 

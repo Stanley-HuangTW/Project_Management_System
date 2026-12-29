@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { allHelpAnchors, allIssueHelpAnchors, allMaterialsHelpAnchors, ELEMENT_TOPICS, helpTopicFor, helpTopicForElement, manualHref, MODAL_HELP, systemBaseOf } from "./helpTopics";
+import { allExpenseHelpAnchors, allHelpAnchors, allIssueHelpAnchors, allMaterialsHelpAnchors, ELEMENT_TOPICS, helpTopicFor, helpTopicForElement, manualHref, MODAL_HELP, systemBaseOf } from "./helpTopics";
 import { parseManual } from "./manual";
 
 describe("helpTopicFor", () => {
@@ -195,6 +195,32 @@ describe("物料採購系統的說明對到它自己的手冊", () => {
   });
   it("選取元素:物料採購系統沒有登記元素對應,退回整個畫面", () => {
     expect(helpTopicForElement(() => true, true, "/materials")).toBeNull();
+  });
+});
+
+describe("費用申請系統的「?」開它自己的手冊", () => {
+  it("各畫面對到章節;/expense/<單> 是申請單頁", () => {
+    expect(helpTopicFor("/expense", null, false)).toMatchObject({ label: "費用申請:我的申請", anchor: "s-2-5" });
+    expect(helpTopicFor("/expense/new?nreLineId=abc", null, false).anchor).toBe("ch-2");
+    expect(helpTopicFor("/expense/approvals", null, false).anchor).toBe("ch-3");
+    expect(helpTopicFor("/expense/cmxy9jo6m0001169g3t8ccbf7", null, false)).toMatchObject({ label: "費用申請:申請單", anchor: "ch-4" });
+    expect(helpTopicFor("/expense/cmxy9jo6m0001169g3t8ccbf7/edit", null, false).anchor).toBe("s-2-5");
+    expect(helpTopicFor("/expense/budget/new", null, false).anchor).toBe("ch-6");
+    expect(helpTopicFor("/expense/manual", null, false).anchor).toBe("");
+  });
+
+  it("手冊連結留在費用申請系統裡;/expensex 不算;選取元素退回整個畫面", () => {
+    expect(systemBaseOf("/expense/new")).toBe("/expense");
+    expect(systemBaseOf("/expensex")).toBe("");
+    expect(manualHref("ch-3", "/expense")).toBe("/expense/manual#ch-3");
+    expect(helpTopicForElement(() => true, true, "/expense")).toBeNull();
+  });
+
+  const manual = parseManual(readFileSync(path.join(process.cwd(), "docs", "費用申請系統使用手冊.md"), "utf8"));
+  const ids = new Set(manual.chapters.flatMap((c) => [c.id, ...c.sections.map((s) => s.id)]));
+
+  it("對到的錨點都在手冊裡", () => {
+    expect(allExpenseHelpAnchors().filter((a) => !ids.has(a))).toEqual([]);
   });
 });
 

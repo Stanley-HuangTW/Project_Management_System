@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardCheck, FilePlus2, Landmark, FolderKanban, LifeBuoy, ListChecks, ListTree, Package, PiggyBank, Receipt, Settings2 } from "lucide-react";
+import { BookOpen, ClipboardCheck, FilePlus2, Landmark, FolderKanban, LifeBuoy, ListChecks, ListTree, Package, PiggyBank, Receipt, Settings2 } from "lucide-react";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { NotificationBell } from "@/shared/components/notifications/NotificationBell";
 import { ProfileModal } from "@/shared/components/sidebar/ProfileModal";
@@ -83,6 +83,9 @@ export function ExpenseSidebar({
             </Link>
           </>
         )}
+        <Link href="/expense/manual" className={link(pathname.startsWith("/expense/manual"))} data-testid="expense-manual-link">
+          <BookOpen size={15} /> <span className="whitespace-nowrap">使用手冊</span>
+        </Link>
       </nav>
 
       <div className="border-t border-neutral-200 px-4 py-3 dark:border-neutral-700">

@@ -2,8 +2,9 @@
  * 「說明與問題回報」按鈕:使用者在哪個畫面,就開使用手冊的哪一章。純函式,不碰畫面與資料庫。
  *
  * 錨點跟手冊網頁版一致:章是 ch-編號,小節是 s-編號(11.3b → s-11-3b),見 manual.ts。
- * 兩個系統各有自己的手冊(專案管理系統:docs/使用手冊.md;ISSUE TRACKER:docs/ISSUE-TRACKER使用手冊.md),
- * 說明對應也分兩套:/issues 底下的畫面查 ISSUE_* 那幾張表,其他查專案管理系統的表。
+ * 每個系統各有自己的手冊(專案管理系統:docs/使用手冊.md;費用申請:docs/費用申請系統使用手冊.md;
+ * ISSUE TRACKER:docs/ISSUE-TRACKER使用手冊.md;物料採購:docs/物料採購系統使用手冊.md),
+ * 說明對應也分開:/expense、/issues、/materials 底下的畫面查各自的表,其他查專案管理系統的表。
  * helpTopics.test.ts 會拿真的手冊檢查每一個錨點都還在——手冊改章節編號,這裡沒跟著改,測試會擋下來。
  */
 
@@ -73,8 +74,8 @@ const BOARD_PREFIX = "board:";
 const ISSUE_CASE_TOPIC: HelpTopic = { label: "ISSUE TRACKER:案件頁", anchor: "ch-3" };
 const ISSUE_FALLBACK: HelpTopic = { label: "認識 ISSUE TRACKER", anchor: "ch-1" };
 
-/** 網址前綴:"" 專案管理系統(費用申請是它的一章)、"/issues" ISSUE TRACKER、"/materials" 物料採購系統。每個前綴對應自己的手冊。 */
-export type SystemBase = "" | "/issues" | "/materials";
+/** 網址前綴:"" 專案管理系統、"/expense" 費用申請系統、"/issues" ISSUE TRACKER、"/materials" 物料採購系統。每個前綴對應自己的手冊。 */
+export type SystemBase = "" | "/expense" | "/issues" | "/materials";
 
 /** ISSUE TRACKER 畫面上「選取元素」對應的章節(含兩個系統共用的頁面,那些頁面的說明寫在 ISSUE TRACKER 手冊自己的章節)。 */
 export const ISSUE_ELEMENT_TOPICS: [selector: string, topic: HelpTopic][] = [
@@ -132,6 +133,20 @@ const MATERIALS_DETAIL_TOPIC: HelpTopic = { label: "物料採購:備料申請詳
 const MATERIALS_EDIT_TOPIC: HelpTopic = { label: "物料採購:修改備料申請草稿", anchor: "s-2-1" };
 const MATERIALS_FALLBACK: HelpTopic = { label: "認識物料採購系統", anchor: "ch-1" };
 
+/** 費用申請系統的路徑 → 主題(它自己的手冊:docs/費用申請系統使用手冊.md),長的前綴排前面。/expense/<單> 的申請單頁在 resolve() 裡另外處理。 */
+const EXPENSE_ROUTES: [prefix: string, topic: HelpTopic][] = [
+  ["/expense/manual", { label: "使用手冊", anchor: "" }],
+  ["/expense/new", { label: "費用申請:新增申請", anchor: "ch-2" }],
+  ["/expense/approvals", { label: "費用申請:待我簽核", anchor: "ch-3" }],
+  ["/expense/projects", { label: "費用申請:專案花費", anchor: "ch-5" }],
+  ["/expense/budget", { label: "費用申請:預算申請", anchor: "ch-6" }],
+  ["/expense/settings", { label: "費用申請:簽核設定", anchor: "ch-7" }],
+  ["/expense/all", { label: "費用申請:全部申請", anchor: "ch-7" }],
+  ["/expense", { label: "費用申請:我的申請", anchor: "s-2-5" }],
+];
+const EXPENSE_DETAIL_TOPIC: HelpTopic = { label: "費用申請:申請單", anchor: "ch-4" };
+const EXPENSE_FALLBACK: HelpTopic = { label: "認識費用申請系統", anchor: "ch-1" };
+
 /** 路徑 → 主題,長的前綴排前面。 */
 const ROUTES: [prefix: string, topic: HelpTopic][] = [
   // 登入後的選系統頁與無權限頁:說明在「登入」那一節。
@@ -181,6 +196,13 @@ function resolve(pathname: string, hint: string | null | undefined): HelpTopic {
     if (issueRoute && issueRoute[0] === "/issues" && /^\/issues\/[^/]+$/.test(path)) return ISSUE_CASE_TOPIC;
     return issueRoute?.[1] ?? ISSUE_FALLBACK;
   }
+  if (systemBaseOf(path) === "/expense") {
+    const known = EXPENSE_ROUTES.find(([prefix]) => startsWithSegment(path, prefix));
+    // 已知的頁面名稱優先;其他 /expense/<單 id> 是申請單頁(進度、簽核、核銷)。
+    if (known && known[0] !== "/expense") return known[1];
+    if (/^\/expense\/[^/]+$/.test(path)) return EXPENSE_DETAIL_TOPIC;
+    return known?.[1] ?? EXPENSE_FALLBACK;
+  }
   if (systemBaseOf(path) === "/materials") {
     const known = MATERIALS_ROUTES.find(([prefix]) => startsWithSegment(path, prefix));
     // 已知的頁面名稱(料號、廠商…)優先;其他 /materials/<單 id> 是備料申請詳細頁,/materials/<單 id>/edit 是修改草稿。
@@ -203,8 +225,8 @@ function resolve(pathname: string, hint: string | null | undefined): HelpTopic {
  * (畫面那一端用 element.closest)。沒有符合的回 null,呼叫端退回整個畫面的章節。
  */
 export function helpTopicForElement(matches: (selector: string) => boolean, isAdmin: boolean, base: SystemBase = ""): HelpTopic | null {
-  // 物料採購系統目前沒有登記「選取元素」的對應,退回整個畫面的章節。
-  if (base === "/materials") return null;
+  // 費用申請、物料採購系統目前沒有登記「選取元素」的對應,退回整個畫面的章節。
+  if (base === "/expense" || base === "/materials") return null;
   for (const [selector, topic] of base === "/issues" ? ISSUE_ELEMENT_TOPICS : ELEMENT_TOPICS) {
     if (!matches(selector)) continue;
     return topic.adminOnly && !isAdmin ? { label: topic.label, anchor: "" } : topic;
@@ -217,12 +239,13 @@ export function helpTopicForElement(matches: (selector: string) => boolean, isAd
  * 其他(專案管理系統)沒有前綴。
  */
 export function systemBaseOf(pathname: string): SystemBase {
+  if (pathname === "/expense" || pathname.startsWith("/expense/")) return "/expense";
   if (pathname === "/issues" || pathname.startsWith("/issues/")) return "/issues";
   if (pathname === "/materials" || pathname.startsWith("/materials/")) return "/materials";
   return "";
 }
 
-/** 手冊網頁的連結:有錨點就跳到那一章 / 小節。base 是系統的網址前綴(見 systemBaseOf),兩個系統各有自己的手冊。 */
+/** 手冊網頁的連結:有錨點就跳到那一章 / 小節。base 是系統的網址前綴(見 systemBaseOf),每個系統有自己的手冊。 */
 export function manualHref(anchor: string, base: SystemBase = ""): string {
   return anchor ? `${base}/manual#${anchor}` : `${base}/manual`;
 }
@@ -231,6 +254,11 @@ export function manualHref(anchor: string, base: SystemBase = ""): string {
 /** 物料採購系統的說明會開到的所有錨點(測試拿去對手冊)。 */
 export function allMaterialsHelpAnchors(): string[] {
   const topics = [...MATERIALS_ROUTES.map(([, t]) => t), MATERIALS_DETAIL_TOPIC, MATERIALS_EDIT_TOPIC, MATERIALS_FALLBACK];
+  return [...new Set(topics.map((t) => t.anchor).filter(Boolean))];
+}
+
+export function allExpenseHelpAnchors(): string[] {
+  const topics = [...EXPENSE_ROUTES.map(([, t]) => t), EXPENSE_DETAIL_TOPIC, EXPENSE_FALLBACK];
   return [...new Set(topics.map((t) => t.anchor).filter(Boolean))];
 }
 

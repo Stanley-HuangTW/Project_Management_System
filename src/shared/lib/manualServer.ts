@@ -3,10 +3,11 @@ import path from "path";
 import { parseManual, renderManualHtml, type Manual } from "@/shared/lib/manual";
 
 const DOCS_DIR = path.join(process.cwd(), "docs");
-/** 各系統自己的手冊:專案管理系統(pm,費用申請是它的一章)、ISSUE TRACKER(issues)、物料採購系統(materials)。 */
-export type ManualKind = "pm" | "issues" | "materials";
+/** 各系統自己的手冊:專案管理系統(pm)、費用申請系統(expense)、ISSUE TRACKER(issues)、物料採購系統(materials)。 */
+export type ManualKind = "pm" | "expense" | "issues" | "materials";
 const MANUAL_FILES: Record<ManualKind, string> = {
   pm: path.join(DOCS_DIR, "使用手冊.md"),
+  expense: path.join(DOCS_DIR, "費用申請系統使用手冊.md"),
   issues: path.join(DOCS_DIR, "ISSUE-TRACKER使用手冊.md"),
   materials: path.join(DOCS_DIR, "物料採購系統使用手冊.md"),
 };

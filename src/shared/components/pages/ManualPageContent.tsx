@@ -76,7 +76,7 @@ export async function ManualPageContent({ base, q = "", kind = "pm" }: { base: s
             <p className="mt-2">{loaded.manual.versionNotes}</p>
           </details>
         )}
-        {kind !== "materials" && (
+        {(kind === "pm" || kind === "issues") && (
         <Link
           href={`${base}/manual/tour`}
           data-manual-tour-link
