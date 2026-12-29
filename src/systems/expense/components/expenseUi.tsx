@@ -3,6 +3,7 @@ import { Check, Circle, Clock, Pencil, X } from "lucide-react";
 import { EXPENSE_STATUS_LABELS, signerWithVia, type ExpenseRequestStatus } from "@/systems/expense/lib/expense";
 import type { ExpenseRequestDto } from "@/systems/expense/actions/expense";
 import { sumLines, type ExpenseLine } from "@/systems/expense/lib/expense";
+import { taipeiDateTime } from "@/shared/lib/taipeiDateTime";
 
 export const money = (n: number) => `${n.toLocaleString("zh-TW")} 元`;
 
@@ -41,7 +42,7 @@ export function StepProgress({ steps, status }: { steps: ExpenseRequestDto["step
                 ? "bg-amber-100 text-amber-800 ring-1 ring-amber-300 dark:bg-amber-900/40 dark:text-amber-200 dark:ring-amber-700"
                 : "bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400";
         const word = state === "approved" ? "已簽" : state === "rejected" ? "退回" : state === "current" ? "簽核中" : "待簽";
-        const who = s.decision ? `${signerWithVia(s.decidedByName, s.viaName)}${s.decidedAt ? ` ${s.decidedAt.slice(0, 16).replace("T", " ")}` : ""}` : `等 ${s.approverNames.join("、")}`;
+        const who = s.decision ? `${signerWithVia(s.decidedByName, s.viaName)}${s.decidedAt ? ` ${taipeiDateTime(s.decidedAt).slice(0, 16)}` : ""}` : `等 ${s.approverNames.join("、")}`;
         return (
           <li key={s.order} data-step-state={state} title={`第 ${s.order} 關 ${name}:${word}(${who})`} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium ${tone}`}>
             {state === "approved" ? <Check size={11} /> : state === "rejected" ? <X size={11} /> : state === "current" ? <Clock size={11} /> : <Circle size={10} />}
@@ -142,7 +143,7 @@ export function ExpenseSteps({ request }: { request: Pick<ExpenseRequestDto, "st
             <div className="text-neutral-800 dark:text-neutral-100">
               第 {s.order} 關 · {s.kindLabel}
               <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400">
-                {s.decision ? `${signerWithVia(s.decidedByName, s.viaName)} ${s.decision === "APPROVED" ? "核准" : "退回"}${s.decidedAt ? `(${s.decidedAt.slice(0, 16).replace("T", " ")})` : ""}` : `等 ${s.approverNames.join("、")}`}
+                {s.decision ? `${signerWithVia(s.decidedByName, s.viaName)} ${s.decision === "APPROVED" ? "核准" : "退回"}${s.decidedAt ? `(${taipeiDateTime(s.decidedAt).slice(0, 16)})` : ""}` : `等 ${s.approverNames.join("、")}`}
               </span>
             </div>
             {s.comment && <div className="text-xs text-neutral-500 dark:text-neutral-400">備註:{s.comment}</div>}
@@ -249,14 +250,14 @@ export function ExpenseStages({ request: r }: { request: ExpenseRequestDto }) {
           <>
             <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">
               費用已經發生,實際發生日 {r.actualDate}
-              {r.settledAt ? `,核銷時間 ${r.settledAt.slice(0, 16).replace("T", " ")}` : ""}。
+              {r.settledAt ? `,核銷時間 ${taipeiDateTime(r.settledAt).slice(0, 16)}` : ""}。
             </p>
             <LinesTable lines={r.actualLines} total={r.actualAmount ?? 0} totalLabel="實際合計" />
             {diff !== 0 && <p className={`mt-2 text-xs ${diff > 0 ? "text-red-600" : "text-green-700"}`}>比預估的{diff > 0 ? "多" : "少"} {Math.abs(diff).toLocaleString("zh-TW")} 元</p>}
             {r.settlementNote && <p className="mt-2 whitespace-pre-wrap break-words text-xs text-neutral-500 dark:text-neutral-400">說明:{r.settlementNote}</p>}
             {r.settleDecidedByName && diff > 0 && (
               <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400" data-settle-reapproved>
-                超過預估的部分已由 {signerWithVia(r.settleDecidedByName, r.settleViaName)} 再次同意{r.settleDecidedAt ? `(${r.settleDecidedAt.slice(0, 16).replace("T", " ")})` : ""}{r.settleComment ? `:${r.settleComment}` : ""}
+                超過預估的部分已由 {signerWithVia(r.settleDecidedByName, r.settleViaName)} 再次同意{r.settleDecidedAt ? `(${taipeiDateTime(r.settleDecidedAt).slice(0, 16)})` : ""}{r.settleComment ? `:${r.settleComment}` : ""}
               </p>
             )}
           </>

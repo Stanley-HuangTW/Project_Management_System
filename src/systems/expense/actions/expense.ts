@@ -25,6 +25,7 @@ import { asPickerUser } from "@/shared/lib/suspension";
 import { DEFAULT_CATEGORY_INFO, MAX_CATEGORY_DETAIL, MAX_CATEGORY_NAME } from "@/shared/lib/expenseSubjects";
 import { NRE_CATEGORIES_OF_EXPENSE_TYPE, expenseTypeOfNreCategory, type NreSubItemInfo } from "@/shared/lib/nreSubItems";
 import { checkPhaseBudget, phaseBudgetWarning, type PhaseBudgetCheck } from "@/systems/expense/lib/expensePhaseBudget";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import {
   EXPENSE_CATEGORY_INFO,
   EXPENSE_TYPES,
@@ -570,7 +571,7 @@ const nreLineSelect = { id: true, boardId: true, phaseId: true, category: true, 
 /** NRE 報價列 → 新增申請的預填內容;研發人力那種不能在費用申請裡申請的類別不列。 */
 async function nrePrefills(lines: Prisma.NreLineGetPayload<{ select: typeof nreLineSelect }>[]): Promise<ExpenseNrePrefill[]> {
   const [groupOfItem, subjectsByType] = await Promise.all([groupIdsOfItems(lines.map((l) => l.phase?.itemId ?? null)), loadTypeSubjects()]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = taipeiTodayIso();
   return lines.flatMap((line) => {
     const type = NRE_TO_EXPENSE_TYPE[line.category];
     if (!type) return [];
@@ -1029,7 +1030,7 @@ export async function decideExpenseSettlement(id: string, decision: "APPROVED" |
       const booked = await bookSettlement(
         tx,
         req,
-        { actualAmount, actualLines: normalizeLines(req.actualLines), actualDate: req.actualDate ?? new Date().toISOString().slice(0, 10), note: req.settlementNote },
+        { actualAmount, actualLines: normalizeLines(req.actualLines), actualDate: req.actualDate ?? taipeiTodayIso(), note: req.settlementNote },
         decided
       );
       return booked.error ? booked : { req: info };

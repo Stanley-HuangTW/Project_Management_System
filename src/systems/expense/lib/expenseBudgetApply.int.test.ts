@@ -36,6 +36,18 @@ describe.skipIf(!url)("預算申請單手動設定寫進核准預算(整合)", (
     expect(b.map((r) => [r.phaseId, r.category, r.amount])).toEqual([["ip1", "TOOLING", 777], ["ip1", "TRAVEL", 80000], ["ip2", "TRAVEL", 9000]]);
   });
 
+  it("同一張單上 NRE 報價先帶進同一階段同一類:手動設定不蓋掉它,核准結果 = 簽核單上的合計", async () => {
+    // EVT2 的物料設備-測試原本 0;同一張單:NRE 報價 +150,000(applyApprovedBudget 先寫)、手動設定 0 → 60,000。
+    await prisma.budget.create({ data: { phaseId: "ip2", category: "OTHER", amount: 150000 } });
+    await prisma.$transaction((tx) => applyManualBudgetLines(tx, [line({ phaseId: "ip2", label: "I02 物料設備-測試", amount: 60000, previous: 0 })], "EB-10001", "iu1"));
+    const row = () => prisma.budget.findUnique({ where: { phaseId_category: { phaseId: "ip2", category: "OTHER" } } });
+    expect((await row())!.amount).toBe(210000);
+    // 手動改成 0(只拿掉手動那一份 60,000),NRE 的 150,000 留著。
+    await prisma.$transaction((tx) => applyManualBudgetLines(tx, [line({ phaseId: "ip2", label: "I02 物料設備-測試", amount: 0, previous: 60000 })], "EB-10002", "iu1"));
+    expect((await row())!.amount).toBe(150000);
+    await prisma.budget.deleteMany({ where: { phaseId: "ip2", category: "OTHER" } });
+  });
+
   it("階段預算對照:階段對應的工作項與它底下的帳算進階段;別的工作項、已結清的承諾、人力不算", async () => {
     await prisma.group.create({ data: { id: "ig1", boardId: "ib1", name: "分組" } });
     await prisma.item.createMany({

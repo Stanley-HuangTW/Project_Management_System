@@ -16,6 +16,12 @@ export const MANUAL_BUDGET_CATEGORIES = ["TRAVEL", "OTHER"] as const;
 export type ManualBudgetCategory = (typeof MANUAL_BUDGET_CATEGORIES)[number];
 export const MANUAL_BUDGET_LABELS: Record<ManualBudgetCategory, string> = { TRAVEL: "I05 出差費用", OTHER: "I02 物料設備-測試" };
 
+/** 這次清單裡的 NRE 報價在這一格(階段 × 手動類別)的增減:核准時跟手動設定的金額相加,畫面上要讓申請人看到。 */
+export function nreDeltaFor(lines: BudgetLine[], phaseId: string, category: ManualBudgetCategory): number {
+  const code = MANUAL_BUDGET_LABELS[category].split(" ")[0];
+  return budgetLinesTotal(lines.filter((l) => l.source === "NRE" && l.phaseId === phaseId && l.label.startsWith(`${code} `)));
+}
+
 /** 手動設定列的標籤屬於哪一類。只比名稱、不比前面的代碼:改代碼之前送出、還在簽核的單(「E 出差費用」)也要認得。 */
 export function manualCategoryOfLabel(label: string): ManualBudgetCategory | null {
   const bare = (l: string) => l.slice(l.indexOf(" ") + 1);

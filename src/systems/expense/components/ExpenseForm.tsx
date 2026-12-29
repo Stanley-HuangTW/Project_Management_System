@@ -17,6 +17,7 @@ import {
 } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { ExpenseLinesEditor, applyNreOption, draftTotal, fromDraftLines, keepSubItem, nreMatchesLines, nreOptionsFor, toDraftLines, type DraftLine } from "@/systems/expense/components/ExpenseLinesEditor";
+import { taipeiTodayIso } from "@/shared/lib/timesheet";
 
 const inputClass =
   "w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
@@ -38,7 +39,7 @@ function Field({ label, hint, required, children }: { label: string; hint?: stri
 export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFormContext; initial?: ExpenseRequestDto; prefill?: ExpenseNrePrefill }) {
   const router = useRouter();
   const { notify, confirm } = useDialogs();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = taipeiTodayIso();
   const [busy, setBusy] = useState(false);
   const [type, setType] = useState<ExpenseRequestType>(initial?.type ?? prefill?.type ?? "TRAVEL");
   const [boardId, setBoardId] = useState(initial?.boardId ?? prefill?.boardId ?? context.boards[0]?.id ?? "");

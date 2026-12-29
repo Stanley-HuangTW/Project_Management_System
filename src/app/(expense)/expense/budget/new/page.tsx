@@ -71,7 +71,7 @@ export default async function NewExpenseBudgetPage({ searchParams }: { searchPar
               ))}
             </div>
           )}
-          <ExpenseBudgetForm boardId={draft.boardId} disabled={draft.problems.length > 0} total={draft.total} cells={draft.manualCells} hasAutoLines={draft.lines.length > 0} />
+          <ExpenseBudgetForm boardId={draft.boardId} disabled={draft.problems.length > 0} total={draft.total} cells={draft.manualCells} lines={draft.lines} />
         </>
       )}
     </div>

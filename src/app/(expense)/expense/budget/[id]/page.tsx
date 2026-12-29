@@ -5,6 +5,7 @@ import { BudgetLinesTable } from "@/systems/expense/components/ExpenseBudgetView
 import { ExpenseBudgetActions } from "@/systems/expense/components/ExpenseBudgetActions";
 import { ExpenseBudgetExportButton } from "@/systems/expense/components/ExpenseBudgetExportButton";
 import { ExpenseSteps, StatusBadge } from "@/systems/expense/components/expenseUi";
+import { taipeiDateTime } from "@/shared/lib/taipeiDateTime";
 
 /** 一張專案預算申請單:明細(送出當下的快照)、簽核紀錄、動作。 */
 export default async function ExpenseBudgetDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -24,7 +25,7 @@ export default async function ExpenseBudgetDetailPage({ params }: { params: Prom
           <StatusBadge status={request.status} />
         </div>
         <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          專案預算申請 · {request.applicantName ?? "—"} · {request.submittedAt.slice(0, 16).replace("T", " ")}
+          專案預算申請 · {request.applicantName ?? "—"} · {taipeiDateTime(request.submittedAt).slice(0, 16)}
           {request.status === "APPROVED" && " · 已帶入專案的核准預算"}
         </p>
       </div>

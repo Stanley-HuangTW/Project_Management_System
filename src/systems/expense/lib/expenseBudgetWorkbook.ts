@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { addLogoToTitleBand } from "@/shared/lib/xlsxLogo";
 import { EXPENSE_STATUS_LABELS, signerWithVia, type ExpenseRequestStatus } from "@/systems/expense/lib/expense";
 import { budgetLinesTotal, lineDelta, type BudgetLine } from "@/systems/expense/lib/expenseBudget";
+import { taipeiDateTime } from "@/shared/lib/taipeiDateTime";
 
 /**
  * 專案預算申請單的「匯出 Excel」:一張單一個檔案、一個工作表,橫向 A4 一頁寬,印出來請主管紙筆簽核。
@@ -43,7 +44,7 @@ const PHASE_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: {
 const THIN = { style: "thin", color: { argb: "FF9CA3AF" } } as const;
 const BOX: Partial<ExcelJS.Borders> = { top: THIN, bottom: THIN, left: THIN, right: THIN };
 
-const minutes = (iso: string) => iso.slice(0, 16).replace("T", " ");
+const minutes = (iso: string) => taipeiDateTime(iso).slice(0, 16);
 
 /** 簽核關卡在系統上的狀態文字,例如「陳總經理 核准 2026-12-17 10:30」、「等 吳PMD」。 */
 export function stepStatusText(s: Pick<BudgetWorkbookStep, "decision" | "decidedByName" | "decidedAt" | "approverNames" | "viaName">): string {
