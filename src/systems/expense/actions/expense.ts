@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import type { CostCategory, GroupRole, Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { accessibleBoardWhere, requireBoardAccess } from "@/shared/lib/boardAccess";
-import { canViewBudgetOn } from "@/lib/budgetAccessServer";
+import { budgetViewableBoardIds, canViewBudgetOn } from "@/lib/budgetAccessServer";
+import type { SessionPayload } from "@/shared/lib/jwt";
 import { logAudit } from "@/shared/lib/activityLog";
 import { notifyApproval } from "@/shared/lib/notify";
 import { UserError } from "@/shared/lib/userError";
@@ -147,6 +148,8 @@ export type ExpenseRequestDto = {
   groupName: string | null;
   /** 歸到哪一列 NRE 報價(沒有就是 null)。 */
   nreLineId: string | null;
+  /** 那一列報價現在的內容;amount 只給看得到這個專案預算金額的人。nreLineId 有值而這裡是 null = 那一列已經不在報價單上。 */
+  nreItem: { title: string; subItem: string | null; phaseName: string | null; amount: number | null } | null;
   itemId: string | null;
   itemName: string | null;
   category: CostCategory;
@@ -230,6 +233,17 @@ async function toDtos(
   const phaseNameOf = new Map(phases.map((p) => [p.id, p.name]));
   const categoryInfo = await loadCategoryInfo();
   const isAdmin = viewer.role === "ADMIN";
+  const nreIds = [...new Set(rows.flatMap((r) => (r.nreLineId ? [r.nreLineId] : [])))];
+  const nreLines = nreIds.length
+    ? await prisma.nreLine.findMany({ where: { id: { in: nreIds } }, select: { id: true, boardId: true, description: true, amount: true, subItem: { select: { name: true } }, phase: { select: { name: true } } } })
+    : [];
+  const nreLineOf = new Map(nreLines.map((l) => [l.id, l]));
+  const moneyBoards = await budgetViewableBoardIds([...new Set(nreLines.map((l) => l.boardId))], viewer as SessionPayload);
+  const nreItemOf = (nreLineId: string | null, boardId: string): ExpenseRequestDto["nreItem"] => {
+    const line = nreLineId ? nreLineOf.get(nreLineId) : undefined;
+    if (!line || line.boardId !== boardId) return null;
+    return { title: line.description, subItem: line.subItem?.name ?? null, phaseName: line.phase?.name ?? null, amount: moneyBoards.has(boardId) ? line.amount : null };
+  };
   return rows.map((r) => {
     const steps: ExpenseStepDto[] = r.steps.map((s) => ({
       order: s.order,
@@ -259,6 +273,7 @@ async function toDtos(
       boardName: r.board.name,
       groupId: r.groupId,
       nreLineId: r.nreLineId,
+      nreItem: nreItemOf(r.nreLineId, r.boardId),
       groupName: r.group?.name ?? null,
       itemId: r.itemId,
       itemName: r.item?.name ?? null,

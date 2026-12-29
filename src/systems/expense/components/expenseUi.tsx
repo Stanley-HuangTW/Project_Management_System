@@ -154,6 +154,14 @@ export function ExpenseSteps({ request }: { request: Pick<ExpenseRequestDto, "st
 }
 
 /** 申請內容(唯讀)。 */
+/** 「歸到哪個 NRE 項目」那一行的文字。 */
+export function nreItemText(r: Pick<ExpenseRequestDto, "nreLineId" | "nreItem">): string {
+  if (!r.nreLineId) return "未指定(只掛到大項)";
+  if (!r.nreItem) return "原本歸的項目已經不在 NRE 報價單上";
+  const { title, subItem, phaseName, amount } = r.nreItem;
+  return `${title}${subItem ? `(${subItem})` : ""} · ${phaseName ?? "整個專案"}${amount !== null ? ` · 報價 ${money(amount)}` : ""}`;
+}
+
 export function ExpenseFacts({ request: r }: { request: ExpenseRequestDto }) {
   const row = (label: string, value: string | null) =>
     value ? (
@@ -170,6 +178,7 @@ export function ExpenseFacts({ request: r }: { request: ExpenseRequestDto }) {
       {row("階段", r.groupName)}
       {row("預算階段", r.phaseName)}
       {row("工作項", r.itemName)}
+      {row("NRE 項目", nreItemText(r))}
       {r.type === "TRAVEL" && row("出差期間", r.startDate && r.endDate ? `${r.startDate} ~ ${r.endDate}` : null)}
       {r.type === "TRAVEL" && row("出差地點", r.destination)}
       {row("廠商", r.vendor)}

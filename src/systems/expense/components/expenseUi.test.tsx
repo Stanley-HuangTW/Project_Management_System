@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ExpenseStages, ExpenseTable, StepProgress } from "./expenseUi";
+import { ExpenseStages, ExpenseTable, StepProgress, nreItemText } from "./expenseUi";
 import { applySubItem, subItemsForSubject } from "./ExpenseLinesEditor";
 import type { ExpenseRequestDto } from "@/systems/expense/actions/expense";
 
@@ -121,5 +121,16 @@ describe("費用的兩個階段", () => {
     expect(out).toContain("費用已經發生");
     expect(out).toContain("1,500");
     expect(out).toContain("比預估的多 500 元");
+  });
+});
+
+describe("申請單詳情的 NRE 項目", () => {
+  const item = { title: "PCB 打樣", subItem: "PCB 製作", phaseName: "EVT1", amount: 100000 };
+
+  it("沒指定、指定(看得到 / 看不到金額)、原本的項目不在了", () => {
+    expect(nreItemText({ nreLineId: null, nreItem: null })).toBe("未指定(只掛到大項)");
+    expect(nreItemText({ nreLineId: "n1", nreItem: item })).toBe("PCB 打樣(PCB 製作) · EVT1 · 報價 100,000 元");
+    expect(nreItemText({ nreLineId: "n1", nreItem: { ...item, subItem: null, phaseName: null, amount: null } })).toBe("PCB 打樣 · 整個專案");
+    expect(nreItemText({ nreLineId: "n1", nreItem: null })).toBe("原本歸的項目已經不在 NRE 報價單上");
   });
 });
