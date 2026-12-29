@@ -41,7 +41,10 @@ export function BomColumnFilter({
   sort = null,
   onSort,
   sortable = true,
+  sortHint = "只排同一層的列,子項目仍跟著它的上層。空白的排最後。",
 }: {
+  /** 排序按鈕下面那一行說明。 */
+  sortHint?: string;
   /** 這個欄位現在的排序方向;沒有排序是 null。 */
   sort?: SortDir | null;
   /** 設定排序(再按一次同一個方向就取消);不給就沒有排序區。 */
@@ -116,7 +119,7 @@ export function BomColumnFilter({
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-neutral-400 dark:text-neutral-500">只排同一層的列,子項目仍跟著它的上層。空白的排最後。</p>
+              <p className="text-[11px] text-neutral-400 dark:text-neutral-500">{sortHint}</p>
             </div>
           )}
 

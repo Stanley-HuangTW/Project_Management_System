@@ -25,6 +25,9 @@ import {
   REVIEW_TARGET_LABELS,
   isResolvedRiskStatus,
 } from "@/shared/lib/riskRegister";
+import { BomColumnFilter } from "@/components/budget/BomColumnFilter";
+import { isFilterActive } from "@/lib/bomFilter";
+import { RISK_COLUMNS, filterAndSortRisks, riskFilterOptions, type RiskColumnKey, type RiskFilters, type RiskSort } from "@/lib/riskTable";
 import { riskEmv, summarizeEmv, resolveProbability, PROBABILITY_BY_LEVEL } from "@/lib/riskEmv";
 import { WRITE_FIELD_LABELS, type WriteField } from "@/shared/lib/mantisMapping";
 import { formatMoney } from "@/lib/cost";
@@ -103,6 +106,9 @@ export function BoardRisks({
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string | null; input: RiskInput } | null>(null);
   const [showClosed, setShowClosed] = useState(false);
+  // 表頭的欄位篩選與排序;沒指定排序時照分數高低(已結案沉底)。
+  const [columnFilters, setColumnFilters] = useState<RiskFilters>({});
+  const [columnSort, setColumnSort] = useState<RiskSort | null>(null);
   const today = taipeiClock(new Date()).date;
   const [source, setSource] = useState<"all" | "manual" | "mantis">("all");
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("content");
@@ -274,9 +280,30 @@ export function BoardRisks({
   }
 
   const hasMantis = risks.some((r) => r.mantis);
-  const sorted = sortRisks(risks)
-    .filter((r) => showClosed || !isResolvedRiskStatus(r.status))
-    .filter((r) => source === "all" || (source === "mantis" ? !!r.mantis : !r.mantis));
+  const bySource = sortRisks(risks).filter((r) => source === "all" || (source === "mantis" ? !!r.mantis : !r.mantis));
+  // 有用「狀態」篩選就照挑的狀態顯示,不再受「顯示已結案」限制。
+  const listed = bySource.filter((r) => showClosed || isFilterActive(columnFilters.status) || !isResolvedRiskStatus(r.status));
+  const sorted = filterAndSortRisks(listed, columnFilters, columnSort);
+  const filtering = Object.values(columnFilters).some(isFilterActive);
+  const header = (key: RiskColumnKey, className: string, title?: string) => {
+    const column = RISK_COLUMNS[key];
+    return (
+      <th className={`${className} whitespace-nowrap font-medium`} title={title}>
+        {column.label}
+        <BomColumnFilter
+          colKey={key}
+          label={column.label}
+          kind={column.kind}
+          value={columnFilters[key]}
+          options={column.kind === "values" ? riskFilterOptions(key === "status" ? bySource : listed, key) : undefined}
+          onChange={(next) => setColumnFilters((prev) => ({ ...prev, [key]: next }))}
+          sort={columnSort?.key === key ? columnSort.dir : null}
+          onSort={(dir) => setColumnSort(dir ? { key, dir } : null)}
+          sortHint="空白的排最後;再按一次同一個方向就取消。"
+        />
+      </th>
+    );
+  };
   const openCount = risks.filter((r) => !isResolvedRiskStatus(r.status)).length;
   const highCount = risks.filter(
     (r) => !isResolvedRiskStatus(r.status) && riskBand(riskScore(r.probability, r.impact)).key === "critical"
@@ -382,27 +409,44 @@ export function BoardRisks({
 
       {loading ? (
         <p className="text-sm text-neutral-400 dark:text-neutral-500">載入中...</p>
-      ) : sorted.length === 0 ? (
+      ) : sorted.length === 0 && !filtering ? (
         <p className="rounded-md border border-dashed border-neutral-200 dark:border-neutral-700 py-10 text-center text-sm text-neutral-400 dark:text-neutral-500">
           還沒有紀錄。NUDD 會議上談到的風險與議題,記在這裡才追得下去。
         </p>
       ) : (
+<>
+        {(filtering || columnSort) && (
+          <p data-risk-filter-summary className="flex items-center gap-3 text-xs text-neutral-500 dark:text-neutral-400">
+            {filtering && <span>篩選中:顯示 {sorted.length} 筆</span>}
+            {columnSort && <span>依「{RISK_COLUMNS[columnSort.key].label}」{columnSort.dir === "asc" ? "升冪" : "降冪"}排序</span>}
+            <button
+              type="button"
+              onClick={() => {
+                setColumnFilters({});
+                setColumnSort(null);
+              }}
+              className="text-blue-600 hover:underline dark:text-blue-400"
+            >
+              清除篩選與排序
+            </button>
+          </p>
+        )}
 <HScrollPane className="rounded-md border border-neutral-200 dark:border-neutral-700">
           <table className="w-full min-w-[980px] text-sm">
             <thead className="bg-neutral-50 dark:bg-neutral-800 text-xs text-neutral-500 dark:text-neutral-400">
               <tr>
-                <th className="px-3 py-2 text-left font-medium">類型</th>
-                <th className="px-3 py-2 text-left font-medium">標題</th>
-                <th className="px-2 py-2 text-center font-medium">機率</th>
-                <th className="px-2 py-2 text-center font-medium">衝擊</th>
-                <th className="px-2 py-2 text-center font-medium">分數</th>
-                <th className="px-2 py-2 text-right font-medium">金額</th>
-                <th className="px-2 py-2 text-right font-medium">EMV</th>
-                <th className="px-3 py-2 text-left font-medium">對策與驗收標準</th>
-                <th className="px-3 py-2 text-left font-medium">負責人</th>
-                <th className="px-3 py-2 text-left font-medium" title="結案或轉 Pending / NAI 要審查人全部同意:綠色打勾 = 已簽核,時鐘 = 還沒簽">審查人</th>
-                <th className="px-3 py-2 text-left font-medium">到期日</th>
-                <th className="px-3 py-2 text-left font-medium">狀態</th>
+                {header("kind", "px-3 py-2 text-left")}
+                {header("title", "px-3 py-2 text-left")}
+                {header("probability", "px-2 py-2 text-center")}
+                {header("impact", "px-2 py-2 text-center")}
+                {header("score", "px-2 py-2 text-center")}
+                {header("cost", "px-2 py-2 text-right")}
+                {header("emv", "px-2 py-2 text-right")}
+                {header("mitigation", "px-3 py-2 text-left")}
+                {header("owner", "px-3 py-2 text-left")}
+                {header("reviewers", "px-3 py-2 text-left", "結案或轉 Pending / NAI 要審查人全部同意:綠色打勾 = 已簽核,時鐘 = 還沒簽")}
+                {header("due", "px-3 py-2 text-left")}
+                {header("status", "px-3 py-2 text-left")}
                 <th className="px-2 py-2" />
               </tr>
             </thead>
@@ -629,9 +673,17 @@ export function BoardRisks({
                   </Fragment>
                 );
               })}
+              {sorted.length === 0 && (
+                <tr>
+                  <td colSpan={13} className="px-3 py-6 text-center text-sm text-neutral-400 dark:text-neutral-500">
+                    沒有符合篩選條件的紀錄
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </HScrollPane>
+        </>
       )}
 
       <Modal
