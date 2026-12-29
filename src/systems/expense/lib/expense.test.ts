@@ -9,6 +9,7 @@ import {
   NRE_TO_EXPENSE_TYPE,
   canActAsApprover,
   canSignNow,
+  withoutNreMoney,
   currentStep,
   needsReapproval,
   pickSettlementApprovers,
@@ -388,5 +389,12 @@ describe("會計科目與明細", () => {
   });
   it("說明文字:同科目合併", () => {
     expect(describeLines([{ subject: "交通", amount: 1000 }, { subject: "住宿", amount: 2000 }, { subject: "交通", amount: 500 }])).toBe("交通 1,500、住宿 2,000");
+  });
+});
+
+describe("NRE 項目給看不到預算金額的人", () => {
+  it("金額歸 0,廠商與估算基礎拿掉,名稱、科目、子項留著", () => {
+    const out = withoutNreMoney({ title: "PCB 打樣", purpose: "3 片 × 3 萬", vendor: "甲廠", lines: [{ subject: "6360 材料費", amount: 90000, note: "PCB 製作" }] });
+    expect(out).toEqual({ title: "PCB 打樣", purpose: "", vendor: "", lines: [{ subject: "6360 材料費", amount: 0, note: "PCB 製作" }] });
   });
 });

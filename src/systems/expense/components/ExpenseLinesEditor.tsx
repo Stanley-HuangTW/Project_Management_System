@@ -41,19 +41,20 @@ type NreFields = { title: string; vendor: string; purpose: string; lines: DraftL
 
 /**
  * 挑了一個 NRE 報價項目之後,表單要變成什麼:空著的、或還是上一次挑選帶進來沒改過的欄位換成新項目的內容;
- * 使用者自己打過的不蓋掉,只補明細第一列還空著的科目與細部資訊。換類型後不在清單裡的科目清掉。
+ * 使用者自己打過的不蓋掉。明細只動第一列(科目、金額、細部資訊各自照這條);換類型後不在清單裡的科目清掉。
+ * 看不到預算金額的人拿到的項目沒有金額(空字串),他打的金額就一直留著。
  */
 export function applyNreOption(current: NreFields, picked: NreFields, previous: NreFields | null, allowedSubjects: string[]): NreFields {
   const text = (mine: string, theirs: string, before: string | undefined) => (!mine.trim() || mine === before ? theirs : mine);
-  const blank = current.lines.every((l) => !l.subject && !l.amount && !l.note.trim());
-  const untouched = !!previous && JSON.stringify(current.lines) === JSON.stringify(previous.lines);
   const first = picked.lines[0];
+  const before = previous?.lines[0];
   const lines =
-    blank || untouched
+    current.lines.length === 0
       ? picked.lines
       : current.lines.map((l, i) => {
-          const subject = l.subject && allowedSubjects.includes(l.subject) ? l.subject : "";
-          return i === 0 && first ? { ...l, subject: subject || first.subject, note: l.note.trim() ? l.note : first.note } : { ...l, subject };
+          const subject = allowedSubjects.includes(l.subject) ? l.subject : "";
+          if (i > 0 || !first) return { ...l, subject };
+          return { subject: text(subject, first.subject, before?.subject), amount: text(l.amount, first.amount, before?.amount), note: text(l.note, first.note, before?.note) };
         });
   return {
     title: text(current.title, picked.title, previous?.title),

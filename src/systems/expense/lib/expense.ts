@@ -82,6 +82,14 @@ export const NRE_SUBJECT_HINT: Record<string, string> = {
   PROTOTYPE: "6360 材料費",
 };
 
+/**
+ * 給看不到預算金額的人挑 NRE 項目用:只留項目名稱、類型、會計科目、子項。金額歸 0(表單當成沒填),
+ * 廠商與估算基礎 / 備註是報價內容、裡面可能寫著價錢,一併拿掉。
+ */
+export function withoutNreMoney<T extends { purpose: string; vendor: string; lines: ExpenseLine[] }>(option: T): T {
+  return { ...option, purpose: "", vendor: "", lines: option.lines.map((l) => ({ ...l, amount: 0 })) };
+}
+
 /** 畫面上的類別名稱:「A 樣機製作 (Proto Plan)」。 */
 export const EXPENSE_TYPE_LABELS = Object.fromEntries(EXPENSE_TYPES.map((t) => [t, `${EXPENSE_CATEGORY_INFO[t].code} ${EXPENSE_CATEGORY_INFO[t].name}`])) as Record<ExpenseRequestType, string>;
 

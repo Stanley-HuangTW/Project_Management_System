@@ -32,6 +32,7 @@ import {
   allSuspended,
   canActAsApprover,
   canSignNow,
+  withoutNreMoney,
   currentStep,
   describeLines,
   needsReapproval,
@@ -547,17 +548,19 @@ export async function getExpenseNrePrefill(nreLineId: string): Promise<{ prefill
 
 /**
  * 新增申請表單上可以挑的 NRE 報價項目(挑了帶入類型、科目、子項,費用歸到那一項)。
- * 跟「從報價單按申請」同一套權限:只有看得到預算金額的 PMD / Project Leader(管理者)拿得到,其他人是空清單。
+ * 看得到這個專案的人都能挑;金額、廠商、估算基礎只給看得到預算金額的人,其他人在伺服器端就拿掉。
  */
 export async function getExpenseNreOptions(boardId: string): Promise<ExpenseNrePrefill[]> {
   const session = await requireExpenseActor();
   const board = await prisma.board.findFirst({ where: { id: boardId, ...accessibleBoardWhere(session) }, select: { id: true } });
-  if (!board || (await nreRequesterProblem(session, boardId))) return [];
+  if (!board) return [];
+  const showMoney = await canViewBudgetOn(boardId, session);
   const lines = await prisma.nreLine.findMany({ where: { boardId, amount: { gt: 0 } }, orderBy: [{ phase: { order: "asc" } }, { order: "asc" }], select: nreLineSelect });
   // 階段先後(上面的查詢),同一階段照類別代碼 I01 → I05。
   const phaseRank = new Map([...new Set(lines.map((l) => l.phaseId))].map((id, i) => [id, i]));
   const options = await nrePrefills(lines);
-  return options.sort((x, y) => phaseRank.get(x.phaseId)! - phaseRank.get(y.phaseId)! || EXPENSE_TYPES.indexOf(x.type) - EXPENSE_TYPES.indexOf(y.type));
+  const sorted = options.sort((x, y) => phaseRank.get(x.phaseId)! - phaseRank.get(y.phaseId)! || EXPENSE_TYPES.indexOf(x.type) - EXPENSE_TYPES.indexOf(y.type));
+  return showMoney ? sorted : sorted.map(withoutNreMoney);
 }
 
 /** 存草稿:新增(id = null)或修改自己的草稿 / 被退回的申請(被退回的改過就變回草稿,簽核重來)。 */
@@ -580,15 +583,13 @@ export async function saveExpenseDraft(id: string | null, raw: ExpenseDraftInput
     if (!phase) return { error: "選的預算階段不在這個專案裡" };
     if (phase.itemId) ledgerItemId = phase.itemId;
   }
-  // 歸到某一列 NRE 報價:那一列要真的在這個專案裡,而且申請人要是這個專案的 PMD / Project Leader。
+  // 歸到某一列 NRE 報價:那一列要真的在這個專案裡(看得到專案的人都能歸,看板權限在下面檢查)。
   // 草稿原本就歸好的不重查(那一列後來被刪掉,草稿照樣能改能存)。
   const nreLineId = raw.nreLineId || null;
   const previousNreLineId = id ? ((await prisma.expenseRequest.findUnique({ where: { id }, select: { nreLineId: true } }))?.nreLineId ?? null) : null;
   if (nreLineId && nreLineId !== previousNreLineId) {
-    const nre = await prisma.nreLine.findUnique({ where: { id: nreLineId }, select: { boardId: true } });
-    if (!nre || nre.boardId !== input.boardId) return { error: "找不到這一列 NRE 報價,或它不在你選的專案裡" };
-    const problem = await nreRequesterProblem(session, input.boardId);
-    if (problem) return { error: problem };
+    const nre = await prisma.nreLine.findUnique({ where: { id: nreLineId }, select: { boardId: true, category: true } });
+    if (!nre || nre.boardId !== input.boardId || !NRE_TO_EXPENSE_TYPE[nre.category]) return { error: "找不到這一列 NRE 報價,或它不在你選的專案裡" };
   }
   await requireBoardAccess(input.boardId, session);
   if (input.groupId) {

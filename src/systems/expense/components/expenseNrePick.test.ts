@@ -22,6 +22,18 @@ describe("挑 NRE 項目帶入表單", () => {
   });
 });
 
+describe("看不到金額的人挑項目", () => {
+  const hidden = (subject: string, note: string, title: string) => ({ title, vendor: "", purpose: "", lines: [{ subject, amount: "", note }] });
+
+  it("打好的金額留著,換挑另一項時科目與細部資訊照樣跟著換", () => {
+    const first = hidden("6360 材料費", "PCB 製作", "PCB 打樣");
+    const typed = { ...first, lines: [{ ...first.lines[0], amount: "1200" }] };
+    const next = applyNreOption(typed, hidden("6326 雜項購置", "治具", "治具"), first, ["6360 材料費", "6326 雜項購置"]);
+    expect(next.title).toBe("治具");
+    expect(next.lines).toEqual([{ subject: "6326 雜項購置", amount: "1200", note: "治具" }]);
+  });
+});
+
 describe("挑選清單依階段篩選", () => {
   const phases = [
     { id: "evt1", groupId: "g-evt" },

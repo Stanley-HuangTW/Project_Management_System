@@ -80,7 +80,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
       cancelled = true;
     };
   }, [boardId, phaseId]);
-  // 這個專案的 NRE 報價項目(只有看得到預算的 PMD / Project Leader 拿得到):挑一項,費用就歸到那一項。
+  // 這個專案的 NRE 報價項目:挑一項,費用就歸到那一項。看不到預算金額的人拿到的項目金額是 0、也沒有廠商與事由。
   const [nreLineId, setNreLineId] = useState<string | null>(initial?.nreLineId ?? prefill?.nreLineId ?? null);
   const [nre, setNre] = useState<{ boardId: string; options: ExpenseNrePrefill[] }>({ boardId: "", options: [] });
   useEffect(() => {
@@ -94,6 +94,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
   }, [boardId]);
   const nreAll = nre.boardId === boardId ? nre.options : [];
   const nreShown = nreOptionsFor(nreAll, phases, groupId, phaseId);
+  const nreHasMoney = nreAll.some((o) => (o.lines[0]?.amount ?? 0) > 0);
   const picked = nreAll.find((o) => o.nreLineId === nreLineId) ?? null;
   /** 換了階段之後,原本挑的那一項不在清單裡就不再歸到它(已經帶入的內容留著)。 */
   const dropPickOutside = (nextGroupId: string, nextPhaseId: string) => {
@@ -104,7 +105,8 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
     const option = nreAll.find((o) => o.nreLineId === id) ?? null;
     setNreLineId(option?.nreLineId ?? null);
     if (!option) return;
-    const fields = (o: ExpenseNrePrefill) => ({ title: o.title, vendor: o.vendor, purpose: o.purpose, lines: toDraftLines(o.lines) });
+    // 金額 0 = 看不到金額,當成沒填。
+    const fields = (o: ExpenseNrePrefill) => ({ title: o.title, vendor: o.vendor, purpose: o.purpose, lines: toDraftLines(o.lines).map((l) => (l.amount === "0" ? { ...l, amount: "" } : l)) });
     const next = applyNreOption({ title, vendor, purpose, lines }, fields(option), picked ? fields(picked) : null, subjectKeys(context.subjects[option.type]));
     setType(option.type);
     setTitle(next.title);
@@ -269,7 +271,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
             <SearchableSelect
               options={nreShown.map((o) => ({
                 value: o.nreLineId,
-                label: `${context.typeLabels[o.type].split(" ")[0]} ${o.title}${o.lines[0]?.note ? `(${o.lines[0].note})` : ""} · ${(o.lines[0]?.amount ?? 0).toLocaleString("zh-TW")} 元`,
+                label: `${context.typeLabels[o.type].split(" ")[0]} ${o.title}${o.lines[0]?.note ? `(${o.lines[0].note})` : ""}${o.lines[0]?.amount ? ` · ${o.lines[0].amount.toLocaleString("zh-TW")} 元` : ""}`,
                 hint: o.phaseName ?? "整個專案",
               }))}
               value={nreLineId ?? ""}
@@ -281,7 +283,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
             />
             <span className="mt-1 block text-[11px] text-neutral-400 dark:text-neutral-500">
               {nreShown.length > 0
-                ? "這個專案 NRE 報價單上的項目(依上面選的階段篩選);挑一項會帶入類型、會計科目、子項與金額,費用就歸到這一項,帶入後可以再改。"
+                ? `這個專案 NRE 報價單上的項目(依上面選的階段篩選);挑一項會帶入類型、會計科目、子項${nreHasMoney ? "與金額" : ""},費用就歸到這一項,帶入後可以再改。${nreHasMoney ? "" : "金額請自己填。"}`
                 : "這個階段的 NRE 報價單沒有項目;換一個階段看看,或直接填下面的欄位。"}
             </span>
           </div>
