@@ -8,24 +8,51 @@ const inputClass =
   "rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
 
 /** 編輯中的一列:金額先當字串收(輸入到一半不要被吃掉),要送出時才轉成數字。 */
-export type DraftLine = { subject: string; amount: string; note: string };
+export type DraftLine = { subject: string; amount: string; note: string; subItem?: string };
 
-export const toDraftLines = (lines: ExpenseLine[]): DraftLine[] => lines.map((l) => ({ subject: l.subject, amount: String(l.amount), note: l.note ?? "" }));
+export const toDraftLines = (lines: ExpenseLine[]): DraftLine[] => lines.map((l) => ({ subject: l.subject, amount: String(l.amount), note: l.note ?? "", ...(l.subItem ? { subItem: l.subItem } : {}) }));
 
 /** 編輯中的明細轉成要送出的明細:完全沒填的空白列丟掉,其餘金額轉成數字(沒填或不是數字的記成 0,驗證會擋下並指出是哪一列)。 */
 export function fromDraftLines(draft: DraftLine[]): ExpenseLine[] {
   return draft
     .filter((l) => l.subject || l.amount.trim() || l.note.trim())
-    .map((l) => ({ subject: l.subject, amount: l.amount.trim() !== "" && Number.isFinite(Number(l.amount)) ? Number(l.amount) : 0, ...(l.note.trim() ? { note: l.note.trim() } : {}) }));
+    .map((l) => ({
+      subject: l.subject,
+      amount: l.amount.trim() !== "" && Number.isFinite(Number(l.amount)) ? Number(l.amount) : 0,
+      ...(l.note.trim() ? { note: l.note.trim() } : {}),
+      ...(l.subItem ? { subItem: l.subItem } : {}),
+    }));
 }
 
 /**
  * 選了「子項」(費用內容說明):子項有綁會計科目、而且在這一類的科目清單裡,就把這一列的科目換成它;
- * 細部資訊還空著就帶入子項名稱。子項是專案管理系統 NRE 報價單與這裡共用的那一份。
+ * 細部資訊還空著(或還是上一個子項帶進來的名稱)就帶入子項名稱。子項是專案管理系統 NRE 報價單與這裡共用的那一份。
  */
 export function applySubItem(line: DraftLine, sub: Pick<NreSubItemInfo, "name" | "subject">, subjects: SubjectDef[]): DraftLine {
   const subject = sub.subject && subjects.some((s) => subjectKey(s) === sub.subject) ? sub.subject : line.subject;
-  return { ...line, subject, note: line.note.trim() ? line.note : sub.name.slice(0, 200) };
+  const name = sub.name.slice(0, 200);
+  return { ...line, subject, subItem: name, note: !line.note.trim() || line.note === line.subItem ? name : line.note };
+}
+
+/** 改回「不指定子項」:子項拿掉,當初帶進細部資訊的名稱沒改過也一起清掉。 */
+export function clearSubItem(line: DraftLine): DraftLine {
+  const { subItem, ...rest } = line;
+  return { ...rest, note: rest.note === subItem ? "" : rest.note };
+}
+
+/** 換了會計科目或申請類型之後,原本的子項不在清單裡就拿掉。 */
+export function keepSubItem(line: DraftLine, subItems: NreSubItemInfo[]): DraftLine {
+  return !line.subItem || subItemsForSubject(subItems, line.subject).some((s) => s.name === line.subItem) ? line : clearSubItem(line);
+}
+
+/**
+ * 明細下面要列哪些 NRE 項目:跟任一列的會計科目、子項相符的。明細都沒選就全部列出;
+ * 項目本身沒標科目 / 子項的,那一項不拿來比(照大項列出)。
+ */
+export function nreMatchesLines(option: { subject: string; subItem: string }, lines: DraftLine[]): boolean {
+  const chosen = lines.filter((l) => l.subject || l.subItem);
+  if (chosen.length === 0) return true;
+  return chosen.some((l) => (!l.subject || !option.subject || l.subject === option.subject) && (!l.subItem || !option.subItem || l.subItem === option.subItem));
 }
 
 /**
@@ -54,7 +81,8 @@ export function applyNreOption(current: NreFields, picked: NreFields, previous: 
       : current.lines.map((l, i) => {
           const subject = allowedSubjects.includes(l.subject) ? l.subject : "";
           if (i > 0 || !first) return { ...l, subject };
-          return { subject: text(subject, first.subject, before?.subject), amount: text(l.amount, first.amount, before?.amount), note: text(l.note, first.note, before?.note) };
+          const subItem = !l.subItem || l.subItem === before?.subItem ? first.subItem : l.subItem;
+          return { subject: text(subject, first.subject, before?.subject), amount: text(l.amount, first.amount, before?.amount), note: text(l.note, first.note, before?.note), ...(subItem ? { subItem } : {}) };
         });
   return {
     title: text(current.title, picked.title, previous?.title),
@@ -99,7 +127,7 @@ export function ExpenseLinesEditor({
       <ul className="space-y-1.5">
         {lines.map((l, i) => (
           <li key={i} className="flex flex-wrap items-center gap-2" data-expense-line={i}>
-            <select value={l.subject} onChange={(e) => patch(i, { subject: e.target.value })} className={`${inputClass} w-56`} data-line="subject" aria-label="會計科目">
+            <select value={l.subject} onChange={(e) => patch(i, keepSubItem({ ...l, subject: e.target.value }, subItems ?? []))} className={`${inputClass} w-56`} data-line="subject" aria-label="會計科目">
               <option value="">(選會計科目)</option>
               {l.subject && !subjects.some((s) => subjectKey(s) === l.subject) && <option value={l.subject}>{l.subject}</option>}
               {subjects.map((s) => (
@@ -110,17 +138,17 @@ export function ExpenseLinesEditor({
             </select>
             {subItems && subItems.length > 0 && (
               <select
-                value=""
+                value={subItemsForSubject(subItems, l.subject).find((s) => s.name === l.subItem)?.id ?? ""}
                 onChange={(e) => {
                   const sub = subItems.find((x) => x.id === e.target.value);
-                  if (sub) patch(i, applySubItem(l, sub, subjects));
+                  onChange(lines.map((line, k) => (k !== i ? line : sub ? applySubItem(line, sub, subjects) : clearSubItem(line))));
                 }}
                 className={`${inputClass} w-44`}
                 data-line="subitem"
                 aria-label="子項"
                 title="先選會計科目,再選這個科目底下的子項(費用內容說明);選了會帶入細部資訊"
               >
-                <option value="">{l.subject ? "(選子項)" : "(先選科目,或直接選子項)"}</option>
+                <option value="">{l.subject ? "(不指定子項)" : "(先選科目,或直接選子項)"}</option>
                 {subItemsForSubject(subItems, l.subject).map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}

@@ -16,8 +16,7 @@ import {
   type ExpenseRequestType,
 } from "@/systems/expense/lib/expense";
 import { actionErrorMessage } from "@/shared/lib/userError";
-import { ExpenseLinesEditor, applyNreOption, draftTotal, fromDraftLines, nreOptionsFor, toDraftLines, type DraftLine } from "@/systems/expense/components/ExpenseLinesEditor";
-import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
+import { ExpenseLinesEditor, applyNreOption, draftTotal, fromDraftLines, keepSubItem, nreMatchesLines, nreOptionsFor, toDraftLines, type DraftLine } from "@/systems/expense/components/ExpenseLinesEditor";
 
 const inputClass =
   "w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
@@ -93,7 +92,12 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
     };
   }, [boardId]);
   const nreAll = nre.boardId === boardId ? nre.options : [];
-  const nreShown = nreOptionsFor(nreAll, phases, groupId, phaseId);
+  // 明細下面的清單:目前大項(申請類型)、目前階段的項目;跟明細的科目 / 子項相符的直接列,其他的按一下才展開。
+  const nreInType = nreOptionsFor(nreAll, phases, groupId, phaseId).filter((o) => o.type === type);
+  const nreMatched = nreInType.filter((o) => o.nreLineId === nreLineId || nreMatchesLines(o, lines));
+  const [showOtherNre, setShowOtherNre] = useState(false);
+  const nreShown = showOtherNre ? [...nreMatched, ...nreInType.filter((o) => !nreMatched.includes(o))] : nreMatched;
+  const nreOthers = nreInType.length - nreMatched.length;
   const nreHasMoney = nreAll.some((o) => (o.lines[0]?.amount ?? 0) > 0);
   const picked = nreAll.find((o) => o.nreLineId === nreLineId) ?? null;
   /** 換了階段之後,原本挑的那一項不在清單裡就不再歸到它(已經帶入的內容留著)。 */
@@ -108,7 +112,6 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
     // 金額 0 = 看不到金額,當成沒填。
     const fields = (o: ExpenseNrePrefill) => ({ title: o.title, vendor: o.vendor, purpose: o.purpose, lines: toDraftLines(o.lines).map((l) => (l.amount === "0" ? { ...l, amount: "" } : l)) });
     const next = applyNreOption({ title, vendor, purpose, lines }, fields(option), picked ? fields(picked) : null, subjectKeys(context.subjects[option.type]));
-    setType(option.type);
     setTitle(next.title);
     setVendor(next.vendor);
     setPurpose(next.purpose);
@@ -187,15 +190,16 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
         </p>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="申請類型" required>
+        <Field label="申請類型(大項)" required>
           <select
             value={type}
             onChange={(e) => {
               const next = e.target.value as ExpenseRequestType;
               setType(next);
               if (picked && picked.type !== next) setNreLineId(null);
-              // 換類型:不在新類型清單裡的科目清掉,請重新選。
-              setLines((prev) => prev.map((l) => (l.subject && !subjectKeys(context.subjects[next]).includes(l.subject) ? { ...l, subject: "" } : l)));
+              // 換類型:不在新類型清單裡的科目、子項清掉,請重新選。
+              setShowOtherNre(false);
+              setLines((prev) => prev.map((l) => keepSubItem(l.subject && !subjectKeys(context.subjects[next]).includes(l.subject) ? { ...l, subject: "" } : l, context.subItems[next])));
             }}
             disabled={!!initial && initial.status !== "DRAFT"} className={inputClass} data-field="type">
             {EXPENSE_TYPES.map((t) => (
@@ -214,6 +218,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
             onChange={(e) => {
               setBoardId(e.target.value);
               setNreLineId(null);
+              setShowOtherNre(false);
               setGroupId("");
               setPhaseChoice("");
               setPhaseTouched(false);
@@ -265,29 +270,6 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
             ))}
           </select>
         </Field>
-        {nreAll.length > 0 && (
-          <div className="sm:col-span-2" data-field="nreLine">
-            <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">NRE 預算項目</span>
-            <SearchableSelect
-              options={nreShown.map((o) => ({
-                value: o.nreLineId,
-                label: `${context.typeLabels[o.type].split(" ")[0]} ${o.title}${o.lines[0]?.note ? `(${o.lines[0].note})` : ""}${o.lines[0]?.amount ? ` · ${o.lines[0].amount.toLocaleString("zh-TW")} 元` : ""}`,
-                hint: o.phaseName ?? "整個專案",
-              }))}
-              value={nreLineId ?? ""}
-              onChange={pickNre}
-              emptyLabel="(不指定 NRE 項目)"
-              placeholder="(原本歸的項目不在清單裡)"
-              aria-label="NRE 預算項目"
-              className={inputClass}
-            />
-            <span className="mt-1 block text-[11px] text-neutral-400 dark:text-neutral-500">
-              {nreShown.length > 0
-                ? `這個專案 NRE 報價單上的項目(依上面選的階段篩選);挑一項會帶入類型、會計科目、子項${nreHasMoney ? "與金額" : ""},費用就歸到這一項,帶入後可以再改。${nreHasMoney ? "" : "金額請自己填。"}`
-                : "這個階段的 NRE 報價單沒有項目;換一個階段看看,或直接填下面的欄位。"}
-            </span>
-          </div>
-        )}
         <Field label="費用產生日期" required hint="費用預計發生的日子,核銷與預算依這一天入帳。">
           <input type="date" value={costDate} onChange={(e) => setCostDate(e.target.value)} className={inputClass} data-field="costDate" />
         </Field>
@@ -321,6 +303,39 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
         )}
         <ExpenseLinesEditor lines={lines} onChange={setLines} subjects={subjects} subItems={context.subItems[type]} total={amountNum} totalLabel="預估合計(申請金額)" />
       </div>
+      {nreAll.length > 0 && (
+        <fieldset data-field="nreLine" className="min-w-0">
+          <legend className="mb-1 text-xs font-medium text-neutral-600 dark:text-neutral-300">歸屬的 NRE 項目</legend>
+          <p className="mb-2 text-[11px] text-neutral-400 dark:text-neutral-500">
+            這個專案 NRE 報價單上屬於這個大項的項目,依上面明細選的會計科目、子項與階段列出。挑一項,費用就歸到它,空著的欄位會一併帶入{nreHasMoney ? "" : "(金額請自己填)"};只能掛到大項的費用,維持「不指定項目」。
+          </p>
+          <ul className="max-h-60 divide-y divide-neutral-100 overflow-y-auto rounded-md border border-neutral-300 dark:divide-neutral-800 dark:border-neutral-600">
+            {[null, ...nreShown].map((o) => (
+              <li key={o?.nreLineId ?? "none"}>
+                <label className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-sm hover:bg-neutral-50 dark:hover:bg-neutral-800" data-nre-option={o?.nreLineId ?? ""}>
+                  <input type="radio" name="nreLine" checked={(o?.nreLineId ?? null) === nreLineId} onChange={() => pickNre(o?.nreLineId ?? "")} />
+                  <span className="min-w-0 flex-1 text-neutral-800 dark:text-neutral-100">
+                    {o ? `${o.title}${o.subItem ? `(${o.subItem})` : ""}${o.lines[0]?.amount ? ` · ${o.lines[0].amount.toLocaleString("zh-TW")} 元` : ""}` : "不指定項目,只掛到大項"}
+                  </span>
+                  {o && <span className="shrink-0 text-[11px] text-neutral-400 dark:text-neutral-500">{o.phaseName ?? "整個專案"}</span>}
+                </label>
+              </li>
+            ))}
+            {nreLineId && nre.boardId === boardId && !picked && (
+              <li className="px-2.5 py-1.5 text-xs text-neutral-500 dark:text-neutral-400">原本歸的 NRE 項目已經不在報價單上;選上面任一項可以改掛。</li>
+            )}
+          </ul>
+          {nreInType.length === 0 ? (
+            <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">這個大項(目前的階段)在 NRE 報價單上沒有項目,費用直接掛在大項。</p>
+          ) : (
+            nreOthers > 0 && (
+              <button type="button" onClick={() => setShowOtherNre((v) => !v)} data-nre-more className="mt-1 text-xs text-blue-600 hover:underline dark:text-blue-400">
+                {showOtherNre ? "只看跟明細相符的" : `${nreMatched.length === 0 ? "沒有跟明細相符的項目;" : ""}顯示這個大項的其他 ${nreOthers} 項`}
+              </button>
+            )
+          )}
+        </fieldset>
+      )}
       {(() => {
         // 預算對照:選了階段、而且看得到預算金額的人才顯示;類別由科目決定(委外認證記驗證與認證…)。
         if (!phaseId || !phaseBudget || phaseBudget.key !== `${boardId}|${phaseId}` || !phaseBudget.data) return null;

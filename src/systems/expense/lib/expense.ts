@@ -360,7 +360,8 @@ export function progressText(steps: StepState[], status: ExpenseRequestStatus): 
 }
 
 /** 一列明細:一個會計科目與金額(台幣,元)。預估與實際用同一種格式。 */
-export type ExpenseLine = { subject: string; amount: number; note?: string };
+/** subItem:申請時選的子項名稱(費用內容說明);沒指定就沒有這個欄位。 */
+export type ExpenseLine = { subject: string; amount: number; note?: string; subItem?: string };
 
 export const MAX_EXPENSE_LINES = 30;
 
@@ -395,7 +396,8 @@ export function normalizeLines(input: unknown): ExpenseLine[] {
     const amount = typeof o.amount === "number" ? Math.round(o.amount) : NaN;
     if (typeof o.subject !== "string" || !Number.isFinite(amount)) continue;
     const note = typeof o.note === "string" && o.note.trim() ? o.note.trim().slice(0, 200) : undefined;
-    out.push({ subject: o.subject.trim().slice(0, 40), amount, ...(note ? { note } : {}) });
+    const subItem = typeof o.subItem === "string" && o.subItem.trim() ? o.subItem.trim().slice(0, 200) : undefined;
+    out.push({ subject: o.subject.trim().slice(0, 40), amount, ...(note ? { note } : {}), ...(subItem ? { subItem } : {}) });
   }
   return out;
 }

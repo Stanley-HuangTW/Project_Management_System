@@ -480,6 +480,9 @@ export type ExpenseNrePrefill = {
   sourceLabel: string;
   /** 預算階段名稱;涵蓋整個專案的是 null。 */
   phaseName: string | null;
+  /** 這個項目標的會計科目與子項(沒標就是空字串):表單依明細選的科目 / 子項列出相符的。 */
+  subject: string;
+  subItem: string;
 };
 
 /** 工作項 id → 它所在的分組 id(刪掉的工作項不算)。 */
@@ -489,7 +492,7 @@ async function groupIdsOfItems(itemIds: (string | null)[]): Promise<Map<string, 
   return new Map(items.map((i) => [i.id, i.groupId]));
 }
 
-const nreLineSelect = { id: true, boardId: true, phaseId: true, category: true, description: true, basis: true, vendor: true, amount: true, startDate: true, note: true, subject: true, subItem: { select: { name: true } }, phase: { select: { name: true, itemId: true } } } satisfies Prisma.NreLineSelect;
+const nreLineSelect = { id: true, boardId: true, phaseId: true, category: true, description: true, basis: true, vendor: true, amount: true, startDate: true, note: true, subject: true, subItem: { select: { name: true, subject: true } }, phase: { select: { name: true, itemId: true } } } satisfies Prisma.NreLineSelect;
 
 /** NRE 報價列 → 新增申請的預填內容;研發人力那種不能在費用申請裡申請的類別不列。 */
 async function nrePrefills(lines: Prisma.NreLineGetPayload<{ select: typeof nreLineSelect }>[]): Promise<ExpenseNrePrefill[]> {
@@ -501,6 +504,9 @@ async function nrePrefills(lines: Prisma.NreLineGetPayload<{ select: typeof nreL
     const allowed = subjectKeys(subjectsByType[type]);
     const hint = NRE_SUBJECT_HINT[line.category];
     const itemId = line.phase?.itemId && groupOfItem.has(line.phase.itemId) ? line.phase.itemId : null;
+    // 報價單上沒選科目、但子項有綁科目的,用子項的科目。
+    const subject = [line.subject, line.subItem?.subject].find((v) => !!v && allowed.includes(v)) ?? "";
+    const subItem = line.subItem?.name.slice(0, 200) ?? "";
     return [
       {
         nreLineId: line.id,
@@ -510,6 +516,8 @@ async function nrePrefills(lines: Prisma.NreLineGetPayload<{ select: typeof nreL
         itemId,
         phaseId: line.phaseId,
         phaseName: line.phase?.name ?? null,
+        subject,
+        subItem,
         title: line.description.slice(0, 200),
         purpose: [line.basis, line.note].filter((v): v is string => !!v && !!v.trim()).join("\n"),
         vendor: line.vendor ?? "",
@@ -517,9 +525,9 @@ async function nrePrefills(lines: Prisma.NreLineGetPayload<{ select: typeof nreL
         // 預填科目:報價單上選了會計科目(而且在這一類的科目清單裡)就用它,沒有再用預設提示;子項(費用內容說明)帶進細部資訊。
         lines: [
           {
-            subject: line.subject && allowed.includes(line.subject) ? line.subject : hint && allowed.includes(hint) ? hint : "",
+            subject: subject || (hint && allowed.includes(hint) ? hint : ""),
             amount: line.amount,
-            ...(line.subItem?.name ? { note: line.subItem.name.slice(0, 200) } : {}),
+            ...(subItem ? { note: subItem, subItem } : {}),
           },
         ],
         sourceLabel: `NRE 報價單 · ${line.phase?.name ?? "整個專案"} · ${line.description}`,

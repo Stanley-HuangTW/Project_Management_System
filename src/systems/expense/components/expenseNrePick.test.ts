@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyNreOption, nreOptionsFor, toDraftLines } from "./ExpenseLinesEditor";
+import { applyNreOption, applySubItem, clearSubItem, fromDraftLines, keepSubItem, nreMatchesLines, nreOptionsFor, toDraftLines } from "./ExpenseLinesEditor";
 
 const pcb = { title: "PCB 打樣", vendor: "甲廠", purpose: "三片", lines: toDraftLines([{ subject: "6360 材料費", amount: 100000, note: "PCB 製作" }]) };
 const ce = { title: "CE 認證", vendor: "", purpose: "", lines: toDraftLines([{ subject: "委外認證費用", amount: 300000 }]) };
@@ -31,6 +31,44 @@ describe("看不到金額的人挑項目", () => {
     const next = applyNreOption(typed, hidden("6326 雜項購置", "治具", "治具"), first, ["6360 材料費", "6326 雜項購置"]);
     expect(next.title).toBe("治具");
     expect(next.lines).toEqual([{ subject: "6326 雜項購置", amount: "1200", note: "治具" }]);
+  });
+});
+
+describe("子項:選了要留著,可以改回不指定", () => {
+  const subjects = [{ code: "6360", name: "材料費", note: "" }];
+  const pcbSub = { id: "s1", category: "PROTOTYPE" as const, name: "PCB 製作", subject: "6360 材料費", order: 0 };
+  const blankLine = { subject: "", amount: "", note: "" };
+
+  it("選子項記在那一列並帶入細部資訊;換子項時沒改過的名稱跟著換;改回不指定一起清掉", () => {
+    const one = applySubItem(blankLine, pcbSub, subjects);
+    expect(one).toEqual({ subject: "6360 材料費", amount: "", note: "PCB 製作", subItem: "PCB 製作" });
+    expect(applySubItem(one, { name: "物料", subject: "6360 材料費" }, subjects).note).toBe("物料");
+    expect(clearSubItem(one)).toEqual({ subject: "6360 材料費", amount: "", note: "" });
+    expect(fromDraftLines([{ ...one, amount: "5" }])[0].subItem).toBe("PCB 製作");
+  });
+
+  it("換了會計科目,不在清單裡的子項拿掉", () => {
+    const one = applySubItem(blankLine, pcbSub, subjects);
+    expect(keepSubItem(one, [pcbSub])).toBe(one);
+    expect(keepSubItem({ ...one, subject: "6326 雜項購置" }, [pcbSub]).subItem).toBeUndefined();
+  });
+});
+
+describe("明細下面列哪些 NRE 項目", () => {
+  const item = { subject: "6360 材料費", subItem: "PCB 製作" };
+  const line = (subject: string, subItem?: string) => ({ subject, amount: "", note: "", ...(subItem ? { subItem } : {}) });
+
+  it("明細沒選就全部;選了科目、子項只列相符的", () => {
+    expect(nreMatchesLines(item, [line("")])).toBe(true);
+    expect(nreMatchesLines(item, [line("6360 材料費")])).toBe(true);
+    expect(nreMatchesLines(item, [line("6360 材料費", "物料")])).toBe(false);
+    expect(nreMatchesLines(item, [line("6326 雜項購置")])).toBe(false);
+    expect(nreMatchesLines(item, [line("6326 雜項購置"), line("6360 材料費", "PCB 製作")])).toBe(true);
+  });
+
+  it("項目沒標科目 / 子項的照大項列出", () => {
+    expect(nreMatchesLines({ subject: "", subItem: "" }, [line("6360 材料費", "物料")])).toBe(true);
+    expect(nreMatchesLines({ subject: "6360 材料費", subItem: "" }, [line("6360 材料費", "物料")])).toBe(true);
   });
 });
 
