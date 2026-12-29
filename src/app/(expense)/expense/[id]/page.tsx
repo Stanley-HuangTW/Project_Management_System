@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getExpenseBudgetCheck, getExpenseFormContext, getExpenseRequest, getExpenseSubjects } from "@/systems/expense/actions/expense";
+import { getExpenseApprovalBudget, getExpenseBudgetCheck, getExpenseFormContext, getExpenseRequest, getExpenseSubjects } from "@/systems/expense/actions/expense";
 import { ExpenseForm } from "@/systems/expense/components/ExpenseForm";
 import { ExpenseActions } from "@/systems/expense/components/ExpenseActions";
 import { PhaseBudgetPanel } from "@/systems/expense/components/PhaseBudgetPanel";
+import { ApprovalBudgetPanel } from "@/systems/expense/components/ApprovalBudgetPanel";
 import { ExpenseSettleForm } from "@/systems/expense/components/ExpenseSettleForm";
 import { ExpenseReceipts } from "@/systems/expense/components/ExpenseReceipts";
 import { ExpenseFacts, ExpenseSteps, ExpenseStages, StatusBadge, money } from "@/systems/expense/components/expenseUi";
@@ -31,7 +32,7 @@ export default async function ExpenseDetailPage({
     );
   }
 
-  const budgetCheck = await getExpenseBudgetCheck(request.id);
+  const [budgetCheck, approvalBudget] = await Promise.all([getExpenseBudgetCheck(request.id), getExpenseApprovalBudget(request.id)]);
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6" data-expense-detail={request.id}>
       <div>
@@ -63,6 +64,7 @@ export default async function ExpenseDetailPage({
           thisLabel={request.status === "DRAFT" || request.status === "PENDING" || request.status === "REJECTED" ? "這張預估" : "這張(已計入)"}
         />
       )}
+      {approvalBudget && <ApprovalBudgetPanel data={approvalBudget} />}
       <ExpenseStages request={request} />
 
       <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">

@@ -7,6 +7,7 @@ import type { CostCategory, GroupRole, Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { accessibleBoardWhere, requireBoardAccess } from "@/shared/lib/boardAccess";
 import { budgetViewableBoardIds, canViewBudgetOn } from "@/lib/budgetAccessServer";
+import { buildApprovalBudget, subUsage, type SubUsage } from "@/systems/expense/lib/expenseApprovalBudget";
 import type { SessionPayload } from "@/shared/lib/jwt";
 import { logAudit } from "@/shared/lib/activityLog";
 import { notifyApproval } from "@/shared/lib/notify";
@@ -385,6 +386,61 @@ export async function getExpenseBudgetCheck(requestId: string): Promise<ExpenseB
   const check = checkPhaseBudget(numbers.rows[req.category], counted ? req.amount : 0);
   const categoryLabel = SPEND_CATEGORY_LABELS[req.category as keyof typeof SPEND_CATEGORY_LABELS] ?? req.category;
   return { phaseName: numbers.phaseName, linked: numbers.linked, categoryLabel, check, warning: counted ? phaseBudgetWarning(check, numbers.phaseName, categoryLabel) : null };
+}
+
+export type ExpenseApprovalBudgetDto = ReturnType<typeof buildApprovalBudget> & { subs: SubUsage[]; typeLabels: Record<ExpenseRequestType, string> };
+
+/**
+ * 申請單頁給簽核人看的「專案預算與這次花費」:全專案各大項的預算與用量、這次占大項與子項的比例、超出提醒。
+ * 能看的人:這張單任何一關(含核銷超支再次同意)的簽核人,或看得到這個專案預算金額的人。其他人回 null。
+ */
+export async function getExpenseApprovalBudget(requestId: string): Promise<ExpenseApprovalBudgetDto | null> {
+  const session = await requireExpenseActor();
+  const req = await prisma.expenseRequest.findFirst({
+    where: { id: requestId, ...expenseVisibleWhere(session) },
+    include: { steps: { select: { approverIds: true } } },
+  });
+  if (!req || req.status === "CANCELED") return null;
+  const signContext = await loadSignContext(session.userId);
+  const isApprover = [...req.steps.map((s) => s.approverIds), req.settleApproverIds].some((ids) => canActAsApprover(ids, signContext, req.applicantId));
+  if (!isApprover && !(await canViewBudgetOn(req.boardId, session))) return null;
+
+  const boardId = req.boardId;
+  const [budgets, commitments, expenses, others, nreLines, categoryInfo] = await Promise.all([
+    prisma.budget.findMany({ where: { category: { not: "LABOUR" }, OR: [{ phase: { boardId } }, { item: { boardId } }] }, select: { category: true, amount: true } }),
+    prisma.commitment.findMany({ where: { settled: false, category: { not: "LABOUR" }, item: { boardId } }, select: { id: true, category: true, amount: true } }),
+    prisma.expense.findMany({ where: { category: { not: "LABOUR" }, item: { boardId } }, select: { id: true, category: true, amount: true } }),
+    prisma.expenseRequest.findMany({ where: { boardId, id: { not: req.id }, status: { in: ["APPROVED", "SETTLING", "SETTLED"] } }, select: { nreLineId: true, lines: true, status: true, actualAmount: true, amount: true } }),
+    prisma.nreLine.findMany({ where: { boardId }, select: { id: true, category: true, amount: true, description: true, subItem: { select: { name: true } } } }),
+    loadCategoryInfo(),
+  ]);
+  // 核銷中 / 已核銷的,要簽、要看的是實際金額。
+  const thisAmount = (req.status === "SETTLING" || req.status === "SETTLED" ? req.actualAmount : null) ?? req.amount;
+  // 這張單自己已經記在預算上的帳拿掉,不然「這次」會算兩次。
+  const budget = buildApprovalBudget({
+    budgets,
+    commitments: commitments.filter((c) => c.id !== req.commitmentId),
+    expenses: expenses.filter((e) => e.id !== req.expenseId),
+    category: req.category,
+    thisAmount,
+  });
+
+  // 子項:歸屬到某個 NRE 項目就對那一項;否則依明細選的子項,對 NRE 報價單上同大項、同子項的估算。
+  const subs: SubUsage[] = [];
+  const linked = req.nreLineId ? nreLines.find((l) => l.id === req.nreLineId) : undefined;
+  if (linked) {
+    const earlier = others.filter((o) => o.nreLineId === linked.id).reduce((t, o) => t + ((o.status === "SETTLED" ? o.actualAmount : null) ?? o.amount), 0);
+    subs.push(subUsage(linked.description, linked.amount, earlier, thisAmount));
+  } else {
+    const ofSub = (lines: unknown, name: string) => normalizeLines(lines).filter((l) => l.subItem === name).reduce((t, l) => t + l.amount, 0);
+    for (const name of new Set(normalizeLines(req.lines).flatMap((l) => (l.subItem ? [l.subItem] : [])))) {
+      const estimate = nreLines.filter((l) => l.subItem?.name === name && NRE_TO_EXPENSE_TYPE[l.category] === req.type).reduce((t, l) => t + l.amount, 0);
+      const earlier = others.reduce((t, o) => t + ofSub(o.lines, name), 0);
+      subs.push(subUsage(name, estimate, earlier, ofSub(req.lines, name)));
+    }
+  }
+  const typeLabels = Object.fromEntries(EXPENSE_TYPES.map((t) => [t, `${categoryInfo[t].code} ${categoryInfo[t].name}`])) as Record<ExpenseRequestType, string>;
+  return { ...budget, subs, typeLabels };
 }
 
 export type ExpenseProjectPhaseRow = { phaseId: string; phaseName: string; linked: boolean; rows: Record<string, { budget: number; committed: number; spent: number }> };
