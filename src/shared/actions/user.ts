@@ -21,6 +21,7 @@ export async function listUsers() {
     select: {
       id: true,
       name: true,
+      chineseName: true,
       email: true,
       role: true,
       avatarUrl: true,
@@ -208,7 +209,8 @@ export async function createUser(
   email: string,
   password: string,
   role: UserRole,
-  supervisorId: string | null
+  supervisorId: string | null,
+  chineseName = ""
 ): Promise<{ error?: string }> {
   const session = await requireSession();
   if (session.role !== "ADMIN") {
@@ -235,6 +237,7 @@ export async function createUser(
     await prisma.user.create({
       data: {
         name: trimmedName,
+        chineseName: chineseName.trim() || null,
         email: trimmedEmail,
         passwordHash,
         role,
@@ -259,7 +262,9 @@ export async function updateUser(
   name: string,
   email: string,
   role: UserRole,
-  supervisorId: string | null
+  supervisorId: string | null,
+  /** 不給 = 不變;空字串 = 清掉。 */
+  chineseName?: string
 ): Promise<{ error?: string }> {
   const session = await requireSession();
   if (session.role !== "ADMIN") {
@@ -300,6 +305,7 @@ export async function updateUser(
         where: { id: userId },
         data: {
           name: trimmedName,
+          ...(chineseName === undefined ? {} : { chineseName: chineseName.trim() || null }),
           email: trimmedEmail,
           role,
           supervisorId: orgManaged ? target.supervisorId : supervisorId,

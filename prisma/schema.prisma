@@ -80,6 +80,8 @@ enum GroupDiscipline {
 model User {
   id           String   @id @default(cuid())
   name         String
+  /// 中文姓名,選填;管理者在使用者管理填。畫面上各處顯示的仍是 name。
+  chineseName  String?
   email        String   @unique
   passwordHash String
   role         UserRole @default(MEMBER)

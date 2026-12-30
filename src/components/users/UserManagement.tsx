@@ -63,7 +63,7 @@ type UserRow = Awaited<ReturnType<typeof listUsers>>[number];
  * 之後,寬度不夠時會撐出容器,由外層的 overflow-x-auto 捲,兩欄都還讀得到。
  */
 const ROW_GRID =
-  "grid-cols-[24px_48px_minmax(120px,1.1fr)_minmax(190px,1.4fr)_90px_110px_250px_110px_110px_150px_110px]";
+  "grid-cols-[24px_48px_minmax(120px,1.1fr)_minmax(90px,0.7fr)_minmax(190px,1.4fr)_90px_110px_250px_110px_110px_150px_110px]";
 
 function roleLabel(role: UserRole) {
   return role === "ADMIN" ? "管理者" : role === "SUPERVISOR" ? "主管" : "團隊成員";
@@ -245,6 +245,9 @@ function SortableUserRow({
           <Lock size={12} className="shrink-0 text-red-500" aria-label="帳號已鎖定" />
         )}
       </span>
+      <span data-chinese-name className="truncate text-neutral-800 dark:text-neutral-100" title={user.chineseName ?? undefined}>
+        {user.chineseName ?? <span className="text-neutral-400 dark:text-neutral-500">—</span>}
+      </span>
       <span className="truncate text-neutral-500 dark:text-neutral-400">{user.email}</span>
       <span className="flex items-center gap-1.5 text-neutral-500 dark:text-neutral-400">
         {roleLabel(user.role)}
@@ -403,6 +406,7 @@ export function UserManagement({
   /** 工作交接對話框:null = 關著;fromId 是從哪一列點進來的(頂端按鈕進來是 null,自己選轉出者)。 */
   const [handover, setHandover] = useState<{ fromId: string | null } | null>(null);
   const [name, setName] = useState("");
+  const [chineseName, setChineseName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserRole>("MEMBER");
@@ -416,6 +420,7 @@ export function UserManagement({
 
   const [editTarget, setEditTarget] = useState<UserRow | null>(null);
   const [editName, setEditName] = useState("");
+  const [editChineseName, setEditChineseName] = useState("");
   const [editEmail, setEditEmail] = useState("");
   const [editRole, setEditRole] = useState<UserRole>("MEMBER");
   const [editSupervisorId, setEditSupervisorId] = useState("");
@@ -493,6 +498,7 @@ export function UserManagement({
 
   function reset() {
     setName("");
+    setChineseName("");
     setEmail("");
     setPassword("");
     setRole("MEMBER");
@@ -504,7 +510,7 @@ export function UserManagement({
     setSubmitting(true);
     setError(null);
     try {
-      const result = await createUser(name, email, password, role, supervisorId || null);
+      const result = await createUser(name, email, password, role, supervisorId || null, chineseName);
       if (result.error) {
         setError(result.error);
         return;
@@ -521,6 +527,7 @@ export function UserManagement({
   function openEdit(user: UserRow) {
     setEditTarget(user);
     setEditName(user.name);
+    setEditChineseName(user.chineseName ?? "");
     setEditEmail(user.email);
     setEditRole(user.role);
     setEditSupervisorId(user.supervisorId ?? "");
@@ -540,7 +547,7 @@ export function UserManagement({
     setEditSubmitting(true);
     setEditError(null);
     try {
-      const result = await updateUser(editTarget.id, editName, editEmail, editRole, editSupervisorId || null);
+      const result = await updateUser(editTarget.id, editName, editEmail, editRole, editSupervisorId || null, editChineseName);
       if (result.error) {
         setEditError(result.error);
         return;
@@ -699,6 +706,7 @@ export function UserManagement({
           <span />
           <span>頭像</span>
           <span>姓名</span>
+          <span>中文姓名</span>
           <span>Email</span>
           <span>角色</span>
           <span>建立時間</span>
@@ -769,6 +777,13 @@ export function UserManagement({
             className="w-full rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-3 py-2 text-sm outline-none focus:border-blue-500"
           />
           <input
+            value={chineseName}
+            onChange={(e) => setChineseName(e.target.value)}
+            placeholder="中文姓名(選填)"
+            aria-label="中文姓名"
+            className="w-full rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-3 py-2 text-sm outline-none focus:border-blue-500"
+          />
+          <input
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Email"
@@ -822,6 +837,13 @@ export function UserManagement({
             value={editName}
             onChange={(e) => setEditName(e.target.value)}
             placeholder="姓名"
+            className="w-full rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-3 py-2 text-sm outline-none focus:border-blue-500"
+          />
+          <input
+            value={editChineseName}
+            onChange={(e) => setEditChineseName(e.target.value)}
+            placeholder="中文姓名(選填)"
+            aria-label="中文姓名"
             className="w-full rounded-md border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-900 px-3 py-2 text-sm outline-none focus:border-blue-500"
           />
           <input
