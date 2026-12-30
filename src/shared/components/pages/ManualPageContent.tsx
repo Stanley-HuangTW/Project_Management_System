@@ -5,7 +5,7 @@ import { hasTour, loadManual, type ManualKind } from "@/shared/lib/manualServer"
 
 /** 手冊頁上導覽入口的那一句說明。 */
 const TOUR_SUMMARY: Record<ManualKind, string> = {
-  pm: "三分鐘跟著畫面走一遍:看板、項目、甘特圖、工時、風險、簽核",
+  pm: "四分鐘跟著畫面走一遍:看板、甘特圖、風險、階段閘門、預算、工時與簽核",
   issues: "三分鐘跟著畫面走一遍:回報、案件列表、流程、簽核、Mantis、統整與工時",
   expense: "跟著畫面走一遍:新增申請、簽核、核銷與花費",
   materials: "跟著畫面走一遍:請購、採購與物料管理",
