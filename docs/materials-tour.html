@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>物料採購系統 使用導覽</title>
+<script>
+/* 嵌在平台的使用手冊頁裡(?embed=1)時:隱藏自己的標題,並跟著平台外框的深淺色。 */
+(function(){
+  try {
+    var embed = location.search.indexOf('embed=1') >= 0;
+    if (!embed) return;
+    document.documentElement.classList.add('embed');
+    var parentDoc = window.parent && window.parent !== window ? window.parent.document.documentElement : null;
+    if (!parentDoc) return;
+    var sync = function(){ document.documentElement.setAttribute('data-theme', parentDoc.classList.contains('dark') ? 'dark' : 'light'); };
+    sync();
+    new MutationObserver(sync).observe(parentDoc, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
+})();
+</script>
+<style>
+/* 方向:操作導覽。冷灰藍底、深藍強調色;導覽外框跟著深淺色,中間的示範視窗固定用平台本身的淺色畫面。 */
+:root{
+  --bg:#eef1f6; --surface:#ffffff; --ink:#18212f; --muted:#5b6678; --line:#d5dbe5;
+  --accent:#1f4fd8; --accent-ink:#ffffff; --soft:#e3ebff; --warn:#b45309;
+  --font:"Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151f; --surface:#182030; --ink:#e8edf6; --muted:#9aa6bb; --line:#2c374c;
+    --accent:#7ea2ff; --accent-ink:#0b1220; --soft:#22305a; --warn:#f5b45b; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151f; --surface:#182030; --ink:#e8edf6; --muted:#9aa6bb; --line:#2c374c;
+  --accent:#7ea2ff; --accent-ink:#0b1220; --soft:#22305a; --warn:#f5b45b; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.6}
+button{font:inherit;color:inherit}
+.page{max-width:1080px;margin:0 auto;padding:20px 16px 36px;display:flex;flex-direction:column;gap:14px}
+header.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+header.top h1{margin:0;font-size:22px;font-weight:700;text-wrap:balance}
+header.top p{margin:0;color:var(--muted);font-size:13px}
+html.embed header.top{display:none}
+html.embed .page{padding:4px 2px 12px}
+.sections{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.chip b{font-weight:500;margin-right:5px;color:var(--muted)}
+.chip:hover{border-color:var(--accent);color:var(--ink)}
+.chip[aria-current="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chip[aria-current="true"] b{color:var(--accent-ink)}
+.chip.done{color:var(--ink)}
+.player{display:flex;flex-direction:column;gap:12px}
+#stagewrap{position:relative;width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--line);background:#fff;box-shadow:0 8px 28px rgba(16,24,40,.10)}
+#stage{position:absolute;left:0;top:0;width:1000px;height:600px;transform-origin:0 0;background:#f6f7f9;color:#1c2330;font-size:12.5px;line-height:1.45;overflow:hidden;user-select:none}
+.cap{display:grid;grid-template-columns:1fr;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-height:112px}
+.cap .meta{font-size:12.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+.cap .meta .sec{color:var(--accent);font-weight:500}
+.cap h2{margin:0;font-size:19px;font-weight:700;text-wrap:balance}
+.cap p{margin:0;max-width:68ch;color:var(--ink)}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.btns{display:flex;gap:6px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 14px;cursor:pointer;font-size:14px;min-width:78px}
+.btn:hover{border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.prog{flex:1 1 220px;display:flex;flex-direction:column;gap:5px}
+.bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hint{font-size:12.5px;color:var(--muted)}
+.narrow{display:none}
+@media (max-width:620px){.narrow{display:block}.cap{padding:12px 14px}.cap h2{font-size:17px}}
+
+/* ───────── 示範視窗(平台畫面) ───────── */
+.sb{position:absolute;left:0;top:0;bottom:0;width:168px;background:#fff;border-right:1px solid #e4e7ec;display:flex;flex-direction:column;padding:12px 10px}
+.sb .logo{font-weight:700;font-size:15px;padding:2px 6px 10px;display:flex;align-items:center;gap:8px}
+.sb .logo i{width:14px;height:14px;border:2px solid #667085;border-radius:3px;display:inline-block}
+.sb .find{border:1px solid #d0d5dd;border-radius:7px;padding:5px 8px;color:#98a2b3;margin-bottom:8px;font-size:12px}
+.ni{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;color:#344054;font-size:13px;position:relative}
+.ni .ic{width:13px;height:13px;border:1.6px solid #667085;border-radius:4px;flex:none}
+.ni.on{background:#eef4ff;color:#1d4ed8}
+.ni.on .ic{border-color:#1d4ed8}
+.ni .bd{margin-left:auto;background:#f79009;color:#fff;border-radius:99px;font-size:10.5px;padding:0 6px;font-weight:700}
+.sb .sp{flex:1}
+.sb .me{display:flex;align-items:center;gap:8px;padding:8px 4px;border-top:1px solid #eaecf0}
+.av{width:24px;height:24px;border-radius:50%;background:#f0613a;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none}
+.bell{margin-left:auto;position:relative;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center}
+.bell i{width:13px;height:14px;border:1.7px solid #667085;border-radius:7px 7px 3px 3px;display:block}
+.bell .bd{position:absolute;right:-5px;bottom:-4px;background:#f79009;color:#fff;border-radius:99px;font-size:10px;padding:0 5px;font-weight:700}
+.mn{position:absolute;left:168px;top:0;right:0;bottom:0;padding:14px 18px;overflow:hidden}
+.bh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.bh h1{margin:0;font-size:19px}
+.bh p{margin:0;color:#667085;font-size:11.5px}
+.pg h1{margin:0 0 2px;font-size:19px}
+.pg>p{margin:0 0 10px;color:#667085;font-size:11.5px}
+.tabs{display:flex;border:1px solid #e4e7ec;border-radius:9px;background:#fff;padding:2px}
+.tabs span{padding:4px 9px;border-radius:7px;font-size:12px;color:#475467;white-space:nowrap}
+.tabs span.on{background:#101828;color:#fff}
+.tools{display:flex;align-items:center;gap:8px;margin-bottom:8px;color:#475467}
+.sel{border:1px solid #d0d5dd;background:#fff;border-radius:6px;padding:3px 10px;font-size:12px}
+.srch{border:1px solid #d0d5dd;background:#fff;border-radius:6px;padding:3px 10px;color:#98a2b3;min-width:170px;font-size:12px}
+.grid{background:#fff;border:1px solid #e4e7ec;border-radius:10px;overflow:hidden}
+.tr{display:grid;grid-template-columns:30px 1fr 70px 110px 100px 56px 56px;align-items:center;height:34px;border-bottom:1px solid #f0f2f5;padding-right:8px;position:relative}
+.tr.h{height:30px;background:#f9fafb;color:#667085;font-size:11.5px}
+.tr.gp{background:#fbfcfe;font-weight:700;border-left:4px solid #5b8ff9}
+.tr .cb{width:14px;height:14px;border:1.6px solid #98a2b3;border-radius:3px;margin-left:8px;display:block;background:#fff}
+.tr .cb.on{background:#1d4ed8;border-color:#1d4ed8;box-shadow:inset 0 0 0 2px #fff}
+.nm b{color:#475467;font-weight:700;margin-right:8px}
+.pill{display:inline-block;min-width:84px;text-align:center;color:#fff;border-radius:4px;padding:2px 8px;font-size:11.5px;font-weight:500}
+.p-green{background:#00c875}.p-purple{background:#a25ddc}.p-red{background:#e2445c}.p-blue{background:#579bfc}.p-orange{background:#fdab3d}.p-gray{background:#98a2b3}
+.tr .dt{color:#475467;font-size:11.5px}
+.tr .dt.lock{background:#eceff3;color:#667085;border-radius:3px;padding:1px 4px;width:max-content}
+.tr.new{animation:flash 1.6s ease-out}
+@keyframes flash{0%{background:#d1fadf}100%{background:transparent}}
+.addrow{height:34px;display:flex;align-items:center;padding-left:42px;color:#98a2b3}
+.fi{border:1.6px solid #1d4ed8;border-radius:5px;background:#fff;padding:2px 8px;min-width:200px;color:#101828;min-height:22px;display:inline-block}
+.fi.plain{border-color:#d0d5dd}
+.fi:after{content:"";display:inline-block;width:1px;height:13px;background:#1d4ed8;margin-left:1px;vertical-align:-2px;animation:blink 1s steps(2) infinite}
+.fi.nocaret:after{display:none}
+@keyframes blink{50%{opacity:0}}
+.bulk{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#101828;color:#fff;border-radius:11px;padding:9px 16px;display:flex;gap:16px;align-items:center;box-shadow:0 8px 24px rgba(16,24,40,.3);animation:rise .35s ease-out}
+.bulk span{opacity:.9}.bulk b{color:#fff}
+@keyframes rise{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* 疊層 */
+#ov{position:absolute;inset:0;pointer-events:none}
+.dd{position:absolute;background:#fff;border:1px solid #d0d5dd;border-radius:8px;box-shadow:0 8px 20px rgba(16,24,40,.16);padding:4px;min-width:132px;animation:pop .18s ease-out;z-index:5}
+.dd div{padding:5px 10px;border-radius:5px}
+.dd div.hv{background:#eef4ff;color:#1d4ed8}
+@keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#067647;color:#fff;border-radius:99px;padding:5px 16px;font-size:12px;animation:pop .2s ease-out;z-index:9}
+.drawer{position:absolute;right:0;top:0;bottom:0;width:450px;background:#fff;border-left:1px solid #d0d5dd;box-shadow:-10px 0 28px rgba(16,24,40,.14);padding:14px 16px;animation:slidein .35s cubic-bezier(.2,.8,.2,1);z-index:4}
+@keyframes slidein{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+.drawer h3{margin:0 0 8px;font-size:15px}
+.dtabs{display:flex;gap:2px;border-bottom:1px solid #e4e7ec;margin-bottom:10px}
+.dtabs span{padding:5px 8px;font-size:11.5px;color:#667085;border-bottom:2px solid transparent;white-space:nowrap}
+.dtabs span.on{color:#1d4ed8;border-color:#1d4ed8;font-weight:700}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.lbl{color:#667085;width:58px;flex:none;font-size:11.5px}
+.cm{border:1px solid #e4e7ec;border-radius:8px;padding:7px 10px;margin-top:8px;animation:pop .25s ease-out}
+.cm b{font-size:12px}.cm small{color:#98a2b3;margin-left:6px}
+.mention{color:#1d4ed8;background:#eef4ff;border-radius:3px;padding:0 2px}
+.todo{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f0f2f5}
+.todo .ck{width:14px;height:14px;border:1.6px solid #98a2b3;border-radius:3px;flex:none}
+.todo .ck.on{background:#12b76a;border-color:#12b76a;box-shadow:inset 0 0 0 2px #fff}
+.todo .due{margin-left:auto;font-size:11px;color:#b54708;background:#fffaeb;border-radius:4px;padding:0 6px}
+.todo.new{animation:flash 1.6s ease-out}
+.btn-m{display:inline-block;background:#1d4ed8;color:#fff;border-radius:6px;padding:4px 12px;font-size:12px}
+.btn-m.ghost{background:#fff;color:#344054;border:1px solid #d0d5dd}
+.btn-m.red{background:#d92d20}
+.btn-m.green{background:#067647}
+.badge{display:inline-block;border-radius:99px;padding:0 8px;font-size:11px;font-weight:700}
+.b-amber{background:#fef0c7;color:#b54708}.b-green{background:#d1fadf;color:#067647}.b-red{background:#fee4e2;color:#b42318}.b-gray{background:#eaecf0;color:#475467}.b-blue{background:#e0eaff;color:#1d4ed8}
+.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:12px;box-shadow:0 18px 50px rgba(16,24,40,.35);padding:16px 18px;min-width:380px;animation:popc .22s ease-out;z-index:8}
+@keyframes popc{from{opacity:0;transform:translate(-50%,-47%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%)}}
+.scrim{position:absolute;inset:0;background:rgba(16,24,40,.28);z-index:7;animation:fade .2s ease-out}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal h3{margin:0 0 8px;font-size:15px}
+.modal .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.diff{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:6px 0;color:#344054}
+.diff s{color:#98a2b3}
+.noti{position:absolute;left:176px;bottom:12px;width:300px;background:#fff;border:1px solid #d0d5dd;border-radius:10px;box-shadow:0 12px 30px rgba(16,24,40,.22);padding:6px;animation:pop .2s ease-out;z-index:6}
+.noti div{padding:7px 9px;border-radius:7px;display:flex;gap:8px;align-items:flex-start}
+.noti div+div{border-top:1px solid #f2f4f7}
+.tag{border-radius:4px;padding:0 6px;font-size:10.5px;font-weight:700;flex:none;margin-top:1px}
+.t-asg{background:#f4ebff;color:#6941c6}.t-cm{background:#fef0c7;color:#b54708}.t-ap{background:#fee4e2;color:#b42318}
+#ring{position:absolute;border:2.5px solid #1d4ed8;border-radius:8px;box-shadow:0 0 0 4px rgba(29,78,216,.18);pointer-events:none;opacity:0;transition:all .45s cubic-bezier(.2,.8,.2,1),opacity .25s;z-index:20}
+#callout{position:absolute;max-width:270px;background:#101828;color:#fff;border-radius:8px;padding:7px 11px;font-size:12px;line-height:1.5;opacity:0;transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:21}
+#callout:before{content:"";position:absolute;left:var(--ax,20px);top:-5px;width:10px;height:10px;background:#101828;transform:rotate(45deg)}
+#callout.up:before{top:auto;bottom:-5px}
+#cursor{position:absolute;left:0;top:0;width:22px;height:22px;z-index:30;pointer-events:none;transition:transform .7s cubic-bezier(.45,.05,.2,1);filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+#cursor.down svg{transform:scale(.85)}
+#cursor svg{transition:transform .12s;transform-origin:3px 2px}
+.rip{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid #1d4ed8;animation:rip .55s ease-out forwards;pointer-events:none;z-index:29}
+@keyframes rip{from{opacity:.9;transform:scale(.6)}to{opacity:0;transform:scale(3.2)}}
+svg#lines{position:absolute;inset:0;width:1000px;height:600px;pointer-events:none;z-index:3}
+
+/* 甘特圖 */
+.gt{background:#fff;border:1px solid #e4e7ec;border-radius:10px;overflow:hidden;position:relative}
+.gh{display:grid;grid-template-columns:200px repeat(9,1fr);height:36px;background:#f9fafb;border-bottom:1px solid #e4e7ec;font-size:11px;color:#667085;text-align:center;align-items:center}
+.gh span:first-child{text-align:left;padding-left:12px}
+.gr{display:grid;grid-template-columns:200px 1fr;height:32px;border-bottom:1px solid #f2f4f7;position:relative}
+.gr .nm{padding-left:12px;display:flex;align-items:center;white-space:nowrap}
+.gr .tl{position:relative}
+.gb{position:absolute;top:6px;height:20px;border-radius:5px;color:#fff;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.gb.gray{background:#cfd4dc}
+.gb .dot{position:absolute;top:5px;width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid #1d4ed8;opacity:0}
+.gb .dot.l{left:-5px}.gb .dot.r{right:-5px}
+.gb.hov .dot{opacity:1}
+.star{position:absolute;top:6px;color:#f79009;font-size:17px;line-height:20px}
+.today{position:absolute;top:36px;bottom:0;width:2px;background:#f04438;z-index:2}
+.tip{position:absolute;background:#101828;color:#fff;border-radius:7px;padding:6px 10px;font-size:11.5px;line-height:1.5;z-index:6;animation:pop .2s ease-out;white-space:nowrap}
+.dlabel{position:absolute;background:#1d4ed8;color:#fff;border-radius:5px;padding:2px 8px;font-size:11px;z-index:6;white-space:nowrap}
+
+/* 工時 */
+.wk{background:#fff;border:1px solid #e4e7ec;border-radius:10px;display:grid;grid-template-columns:48px repeat(5,1fr);position:relative}
+.wk .hd{height:44px;border-bottom:1px solid #e4e7ec;text-align:center;font-size:11.5px;color:#475467;padding-top:4px}
+.wk .hd b{display:block;font-size:12.5px;color:#101828}
+.wk .hr{height:40px;border-top:1px solid #f2f4f7;color:#98a2b3;font-size:10.5px;text-align:right;padding:0 6px}
+.wk .col{position:relative;border-left:1px solid #f2f4f7}
+.wk .col .sl{height:40px;border-top:1px solid #f2f4f7}
+.blk{position:absolute;left:4px;right:4px;border-radius:6px;padding:3px 6px;font-size:11px;color:#fff;overflow:hidden;line-height:1.35}
+.blk.b{background:#4f83f1}.blk.p{background:#9b59d0}.blk.g{background:#12b76a}
+.blk.pend{background:#e0eaff;color:#1d4ed8;border:2px dashed #4f83f1}
+.blk.ghost{background:rgba(79,131,241,.35);border:2px solid #4f83f1;color:#1d4ed8}
+
+/* 風險 */
+.rk .tr{grid-template-columns:62px 1fr 80px 70px 100px 100px}
+.rk .tr.h{grid-template-columns:62px 1fr 80px 70px 100px 100px}
+.sc{display:inline-block;min-width:30px;text-align:center;border-radius:5px;color:#fff;font-weight:700;font-size:11.5px;padding:1px 0}
+.stepbar{display:flex;align-items:center;gap:8px;background:#f9fafb;border:1px solid #e4e7ec;border-radius:8px;padding:8px 10px;margin:8px 0}
+
+/* 審核 */
+.ap .tr{grid-template-columns:30px 54px 1fr 150px 70px 120px}
+.ap .tr.h{grid-template-columns:30px 54px 1fr 150px 70px 120px}
+.ap .tr.out{animation:out .5s ease-in forwards}
+@keyframes out{to{opacity:0;height:0;border:0}}
+.subtle{color:#667085;font-size:11.5px}
+
+/* 儀表板 / 週報 */
+.cards{display:grid;grid-template-columns:1.25fr 1fr;gap:12px}
+.card2{background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:12px 14px}
+.card2 h4{margin:0 0 8px;font-size:13px}
+.ld{display:grid;grid-template-columns:48px 1fr 44px;gap:8px;align-items:center;margin:6px 0}
+.ld .t{height:12px;background:#f2f4f7;border-radius:99px;overflow:hidden}
+.ld .t i{display:block;height:100%;width:0;border-radius:99px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
+.kpi div{background:#f9fafb;border-radius:8px;padding:8px;text-align:center}
+.kpi b{display:block;font-size:20px}
+.doc{background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:14px 18px;margin-top:10px;animation:pop .3s ease-out}
+.doc h4{margin:0 0 4px;font-size:15px}
+.doc h5{margin:10px 0 4px;font-size:12.5px;color:#1d4ed8}
+.doc li{margin:2px 0}
+.doc ul{margin:0;padding-left:18px}
+
+/* 說明按鈕 */
+.help{position:absolute;right:18px;bottom:16px;width:40px;height:40px;border-radius:50%;background:#1d4ed8;color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(29,78,216,.45);z-index:3}
+.pop{position:absolute;right:18px;bottom:64px;width:290px;background:#fff;border-radius:12px;box-shadow:0 14px 40px rgba(16,24,40,.28);border:1px solid #e4e7ec;padding:8px;animation:pop .22s ease-out;z-index:6}
+.pop div{padding:8px 10px;border-radius:8px}
+.pop div.hv{background:#eef4ff}
+.pop b{display:block;font-size:12.5px}
+.pop small{color:#667085}
+.banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#101828;color:#fff;border-radius:99px;padding:6px 18px;font-size:12px;z-index:9;animation:pop .2s ease-out}
+.final{position:absolute;inset:0;background:#fff;z-index:12;padding:34px 44px;animation:fade .4s ease-out}
+.final h2{margin:0 0 4px;font-size:24px}
+.final p{margin:0 0 14px;color:#475467}
+.final .g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.final .g div{border:1px solid #e4e7ec;border-radius:10px;padding:10px 12px;background:#f9fafb}
+.final .g b{display:block;font-size:13.5px;margin-bottom:2px}
+.final .g small{color:#667085;font-size:11.5px}
+.final .foot{margin-top:18px;border-top:1px solid #e4e7ec;padding-top:14px;color:#475467;font-size:12.5px;line-height:1.8}
+.final .foot b{color:#1d4ed8}
+@media (prefers-reduced-motion: reduce){
+  #cursor{transition:none}
+  *{animation-duration:.001s !important}
+}
+
+.ck{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#475467}
+.cb2{width:13px;height:13px;border:1.6px solid #98a2b3;border-radius:3px;background:#fff;display:inline-block}
+.cb2.on{background:#2563eb;border-color:#2563eb;box-shadow:inset 0 0 0 2px #fff}
+.cd{background:#fff;border:1px solid #e4e7ec;border-radius:9px;padding:9px 12px;margin-bottom:8px}
+.cd h4{margin:0 0 5px;font-size:13px}
+.ff{display:grid;grid-template-columns:68px 1fr;gap:6px;align-items:center;margin:4px 0}
+.ff label{color:#667085;font-size:11px}
+.ff .v{border:1px solid #d0d5dd;border-radius:6px;padding:2px 8px;background:#fff;min-height:23px;display:block;overflow:hidden}
+.ff.c{grid-template-columns:1fr;gap:1px}
+.two{display:grid;grid-template-columns:300px 1fr;gap:10px;align-items:start}
+.two2{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+.crumb{color:#667085;font-size:11px;margin-bottom:2px}
+.ch{display:flex;align-items:center;gap:8px;margin:2px 0 8px}
+.ch h1{margin:0;font-size:18px}
+/* ───────── 物料採購系統專屬 ───────── */
+.ni.on{background:#f5f3ff;color:#6d28d9}
+.ni.on .ic{border-color:#6d28d9}
+.sb .logo{font-size:13px}
+.sb .logo i.lg{border-color:#7c3aed;border-radius:3px}
+.me .who{display:flex;flex-direction:column;line-height:1.25}
+.me .who small{color:#98a2b3;font-size:10px}
+.badge{font-style:normal}
+.st{display:inline-block;border-radius:99px;padding:0 8px;font-size:11px;font-weight:700;white-space:nowrap;font-style:normal}
+.s-PENDING{background:#eaecf0;color:#475467}.s-QUOTING{background:#e0f2fe;color:#0369a1}.s-ORDERED{background:#dbe7ff;color:#1d4ed8}
+.s-PARTIAL{background:#e0e7ff;color:#4338ca}.s-RECEIVED{background:#d1fadf;color:#067647}.s-HOLD{background:#fef0c7;color:#b54708}
+.s-RETURNED{background:#fee4e2;color:#b42318}.s-CANCELED{background:#eaecf0;color:#98a2b3;text-decoration:line-through}
+.s-DRAFT{background:#eaecf0;color:#475467}.s-SUBMITTED{background:#eaecf0;color:#475467}.s-PROGRESS{background:#dbe7ff;color:#1d4ed8}.s-DONE{background:#d1fadf;color:#067647}
+.urg{display:inline-block;background:#fee4e2;color:#b42318;border-radius:4px;font-size:10px;padding:0 4px;margin-left:4px;font-style:normal;font-weight:700}
+.trw{height:36px;font-size:11.5px;padding-left:8px}
+.trw.h{height:28px}
+.trw .cl{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-right:6px}
+.trw small{color:#98a2b3;font-size:10.5px;display:block;line-height:1.2}
+.ck2{width:13px;height:13px;border:1.6px solid #98a2b3;border-radius:3px;background:#fff;display:inline-block}
+.ck2.on{background:#6d28d9;border-color:#6d28d9;box-shadow:inset 0 0 0 2px #fff}
+.btn-p{display:inline-block;background:#6d28d9;color:#fff;border-radius:6px;padding:4px 12px;font-size:12px}
+.btn-p.ghost{background:#fff;color:#344054;border:1px solid #d0d5dd}
+.tabs2{display:flex;gap:2px;border-bottom:1px solid #e4e7ec;margin-bottom:8px}
+.tabs2 span{padding:5px 12px;font-size:12px;color:#667085;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs2 span.on{color:#6d28d9;border-color:#6d28d9;font-weight:700}
+.ff.w{grid-template-columns:92px 1fr}
+.cd.pad{padding:12px 14px}
+.dim{color:#98a2b3}
+.bulk2{display:flex;align-items:center;gap:10px;min-height:28px;margin-bottom:6px;color:#475467}
+.bulk2 .btn-p,.bulk2 .btn-p.ghost{padding:3px 10px}
+.prog2{font-size:11px;color:#475467}
+.tlg{display:flex;gap:10px;margin:3px 0;font-size:11.5px}
+.tlg time{color:#98a2b3;width:70px;flex:none}
+.tlg.hot{animation:flash 1.6s ease-out}
+.rolet{width:100%;border-collapse:collapse;font-size:12px}
+.rolet th,.rolet td{border:1px solid #e4e7ec;padding:6px 9px;text-align:left;vertical-align:top}
+.rolet th{background:#f9fafb;color:#667085;font-weight:500}
+.lookup{border:1px solid #d0d5dd;border-radius:6px;padding:2px 8px;background:#fff;min-height:23px;display:block}
+.fileb{display:inline-flex;align-items:center;gap:6px;border:1px dashed #98a2b3;border-radius:6px;padding:4px 10px;background:#fff}
+.note-ok{color:#067647}
+.note-bad{color:#b42318}
+.dd{z-index:20}
+
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <h1>物料採購系統 使用導覽</h1>
+    <p>跟著畫面走一遍:料號與廠商、備料申請、採購處理、追蹤進度、角色設定。畫面是示範資料,人名、專案與廠商都是虛構的。</p>
+  </header>
+
+  <nav class="sections" id="sections" aria-label="章節"></nav>
+
+  <section class="player" aria-label="導覽播放器">
+    <div id="stagewrap">
+      <div id="stage" aria-hidden="true">
+        <div id="win"></div>
+        <svg id="lines" viewBox="0 0 1000 600"></svg>
+        <div id="ov"></div>
+        <div id="ring"></div>
+        <div id="callout"></div>
+        <div id="cursor"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 2 L3 17 L7.2 13.2 L10 19.5 L12.6 18.4 L9.9 12.3 L15.5 12.3 Z" fill="#fff" stroke="#101828" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+      </div>
+    </div>
+
+    <div class="cap" aria-live="polite">
+      <div class="meta"><span class="sec" id="capSec"></span><span id="capStep"></span></div>
+      <h2 id="capTitle"></h2>
+      <p id="capText"></p>
+    </div>
+
+    <div class="controls">
+      <div class="btns">
+        <button class="btn" id="prev" type="button">上一步</button>
+        <button class="btn primary" id="play" type="button">暫停</button>
+        <button class="btn" id="next" type="button">下一步</button>
+        <button class="btn" id="replay" type="button">重播</button>
+      </div>
+      <div class="prog"><div class="bar"><i id="barFill"></i></div></div>
+      <div class="count" id="count">1 / 1</div>
+    </div>
+    <div class="hint">空白鍵暫停或播放,方向鍵左右換步驟。也可以直接點上面的章節跳過去。</div>
+    <div class="hint narrow">手機上畫面會縮小,建議橫放或用電腦看。</div>
+  </section>
+</div>
+<script>
+(function(){
+"use strict";
+var $ = function(s, r){ return (r||document).querySelector(s); };
+var stage = $('#stage'), win = $('#win'), ov = $('#ov'), cur = $('#cursor'), ring = $('#ring'), callout = $('#callout'), lines = $('#lines');
+var scale = 1;
+
+/* ───────── 版面縮放 ───────── */
+function fit(){
+  var w = $('#stagewrap').clientWidth;
+  scale = w / 1000;
+  stage.style.transform = 'scale(' + scale + ')';
+  $('#stagewrap').style.height = (600 * scale) + 'px';
+}
+window.addEventListener('resize', fit);
+
+/* ───────── 小工具 ───────── */
+function box(sel){
+  var e = typeof sel === 'string' ? $(sel, stage) : sel;
+  if (!e) return {x:0,y:0,w:0,h:0};
+  var r = e.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  return {x:(r.left - s.left)/scale, y:(r.top - s.top)/scale, w:r.width/scale, h:r.height/scale};
+}
+function mv(sel, fx, fy){
+  var b = box(sel);
+  var x = b.x + b.w * (fx == null ? .5 : fx), y = b.y + b.h * (fy == null ? .5 : fy);
+  cur.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  cur._x = x; cur._y = y;
+}
+function place(x, y){ cur.style.transition = 'none'; cur.style.transform = 'translate(' + x + 'px,' + y + 'px)'; cur._x = x; cur._y = y; void cur.offsetWidth; cur.style.transition = ''; }
+function click(){
+  var r = document.createElement('div'); r.className = 'rip';
+  r.style.left = (cur._x + 3) + 'px'; r.style.top = (cur._y + 2) + 'px';
+  stage.appendChild(r); setTimeout(function(){ r.remove(); }, 600);
+  cur.classList.add('down'); setTimeout(function(){ cur.classList.remove('down'); }, 160);
+}
+function hl(sel, pad){
+  if (!sel){ ring.style.opacity = 0; return; }
+  var b = box(sel), p = pad == null ? 5 : pad;
+  var wasHidden = ring.style.opacity !== '1';
+  if (wasHidden) ring.style.transition = 'opacity .25s'; /* 從隱藏狀態出現時,不要從上一個位置滑過來 */
+  ring.style.left = (b.x - p) + 'px'; ring.style.top = (b.y - p) + 'px';
+  ring.style.width = (b.w + p*2) + 'px'; ring.style.height = (b.h + p*2) + 'px';
+  if (wasHidden) { void ring.offsetWidth; ring.style.transition = ''; }
+  ring.style.opacity = 1;
+}
+function say(sel, text, side){
+  if (!sel){ callout.style.opacity = 0; return; }
+  var b = box(sel);
+  callout.innerHTML = text;
+  callout.className = side === 'up' ? 'up' : '';
+  var cw = Math.min(270, callout.offsetWidth || 240);
+  var x = Math.max(8, Math.min(1000 - cw - 8, b.x + b.w/2 - 30));
+  var y = side === 'up' ? b.y - (callout.offsetHeight || 40) - 12 : b.y + b.h + 12;
+  callout.style.setProperty('--ax', Math.max(10, Math.min(cw - 24, b.x + b.w/2 - x - 5)) + 'px');
+  callout.style.left = x + 'px'; callout.style.top = y + 'px';
+  callout.style.opacity = 1;
+}
+function setO(html){ ov.innerHTML = html; }
+function addO(html){ ov.insertAdjacentHTML('beforeend', html); }
+function clearO(){ ov.innerHTML = ''; lines.innerHTML = ''; var f = $('.final', stage); if (f) f.remove(); }
+function toast(t){ addO('<div class="toast">' + t + '</div>'); var el = ov.lastChild; setTimeout(function(){ if (el && el.parentNode) el.remove(); }, 1500); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+
+/* ───────── 外框:側邊欄 ───────── */
+function shell(o){
+  o = o || {};
+  var on = o.nav || 'req', name = o.user || '陳怡君', role = o.role || '請購人';
+  function ni(id, key, label, badge){ return '<div class="ni' + (on === key ? ' on' : '') + '" id="' + id + '"><i class="ic"></i>' + label + (badge ? '<span class="bd" id="' + id + 'N">' + badge + '</span>' : '') + '</div>'; }
+  return '<aside class="sb">' +
+    '<div class="logo"><i class="lg"></i>物料採購系統</div>' +
+    ni('nav-req','req','備料申請', o.reqBadge) + ni('nav-new','new','新增備料申請') + (o.buyer ? ni('nav-queue','queue','採購佇列', o.queueBadge) : '') +
+    ni('nav-parts','parts','料號') + ni('nav-vend','vend','廠商') + ni('nav-man','man','使用手冊') +
+    '<div class="sp"></div>' +
+    '<div class="me"><span class="av" style="background:' + (o.color || '#f0613a') + '">' + name.charAt(0) + '</span><span class="who">' + name + '<small>' + role + '</small></span>' +
+    '<span class="bell" id="bell"><i></i>' + (o.bell ? '<span class="bd" id="bellN">' + o.bell + '</span>' : '') + '</span></div>' +
+    '</aside>';
+}
+function frame(o, inner){ win.innerHTML = shell(o) + '<section class="mn" id="mn">' + inner + '</section>'; }
+
+var REQ = {user:'陳怡君', role:'請購人', color:'#f0613a'};
+var BUY = {user:'林建宏', role:'採購', buyer:true, color:'#7a5af8'};
+var MGR = {user:'吳淑芬', role:'物料管理', buyer:true, color:'#0e9f6e'};
+
+/* ───────── 小元件 ───────── */
+var LBL = {PENDING:'待處理', QUOTING:'採購處理中', ORDERED:'已下單', PARTIAL:'部分到貨', RECEIVED:'已到貨', HOLD:'暫緩', RETURNED:'退回申請人', CANCELED:'已取消', DRAFT:'草稿', SUBMITTED:'已送出', PROGRESS:'處理中', DONE:'已完成'};
+function st(k){ return '<i class="st s-' + k + '">' + LBL[k] + '</i>'; }
+function trow(cols, cells, o){
+  o = o || {};
+  return '<div class="tr trw' + (o.h ? ' h' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') + ' style="grid-template-columns:' + cols + '">' +
+    cells.map(function(c){ return '<span class="cl">' + c + '</span>'; }).join('') + '</div>';
+}
+function fld(label, id, val, o){
+  o = o || {};
+  return '<div class="ff w"' + (o.style ? ' style="' + o.style + '"' : '') + '><label>' + label + '</label><span class="v" id="' + id + '"' + (o.vstyle ? ' style="' + o.vstyle + '"' : '') + '>' + (val || '') + '</span></div>';
+}
+
+/* ───────── 畫面:備料申請清單 ───────── */
+function reqPage(o){
+  o = o || {};
+  var C = '66px 1fr 98px 62px 100px 252px';
+  var rows = (o.rows || [
+    ['MR-0012','M300 EVT 樣機備料','M300 專案','12/28','PROGRESS','待處理 1・處理中 1・已下單 2・已到貨 0 / 4'],
+    ['MR-0010','電池包與充電座','D50 專案','12/20','DONE','待處理 0・處理中 0・已下單 0・已到貨 3 / 3'],
+    ['MR-0008','實驗室耗材','一般備料','01/10','SUBMITTED','待處理 5・處理中 0・已下單 0・已到貨 0 / 5']
+  ]).map(function(r, i){
+    return trow(C, [ '<b style="color:#6d28d9">' + r[0] + '</b>', r[1], r[2], r[3], st(r[4]), r[5] ], {id:'rq-' + i});
+  }).join('');
+  return '<div class="bh"><div><h1>備料申請</h1><p>送出備料申請後,採購會接單並更新備料狀態,你可以在這裡追蹤每一筆。</p></div><span class="btn-p" id="newbtn">新增備料申請</span></div>' +
+    '<div class="tabs2"><span class="on">我的備料</span><span>我的專案的備料</span>' + (o.buyer ? '<span>全部(採購)</span>' : '') + '</div>' +
+    '<div class="grid" id="grid">' + trow(C, ['單號','事由','專案','希望備齊','狀態','備料進度'], {h:true}) + rows + '</div>';
+}
+
+/* ───────── 畫面:料號清單 ───────── */
+var PARTS = [
+  ['R-0603-10K','電阻 10KΩ 1% 0603','0603 ±1% 1/10W','被動元件','pcs','華新科技','0.35 TWD','14'],
+  ['C-0402-100N','電容 100nF 0402','X7R 16V','被動元件','pcs','華新科技','0.12 TWD','10'],
+  ['IC-STM32G431','MCU STM32G431CBT6','LQFP48','IC','pcs','台灣電子材料','86 TWD','28'],
+  ['CN-JST-4P','連接器 JST 4P 2.0mm','直立','連接器','pcs','台灣電子材料','4.2 TWD','21'],
+  ['BAT-18650-3S','電池模組 18650 3S','11.1V 2600mAh','電池','set','','','35']
+];
+function partsPage(o){
+  o = o || {};
+  var C = '100px 1fr 112px 66px 38px 84px 76px 48px 44px';
+  var list = PARTS.slice();
+  if (o.extra) list = o.extra.concat(list);
+  if (o.q) list = list.filter(function(p){ return (p[0] + p[1]).indexOf(o.q) >= 0; });
+  var rows = list.map(function(p, i){
+    return trow(C, ['<b>' + p[0] + '</b>', p[1], p[2], p[3], p[4], p[5], p[6], p[7], '<i class="st s-RECEIVED">啟用</i>'], {id:'pt-' + i, cls: (o.hot === i ? 'new' : '')});
+  }).join('');
+  return '<div class="bh"><div><h1>料號</h1><p>備料申請時從這裡選料。用過的料號只能停用、不能刪除。</p></div></div>' +
+    '<div class="tools"><span class="srch" id="psearch" style="min-width:210px">' + (o.q ? o.q : '搜尋料號、品名、規格、廠商…') + '</span><span class="sel">全部分類 ▾</span><label class="ck"><i class="cb2"></i>含停用</label>' +
+    '<span class="subtle">共 ' + list.length + ' 筆</span><span style="margin-left:auto;display:flex;gap:6px"><span class="btn-p ghost" id="impbtn">Excel 匯入</span><span class="btn-p" id="addpart">新增料號</span></span></div>' +
+    '<div class="grid" id="grid">' + trow(C, ['料號','品名','規格','分類','單位','預設廠商','參考單價','交期','狀態'], {h:true}) + rows + '</div>';
+}
+function partModal(o){
+  o = o || {};
+  return '<div class="scrim"></div><div class="modal" id="modal" style="min-width:470px">' +
+    '<h3>新增料號</h3>' +
+    '<div class="two2">' + fld('料號 *', 'pm-no', o.no) + fld('品名 *', 'pm-name', o.name) + fld('規格', 'pm-spec', o.spec) + fld('分類', 'pm-cat', o.cat) + fld('單位', 'pm-unit', 'pcs') + fld('預設廠商', 'pm-vend', o.vend) + fld('參考單價', 'pm-price', o.price) + fld('交期(天)', 'pm-lead', o.lead) + '</div>' +
+    '<div class="acts"><span class="btn-p ghost">取消</span><span class="btn-p" id="pm-save">儲存</span></div></div>';
+}
+
+/* ───────── 畫面:料號 Excel 匯入 ───────── */
+function importPage(o){
+  o = o || {};
+  var C = '40px 1fr 1fr 100px';
+  var prev = '';
+  if (o.preview){
+    prev = '<div class="cd pad" id="prev" style="margin-top:8px"><div><b>parts-1230.xlsx</b>:共 5 列有資料 → <span class="note-ok">新增 2</span> <span style="color:#1d4ed8">更新 0</span> <span class="dim">略過 1</span> <span class="note-bad" id="errn">錯誤 2</span></div>' +
+      '<div class="grid" style="margin:6px 0">' + trow(C, ['列','料號','品名','動作'], {h:true}) +
+      trow(C, ['2','MTR-BLDC-24','無刷馬達 24V 100W','新增']) + trow(C, ['3','SW-TACT-6','輕觸開關 6mm','新增']) + trow(C, ['4','R-0603-10K','電阻 10KΩ 1% 0603','略過(已存在)']) + '</div>' +
+      '<div id="errs" style="font-size:11.5px"><div class="note-bad" style="margin-bottom:2px"><b>有問題的列(不會匯入)</b> <span style="color:#1d4ed8;font-weight:400">下載錯誤明細</span></div>' +
+      '<div>第 5 列(C-0402-1U):找不到廠商「華信科技」(請先到「廠商」建立,或改成已有的名稱 / 代號)</div><div>第 6 列(MTR-STP-17):參考單價必須是 0 以上的數字</div></div>' +
+      (o.done ? '<div class="note-ok" id="doneMsg" style="margin-top:8px"><b>匯入完成:新增 2 筆、更新 0 筆、略過 1 筆、有錯誤未匯入 2 筆。</b></div>' : '<div style="margin-top:8px"><span class="btn-p" id="commit" style="background:#067647">確認匯入(新增 2、更新 0)</span> <span class="subtle">有錯誤的 2 列不會寫入,其餘照匯。</span></div>') + '</div>';
+  }
+  return '<div class="pg"><div class="crumb">← 回料號清單</div><h1>Excel 匯入料號</h1><p>先預覽、確認沒問題再匯入。有錯誤的列不會寫入,其餘照匯。</p>' +
+    '<div class="cd pad" style="margin-bottom:0"><div style="color:#1d4ed8;margin-bottom:8px">下載匯入範本 <span class="subtle" style="margin-left:8px">表頭順序不拘,只有「料號」「品名」一定要有</span></div>' +
+    '<div class="row" style="margin:0"><span class="fileb" id="filec">' + (o.file ? 'parts-1230.xlsx' : '選擇 Excel 檔(.xlsx)') + '</span>' +
+    '<span class="subtle" style="margin-left:6px">系統已有的料號:</span><span class="ck"><i class="cb2 on"></i>略過</span><span class="ck"><i class="cb2"></i>更新(空白格不覆蓋)</span>' +
+    '<span class="btn-p" id="prevbtn" style="margin-left:auto">預覽</span></div></div>' + prev + '</div>';
+}
+
+/* ───────── 畫面:廠商 ───────── */
+var VENDS = [['V0001','華新科技','12345678','何先生','02-2345-6789','月結 30 天','8'],['V0002','台灣電子材料','87654321','蔡小姐','03-456-7890','月結 60 天','11']];
+function vendPage(o){
+  o = o || {};
+  var C = '56px 1fr 78px 64px 100px 84px 50px 44px';
+  var list = VENDS.slice();
+  if (o.extra) list.push(o.extra);
+  var rows = list.map(function(v, i){ return trow(C, [v[0], '<b>' + v[1] + '</b>', v[2], v[3], v[4], v[5], v[6], '<i class="st s-RECEIVED">啟用</i>'], {id:'vd-' + i, cls: o.extra && i === list.length - 1 ? 'new' : ''}); }).join('');
+  return '<div class="bh"><div><h1>廠商</h1><p>採購往來的廠商。停用後新的選單看不到,舊資料照常顯示。</p></div></div>' +
+    '<div class="tools"><span class="srch" style="min-width:210px">搜尋代號、名稱、統編、聯絡人…</span><label class="ck"><i class="cb2"></i>含停用</label><span class="subtle">共 ' + list.length + ' 家</span><span style="margin-left:auto"><span class="btn-p" id="addvend">新增廠商</span></span></div>' +
+    '<div class="grid" id="grid">' + trow(C, ['代號','名稱','統編','聯絡人','電話','付款條件','料號數','狀態'], {h:true}) + rows + '</div>';
+}
+function vendModal(o){
+  o = o || {};
+  return '<div class="scrim"></div><div class="modal" id="modal" style="min-width:470px"><h3>新增廠商</h3>' +
+    '<div class="two2">' + fld('廠商名稱 *', 'vm-name', o.name, {style:'grid-column:1/3'}) + fld('統一編號', 'vm-tax', o.tax) + fld('聯絡人', 'vm-contact', o.contact) + fld('電話', 'vm-tel', o.tel) + fld('付款條件', 'vm-pay', o.pay) + '</div>' +
+    '<div class="subtle" style="margin-top:2px">廠商代號可不填,系統會自動排 V0003。</div>' +
+    '<div class="acts"><span class="btn-p ghost">取消</span><span class="btn-p" id="vm-save">儲存</span></div></div>';
+}
+
+/* ───────── 畫面:新增備料申請 ───────── */
+function newReqPage(o){
+  o = o || {};
+  var C = '150px 1fr 90px 50px 38px 80px';
+  var lines = (o.lines || []).map(function(l, i){
+    return trow(C, [l[0], l[1], l[2], l[3], l[4], l[5] || ''], {id:'nl-' + i, cls: o.hot === i ? 'new' : ''});
+  }).join('');
+  return '<div class="pg"><div class="crumb">← 回備料申請</div><h1>新增備料申請</h1>' +
+    '<div class="cd pad" style="margin-bottom:8px"><div class="two2">' +
+    fld('事由 / 標題 *', 'nr-title', o.title, {style:'grid-column:1/3'}) + fld('專案', 'nr-proj', o.proj || '不綁專案(一般備料)') + fld('希望備齊', 'nr-need', o.need || '年 / 月 / 日') +
+    '</div><div class="row" style="margin:4px 0 0"><span class="ck"><i class="cb2' + (o.urgent ? ' on' : '') + '" id="nr-urg"></i>急件(採購佇列會排在前面)</span></div></div>' +
+    '<div class="cd pad"><div class="row" style="margin:0 0 6px"><b>備料明細(' + (o.lines || []).length + ' 筆)</b><span style="margin-left:auto;display:flex;gap:6px"><span class="btn-p ghost" id="addln">新增一筆</span><span class="btn-p ghost" id="frombom">從專案 BOM 帶入</span></span></div>' +
+    '<div class="grid" id="lines">' + trow(C, ['料號','品名','規格','數量','單位','需求日'], {h:true}) + lines + '</div></div>' +
+    '<div style="margin-top:8px;display:flex;gap:8px"><span class="btn-p" id="sendbtn">送出給採購</span><span class="btn-p ghost">存成草稿</span></div></div>';
+}
+function bomModal(o){
+  o = o || {};
+  var C = '24px 1fr 178px 100px 40px 58px';
+  var ck = function(on){ return '<i class="ck2' + (on ? ' on' : '') + '"></i>'; };
+  var rows = [
+    [1,'電阻 10KΩ 1%','R-0603-10K <small style="display:inline;color:#067647">已建檔</small>','主機板 › 電源','12','72'],
+    [1,'電容 100nF','C-0402-100N <small style="display:inline;color:#067647">已建檔</small>','主機板 › 電源','20','120'],
+    [1,'特規連接器 4P','(BOM 沒填) <small style="display:inline;color:#b54708">料號未建檔</small>','主機板','2','12'],
+    [o.noShell ? 0 : 1,'外殼上蓋','(BOM 沒填) <small style="display:inline;color:#b54708">料號未建檔</small>','機構','1','6']
+  ].map(function(r, i){ return trow(C, [ck(r[0]), r[1], r[2], r[3], r[4], '<b>' + r[5] + '</b>'], {id:'bm-' + i}); }).join('');
+  return '<div class="scrim"></div><div class="modal" id="modal" style="min-width:620px"><h3>從專案 BOM 帶入</h3>' +
+    '<div class="row"><span class="sel" id="bm-phase">階段:EVT ▾</span><span class="sel">產品:M300(5 列) ▾</span><span class="subtle" id="bm-units">樣機計畫排 6 台,數量已乘上台數(可以改)</span></div>' +
+    '<div class="grid" style="margin-top:6px">' + trow(C, ['', '品名', '料號', '位置', '單台', '申請數量'], {h:true}) + rows + '</div>' +
+    '<div class="acts"><span class="btn-p ghost">取消</span><span class="btn-p" id="bm-ok">帶入 ' + (o.noShell ? 3 : 4) + ' 筆</span></div></div>';
+}
+
+/* ───────── 畫面:備料申請詳細 ───────── */
+function detailPage(o){
+  o = o || {};
+  var C = '1fr 62px 58px 92px 56px 96px 62px 50px 56px';
+  var rows = (o.lines || []).map(function(l, i){
+    var late = l.late ? ' style="color:#d97706;font-weight:700"' : '';
+    return trow(C, [
+      '<span class="ck2' + (l.sel ? ' on' : '') + '" id="dc-' + i + '" style="margin-right:6px;vertical-align:-2px"></span>' + l.name + '<small>' + l.sub + '</small>',
+      l.qty, l.need, '<span id="ds-' + i + '">' + st(l.st) + '</span>' + (l.note ? '<small>' + l.note + '</small>' : ''), l.buyer || '<span class="dim">未接單</span>',
+      (l.vend || '') + (l.po ? '<small>' + l.po + '</small>' : ''), '<span' + late + '>' + (l.eta || '') + '</span>', l.recv || '', l.fix ? '<b style="color:#b42318" id="fixbtn">補資料</b>' : ''
+    ], {id:'dl-' + i, cls: l.hot ? 'new' : ''});
+  }).join('');
+  var tl = (o.tl || []).map(function(t, i){ return '<div class="tlg' + (t[3] ? ' hot' : '') + '"' + (t[3] ? ' id="' + t[3] + '"' : '') + '><time>' + t[0] + '</time><span><b>' + t[1] + '</b>・' + t[2] + '</span></div>'; }).join('');
+  return '<div class="pg"><div class="crumb">← 回備料申請</div>' +
+    '<div class="ch"><h1 id="dtitle">MR-0012・M300 EVT 樣機備料</h1><span id="dstat">' + st(o.status || 'SUBMITTED') + '</span><i class="urg">急件</i></div>' +
+    '<div class="cd pad" style="margin-bottom:6px"><div class="two2" style="grid-template-columns:repeat(4,1fr)"><div><div class="subtle">申請人</div>陳怡君</div><div><div class="subtle">專案</div>M300 專案・M300</div><div><div class="subtle">希望備齊</div>12/28</div><div><div class="subtle">送出時間</div>12/30 09:12</div></div></div>' +
+    (o.bulk || '') +
+    '<div class="grid" id="dlines">' + trow(C, ['料號 / 品名','數量','需求日','備料狀態','採購','廠商 / 採購單','預計到貨','已到',''], {h:true}) + rows + '</div>' +
+    '<div class="cd pad" style="margin-top:8px" id="timeline"><b>進度紀錄</b>' + (o.noteBox || '') + '<div id="tlist" style="margin-top:4px">' + tl + '</div></div></div>';
+}
+var L0 = function(){ return [
+  {name:'電阻 10KΩ 1%', sub:'R-0603-10K・0603', qty:'72 pcs', need:'12/26', st:'PENDING'},
+  {name:'電容 100nF', sub:'C-0402-100N・X7R', qty:'120 pcs', need:'12/26', st:'PENDING'},
+  {name:'特規連接器 4P', sub:'新料號待建', qty:'12 pcs', need:'12/28', st:'PENDING'},
+  {name:'外殼上蓋', sub:'新料號待建', qty:'6 pcs', need:'12/28', st:'PENDING'}
+]; };
+var L1 = function(){ return [
+  {name:'電阻 10KΩ 1%', sub:'R-0603-10K・0603', qty:'72 pcs', need:'12/26', st:'PARTIAL', buyer:'林建宏', vend:'華新科技', po:'PO-2612-018', eta:'12/28', recv:'40/72', late:true},
+  {name:'電容 100nF', sub:'C-0402-100N・X7R', qty:'120 pcs', need:'12/26', st:'ORDERED', buyer:'林建宏', vend:'華新科技', po:'PO-2612-018', eta:'12/25'},
+  {name:'特規連接器 4P', sub:'新料號待建', qty:'12 pcs', need:'12/28', st:'QUOTING', buyer:'林建宏'},
+  {name:'外殼上蓋', sub:'新料號待建', qty:'6 pcs', need:'12/28', st:'RETURNED', buyer:'林建宏', note:'規格不明,請補材質與顏色', fix:true}
+]; };
+
+/* ───────── 畫面:採購佇列 ───────── */
+function queueData(){ return [
+  {req:'MR-0012', who:'陳怡君', proj:'M300 專案', urg:1, name:'電阻 10KΩ 1%', sub:'R-0603-10K', qty:'72 pcs', need:'12/26', st:'PENDING'},
+  {req:'MR-0012', who:'陳怡君', proj:'M300 專案', urg:1, name:'電容 100nF', sub:'C-0402-100N', qty:'120 pcs', need:'12/26', st:'PENDING'},
+  {req:'MR-0012', who:'陳怡君', proj:'M300 專案', urg:1, name:'特規連接器 4P', sub:'新料號待建', qty:'12 pcs', need:'12/28', st:'PENDING'},
+  {req:'MR-0012', who:'陳怡君', proj:'M300 專案', urg:1, name:'外殼上蓋', sub:'新料號待建', qty:'6 pcs', need:'12/28', st:'PENDING'},
+  {req:'MR-0011', who:'黃柏翰', proj:'D50 專案', name:'MCU STM32G431', sub:'IC-STM32G431', qty:'30 pcs', need:'01/05', st:'QUOTING', buyer:'吳淑芬'},
+  {req:'MR-0010', who:'周雅婷', proj:'一般備料', name:'螺絲 M3x8', sub:'新料號待建', qty:'500 pcs', need:'12/30', st:'ORDERED', buyer:'吳淑芬', vend:'台灣電子材料', po:'PO-2612-011', eta:'12/27'}
+]; }
+function queuePage(rows, o){
+  o = o || {};
+  var C = '28px 118px 1fr 70px 52px 98px 62px 100px 60px';
+  var body = rows.map(function(r, i){
+    return trow(C, [
+      '<i class="ck2' + (r.sel ? ' on' : '') + '" id="qc-' + i + '"></i>',
+      '<b style="color:#6d28d9">' + r.req + '</b>' + (r.urg ? '<i class="urg">急</i>' : '') + '<small>' + r.who + '・' + r.proj + '</small>',
+      r.name + '<small>' + r.sub + '</small>', r.qty, r.need,
+      '<span id="qs-' + i + '">' + st(r.st) + '</span>' + (r.note ? '<small>' + r.note + '</small>' : ''),
+      '<span id="qb-' + i + '">' + (r.buyer || '<span class="dim">未接單</span>') + '</span>',
+      (r.vend || '') + (r.po ? '<small>' + r.po + '</small>' : ''), (r.eta || '') + (r.recv ? '<small>已到 ' + r.recv + '</small>' : '')
+    ], {id:'q-' + i, cls: r.hot ? 'new' : ''});
+  }).join('');
+  var nsel = rows.filter(function(r){ return r.sel; }).length;
+  var bulk = nsel ? '<span>已選 ' + nsel + ' 筆</span><span class="btn-p ghost" id="b-claim">接單</span><span class="btn-p" id="b-upd">更新狀態</span>' : '<span class="subtle">勾選明細後可以批次接單、更新狀態。</span>';
+  return '<div class="bh"><div><h1>採購佇列</h1><p>各申請單送出的備料明細。接單後由你負責更新狀態,申請人會收到通知;急件與需求日近的排在前面。</p></div></div>' +
+    '<div class="tools"><span class="srch" style="min-width:170px">搜尋單號、料號、品名…</span><span class="sel" id="q-fstat">全部未結束 ▾</span><span class="sel" id="q-fown">' + (o.own || '所有採購') + ' ▾</span><span class="sel">全部專案 ▾</span>' +
+    '<label class="ck"><i class="cb2"></i>急件</label><label class="ck"><i class="cb2"></i>逾期</label></div>' +
+    '<div class="bulk2" id="bulk">' + bulk + '</div>' +
+    '<div class="grid" id="grid">' + trow(C, ['<i class="ck2' + (nsel === rows.length && nsel ? ' on' : '') + '" id="qc-all"></i>','申請單','料號 / 品名','數量','需求日','狀態','採購','廠商 / 採購單','預計到貨'], {h:true}) + body + '</div>';
+}
+function updModal(o){
+  o = o || {};
+  var order = o.status === 'ORDERED', ret = o.status === 'RETURNED', part = o.status === 'PARTIAL';
+  var rest = '';
+  if (order || part) rest += fld('廠商', 'um-vend', o.vend, {vstyle:'background:#fff'}) + fld('ERP 採購單號', 'um-po', o.po) + fld('預計到貨日', 'um-eta', o.eta);
+  if (part) rest += fld('已到數量(累計)', 'um-recv', o.recv);
+  rest += fld(ret ? '原因(必填,申請人會看到)' : '備註(選填)', 'um-reason', o.reason, {vstyle:'min-height:30px'});
+  return '<div class="scrim"></div><div class="modal" id="modal" style="min-width:440px"><h3>更新備料狀態(' + (o.n || 2) + ' 筆)</h3>' +
+    '<div class="subtle" style="margin-bottom:4px">' + (o.names || '') + '</div>' +
+    '<div class="ff w"><label>改成</label><span class="v" id="um-status">' + (o.statusLabel || '採購處理中') + ' ▾</span></div>' + rest +
+    (o.err ? '<div class="note-bad" id="um-err" style="margin-top:4px">' + o.err + '</div>' : '') +
+    '<div class="acts"><span class="btn-p ghost">取消</span><span class="btn-p" id="um-save">更新</span></div></div>';
+}
+function showQueue(rows, o){ frame({nav:'queue', user:BUY.user, role:BUY.role, buyer:true, color:BUY.color, queueBadge: (o && o.badge) || ''}, queuePage(rows, o)); }
+
+/* ───────── 畫面:使用者管理(設定採購) ───────── */
+function userModal(o){
+  o = o || {};
+  return '<div class="scrim"></div><div class="modal" id="modal" style="min-width:420px"><h3>編輯使用者:林建宏</h3>' +
+    '<div class="cd pad" id="sysbox"><div class="subtle" style="margin-bottom:4px">可以使用的系統</div>' +
+    '<div class="row"><span class="ck"><i class="cb2 on"></i>專案管理系統</span></div><div class="row"><span class="ck"><i class="cb2 on"></i>費用申請系統</span></div>' +
+    '<div class="row">物料採購系統 <span class="sel" id="mrole">' + (o.role || '請購人') + ' ▾</span></div>' +
+    '<div class="row">ISSUE TRACKER <span class="sel">不可進入 ▾</span></div></div>' +
+    '<div class="acts"><span class="btn-p ghost">取消</span><span class="btn-p" id="um-s">儲存</span></div></div>';
+}
+function rolesCard(){
+  return '<div class="pg"><h1>三種角色能做什麼</h1><p>在「使用者管理」設定;系統管理員自動是物料管理。</p>' +
+    '<table class="rolet" id="rolet"><tr><th style="width:92px">角色</th><th>能做什麼</th></tr>' +
+    '<tr><td><b>請購人</b><br><span class="dim">預設每個人</span></td><td>建立備料申請、追蹤自己的申請、取消還沒下單的明細、補充被退回的明細、留言;查料號與廠商。</td></tr>' +
+    '<tr><td><b>採購</b></td><td>看全部備料申請;<b>採購佇列</b>接單、更新備料狀態;建立 / 修改 / 停用料號與廠商;料號 Excel 匯入。</td></tr>' +
+    '<tr><td><b>物料管理</b></td><td>採購能做的,再加上指派明細給某位採購、更新別人接的單。</td></tr></table></div>';
+}
+
+/* ───────── 通知與其他疊層 ───────── */
+function notiBox(items){
+  return '<div class="noti" id="noti" style="width:330px">' + items.map(function(n){ return '<div><span class="tag ' + n[0] + '">' + n[1] + '</span><span>' + n[2] + '</span></div>'; }).join('') + '</div>';
+}
+
+function modal(html){ return html; }
+
+function bo(nav, badge, bell){ return {nav:nav, user:BUY.user, role:BUY.role, buyer:true, color:BUY.color, queueBadge: badge || '', bell: bell || ''}; }
+function ro(nav, bell, badge){ return {nav:nav, user:REQ.user, role:REQ.role, color:REQ.color, bell: bell || '', reqBadge: badge || ''}; }
+function setMain(html){ var m = $('#mn', stage); if (m) m.innerHTML = html; }
+function setText(sel, t){ var el = $(sel, stage); if (el) el.textContent = t; }
+function showParts(o, u){ frame(u || bo('parts', '4'), partsPage(o)); }
+function showVend(o){ frame(bo('vend', '4'), vendPage(o)); }
+function showImport(o){ frame(bo('parts', '4'), importPage(o)); }
+
+var NEWLINES = [
+  ['R-0603-10K','電阻 10KΩ 1%','0603','72','pcs','12/26'],
+  ['C-0402-100N','電容 100nF','X7R 16V','120','pcs','12/26'],
+  ['(新料號待建)','特規連接器 4P','','12','pcs','12/28'],
+  ['(新料號待建)','外殼上蓋','','6','pcs','12/28']
+];
+var NEWHEAD = {title:'M300 EVT 樣機備料', proj:'M300 專案', need:'2026/12/28', urgent:true};
+function newReqOpts(lines, extra){ var o = {title:NEWHEAD.title, proj:NEWHEAD.proj, need:NEWHEAD.need, urgent:true, lines:lines}; for (var k in (extra || {})) o[k] = extra[k]; return o; }
+
+var TL = [
+  ['12/30 14:40','林建宏','「電阻 10KΩ 1%」已下單 → 部分到貨:已到 40/72'],
+  ['12/30 11:30','林建宏','「外殼上蓋」待處理 → 退回申請人:規格不明,請補材質與顏色'],
+  ['12/30 11:05','林建宏','「電阻 10KΩ 1%」已下單:廠商 華新科技,採購單 PO-2612-018,預計到貨 12/28(「電容 100nF」同)'],
+  ['12/30 10:20','林建宏','接單 4 筆明細'],
+  ['12/30 09:12','陳怡君','送出備料申請(4 筆,急件)']
+];
+
+/* ═════════ 導覽步驟 ═════════ */
+var SECTIONS = ['認識畫面','料號與廠商','備料申請','採購處理','追蹤進度','角色設定','需要協助'];
+var STEPS = [];
+function step(sec, title, text, dur, setup, ev){
+  var list = [];
+  function e(t, fn){ list.push([t, fn]); }
+  function typ(t, sel, str, per, prefix){
+    for (var i = 1; i <= str.length; i++){
+      (function(i){ e(t + i * (per || 85), function(){ var el = $(sel, stage); if (el) el.textContent = (prefix || '') + str.slice(0, i); }); })(i);
+    }
+    return t + str.length * (per || 85);
+  }
+  if (ev) ev(e, typ);
+  list.sort(function(a, b){ return a[0] - b[0]; });
+  STEPS.push({sec:sec, title:title, text:text, dur:dur, setup:setup, ev:list});
+}
+function start(x, y){ place(x == null ? 880 : x, y == null ? 540 : y); hl(); say(); }
+function dd(sel, items, hv){
+  var b = box(sel);
+  addO('<div class="dd" id="dd" style="left:' + (b.x + 4) + 'px;top:' + (b.y + b.h + 2) + 'px">' + items.map(function(t, i){ return '<div id="dd' + i + '"' + (i === hv ? ' class="hv"' : '') + '>' + t + '</div>'; }).join('') + '</div>');
+}
+
+/* —— 1 認識畫面 —— */
+step(0, '左邊是你的工作入口', '側邊欄有備料申請、新增備料申請、料號、廠商與使用手冊。採購與物料管理多一個「採購佇列」,旁邊的數字是還沒人接單的待處理明細數。', 6600,
+  function(){ clearO(); frame(bo('req', '4', '2'), reqPage({buyer:true})); start(620, 340); },
+  function(e){
+    e(300, function(){ hl('.sb', 0); });
+    e(800, function(){ mv('#nav-new'); });
+    e(1600, function(){ mv('#nav-queue'); });
+    e(2300, function(){ hl('#nav-queueN', 4); say('#nav-queueN', '還沒人接單的待處理明細數', 'down'); });
+    e(3900, function(){ say(); hl('#nav-parts', 3); mv('#nav-parts'); });
+    e(4600, function(){ mv('#nav-vend'); hl('#nav-vend', 3); });
+    e(5300, function(){ mv('#nav-man'); hl('#nav-man', 3); });
+  });
+step(0, '鈴鐺:有新申請、狀態更新、被退回', '送出申請會通知採購與物料管理;採購更新備料狀態、退回,會通知申請人;補資料、取消、留言也會通知對方。點一則通知直接開到那張申請單。', 6400,
+  function(){ clearO(); frame(bo('req', '4', '2'), reqPage({buyer:true})); start(560, 330); },
+  function(e){
+    e(300, function(){ mv('#bell'); });
+    e(1300, function(){ click(); addO(notiBox([
+      ['t-asg','新申請','陳怡君 送出了備料申請 MR-0012「M300 EVT 樣機備料」(4 筆,急件),等你接單'],
+      ['t-cm','補資料','陳怡君 補充了備料申請 MR-0009 被退回的「外殼」,重新送出'],
+      ['t-ap','指派','吳淑芬 指派了 2 筆備料明細給你']
+    ])); });
+    e(2700, function(){ mv('#noti div'); });
+    e(3500, function(){ hl('#noti', 3); });
+  });
+
+/* —— 2 料號與廠商 —— */
+step(1, '查料號:大家都能查', '側邊欄「料號」。可以搜尋料號、品名、規格、廠商,依分類篩選,勾「含停用」一起看。料號不分大小寫,「ab-01」和「AB-01」是同一個。請購人只能查,採購與物料管理才能新增與修改。', 7000,
+  function(){ clearO(); showParts({}); start(700, 480); },
+  function(e, typ){
+    e(300, function(){ mv('#psearch'); });
+    e(1000, function(){ click(); });
+    var t = typ(1300, '#psearch', '電阻', 160);
+    e(t + 500, function(){ showParts({q:'電阻'}); hl('#grid', 3); });
+    e(t + 2200, function(){ hl(); mv('#pt-0'); });
+  });
+step(1, '新增料號:料號與品名必填', '按「新增料號」。料號與品名必填,其他有規格、分類、單位、製造商、預設廠商、參考單價、交期、最小訂購量。參考單價只是參考,不影響任何預算。用過的料號只能停用、不能刪除。', 9000,
+  function(){ clearO(); showParts({}); start(700, 480); },
+  function(e, typ){
+    e(300, function(){ mv('#addpart'); });
+    e(1200, function(){ click(); addO(partModal({})); });
+    e(2000, function(){ mv('#pm-no'); });
+    e(2400, function(){ click(); });
+    var t1 = typ(2700, '#pm-no', 'MTR-BLDC-24', 70);
+    e(t1 + 300, function(){ mv('#pm-name'); });
+    var t2 = typ(t1 + 700, '#pm-name', '無刷馬達 24V 100W', 60);
+    e(t2 + 300, function(){ mv('#pm-cat'); });
+    var t3 = typ(t2 + 700, '#pm-cat', '馬達', 100);
+    e(t3 + 500, function(){ mv('#pm-save'); });
+    e(t3 + 1200, function(){ click(); clearO(); showParts({extra:[['MTR-BLDC-24','無刷馬達 24V 100W','','馬達','pcs','','','']], hot:0}); toast('已儲存'); });
+  });
+step(1, 'Excel 匯入:先預覽,不會寫入', '一次建很多料號用「Excel 匯入」:先下載範本,把資料整理進去(欄位順序不拘,認得中英文欄名),選檔按「預覽」。預覽會列出新增、更新、略過、錯誤各幾筆,有問題的列逐列說明原因,也可以下載錯誤明細。', 9400,
+  function(){ clearO(); showImport({file:true}); start(700, 480); },
+  function(e){
+    e(300, function(){ hl('#filec', 4); mv('#filec'); });
+    e(1500, function(){ hl(); mv('#prevbtn'); });
+    e(2300, function(){ click(); setMain(importPage({file:true, preview:true})); });
+    e(3300, function(){ hl('#prev', 3); mv('#errn'); });
+    e(5000, function(){ hl('#errs', 3); say('#errs', '有錯的列逐列寫出第幾列、什麼原因;廠商要先在「廠商」頁建立', 'up'); });
+  });
+step(1, '確認匯入:有錯的列不寫入,其餘照匯', '沒問題就按「確認匯入」。有錯誤的列不會寫入,其餘照匯,整批一起成功或失敗。系統已有的料號可選「略過」(預設)或「更新」(檔案裡空白的格子不會蓋掉原本的值);檔案內重複的料號只採用第一次出現的那一列。', 7000,
+  function(){ clearO(); showImport({file:true, preview:true}); start(700, 480); },
+  function(e){
+    e(300, function(){ mv('#commit'); });
+    e(1300, function(){ hl('#commit', 4); });
+    e(2300, function(){ click(); hl(); setMain(importPage({file:true, preview:true, done:true})); toast('匯入完成'); });
+    e(3500, function(){ hl('#doneMsg', 4); });
+  });
+step(1, '廠商:建立與停用', '側邊欄「廠商」。廠商名稱必填、不能重複;代號可不填,系統會排 V0003 這樣的流水號。停用後新的選單看不到,舊資料照常顯示。料號的預設廠商與採購下單都從這裡選。', 8200,
+  function(){ clearO(); showVend({}); start(700, 480); },
+  function(e, typ){
+    e(300, function(){ mv('#addvend'); });
+    e(1200, function(){ click(); addO(vendModal({})); });
+    e(1900, function(){ mv('#vm-name'); });
+    e(2300, function(){ click(); });
+    var t1 = typ(2600, '#vm-name', '東海精密機構', 90);
+    e(t1 + 300, function(){ mv('#vm-contact'); });
+    var t2 = typ(t1 + 600, '#vm-contact', '許先生', 110);
+    e(t2 + 300, function(){ mv('#vm-pay'); });
+    var t3 = typ(t2 + 600, '#vm-pay', '月結 30 天', 90);
+    e(t3 + 400, function(){ mv('#vm-save'); });
+    e(t3 + 1100, function(){ click(); clearO(); showVend({extra:['V0003','東海精密機構','','許先生','','月結 30 天','0']}); toast('已儲存'); });
+  });
+
+/* —— 3 備料申請 —— */
+step(2, '新增備料申請:事由、專案、需求日', '側邊欄「新增備料申請」。寫申請事由,專案可以不選(當一般備料),填希望備齊的日期;很趕就勾「急件」,採購佇列會把它排在前面。送出前都是草稿,可以隨時回來修改。', 8400,
+  function(){ clearO(); frame(ro('new'), newReqPage({lines:[]})); start(700, 500); },
+  function(e, typ){
+    e(300, function(){ mv('#nr-title'); });
+    e(800, function(){ click(); });
+    var t = typ(1100, '#nr-title', 'M300 EVT 樣機備料', 80);
+    e(t + 400, function(){ mv('#nr-proj'); });
+    e(t + 1000, function(){ click(); dd('#nr-proj', ['不綁專案(一般備料)','M300 專案','D50 專案'], 1); });
+    e(t + 1600, function(){ mv('#dd1'); });
+    e(t + 2100, function(){ click(); clearO(); setText('#nr-proj', 'M300 專案'); });
+    e(t + 2600, function(){ mv('#nr-need'); });
+    e(t + 3000, function(){ click(); setText('#nr-need', '2026/12/28'); });
+    e(t + 3500, function(){ mv('#nr-urg'); });
+    e(t + 3900, function(){ click(); var u = $('#nr-urg', stage); if (u) u.classList.add('on'); });
+  });
+step(2, '從專案 BOM 帶入要備的料', '選了專案,明細區的「從專案 BOM 帶入」會列出各階段、各產品的樣機 BOM(只列最底層的零件)。申請數量 = 單台用量 × 樣機計畫排的台數,可以改;BOM 料號對得到料號主檔的會連上。不帶單價,看不到專案預算的人不能用。', 10400,
+  function(){ clearO(); frame(ro('new'), newReqPage(newReqOpts([]))); start(700, 480); },
+  function(e){
+    e(300, function(){ mv('#frombom'); });
+    e(1200, function(){ click(); addO(bomModal({})); });
+    e(2300, function(){ hl('#bm-units', 3); say('#bm-units', '數量已乘上台數,可以直接改', 'down'); });
+    e(4300, function(){ say(); hl('#bm-0', 3); mv('#bm-0'); });
+    e(5400, function(){ hl('#bm-2', 3); mv('#bm-2'); say('#bm-2', '料號沒建檔的,當「新料號待建」送出', 'down'); });
+    e(7400, function(){ say(); hl(); mv('#bm-ok'); });
+    e(8200, function(){ click(); clearO(); setMain(newReqPage(newReqOpts(NEWLINES, {hot:0}))); });
+  });
+step(2, '明細也可以自己選料號、手填', '「新增一筆」可以從料號清單選(品名、規格、單位自動帶入),沒有料號就直接手填品名與規格,標成「新料號待建」,採購或物料管理之後可以建檔。每一筆都能填自己的需求日與備註。', 7800,
+  function(){ clearO(); frame(ro('new'), newReqPage(newReqOpts(NEWLINES))); start(700, 480); },
+  function(e){
+    e(300, function(){ hl('#nl-0', 3); mv('#nl-0'); say('#nl-0', '選料號:品名、規格、單位自動帶入', 'down'); });
+    e(2300, function(){ say(); hl('#nl-2', 3); mv('#nl-2'); say('#nl-2', '沒有料號:手填品名,標「新料號待建」', 'down'); });
+    e(4500, function(){ say(); hl(); mv('#addln'); });
+    e(5300, function(){ click(); dd('#addln', ['新料號待建(手填)','R-0603-10K  電阻 10KΩ 1% 0603','C-0402-100N  電容 100nF 0402','IC-STM32G431  MCU STM32G431CBT6'], 1); });
+  });
+step(2, '送出給採購', '按「送出給採購」:每一筆明細的狀態是「待處理」,採購與物料管理收到通知。送出後整張單不能再改內容(被退回的明細例外);不想送可以「存成草稿」。', 7000,
+  function(){ clearO(); frame(ro('new'), newReqPage(newReqOpts(NEWLINES))); start(700, 500); },
+  function(e){
+    e(300, function(){ mv('#sendbtn'); });
+    e(1300, function(){ click(); clearO(); frame(ro('req'), detailPage({status:'SUBMITTED', lines:L0(), tl:[['12/30 09:12','陳怡君','送出備料申請(4 筆,急件)','tl1']]})); toast('已送出,採購會收到通知'); });
+    e(2600, function(){ hl('#dstat', 4); });
+    e(3800, function(){ hl('#dlines', 3); });
+    e(5200, function(){ hl('#tl1', 4); });
+  });
+
+/* —— 4 採購處理 —— */
+step(3, '採購佇列:一筆明細一列', '採購與物料管理的側邊欄有「採購佇列」:所有送出的備料明細,急件與需求日近的排前面。可以依狀態、採購(我接的 / 還沒人接)、專案篩選,也可以只看急件或逾期。', 8000,
+  function(){ clearO(); showQueue(queueData(), {badge:'4'}); start(700, 500); },
+  function(e){
+    e(300, function(){ hl('#grid', 3); });
+    e(1400, function(){ hl(); mv('#q-fown'); });
+    e(2200, function(){ click(); dd('#q-fown', ['所有採購','我接的','還沒人接'], 2); });
+    e(3200, function(){ mv('#dd2'); });
+    e(3900, function(){ click(); clearO(); showQueue(queueData().filter(function(r){ return !r.buyer; }), {own:'還沒人接', badge:'4'}); hl('#grid', 3); });
+  });
+step(3, '接單:這幾筆由我負責', '勾選明細按「接單」,之後由你負責更新狀態,申請人會收到通知。已經有人接的明細,只有他本人或物料管理能更新;物料管理也可以把明細「指派給」某位採購。', 7400,
+  function(){ clearO(); showQueue(queueData().filter(function(r){ return !r.buyer; }), {own:'還沒人接', badge:'4'}); start(700, 500); },
+  function(e){
+    var rows = queueData().filter(function(r){ return !r.buyer; });
+    e(300, function(){ mv('#qc-all'); });
+    e(1200, function(){ click(); rows.forEach(function(r){ r.sel = true; }); showQueue(rows, {own:'還沒人接', badge:'4'}); });
+    e(2300, function(){ mv('#b-claim'); });
+    e(3100, function(){ click(); rows.forEach(function(r){ r.sel = false; r.buyer = '林建宏'; }); showQueue(rows, {own:'還沒人接'}); toast('已接單 4 筆'); });
+    e(4400, function(){ hl('#qb-0', 4); });
+  });
+step(3, '下單:要填廠商與預計到貨日', '勾選要下單的明細按「更新狀態」,選「已下單」,填廠商(主檔選,或手寫)、ERP 採購單號與預計到貨日。可以一次更新很多筆,同一組資料套用到每一筆;任何一筆缺資料,整批都不會更新。採購單在 ERP 開,這裡只記單號。', 12400,
+  function(){ clearO(); var rows = queueData().filter(function(r){ return !r.buyer; }); rows.forEach(function(r){ r.buyer = '林建宏'; }); showQueue(rows, {}); start(700, 500); },
+  function(e, typ){
+    var rows = queueData().filter(function(r){ return !r.buyer; });
+    rows.forEach(function(r){ r.buyer = '林建宏'; });
+    var names = '電阻 10KΩ 1%、電容 100nF';
+    e(300, function(){ mv('#qc-0'); });
+    e(900, function(){ click(); rows[0].sel = true; showQueue(rows, {}); });
+    e(1500, function(){ mv('#qc-1'); });
+    e(2100, function(){ click(); rows[1].sel = true; showQueue(rows, {}); });
+    e(2800, function(){ mv('#b-upd'); });
+    e(3500, function(){ click(); addO(updModal({status:'ORDERED', statusLabel:'已下單', n:2, names:names})); });
+    e(4500, function(){ mv('#um-save'); });
+    e(5200, function(){ click(); clearO(); addO(updModal({status:'ORDERED', statusLabel:'已下單', n:2, names:names, err:'「電阻 10KΩ 1%」:下單要填廠商'})); });
+    e(6300, function(){ mv('#um-vend'); });
+    e(6700, function(){ click(); });
+    var t1 = typ(6900, '#um-vend', '華新科技', 100);
+    e(t1 + 200, function(){ mv('#um-po'); });
+    var t2 = typ(t1 + 500, '#um-po', 'PO-2612-018', 55);
+    e(t2 + 200, function(){ mv('#um-eta'); });
+    var t3 = typ(t2 + 500, '#um-eta', '2026-12-28', 55);
+    e(t3 + 400, function(){ mv('#um-save'); });
+    e(t3 + 1100, function(){
+      click(); clearO();
+      [0, 1].forEach(function(i){ rows[i].sel = false; rows[i].st = 'ORDERED'; rows[i].vend = '華新科技'; rows[i].po = 'PO-2612-018'; rows[i].eta = i === 0 ? '12/28' : '12/25'; });
+      showQueue(rows, {}); toast('已更新 2 筆,申請人收到通知');
+    });
+  });
+step(3, '資料不清楚:退回申請人', '規格不明、數量不對,就把那一筆「退回申請人」,一定要寫原因。申請人會收到通知,補完資料重新送出,那一筆回到「待處理」。要先擱著的可以改成「暫緩」(也要寫原因)。', 9000,
+  function(){ clearO(); showQueue(qRows2(), {}); start(700, 500); },
+  function(e, typ){
+    var rows = qRows2();
+    e(300, function(){ mv('#qc-3'); });
+    e(1000, function(){ click(); rows[3].sel = true; showQueue(rows, {}); });
+    e(1700, function(){ mv('#b-upd'); });
+    e(2400, function(){ click(); addO(updModal({status:'RETURNED', statusLabel:'退回申請人', n:1, names:'外殼上蓋'})); });
+    e(3400, function(){ mv('#um-reason'); });
+    e(3800, function(){ click(); });
+    var t = typ(4100, '#um-reason', '規格不明,請補材質與顏色', 70);
+    e(t + 400, function(){ mv('#um-save'); });
+    e(t + 1100, function(){ click(); clearO(); rows[3].sel = false; rows[3].st = 'RETURNED'; rows[3].note = '規格不明,請補材質與顏色'; showQueue(rows, {}); toast('已退回,申請人收到通知'); });
+  });
+step(3, '到貨:部分到貨與已到貨', '貨分批到,就改成「部分到貨」並填累計的已到數量(要大於 0、小於申請數量);全部到齊改「已到貨」,已到數量不填就當全數到齊。登錯了,已到貨可以改回部分到貨或已下單。', 8600,
+  function(){ clearO(); showQueue(qRows2(), {}); start(700, 500); },
+  function(e, typ){
+    var rows = qRows2();
+    e(300, function(){ mv('#qc-0'); });
+    e(900, function(){ click(); rows[0].sel = true; showQueue(rows, {}); });
+    e(1500, function(){ mv('#b-upd'); });
+    e(2200, function(){ click(); addO(updModal({status:'PARTIAL', statusLabel:'部分到貨', n:1, names:'電阻 10KΩ 1%', vend:'華新科技', po:'PO-2612-018', eta:'2026-12-28'})); });
+    e(3400, function(){ mv('#um-recv'); });
+    e(3800, function(){ click(); });
+    var t = typ(4000, '#um-recv', '40', 150);
+    e(t + 400, function(){ mv('#um-save'); });
+    e(t + 1100, function(){ click(); clearO(); rows[0].sel = false; rows[0].st = 'PARTIAL'; rows[0].recv = '40/72'; showQueue(rows, {}); toast('已更新'); });
+    e(t + 2400, function(){ hl('#q-0', 3); });
+  });
+
+/* —— 5 追蹤進度 —— */
+step(4, '申請人收到通知', '採購一更新,申請人的鈴鐺就有通知:誰接單、哪幾筆更新成什麼狀態(同一張單的多筆變動併成一則)、被退回要補資料。點一則直接開到那張申請單。', 6800,
+  function(){ clearO(); frame(ro('req', '3', '1'), reqPage({})); start(620, 330); },
+  function(e){
+    e(300, function(){ mv('#bell'); });
+    e(1300, function(){ click(); addO(notiBox([
+      ['t-cm','更新','你的備料申請 MR-0012「M300 EVT 樣機備料」有 1 筆更新為「部分到貨」'],
+      ['t-ap','退回','你的備料申請 MR-0012「M300 EVT 樣機備料」有 1 筆更新為「退回申請人」,請補充資料'],
+      ['t-asg','已下單','你的備料申請 MR-0012「M300 EVT 樣機備料」有 2 筆更新為「已下單」']
+    ])); });
+    e(2700, function(){ mv('#noti div'); });
+    e(3500, function(){ hl('#noti', 3); });
+  });
+step(4, '申請單詳細頁:每一筆走到哪', '詳細頁每一筆明細都有備料狀態、採購是誰、廠商與 ERP 採購單號、預計到貨日、已到數量。需求日過了還沒到貨標紅色「逾期」,預計到貨日比需求日還晚標橘色「晚於需求日」。下面的進度紀錄是誰在什麼時候改了什麼。', 10000,
+  function(){ clearO(); frame(ro('req', '1', '1'), detailPage({status:'PROGRESS', lines:L1(), tl:TL})); start(700, 500); },
+  function(e){
+    e(300, function(){ hl('#dstat', 4); });
+    e(1400, function(){ hl('#dl-0', 3); mv('#ds-0'); say('#dl-0', '部分到貨 40 / 72;預計 12/28 到,比需求日 12/26 晚,所以標橘色', 'down'); });
+    e(4000, function(){ say(); hl('#dl-1', 3); mv('#ds-1'); });
+    e(5200, function(){ hl('#dl-3', 3); mv('#ds-3'); say('#dl-3', '被退回:採購寫了原因,右邊有「補資料」', 'up'); });
+    e(7400, function(){ say(); hl('#timeline', 3); mv('#tlist'); });
+  });
+step(4, '被退回:補資料後重新送出', '被退回的那一筆按「補資料」,視窗最上面是採購寫的原因。改好品名、規格、數量、需求日再「重新送出」,那一筆回到「待處理」,採購收到通知。', 9000,
+  function(){ clearO(); frame(ro('req', '1', '1'), detailPage({status:'PROGRESS', lines:L1(), tl:TL})); start(700, 500); },
+  function(e, typ){
+    e(300, function(){ mv('#fixbtn'); });
+    e(1300, function(){ click(); addO(fixModal({})); });
+    e(2500, function(){ mv('#fx-spec'); });
+    e(2900, function(){ click(); });
+    var t = typ(3200, '#fx-spec', 'ABS 黑色霧面,厚 2.5 mm', 70);
+    e(t + 400, function(){ mv('#fx-save'); });
+    e(t + 1100, function(){
+      click(); clearO();
+      var ls = L1(); ls[3].st = 'PENDING'; ls[3].note = ''; ls[3].fix = false; ls[3].hot = true;
+      frame(ro('req', '', '1'), detailPage({status:'PROGRESS', lines:ls, tl:[['12/30 15:20','陳怡君','申請人補充「外殼上蓋」後重新送出','tlfix']].concat(TL)}));
+      toast('已重新送出,採購收到通知');
+    });
+    e(t + 2600, function(){ hl('#dl-3', 3); });
+  });
+step(4, '取消與留言', '還沒下單的明細(待處理、處理中、暫緩、被退回)可以勾選後「取消選取的明細」,要填原因;已下單的要請採購處理,直接在進度紀錄留言給對方,對方會收到通知。', 8400,
+  function(){ clearO(); var ls = L1(); ls[3].st = 'PENDING'; ls[3].note = ''; ls[3].fix = false;
+    frame(ro('req', '', '1'), detailPage({status:'PROGRESS', lines:ls, tl:TL,
+      bulk:'<div class="bulk2"><span class="btn-p ghost" id="cancelbtn">取消選取的明細</span><span class="subtle">勾選還沒下單的明細可以取消(要填原因)。</span></div>',
+      noteBox:'<div class="row" style="margin:6px 0"><span class="fi plain nocaret" id="noteIn" style="flex:1;min-width:0">留言給對方(例如:規格改成…、交期可以提前嗎?)</span><span class="btn-p ghost" id="noteSend">送出</span></div>'})); start(700, 500); },
+  function(e, typ){
+    e(300, function(){ hl('#cancelbtn', 4); mv('#cancelbtn'); say('#cancelbtn', '還沒下單的可以取消,要填原因', 'down'); });
+    e(2700, function(){ say(); hl(); mv('#noteIn'); });
+    e(3300, function(){ click(); var n = $('#noteIn', stage); if (n){ n.classList.remove('nocaret'); n.textContent = ''; } });
+    var t = typ(3600, '#noteIn', '連接器可以提前到 12/27 嗎?', 75);
+    e(t + 400, function(){ mv('#noteSend'); });
+    e(t + 1100, function(){ click(); var n = $('#noteIn', stage); if (n){ n.classList.add('nocaret'); n.textContent = '留言給對方(例如:規格改成…、交期可以提前嗎?)'; }
+      var l = $('#tlist', stage); if (l) l.insertAdjacentHTML('afterbegin', '<div class="tlg hot" id="tlnote"><time>12/30 16:05</time><span><b>陳怡君</b>:連接器可以提前到 12/27 嗎?</span></div>'); toast('已留言,採購收到通知'); });
+    e(t + 2300, function(){ hl('#tlnote', 4); });
+  });
+
+/* —— 6 角色設定 —— */
+step(5, '誰是採購:在使用者管理設定', '系統管理員在「使用者管理」→ 編輯使用者 →「可以使用的系統」,把「物料採購系統」設成請購人(預設)、採購、物料管理,或不可進入。要讓某個人當採購,就在這裡設定;送出備料申請的通知是發給這些人。', 8400,
+  function(){ clearO(); frame({nav:'', user:'王主管', role:'系統管理員', color:'#7a5af8'}, reqPage({buyer:true})); addO(userModal({role:'請購人'})); start(700, 500); },
+  function(e){
+    e(300, function(){ hl('#sysbox', 3); });
+    e(1500, function(){ hl(); mv('#mrole'); });
+    e(2300, function(){ click(); dd('#mrole', ['請購人','採購','物料管理','不可進入'], 1); });
+    e(3200, function(){ mv('#dd1'); });
+    e(3800, function(){ click(); clearO(); addO(userModal({role:'採購'})); });
+    e(4800, function(){ mv('#um-s'); });
+    e(5500, function(){ click(); clearO(); toast('已儲存'); });
+  });
+step(5, '三種角色能做什麼', '請購人:建立與追蹤自己的備料申請、查料號與廠商。採購:再加上採購佇列、接單、更新備料狀態、維護料號與廠商、Excel 匯入。物料管理:再加上指派、更新別人接的單。系統管理員自動是物料管理。', 7600,
+  function(){ clearO(); frame({nav:'', user:MGR.user, role:MGR.role, buyer:true, color:MGR.color}, rolesCard()); start(700, 500); },
+  function(e){
+    e(300, function(){ hl('#rolet', 3); });
+    e(1600, function(){ mv('#rolet tr:nth-child(2) td'); });
+    e(3300, function(){ mv('#rolet tr:nth-child(3) td'); });
+    e(5000, function(){ mv('#rolet tr:nth-child(4) td'); });
+  });
+
+/* —— 7 需要協助 —— */
+step(6, '不確定怎麼用?按「?」', '每個畫面右下角都有「?」。第一個按鈕在新分頁打開物料採購系統手冊裡你現在這個畫面的那一章;也可以選取畫面上的元素、搜尋手冊,或把遇到的問題寫下來送給管理者。', 6600,
+  function(){ clearO(); showQueue(qRows2(), {}); addO('<div class="help" id="help" style="pointer-events:none">?</div>'); start(700, 470); },
+  function(e){
+    e(300, function(){ mv('#help'); });
+    e(1200, function(){ click(); addO('<div class="pop" id="pop"><div class="hv" id="p1"><b>開啟使用手冊:物料採購:採購佇列</b><small>在新分頁打開,你手上的畫面不會被換掉</small></div><div id="p2"><b>選取畫面上的元素</b><small>點哪裡,就查哪裡</small></div><div><b>搜尋使用手冊</b><small>打關鍵字,至少兩個字</small></div><div><b>回報問題給管理者</b><small>寫下來送出,會標明是從物料採購系統送的</small></div></div>'); });
+    e(2400, function(){ mv('#p1'); hl('#p1', 2); });
+    e(4200, function(){ mv('#p2'); hl('#p2', 2); var a = $('#p1', stage); if (a) a.classList.remove('hv'); var b = $('#p2', stage); if (b) b.classList.add('hv'); });
+  });
+step(6, '看完了,隨時回來查', '完整說明在使用手冊(側邊欄「使用手冊」),從備料申請、備料狀態、採購佇列到料號 Excel 匯入、通知與角色,每一章都寫清楚了。不確定時,按右下角的「?」。', 7000,
+  function(){ clearO(); frame(ro('req', '', ''), reqPage({})); start(800, 520); },
+  function(e){
+    e(200, function(){
+      var desc = ['側邊欄、鈴鐺','查料號、新增、Excel 匯入、廠商','事由、BOM 帶入、送出','佇列、接單、下單、退回、到貨','通知、詳細頁、補資料、留言','使用者管理設定、三種角色','「?」與手冊'];
+      var items = SECTIONS.map(function(s, i){ return '<div><b>' + (i + 1) + '. ' + s + '</b><small>' + desc[i] + '</small></div>'; }).join('');
+      addO('<div class="final"><h2>物料採購系統使用導覽</h2><p>剛剛走過的七件事。不確定時,按右下角的「?」。</p><div class="g">' + items + '</div><div class="foot"><b>完整說明</b>在使用手冊:側邊欄「使用手冊」,或按右下角「?」,第一個按鈕就是你現在這個畫面的那一章。<br>專案管理系統、費用申請系統與 ISSUE TRACKER 各有自己的手冊,進到那個系統再按「?」就是它的。</div></div>');
+    });
+  });
+
+/* 佇列的「接單、下單之後」狀態(後面幾步共用) */
+function qRows2(){
+  var rows = queueData().filter(function(r){ return !r.buyer; });
+  rows.forEach(function(r){ r.buyer = '林建宏'; });
+  [0, 1].forEach(function(i){ rows[i].st = 'ORDERED'; rows[i].vend = '華新科技'; rows[i].po = 'PO-2612-018'; rows[i].eta = i === 0 ? '12/28' : '12/25'; });
+  return rows;
+}
+function fixModal(o){
+  return '<div class="scrim"></div><div class="modal" id="modal" style="min-width:460px"><h3>補充資料後重新送出</h3>' +
+    '<div style="background:#fee4e2;color:#b42318;border-radius:7px;padding:6px 10px;margin-bottom:6px">採購退回的原因:規格不明,請補材質與顏色</div>' +
+    '<div class="two2">' + fld('品名 *', 'fx-name', '外殼上蓋') + fld('數量 *', 'fx-qty', '6') + fld('規格', 'fx-spec', '', {style:'grid-column:1/3'}) + fld('需求日', 'fx-need', '2026/12/28') + fld('備註', 'fx-note', '') + '</div>' +
+    '<div class="acts"><span class="btn-p ghost">取消</span><span class="btn-p" id="fx-save">重新送出</span></div></div>';
+}
+
+/* ═════════ 播放引擎 ═════════ */
+var HOLD = 700;
+var idx = 0, elapsed = 0, fired = 0, playing = true, last = 0, raf = 0, ended = false;
+var secsEl = $('#sections');
+SECTIONS.forEach(function(name, i){
+  var b = document.createElement('button');
+  b.className = 'chip'; b.type = 'button'; b.setAttribute('data-sec', i);
+  b.innerHTML = '<b>' + (i + 1) + '</b>' + name;
+  b.addEventListener('click', function(){ var n = STEPS.findIndex(function(s){ return s.sec === i; }); load(n); playing = true; syncPlay(); });
+  secsEl.appendChild(b);
+});
+function load(i){
+  idx = Math.max(0, Math.min(STEPS.length - 1, i));
+  var s = STEPS[idx];
+  elapsed = 0; fired = 0; ended = false;
+  cur.classList.remove('down');
+  s.setup();
+  $('#capSec').textContent = (s.sec + 1) + '. ' + SECTIONS[s.sec];
+  var inSec = STEPS.filter(function(x){ return x.sec === s.sec; });
+  $('#capStep').textContent = '本章第 ' + (inSec.indexOf(s) + 1) + ' / ' + inSec.length + ' 步';
+  $('#capTitle').textContent = s.title;
+  $('#capText').textContent = s.text;
+  $('#count').textContent = (idx + 1) + ' / ' + STEPS.length;
+  $('#barFill').style.width = '0%';
+  Array.prototype.forEach.call(secsEl.children, function(c, k){
+    c.setAttribute('aria-current', k === s.sec ? 'true' : 'false');
+    c.classList.toggle('done', k < s.sec);
+  });
+  var act = secsEl.children[s.sec]; if (act && act.scrollIntoView) { try { secsEl.scrollTo({left: act.offsetLeft - 20, behavior:'smooth'}); } catch (err) {} }
+  $('#prev').disabled = idx === 0;
+  $('#next').disabled = idx === STEPS.length - 1;
+}
+function tick(now){
+  var dt = Math.min(100, now - last); last = now;
+  var s = STEPS[idx];
+  if (playing && !ended) elapsed += dt;
+  while (fired < s.ev.length && s.ev[fired][0] <= elapsed){ try { s.ev[fired][1](); } catch (err) {} fired++; }
+  $('#barFill').style.width = Math.min(100, elapsed / (s.dur + HOLD) * 100) + '%';
+  if (playing && !ended && elapsed >= s.dur + HOLD){
+    if (idx < STEPS.length - 1) load(idx + 1); else { ended = true; playing = false; syncPlay(); }
+  }
+}
+function syncPlay(){
+  var b = $('#play');
+  b.textContent = ended ? '重播' : (playing ? '暫停' : '播放');
+}
+$('#play').addEventListener('click', function(){
+  if (ended){ load(0); playing = true; } else playing = !playing;
+  syncPlay();
+});
+$('#prev').addEventListener('click', function(){ load(idx - 1); playing = true; syncPlay(); });
+$('#next').addEventListener('click', function(){ load(idx + 1); playing = true; syncPlay(); });
+$('#replay').addEventListener('click', function(){ load(0); playing = true; syncPlay(); });
+document.addEventListener('keydown', function(e){
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === ' ' && e.target.tagName !== 'BUTTON'){ e.preventDefault(); $('#play').click(); }
+  else if (e.key === 'ArrowRight') $('#next').click();
+  else if (e.key === 'ArrowLeft') $('#prev').click();
+});
+
+fit();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+playing = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+load(0); syncPlay();
+last = performance.now(); setInterval(function(){ tick(performance.now()); }, 40);
+})();
+</script>
+</body>
+</html>

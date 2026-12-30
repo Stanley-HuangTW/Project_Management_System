@@ -233,7 +233,7 @@ describe("every anchor the materials help button can open exists in the material
   });
 
   it("has a version line and no admin-only chapter (roles are marked inline)", () => {
-    expect(manual.version).toBe("2026-12-22");
+    expect(manual.version).toBe("2026-12-30");
     expect(manual.chapters.some((c) => c.adminOnly)).toBe(false);
     expect(manual.chapters.length).toBe(10);
   });

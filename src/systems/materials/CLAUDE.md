@@ -11,7 +11,7 @@
 | Server Actions | `src/systems/materials/actions/` |
 | 路由(Next 規定要在 `src/app`) | `src/app/(materials)/materials/*`(`/materials` 備料申請清單、`new` 新增、`[id]` 詳細與 `[id]/edit`、`queue` 採購佇列、`parts` 料號與 `parts/import` 匯入、`vendors` 廠商) |
 | 資料表 | `prisma/schema.prisma` 裡的 `Mat*`(`MatPart`、`MatVendor`、`MatRequest`、`MatRequestLine`、`MatEvent`)與 `MatRole`、`MatLineStatus` 等列舉 |
-| 使用手冊 | `docs/物料採購系統使用手冊.md`(有自己的 PDF,像 ISSUE TRACKER;網頁版在 `/materials/manual`,右下角「?」的對應表在 `src/shared/lib/helpTopics.ts` 的 `MATERIALS_ROUTES`,`helpTopics.test.ts` 會拿真的手冊檢查每個錨點都還在) |
+| 使用手冊 | `docs/物料採購系統使用手冊.md`(有自己的 PDF,像 ISSUE TRACKER;網頁版在 `/materials/manual`,右下角「?」的對應表在 `src/shared/lib/helpTopics.ts` 的 `MATERIALS_ROUTES`,`helpTopics.test.ts` 會拿真的手冊檢查每個錨點都還在);使用導覽動畫是 `docs/materials-tour.html`(自給自足的 HTML,同一套播放器,頁面 `/materials/manual/tour`,改畫面或流程時一併更新其中的示範畫面與步驟) |
 
 ## 邊界規則(`npm run lint` 會檢查)
 
