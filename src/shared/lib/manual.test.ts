@@ -323,7 +323,10 @@ describe("the ISSUE TRACKER manual (docs/ISSUE-TRACKER使用手冊.md)", () => {
   });
 });
 
-describe.each(["manual-tour.html", "issues-tour.html"])("the manual tour (docs/%s)", (file) => {
+// 費用申請、物料採購的導覽做出來之後自動納入。
+const TOUR_DOCS = ["manual-tour.html", "issues-tour.html", ...["expense-tour.html", "materials-tour.html"].filter((f) => existsSync(path.join(process.cwd(), "docs", f)))];
+
+describe.each(TOUR_DOCS)("the manual tour (docs/%s)", (file) => {
   const html = readFileSync(path.join(process.cwd(), "docs", file), "utf8");
 
   it("is one self-contained page: no external scripts, styles, fonts or images (it is served with a strict CSP)", () => {

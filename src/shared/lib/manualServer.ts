@@ -12,10 +12,23 @@ const MANUAL_FILES: Record<ManualKind, string> = {
   materials: path.join(DOCS_DIR, "物料採購系統使用手冊.md"),
 };
 export const MANUAL_IMAGES_DIR = path.join(DOCS_DIR, "manual-images");
-/** 使用導覽動畫(一頁自給自足的 HTML),見 api/manual/tour。 */
-export const MANUAL_TOUR_FILE = path.join(DOCS_DIR, "manual-tour.html");
-/** ISSUE TRACKER 自己的使用導覽(同一套播放器,畫面與步驟是 ISSUE TRACKER 的)。 */
-export const ISSUES_TOUR_FILE = path.join(DOCS_DIR, "issues-tour.html");
+/** 各系統的使用導覽動畫(一頁自給自足的 HTML,同一套播放器),見 api/manual/tour。 */
+export const TOUR_FILES: Record<ManualKind, string> = {
+  pm: path.join(DOCS_DIR, "manual-tour.html"),
+  issues: path.join(DOCS_DIR, "issues-tour.html"),
+  expense: path.join(DOCS_DIR, "expense-tour.html"),
+  materials: path.join(DOCS_DIR, "materials-tour.html"),
+};
+
+/** 這個系統的導覽做好了沒:還沒有檔案,手冊頁就不顯示入口。 */
+export async function hasTour(kind: ManualKind): Promise<boolean> {
+  try {
+    await stat(TOUR_FILES[kind]);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export type LoadedManual = {
   manual: Manual;

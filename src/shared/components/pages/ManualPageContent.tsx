@@ -1,7 +1,15 @@
 import Link from "next/link";
 import { requireSession } from "@/shared/lib/session";
 import { MIN_SEARCH_LENGTH, searchManual, visibleChapters, type ManualChapter } from "@/shared/lib/manual";
-import { loadManual, type ManualKind } from "@/shared/lib/manualServer";
+import { hasTour, loadManual, type ManualKind } from "@/shared/lib/manualServer";
+
+/** 手冊頁上導覽入口的那一句說明。 */
+const TOUR_SUMMARY: Record<ManualKind, string> = {
+  pm: "三分鐘跟著畫面走一遍:看板、項目、甘特圖、工時、風險、簽核",
+  issues: "三分鐘跟著畫面走一遍:回報、案件列表、流程、簽核、Mantis、統整與工時",
+  expense: "跟著畫面走一遍:新增申請、簽核、核銷與花費",
+  materials: "跟著畫面走一遍:請購、採購與物料管理",
+};
 
 function Toc({ chapters, isAdmin }: { chapters: ManualChapter[]; isAdmin: boolean }) {
   return (
@@ -44,6 +52,7 @@ export async function ManualPageContent({ base, q = "", kind = "pm" }: { base: s
     );
   }
 
+  const tour = await hasTour(kind);
   const chapters = visibleChapters(loaded.manual, isAdmin);
   const query = q.trim();
   const hits = query.length >= MIN_SEARCH_LENGTH ? searchManual(chapters, query) : [];
@@ -76,7 +85,7 @@ export async function ManualPageContent({ base, q = "", kind = "pm" }: { base: s
             <p className="mt-2">{loaded.manual.versionNotes}</p>
           </details>
         )}
-        {(kind === "pm" || kind === "issues") && (
+        {tour && (
         <Link
           href={`${base}/manual/tour`}
           data-manual-tour-link
@@ -85,7 +94,7 @@ export async function ManualPageContent({ base, q = "", kind = "pm" }: { base: s
           <span>
             <span className="block font-medium text-blue-900 dark:text-blue-200">使用導覽(動畫)</span>
             <span className="block text-xs text-blue-800/80 dark:text-blue-300/80">
-              {kind === "issues" ? "三分鐘跟著畫面走一遍:回報、案件列表、流程、簽核、Mantis、統整與工時" : "三分鐘跟著畫面走一遍:看板、項目、甘特圖、工時、風險、簽核"}
+              {TOUR_SUMMARY[kind]}
             </span>
           </span>
           <span className="shrink-0 text-blue-700 dark:text-blue-300">開始 →</span>
