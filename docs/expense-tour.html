@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>費用申請系統使用導覽</title>
+<script>
+/* 嵌在平台的使用手冊頁裡(?embed=1)時:隱藏自己的標題,並跟著平台外框的深淺色。 */
+(function(){
+  try {
+    var embed = location.search.indexOf('embed=1') >= 0;
+    if (!embed) return;
+    document.documentElement.classList.add('embed');
+    var parentDoc = window.parent && window.parent !== window ? window.parent.document.documentElement : null;
+    if (!parentDoc) return;
+    var sync = function(){ document.documentElement.setAttribute('data-theme', parentDoc.classList.contains('dark') ? 'dark' : 'light'); };
+    sync();
+    new MutationObserver(sync).observe(parentDoc, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
+})();
+</script>
+<style>
+/* 方向:操作導覽。冷灰藍底、深藍強調色;導覽外框跟著深淺色,中間的示範視窗固定用平台本身的淺色畫面。 */
+:root{
+  --bg:#eef1f6; --surface:#ffffff; --ink:#18212f; --muted:#5b6678; --line:#d5dbe5;
+  --accent:#1f4fd8; --accent-ink:#ffffff; --soft:#e3ebff; --warn:#b45309;
+  --font:"Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151f; --surface:#182030; --ink:#e8edf6; --muted:#9aa6bb; --line:#2c374c;
+    --accent:#7ea2ff; --accent-ink:#0b1220; --soft:#22305a; --warn:#f5b45b; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151f; --surface:#182030; --ink:#e8edf6; --muted:#9aa6bb; --line:#2c374c;
+  --accent:#7ea2ff; --accent-ink:#0b1220; --soft:#22305a; --warn:#f5b45b; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.6}
+button{font:inherit;color:inherit}
+.page{max-width:1080px;margin:0 auto;padding:20px 16px 36px;display:flex;flex-direction:column;gap:14px}
+header.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+header.top h1{margin:0;font-size:22px;font-weight:700;text-wrap:balance}
+header.top p{margin:0;color:var(--muted);font-size:13px}
+html.embed header.top{display:none}
+html.embed .page{padding:4px 2px 12px}
+.sections{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.chip b{font-weight:500;margin-right:5px;color:var(--muted)}
+.chip:hover{border-color:var(--accent);color:var(--ink)}
+.chip[aria-current="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chip[aria-current="true"] b{color:var(--accent-ink)}
+.chip.done{color:var(--ink)}
+.player{display:flex;flex-direction:column;gap:12px}
+#stagewrap{position:relative;width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--line);background:#fff;box-shadow:0 8px 28px rgba(16,24,40,.10)}
+#stage{position:absolute;left:0;top:0;width:1000px;height:600px;transform-origin:0 0;background:#f6f7f9;color:#1c2330;font-size:12.5px;line-height:1.45;overflow:hidden;user-select:none}
+.cap{display:grid;grid-template-columns:1fr;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-height:112px}
+.cap .meta{font-size:12.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+.cap .meta .sec{color:var(--accent);font-weight:500}
+.cap h2{margin:0;font-size:19px;font-weight:700;text-wrap:balance}
+.cap p{margin:0;max-width:68ch;color:var(--ink)}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.btns{display:flex;gap:6px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 14px;cursor:pointer;font-size:14px;min-width:78px}
+.btn:hover{border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.prog{flex:1 1 220px;display:flex;flex-direction:column;gap:5px}
+.bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hint{font-size:12.5px;color:var(--muted)}
+.narrow{display:none}
+@media (max-width:620px){.narrow{display:block}.cap{padding:12px 14px}.cap h2{font-size:17px}}
+
+/* ───────── 示範視窗(平台畫面) ───────── */
+.sb{position:absolute;left:0;top:0;bottom:0;width:168px;background:#fff;border-right:1px solid #e4e7ec;display:flex;flex-direction:column;padding:12px 10px}
+.sb .logo{font-weight:700;font-size:15px;padding:2px 6px 10px;display:flex;align-items:center;gap:8px}
+.sb .logo i{width:14px;height:14px;border:2px solid #667085;border-radius:3px;display:inline-block}
+.sb .find{border:1px solid #d0d5dd;border-radius:7px;padding:5px 8px;color:#98a2b3;margin-bottom:8px;font-size:12px}
+.ni{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;color:#344054;font-size:13px;position:relative}
+.ni .ic{width:13px;height:13px;border:1.6px solid #667085;border-radius:4px;flex:none}
+.ni.on{background:#eef4ff;color:#1d4ed8}
+.ni.on .ic{border-color:#1d4ed8}
+.ni .bd{margin-left:auto;background:#f79009;color:#fff;border-radius:99px;font-size:10.5px;padding:0 6px;font-weight:700}
+.sb .sp{flex:1}
+.sb .me{display:flex;align-items:center;gap:8px;padding:8px 4px;border-top:1px solid #eaecf0}
+.av{width:24px;height:24px;border-radius:50%;background:#f0613a;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none}
+.bell{margin-left:auto;position:relative;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center}
+.bell i{width:13px;height:14px;border:1.7px solid #667085;border-radius:7px 7px 3px 3px;display:block}
+.bell .bd{position:absolute;right:-5px;bottom:-4px;background:#f79009;color:#fff;border-radius:99px;font-size:10px;padding:0 5px;font-weight:700}
+.mn{position:absolute;left:168px;top:0;right:0;bottom:0;padding:14px 18px;overflow:hidden}
+.bh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.bh h1{margin:0;font-size:19px}
+.bh p{margin:0;color:#667085;font-size:11.5px}
+.pg h1{margin:0 0 2px;font-size:19px}
+.pg>p{margin:0 0 10px;color:#667085;font-size:11.5px}
+.tabs{display:flex;border:1px solid #e4e7ec;border-radius:9px;background:#fff;padding:2px}
+.tabs span{padding:4px 9px;border-radius:7px;font-size:12px;color:#475467;white-space:nowrap}
+.tabs span.on{background:#101828;color:#fff}
+.tools{display:flex;align-items:center;gap:8px;margin-bottom:8px;color:#475467}
+.sel{border:1px solid #d0d5dd;background:#fff;border-radius:6px;padding:3px 10px;font-size:12px}
+.srch{border:1px solid #d0d5dd;background:#fff;border-radius:6px;padding:3px 10px;color:#98a2b3;min-width:170px;font-size:12px}
+.grid{background:#fff;border:1px solid #e4e7ec;border-radius:10px;overflow:hidden}
+.tr{display:grid;grid-template-columns:30px 1fr 70px 110px 100px 56px 56px;align-items:center;height:34px;border-bottom:1px solid #f0f2f5;padding-right:8px;position:relative}
+.tr.h{height:30px;background:#f9fafb;color:#667085;font-size:11.5px}
+.tr.gp{background:#fbfcfe;font-weight:700;border-left:4px solid #5b8ff9}
+.tr .cb{width:14px;height:14px;border:1.6px solid #98a2b3;border-radius:3px;margin-left:8px;display:block;background:#fff}
+.tr .cb.on{background:#1d4ed8;border-color:#1d4ed8;box-shadow:inset 0 0 0 2px #fff}
+.nm b{color:#475467;font-weight:700;margin-right:8px}
+.pill{display:inline-block;min-width:84px;text-align:center;color:#fff;border-radius:4px;padding:2px 8px;font-size:11.5px;font-weight:500}
+.p-green{background:#00c875}.p-purple{background:#a25ddc}.p-red{background:#e2445c}.p-blue{background:#579bfc}.p-orange{background:#fdab3d}.p-gray{background:#98a2b3}
+.tr .dt{color:#475467;font-size:11.5px}
+.tr .dt.lock{background:#eceff3;color:#667085;border-radius:3px;padding:1px 4px;width:max-content}
+.tr.new{animation:flash 1.6s ease-out}
+@keyframes flash{0%{background:#d1fadf}100%{background:transparent}}
+.addrow{height:34px;display:flex;align-items:center;padding-left:42px;color:#98a2b3}
+.fi{border:1.6px solid #1d4ed8;border-radius:5px;background:#fff;padding:2px 8px;min-width:200px;color:#101828;min-height:22px;display:inline-block}
+.fi.plain{border-color:#d0d5dd}
+.fi:after{content:"";display:inline-block;width:1px;height:13px;background:#1d4ed8;margin-left:1px;vertical-align:-2px;animation:blink 1s steps(2) infinite}
+.fi.nocaret:after{display:none}
+@keyframes blink{50%{opacity:0}}
+.bulk{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#101828;color:#fff;border-radius:11px;padding:9px 16px;display:flex;gap:16px;align-items:center;box-shadow:0 8px 24px rgba(16,24,40,.3);animation:rise .35s ease-out}
+.bulk span{opacity:.9}.bulk b{color:#fff}
+@keyframes rise{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* 疊層 */
+#ov{position:absolute;inset:0;pointer-events:none}
+.dd{position:absolute;background:#fff;border:1px solid #d0d5dd;border-radius:8px;box-shadow:0 8px 20px rgba(16,24,40,.16);padding:4px;min-width:132px;animation:pop .18s ease-out;z-index:5}
+.dd div{padding:5px 10px;border-radius:5px}
+.dd div.hv{background:#eef4ff;color:#1d4ed8}
+@keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#067647;color:#fff;border-radius:99px;padding:5px 16px;font-size:12px;animation:pop .2s ease-out;z-index:9}
+.drawer{position:absolute;right:0;top:0;bottom:0;width:450px;background:#fff;border-left:1px solid #d0d5dd;box-shadow:-10px 0 28px rgba(16,24,40,.14);padding:14px 16px;animation:slidein .35s cubic-bezier(.2,.8,.2,1);z-index:4}
+@keyframes slidein{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+.drawer h3{margin:0 0 8px;font-size:15px}
+.dtabs{display:flex;gap:2px;border-bottom:1px solid #e4e7ec;margin-bottom:10px}
+.dtabs span{padding:5px 8px;font-size:11.5px;color:#667085;border-bottom:2px solid transparent;white-space:nowrap}
+.dtabs span.on{color:#1d4ed8;border-color:#1d4ed8;font-weight:700}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.lbl{color:#667085;width:58px;flex:none;font-size:11.5px}
+.cm{border:1px solid #e4e7ec;border-radius:8px;padding:7px 10px;margin-top:8px;animation:pop .25s ease-out}
+.cm b{font-size:12px}.cm small{color:#98a2b3;margin-left:6px}
+.mention{color:#1d4ed8;background:#eef4ff;border-radius:3px;padding:0 2px}
+.todo{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f0f2f5}
+.todo .ck{width:14px;height:14px;border:1.6px solid #98a2b3;border-radius:3px;flex:none}
+.todo .ck.on{background:#12b76a;border-color:#12b76a;box-shadow:inset 0 0 0 2px #fff}
+.todo .due{margin-left:auto;font-size:11px;color:#b54708;background:#fffaeb;border-radius:4px;padding:0 6px}
+.todo.new{animation:flash 1.6s ease-out}
+.btn-m{display:inline-block;background:#1d4ed8;color:#fff;border-radius:6px;padding:4px 12px;font-size:12px}
+.btn-m.ghost{background:#fff;color:#344054;border:1px solid #d0d5dd}
+.btn-m.red{background:#d92d20}
+.btn-m.green{background:#067647}
+.badge{display:inline-block;border-radius:99px;padding:0 8px;font-size:11px;font-weight:700}
+.b-amber{background:#fef0c7;color:#b54708}.b-green{background:#d1fadf;color:#067647}.b-red{background:#fee4e2;color:#b42318}.b-gray{background:#eaecf0;color:#475467}.b-blue{background:#e0eaff;color:#1d4ed8}
+.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:12px;box-shadow:0 18px 50px rgba(16,24,40,.35);padding:16px 18px;min-width:380px;animation:popc .22s ease-out;z-index:8}
+@keyframes popc{from{opacity:0;transform:translate(-50%,-47%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%)}}
+.scrim{position:absolute;inset:0;background:rgba(16,24,40,.28);z-index:7;animation:fade .2s ease-out}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal h3{margin:0 0 8px;font-size:15px}
+.modal .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.diff{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:6px 0;color:#344054}
+.diff s{color:#98a2b3}
+.noti{position:absolute;left:176px;bottom:12px;width:300px;background:#fff;border:1px solid #d0d5dd;border-radius:10px;box-shadow:0 12px 30px rgba(16,24,40,.22);padding:6px;animation:pop .2s ease-out;z-index:6}
+.noti div{padding:7px 9px;border-radius:7px;display:flex;gap:8px;align-items:flex-start}
+.noti div+div{border-top:1px solid #f2f4f7}
+.tag{border-radius:4px;padding:0 6px;font-size:10.5px;font-weight:700;flex:none;margin-top:1px}
+.t-asg{background:#f4ebff;color:#6941c6}.t-cm{background:#fef0c7;color:#b54708}.t-ap{background:#fee4e2;color:#b42318}
+#ring{position:absolute;border:2.5px solid #1d4ed8;border-radius:8px;box-shadow:0 0 0 4px rgba(29,78,216,.18);pointer-events:none;opacity:0;transition:all .45s cubic-bezier(.2,.8,.2,1),opacity .25s;z-index:20}
+#callout{position:absolute;max-width:270px;background:#101828;color:#fff;border-radius:8px;padding:7px 11px;font-size:12px;line-height:1.5;opacity:0;transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:21}
+#callout:before{content:"";position:absolute;left:var(--ax,20px);top:-5px;width:10px;height:10px;background:#101828;transform:rotate(45deg)}
+#callout.up:before{top:auto;bottom:-5px}
+#cursor{position:absolute;left:0;top:0;width:22px;height:22px;z-index:30;pointer-events:none;transition:transform .7s cubic-bezier(.45,.05,.2,1);filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+#cursor.down svg{transform:scale(.85)}
+#cursor svg{transition:transform .12s;transform-origin:3px 2px}
+.rip{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid #1d4ed8;animation:rip .55s ease-out forwards;pointer-events:none;z-index:29}
+@keyframes rip{from{opacity:.9;transform:scale(.6)}to{opacity:0;transform:scale(3.2)}}
+svg#lines{position:absolute;inset:0;width:1000px;height:600px;pointer-events:none;z-index:3}
+
+/* 甘特圖 */
+.gt{background:#fff;border:1px solid #e4e7ec;border-radius:10px;overflow:hidden;position:relative}
+.gh{display:grid;grid-template-columns:200px repeat(9,1fr);height:36px;background:#f9fafb;border-bottom:1px solid #e4e7ec;font-size:11px;color:#667085;text-align:center;align-items:center}
+.gh span:first-child{text-align:left;padding-left:12px}
+.gr{display:grid;grid-template-columns:200px 1fr;height:32px;border-bottom:1px solid #f2f4f7;position:relative}
+.gr .nm{padding-left:12px;display:flex;align-items:center;white-space:nowrap}
+.gr .tl{position:relative}
+.gb{position:absolute;top:6px;height:20px;border-radius:5px;color:#fff;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.gb.gray{background:#cfd4dc}
+.gb .dot{position:absolute;top:5px;width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid #1d4ed8;opacity:0}
+.gb .dot.l{left:-5px}.gb .dot.r{right:-5px}
+.gb.hov .dot{opacity:1}
+.star{position:absolute;top:6px;color:#f79009;font-size:17px;line-height:20px}
+.today{position:absolute;top:36px;bottom:0;width:2px;background:#f04438;z-index:2}
+.tip{position:absolute;background:#101828;color:#fff;border-radius:7px;padding:6px 10px;font-size:11.5px;line-height:1.5;z-index:6;animation:pop .2s ease-out;white-space:nowrap}
+.dlabel{position:absolute;background:#1d4ed8;color:#fff;border-radius:5px;padding:2px 8px;font-size:11px;z-index:6;white-space:nowrap}
+
+/* 工時 */
+.wk{background:#fff;border:1px solid #e4e7ec;border-radius:10px;display:grid;grid-template-columns:48px repeat(5,1fr);position:relative}
+.wk .hd{height:44px;border-bottom:1px solid #e4e7ec;text-align:center;font-size:11.5px;color:#475467;padding-top:4px}
+.wk .hd b{display:block;font-size:12.5px;color:#101828}
+.wk .hr{height:40px;border-top:1px solid #f2f4f7;color:#98a2b3;font-size:10.5px;text-align:right;padding:0 6px}
+.wk .col{position:relative;border-left:1px solid #f2f4f7}
+.wk .col .sl{height:40px;border-top:1px solid #f2f4f7}
+.blk{position:absolute;left:4px;right:4px;border-radius:6px;padding:3px 6px;font-size:11px;color:#fff;overflow:hidden;line-height:1.35}
+.blk.b{background:#4f83f1}.blk.p{background:#9b59d0}.blk.g{background:#12b76a}
+.blk.pend{background:#e0eaff;color:#1d4ed8;border:2px dashed #4f83f1}
+.blk.ghost{background:rgba(79,131,241,.35);border:2px solid #4f83f1;color:#1d4ed8}
+
+/* 風險 */
+.rk .tr{grid-template-columns:62px 1fr 80px 70px 100px 100px}
+.rk .tr.h{grid-template-columns:62px 1fr 80px 70px 100px 100px}
+.sc{display:inline-block;min-width:30px;text-align:center;border-radius:5px;color:#fff;font-weight:700;font-size:11.5px;padding:1px 0}
+.stepbar{display:flex;align-items:center;gap:8px;background:#f9fafb;border:1px solid #e4e7ec;border-radius:8px;padding:8px 10px;margin:8px 0}
+
+/* 審核 */
+.ap .tr{grid-template-columns:30px 54px 1fr 150px 70px 120px}
+.ap .tr.h{grid-template-columns:30px 54px 1fr 150px 70px 120px}
+.ap .tr.out{animation:out .5s ease-in forwards}
+@keyframes out{to{opacity:0;height:0;border:0}}
+.subtle{color:#667085;font-size:11.5px}
+
+/* 儀表板 / 週報 */
+.cards{display:grid;grid-template-columns:1.25fr 1fr;gap:12px}
+.card2{background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:12px 14px}
+.card2 h4{margin:0 0 8px;font-size:13px}
+.ld{display:grid;grid-template-columns:48px 1fr 44px;gap:8px;align-items:center;margin:6px 0}
+.ld .t{height:12px;background:#f2f4f7;border-radius:99px;overflow:hidden}
+.ld .t i{display:block;height:100%;width:0;border-radius:99px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
+.kpi div{background:#f9fafb;border-radius:8px;padding:8px;text-align:center}
+.kpi b{display:block;font-size:20px}
+.doc{background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:14px 18px;margin-top:10px;animation:pop .3s ease-out}
+.doc h4{margin:0 0 4px;font-size:15px}
+.doc h5{margin:10px 0 4px;font-size:12.5px;color:#1d4ed8}
+.doc li{margin:2px 0}
+.doc ul{margin:0;padding-left:18px}
+
+/* 說明按鈕 */
+.help{position:absolute;right:18px;bottom:16px;width:40px;height:40px;border-radius:50%;background:#1d4ed8;color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(29,78,216,.45);z-index:3}
+.pop{position:absolute;right:18px;bottom:64px;width:290px;background:#fff;border-radius:12px;box-shadow:0 14px 40px rgba(16,24,40,.28);border:1px solid #e4e7ec;padding:8px;animation:pop .22s ease-out;z-index:6}
+.pop div{padding:8px 10px;border-radius:8px}
+.pop div.hv{background:#eef4ff}
+.pop b{display:block;font-size:12.5px}
+.pop small{color:#667085}
+.banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#101828;color:#fff;border-radius:99px;padding:6px 18px;font-size:12px;z-index:9;animation:pop .2s ease-out}
+.final{position:absolute;inset:0;background:#fff;z-index:12;padding:34px 44px;animation:fade .4s ease-out}
+.final h2{margin:0 0 4px;font-size:24px}
+.final p{margin:0 0 14px;color:#475467}
+.final .g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.final .g div{border:1px solid #e4e7ec;border-radius:10px;padding:10px 12px;background:#f9fafb}
+.final .g b{display:block;font-size:13.5px;margin-bottom:2px}
+.final .g small{color:#667085;font-size:11.5px}
+.final .foot{margin-top:18px;border-top:1px solid #e4e7ec;padding-top:14px;color:#475467;font-size:12.5px;line-height:1.8}
+.final .foot b{color:#1d4ed8}
+@media (prefers-reduced-motion: reduce){
+  #cursor{transition:none}
+  *{animation-duration:.001s !important}
+}
+
+
+/* ───────── 費用申請系統專屬 ───────── */
+.ni.on{background:#fffbeb;color:#92400e}
+.ni.on .ic{border-color:#92400e}
+.ni .bd{background:#ef4444}
+.sb .logo{font-size:14px}
+.sb .logo i.lg{border-color:#d97706}
+.swl{color:#1d4ed8;font-size:11px;padding:4px 8px 6px}
+.me .who{display:flex;flex-direction:column;line-height:1.25}
+.me .who small{color:#98a2b3;font-size:10px}
+.badge{font-style:normal}
+.pg h1{font-size:18px}
+.tb{width:100%;border-collapse:collapse;font-size:12px}
+.tb th{color:#667085;font-weight:500;font-size:11px;text-align:left;padding:4px 8px;background:#f9fafb}
+.tb td{padding:4px 8px;border-top:1px solid #f0f2f5;vertical-align:middle}
+.tb .r,.v2.r{text-align:right}
+.tb tr.sub td{border-top:0;padding-top:0}
+.tb tr.over td{background:#fef2f2}
+.neg{color:#d92d20;font-weight:700}
+.ind{padding-left:22px;color:#475467}
+.cd{background:#fff;border:1px solid #e4e7ec;border-radius:9px;padding:7px 11px;margin-bottom:6px}
+.cd h4{margin:0 0 4px;font-size:12.5px}
+.fg{display:grid;gap:4px 10px}
+.f label{display:block;color:#667085;font-size:10.5px}
+.f .v{border:1px solid #d0d5dd;border-radius:6px;padding:2px 8px;background:#fff;min-height:23px;display:block;white-space:nowrap;overflow:hidden}
+.v2{display:inline-block;border:1px solid #d0d5dd;border-radius:6px;padding:1px 8px;background:#fff;min-height:21px;min-width:52px;white-space:nowrap}
+td > .v2{display:block;min-width:0}
+.row{margin:5px 0}
+.two2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.two3{display:grid;grid-template-columns:300px 1fr;gap:8px;align-items:start}
+.two3 .cd,.two3 .warnbox{margin:0}
+.rad{display:flex;align-items:center;gap:7px;padding:2px 0}
+.rad i{width:12px;height:12px;border-radius:50%;border:1.6px solid #98a2b3;flex:none}
+.rad i.on{border:4px solid #2563eb}
+.warnbox{border:1px solid #fca5a5;background:#fef2f2;border-radius:9px;padding:6px 10px;color:#b91c1c}
+.yel{border:1px solid #fcd34d;background:#fffbeb;color:#92400e;border-radius:8px;padding:5px 10px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.nums small{color:#667085;font-size:10.5px;display:block}
+.nums b{font-size:15px}
+.stp{display:inline-flex;gap:4px;flex-wrap:wrap}
+.stp i{font-style:normal;font-size:10.5px;border-radius:99px;padding:0 7px}
+.s-ok{background:#d1fadf;color:#067647}.s-now{background:#fef0c7;color:#b54708}.s-no{background:#f2f4f7;color:#98a2b3}.s-x{background:#fee4e2;color:#b42318}
+.srow{display:flex;gap:10px;align-items:center;padding:2px 0}
+.dn{display:flex;align-items:center;gap:10px}
+.donut{width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.donut i{width:52px;height:52px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;color:#d92d20}
+.bar2{display:grid;grid-template-columns:150px 1fr 100px;gap:8px;align-items:center;margin:3px 0;font-size:11.5px}
+.bar2 .t{height:10px;background:#f2f4f7;border-radius:3px;position:relative}
+.bar2 .t i{display:block;height:100%;width:0;border-radius:3px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.bar2 .t u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#101828}
+.ghostred{background:#fff !important;color:#d92d20 !important;border:1px solid #fda29b}
+.flow3{position:absolute;left:190px;right:22px;top:300px;display:flex;align-items:stretch;gap:10px;background:#fff;border:1px solid #d0d5dd;border-radius:12px;box-shadow:0 14px 40px rgba(16,24,40,.25);padding:14px;animation:pop .25s ease-out;z-index:6}
+.flow3 div{flex:1;border:1px solid #e4e7ec;border-radius:9px;background:#fffbeb;padding:9px 11px}
+.flow3 b{display:block;font-size:14px;color:#92400e;margin-bottom:3px}
+.flow3 small{color:#475467;font-size:12px;line-height:1.6}
+.flow3 s{text-decoration:none;align-self:center;color:#98a2b3;font-size:18px}
+.err{outline:2.5px solid #d92d20;outline-offset:1px;border-color:#d92d20}
+.help{pointer-events:none}
+.ck{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#475467}
+.cb2{width:13px;height:13px;border:1.6px solid #98a2b3;border-radius:3px;background:#fff;display:inline-block}
+.cb2.on{background:#2563eb;border-color:#2563eb;box-shadow:inset 0 0 0 2px #fff}
+.crumb{color:#667085;font-size:11px;margin-bottom:2px}
+.ch{display:flex;align-items:center;gap:8px;margin:2px 0 8px}
+.ch h1{margin:0;font-size:18px}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <h1>費用申請系統使用導覽</h1>
+    <p>跟著畫面走一遍:預算申請、費用申請、簽核、核銷、ERP 匯入、專案花費與簽核設定。畫面是示範資料,人名與專案都是虛構的。</p>
+  </header>
+
+  <nav class="sections" id="sections" aria-label="章節"></nav>
+
+  <section class="player" aria-label="導覽播放器">
+    <div id="stagewrap">
+      <div id="stage" aria-hidden="true">
+        <div id="win"></div>
+        <svg id="lines" viewBox="0 0 1000 600"></svg>
+        <div id="ov"></div>
+        <div id="ring"></div>
+        <div id="callout"></div>
+        <div id="cursor"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 2 L3 17 L7.2 13.2 L10 19.5 L12.6 18.4 L9.9 12.3 L15.5 12.3 Z" fill="#fff" stroke="#101828" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+      </div>
+    </div>
+
+    <div class="cap" aria-live="polite">
+      <div class="meta"><span class="sec" id="capSec"></span><span id="capStep"></span></div>
+      <h2 id="capTitle"></h2>
+      <p id="capText"></p>
+    </div>
+
+    <div class="controls">
+      <div class="btns">
+        <button class="btn" id="prev" type="button">上一步</button>
+        <button class="btn primary" id="play" type="button">暫停</button>
+        <button class="btn" id="next" type="button">下一步</button>
+        <button class="btn" id="replay" type="button">重播</button>
+      </div>
+      <div class="prog"><div class="bar"><i id="barFill"></i></div></div>
+      <div class="count" id="count">1 / 1</div>
+    </div>
+    <div class="hint">空白鍵暫停或播放,方向鍵左右換步驟。也可以直接點上面的章節跳過去。</div>
+    <div class="hint narrow">手機上畫面會縮小,建議橫放或用電腦看。</div>
+  </section>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(s, r){ return (r||document).querySelector(s); };
+var stage = $('#stage'), win = $('#win'), ov = $('#ov'), cur = $('#cursor'), ring = $('#ring'), callout = $('#callout'), lines = $('#lines');
+var scale = 1;
+
+/* ───────── 版面縮放 ───────── */
+function fit(){
+  var w = $('#stagewrap').clientWidth;
+  scale = w / 1000;
+  stage.style.transform = 'scale(' + scale + ')';
+  $('#stagewrap').style.height = (600 * scale) + 'px';
+}
+window.addEventListener('resize', fit);
+
+/* ───────── 小工具 ───────── */
+function box(sel){
+  var e = typeof sel === 'string' ? $(sel, stage) : sel;
+  if (!e) return {x:0,y:0,w:0,h:0};
+  var r = e.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  return {x:(r.left - s.left)/scale, y:(r.top - s.top)/scale, w:r.width/scale, h:r.height/scale};
+}
+function mv(sel, fx, fy){
+  var b = box(sel);
+  var x = b.x + b.w * (fx == null ? .5 : fx), y = b.y + b.h * (fy == null ? .5 : fy);
+  cur.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  cur._x = x; cur._y = y;
+}
+function place(x, y){ cur.style.transition = 'none'; cur.style.transform = 'translate(' + x + 'px,' + y + 'px)'; cur._x = x; cur._y = y; void cur.offsetWidth; cur.style.transition = ''; }
+function click(){
+  var r = document.createElement('div'); r.className = 'rip';
+  r.style.left = (cur._x + 3) + 'px'; r.style.top = (cur._y + 2) + 'px';
+  stage.appendChild(r); setTimeout(function(){ r.remove(); }, 600);
+  cur.classList.add('down'); setTimeout(function(){ cur.classList.remove('down'); }, 160);
+}
+function hl(sel, pad){
+  if (!sel){ ring.style.opacity = 0; return; }
+  var b = box(sel), p = pad == null ? 5 : pad;
+  var wasHidden = ring.style.opacity !== '1';
+  if (wasHidden) ring.style.transition = 'opacity .25s'; /* 從隱藏狀態出現時,不要從上一個位置滑過來 */
+  ring.style.left = (b.x - p) + 'px'; ring.style.top = (b.y - p) + 'px';
+  ring.style.width = (b.w + p*2) + 'px'; ring.style.height = (b.h + p*2) + 'px';
+  if (wasHidden) { void ring.offsetWidth; ring.style.transition = ''; }
+  ring.style.opacity = 1;
+}
+function say(sel, text, side){
+  if (!sel){ callout.style.opacity = 0; return; }
+  var b = box(sel);
+  callout.innerHTML = text;
+  callout.className = side === 'up' ? 'up' : '';
+  var cw = Math.min(270, callout.offsetWidth || 240);
+  var x = Math.max(8, Math.min(1000 - cw - 8, b.x + b.w/2 - 30));
+  var y = side === 'up' ? b.y - (callout.offsetHeight || 40) - 12 : b.y + b.h + 12;
+  callout.style.setProperty('--ax', Math.max(10, Math.min(cw - 24, b.x + b.w/2 - x - 5)) + 'px');
+  callout.style.left = x + 'px'; callout.style.top = y + 'px';
+  callout.style.opacity = 1;
+}
+function setO(html){ ov.innerHTML = html; }
+function addO(html){ ov.insertAdjacentHTML('beforeend', html); }
+function clearO(){ ov.innerHTML = ''; lines.innerHTML = ''; var f = $('.final', stage); if (f) f.remove(); }
+function toast(t){ addO('<div class="toast">' + t + '</div>'); var el = ov.lastChild; setTimeout(function(){ if (el && el.parentNode) el.remove(); }, 1500); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+
+var STEPS = [];
+function step(sec, title, text, dur, setup, ev){
+  var list = [];
+  function e(t, fn){ list.push([t, fn]); }
+  function typ(t, sel, str, per, prefix){
+    for (var i = 1; i <= str.length; i++){
+      (function(i){ e(t + i * (per || 85), function(){ var el = $(sel, stage); if (el) el.textContent = (prefix || '') + str.slice(0, i); }); })(i);
+    }
+    return t + str.length * (per || 85);
+  }
+  if (ev) ev(e, typ);
+  list.sort(function(a, b){ return a[0] - b[0]; });
+  STEPS.push({sec:sec, title:title, text:text, dur:dur, setup:setup, ev:list});
+}
+function start(x, y){ place(x == null ? 880 : x, y == null ? 540 : y); hl(); say(); }
+function dd(sel, items, hv){
+  var b = box(sel);
+  addO('<div class="dd" id="dd" style="left:' + (b.x + 4) + 'px;top:' + (b.y + b.h + 2) + 'px">' + items.map(function(t, i){ return '<div id="dd' + i + '"' + (i === hv ? ' class="hv"' : '') + '>' + t + '</div>'; }).join('') + '</div>');
+}
+
+/* ───────── 外框:側邊欄 ───────── */
+function shell(o){
+  o = o || {};
+  var on = o.nav || 'list', name = o.user || '李小明', role = o.role || '申請人';
+  function ni(key, label, badge){ return '<div class="ni' + (on === key ? ' on' : '') + '" id="nav-' + key + '"><i class="ic"></i>' + label + (badge ? '<span class="bd" id="apprN">' + badge + '</span>' : '') + '</div>'; }
+  return '<aside class="sb">' +
+    '<div class="logo"><i class="lg"></i>費用申請系統</div>' +
+    ni('list','我的申請') + ni('new','新增申請') + ni('budget','預算申請') + ni('appr','待我簽核', o.appr) +
+    (o.spend ? ni('spend','專案花費') : '') + (o.admin ? ni('all','全部申請') + ni('set','簽核設定') : '') + ni('man','使用手冊') +
+    '<div class="sp"></div>' +
+    '<div class="swl">切換到專案管理系統</div>' +
+    '<div class="me"><span class="av" style="background:' + (o.color || '#f97316') + '">' + name.charAt(0) + '</span><span class="who">' + name + '<small>' + role + '</small></span>' +
+    '<span class="bell" id="bell"><i></i>' + (o.bell ? '<span class="bd">' + o.bell + '</span>' : '') + '</span></div>' +
+    '</aside>';
+}
+function frame(o, inner){ win.innerHTML = shell(o) + '<section class="mn" id="mn"><div class="pg">' + inner + '</div></section>'; }
+
+var ME = {user:'李小明', role:'申請人'};
+var PMD = {user:'吳志豪', role:'PMD', color:'#f97316', spend:true};
+var RD = {user:'王主管', role:'研發處主管', color:'#16a34a'};
+var GM = {user:'林總經理', role:'總經理', color:'#7a5af8', spend:true};
+var ADMIN = {user:'系統管理員', role:'管理者', color:'#475467', admin:true, spend:true};
+function as(base, extra){ var o = {}; for (var k in base) o[k] = base[k]; for (var k2 in extra) o[k2] = extra[k2]; return o; }
+
+/* ───────── 小元件 ───────── */
+function badge(t, c){ return '<i class="badge ' + c + '">' + t + '</i>'; }
+function chips(a){ var m = {ok:['✓','s-ok'], now:['◔','s-now'], no:['○','s-no'], x:['✕','s-x']}; var names = ['PMD','PL','研發處','總經理']; return '<span class="stp">' + a.map(function(s, i){ return '<i class="' + m[s][1] + '">' + m[s][0] + ' ' + names[i] + '</i>'; }).join('') + '</span>'; }
+function field(label, value, id, w){ return '<div class="f"' + (w ? ' style="grid-column:span ' + w + '"' : '') + '><label>' + label + '</label><span class="v"' + (id ? ' id="' + id + '"' : '') + '>' + (value || '') + '</span></div>'; }
+function stepRows(list){ return list.map(function(s){ var m = {ok:['✓','#067647'], now:['◔','#b54708'], no:['○','#98a2b3']}[s[0]]; return '<div class="srow"><b style="color:' + m[1] + '">' + m[0] + '</b><span>' + s[1] + '</span><small class="subtle">' + s[2] + '</small></div>'; }).join(''); }
+
+/* ───────── 畫面:我的申請 ───────── */
+function listHTML(o){
+  o = o || {};
+  var rows = [
+    ['EX-0004','EVT1 外殼鋼模開發','I03 模具與治具','560,000', o.done4 || '—', o.st4 || badge('簽核中','b-amber'), o.ch4 || ['ok','ok','now','no']],
+    ['EX-0003','訊號分析儀租用(2 個月)','I02 物料設備','90,000','—', badge('已核准・尚未發生','b-blue'), ['ok','ok','ok','ok']],
+    ['EX-0001','EVT1 主控板 PCB 打樣','I01 樣機製作','168,000','162,400', badge('已請款・費用已發生','b-green'), ['ok','ok','ok','ok']],
+    ['—','台中模具廠試模','I05 出差費用','8,000','—', badge('草稿 ✎','b-gray'), null]
+  ];
+  return '<div class="bh"><div><h1>我的申請</h1></div><span class="btn-m" id="newbtn">＋ 新增申請</span></div>' +
+    '<div class="grid" id="grid"><table class="tb"><tr><th>單號</th><th>申請名稱</th><th>類型</th><th class="r">預估金額</th><th class="r">已發生金額</th><th>狀態</th></tr>' +
+    rows.map(function(r, i){ return '<tr id="row' + i + '"><td><b style="color:#1d4ed8">' + r[0] + '</b></td><td>' + r[1] + '</td><td class="subtle">' + r[2] + '</td><td class="r">' + r[3] + '</td><td class="r">' + r[4] + '</td><td id="st' + i + '">' + r[5] + '</td></tr>' +
+      (r[6] ? '<tr class="sub"><td></td><td colspan="5" id="ch' + i + '"><small class="subtle" style="margin-right:6px">簽核進度</small>' + chips(r[6]) + '</td></tr>' : ''); }).join('') +
+    '</table></div>';
+}
+
+/* ───────── 畫面:新增預算申請 ───────── */
+function budgetNewHTML(o){
+  o = o || {};
+  var rows = [
+    ['EVT1','I01 樣機製作','NRE 報價單','480,000','+480,000'],
+    ['','I02 物料設備-測試','NRE 150,000 + 手動 60,000','210,000','+210,000'],
+    ['','I03 模具與治具','NRE 報價單','520,000','+520,000'],
+    ['','I05 出差費用','手動設定','80,000','+80,000'],
+    ['','I06 研發人力 ▸','人力表','1,200,000','+1,200,000'],
+    ['EVT2','I04 委外與認證','NRE 報價單','320,000','+320,000'],
+    ['','I06 研發人力 ▸','人力表','900,000','+900,000']
+  ];
+  return '<h1>新增預算申請</h1><p>專案 <b>M-100 巡檢機器人</b>:把整案各階段的預估打包,一次請老闆同意。</p>' +
+    '<div class="grid" id="bgrid"><table class="tb"><tr><th>階段</th><th>類別</th><th>來源</th><th class="r">金額</th><th class="r">這次增減</th></tr>' +
+    rows.map(function(r, i){ return '<tr id="b' + i + '"><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td class="subtle">' + r[2] + '</td><td class="r">' + r[3] + '</td><td class="r" style="color:#067647">' + r[4] + '</td></tr>'; }).join('') +
+    '<tr><td></td><td><b>合計</b></td><td></td><td class="r" id="btotal"><b>3,710,000</b></td><td class="r" style="color:#067647">+3,710,000</td></tr></table></div>' +
+    '<div class="cd" id="manual" style="margin-top:8px"><h4>手動設定各階段的出差費用與物料設備-測試預算</h4><div class="fg" style="grid-template-columns:repeat(4,1fr)">' +
+    field('EVT1 物料設備-測試', '60,000', 'm1') + field('EVT1 出差費用', o.travel == null ? '80,000' : o.travel, 'm2') + field('EVT2 物料設備-測試', '') + field('EVT2 出差費用', '') + '</div></div>' +
+    '<span class="btn-m" id="bsend">送出預算申請</span>';
+}
+function budgetDetailHTML(o){
+  o = o || {};
+  var s = o.done ? [['ok','PMD · 吳志豪','核准'],['ok','Project Leader · 陳美玲','核准'],['ok','研發處主管 · 王主管','核准'],['ok','總經理 · 林總經理','核准']]
+    : [['ok','PMD · 吳志豪','核准'],['ok','Project Leader · 陳美玲','核准'],['ok','研發處主管 · 王主管','核准'],['now','總經理 · 林總經理','等待簽核']];
+  return '<div class="crumb">← 回預算申請</div><div class="ch"><h1>EB-0001 · M-100 巡檢機器人</h1><span id="ebst">' + (o.done ? badge('已核准','b-green') : badge('簽核中','b-amber')) + '</span></div>' +
+    '<div class="row" style="margin:0 0 8px"><span class="btn-m ghost" id="xlsx">匯出 Excel</span>' + (o.done || o.sign ? '' : '<span class="btn-m ghost" id="withdraw">撤回申請</span>') + (o.sign ? '<span class="btn-m green" id="bok" style="margin-left:auto">核准</span><span class="btn-m ghost ghostred">退回</span>' : '') + '</div>' +
+    '<div class="cd" id="bsum"><div class="nums"><div><small>這次申請合計</small><b>3,710,000 元</b></div><div><small>EVT1</small><b>2,490,000 元</b></div><div><small>EVT2</small><b>1,220,000 元</b></div><div><small>其中研發人力</small><b>2,100,000 元</b></div></div></div>' +
+    '<div class="cd" id="bsteps"><h4>簽核</h4>' + stepRows(s) + '</div>' +
+    (o.done ? '<div class="cd" id="applied" style="border-color:#86efac;background:#f0fdf4"><b>已帶入專案管理系統的預算</b><div class="subtle">預算頁顯示「核准預算已由預算申請單 EB-0001 核准」。之後報價或估算變了,再申請一次,只列出不一樣的列。</div></div>' : '');
+}
+
+/* ───────── 畫面:新增費用申請 ───────── */
+function newHTML(o){
+  o = o || {};
+  var line = function(i, subj, sub, amt, note){ return '<tr id="ln' + i + '"><td><span class="v2" id="subj' + i + '">' + (subj || '選擇會計科目') + '</span></td><td><span class="v2" id="sub' + i + '">' + (sub || '不指定子項') + '</span></td><td><span class="v2 r" id="amt' + i + '">' + (amt || '') + '</span></td><td><span class="v2" id="note' + i + '">' + (note || '') + '</span></td></tr>'; };
+  var nre = '<div class="cd" id="nre"><h4>歸屬的 NRE 項目</h4><div class="rad"><i class="' + (o.nre ? '' : 'on') + '"></i>不指定項目,只掛到大項</div><div class="rad" id="nre1"><i class="' + (o.nre ? 'on' : '') + '"></i>外殼鋼模開發 · 520,000 元</div></div>';
+  var chk = o.check ? '<div class="warnbox" id="check"><b>預算對照 · EVT1 · 模具與治具</b><div class="nums" style="color:#101828;margin:3px 0"><div><small>核准預算</small>520,000</div><div><small>已核准+已發生</small>0</div><div><small>這張預估</small>560,000</div><div><small>剩餘</small><b style="color:#d92d20;font-size:13px">-40,000</b></div></div><div style="font-size:11.5px">超過核准預算 40,000 元。只是提醒,仍可送出;簽核的人看得到。</div></div>' : '<div class="cd subtle" id="check">選了階段與金額後,這裡顯示預算對照。</div>';
+  return '<h1>新增費用申請</h1>' +
+    '<div class="cd"><div class="fg" style="grid-template-columns:repeat(3,1fr)">' +
+    field('申請類型(大項) *', o.type, 'f-type') + field('申請名稱 *', o.title, 'f-title', 2) + field('專案 *', o.project, 'f-board') + field('預算階段', o.phase, 'f-phase') + field('費用產生日期 *', '2026/12/30') + '</div></div>' +
+    '<div class="cd" id="lines2"><h4>預估費用明細(台幣,元)</h4><table class="tb"><tr><th style="width:190px">會計科目</th><th style="width:130px">子項</th><th style="width:100px" class="r">金額</th><th>細部資訊</th></tr>' +
+    line(0, o.subj, o.sub, o.amt, o.note) + (o.row2 ? line(1) : '') + '</table><div class="row" style="margin:4px 0 0"><span class="btn-m ghost" id="addline">＋ 新增一列</span><span style="margin-left:auto">預估合計(申請金額):<b id="total">' + (o.amt || '0') + '</b> 元</span></div></div>' +
+    '<div class="two3">' + nre + chk + '</div>' +
+    '<div class="row"><span class="subtle" id="flow">簽核順序(依序):PMD → Project Leader → 研發處主管 → 總經理</span><span class="btn-m ghost" id="draft" style="margin-left:auto">存成草稿</span><span class="btn-m" id="submit">儲存並送出</span></div>';
+}
+var FILLED = {type:'I03 模具與治具', title:'EVT1 外殼鋼模開發', project:'M-100 巡檢機器人', phase:'EVT1', subj:'1636 模具設備成本', sub:'外殼鋼模', amt:'560,000', note:'上蓋、下蓋鋼模各一套'};
+
+/* ───────── 畫面:待我簽核 ───────── */
+function apprHTML(o){
+  o = o || {};
+  if (o.gone) return '<h1>待我簽核</h1><p>輪到你簽的申請。</p><div class="subtle" style="padding:14px 0">沒有等你簽核的申請。</div>';
+  return '<h1>待我簽核</h1><p>輪到你簽的申請;簽核是依序的,還沒輪到你的看不到、也簽不了。</p>' +
+    '<div class="cd" id="card"><div><b style="color:#1d4ed8">EX-0004</b> <b>EVT1 外殼鋼模開發</b> ' + badge('簽核中','b-amber') + '<b style="float:right">560,000 元</b></div>' +
+    '<div class="subtle">李小明 · I03 模具與治具 · M-100 巡檢機器人 · EVT1</div>' +
+    '<div class="warnbox" id="ccheck" style="margin:6px 0">預算對照:核准 520,000,這張預估 560,000,<b>剩餘 -40,000</b></div>' +
+    '<div id="cprog">' + chips(['ok','ok','now','no']) + '</div>' +
+    '<div class="row"><span class="btn-m green" id="ok">核准</span><span class="btn-m ghost ghostred" id="no">退回</span><span class="btn-m ghost" id="open" style="margin-left:auto">查看</span></div></div>';
+}
+function panelHTML(){
+  var bar = function(name, w, color, line, right, red){ return '<div class="bar2"><span>' + name + '</span><div class="t"><i class="bi" data-w="' + w + '" style="background:' + color + '"></i><u style="left:' + line + '%"></u></div><span class="' + (red ? 'neg' : 'subtle') + '">' + right + '</span></div>'; };
+  var donut = function(title, note){ return '<div class="dn"><span class="donut" style="background:conic-gradient(#f4722b 0 100%,#eee 0)"><i>108%</i></span><div><b>' + title + '</b><div class="subtle">' + note + '</div></div></div>'; };
+  return '<div class="ch" style="margin-bottom:5px"><h1>EX-0004 · EVT1 外殼鋼模開發</h1>' + badge('簽核中','b-amber') + '<span class="btn-m green" id="ok" style="margin-left:auto">核准</span><span class="btn-m ghost ghostred">退回</span></div>' +
+    '<div class="cd" id="panel"><h4>專案預算與這次花費</h4>' +
+    '<div class="warnbox" id="over">⚠ 超出預算:加上這次,「I03 模具與治具」超過核准預算 40,000 元。</div>' +
+    '<div class="yel" id="nreover" style="margin-top:5px">⚠「外殼鋼模開發」超過 NRE 估算 40,000 元。</div>' +
+    '<div class="nums" id="nums" style="margin:7px 0"><div><small>這次花費</small><b>560,000</b></div><div><small>I03 核准預算</small><b>520,000</b></div><div><small>I03 簽後剩餘</small><b class="neg">-40,000</b></div><div><small>整個專案簽後剩餘</small><b style="color:#067647">797,600</b></div></div>' +
+    '<div class="two2" id="donuts">' + donut('占大項 I03 預算','全專案的核准預算 520,000') + donut('占子項「外殼鋼模開發」','NRE 估算 520,000') + '</div>' +
+    '<div id="bars" style="margin-top:8px">' + bar('I01 樣機製作', 30, '#2a7de1', 85, '剩餘 317,600') + bar('I02 物料設備-測試', 16, '#10b493', 37, '剩餘 120,000') + bar('I03 模具與治具 ← 這次', 100, '#f4722b', 92, '超出 40,000', true) + bar('I04 委外與認證', 0, '#2a7de1', 57, '剩餘 320,000') + bar('I05 出差費用', 0, '#2a7de1', 14, '剩餘 80,000') + '</div></div>';
+}
+function growBars(){ Array.prototype.forEach.call(stage.querySelectorAll('.bi'), function(e){ e.style.width = e.getAttribute('data-w') + '%'; }); }
+
+/* ───────── 畫面:核銷 ───────── */
+function settleHTML(o){
+  o = o || {};
+  var trip = o.trip;
+  var title = trip ? 'EX-0005 · 台中模具廠試模' : o.over ? 'EX-0004 · EVT1 外殼鋼模開發' : 'EX-0001 · EVT1 主控板 PCB 打樣';
+  var st = o.state === 'done' ? badge('已請款・費用已發生','b-green') : o.state === 'wait' ? badge('核銷中・超過預估,等再次同意','b-amber') : badge('已核准・尚未發生','b-blue');
+  var rows = !trip ? [o.over ? ['1636 模具設備成本', o.amt || '560,000', '上蓋、下蓋鋼模各一套'] : ['6360 材料費', o.amt || '168,000', 'PCB 打樣']]
+    : o.fixed ? [['6313-06 國內旅費-交通費','2,980','高鐵來回'],['6313-07 國內旅費-住宿費','4,500','兩晚'],['6313-09 國內旅費-其他','600','雜費']]
+    : o.filled ? [['其他','8,080','']] : [['6313-06 國內旅費-交通費','3,200','高鐵'],['6313-07 國內旅費-住宿費','4,800','兩晚']];
+  var total = !trip ? (o.amt || (o.over ? '560,000' : '168,000')) : o.filled ? '8,080' : '8,000';
+  var diff2 = trip && o.filled ? '<span class="neg" style="font-weight:500">比預估的多 80 元</span>' : o.over ? '<span class="neg" style="font-weight:500">比預估的多 18,000 元</span>' : '';
+  var read = o.filled ? '<div class="cd" id="readbox" style="margin-bottom:5px"><b>已讀取「出差旅費報支單.xlsx」:總計 8,080 元(李小明 彰化縣 2027-01-12~2027-01-13)</b>' +
+    '<div class="subtle">交通費(高鐵)2,980 元 · 住宿費用(兩晚)4,500 元 · 雜費 600 元</div><div id="warn" style="color:#b45309">⚠ 報支單的目的地「彰化縣」跟申請的「台中市」不同,請確認</div><div class="subtle">項目對不上會計科目的歸「其他」;這個檔案也會一併存成憑證。</div></div>' : '';
+  var form = o.state ? '' : '<div class="cd" id="settle"><h4>核銷實際費用</h4>' +
+    '<div class="row" style="margin-top:0"><span class="btn-m ghost" id="erp">從 ERP 報支單 Excel 匯入實際費用</span></div>' + read +
+    '<table class="tb" id="alines"><tr><th style="width:230px">會計科目</th><th class="r" style="width:120px">金額</th><th>細部資訊</th></tr>' + rows.map(function(l, i){ return '<tr><td><span class="v2" id="as' + i + '">' + l[0] + '</span></td><td><span class="v2 r" id="act' + i + '">' + l[1] + '</span></td><td><span class="v2">' + l[2] + '</span></td></tr>'; }).join('') + '</table>' +
+    '<div style="text-align:right;margin-top:3px">實際合計(已發生):<b id="atotal">' + total + '</b> 元　' + diff2 + '</div>' +
+    '<div class="fg" style="grid-template-columns:150px 1fr 190px;margin-top:3px">' + field('實際發生日期', trip ? (o.filled ? '2027/01/13' : '') : '2027/01/08', 'adate') + field(diff2 ? '說明(必填:實際比核准的多)' : '說明(選填)', o.why || '', 'why') + field('憑證(發票、收據…)', o.file || (o.filled ? '📎 出差旅費報支單.xlsx' : '選擇檔案…'), 'file') + '</div>' +
+    '<div class="row" style="margin-bottom:0"><span class="subtle">按「核銷」就代表費用已經產生;只有申請人本人能核銷。</span><span class="btn-m" id="dosettle" style="margin-left:auto">核銷</span></div></div>';
+  var est = trip ? '8,000' : o.over ? '560,000' : '168,000';
+  var act = o.state ? (o.over ? '578,000 元' : '162,400 元') : '尚未發生';
+  var diff = o.state ? (o.over ? '<div class="neg">比預估多 18,000 元</div>' : '<div style="color:#067647">比預估少 5,600 元,回到可用預算</div>') : '';
+  return '<div class="ch" style="margin-bottom:5px"><h1>' + title + '</h1><span id="sst">' + st + '</span></div>' +
+    (o.state === 'wait' ? '<div class="yel" id="waitbn" style="margin-bottom:6px">實際超過預估:要最後一關的簽核人再次同意,才記成實際支出(現在預算裡仍是預估)。' + (o.gm ? '<div class="row" style="margin:5px 0 0"><span class="btn-m green" id="agree">同意核銷</span><span class="btn-m ghost ghostred">退回核銷</span></div>' : '') + '</div>' : '') +
+    form +
+    '<div class="two2" style="gap:8px"><div class="cd" id="box1"><h4>① 預估(申請金額)</h4><b style="font-size:17px">' + est + ' 元</b><div class="subtle">核准 = 預估,預算記「已承諾」</div></div>' +
+    '<div class="cd" id="box2"><h4>② 已發生(已向 ERP 請款)</h4><b style="font-size:17px">' + act + '</b>' + diff + '<div class="subtle">核銷 = 已發生,預算記「實際支出」</div></div></div>' +
+    (o.state === 'done' ? (o.over ? '' : '<div class="cd" id="receipts" style="margin-top:6px"><h4>核銷憑證</h4><div>📎 發票.pdf</div></div>') + '<div class="cd" style="margin-top:6px"><h4>簽核紀錄</h4>' + stepRows([['ok','PMD · 吳志豪','核准'],['ok','Project Leader · 陳美玲','核准'],['ok','研發處主管 · 王主管','核准'],['ok','總經理 · 林總經理', o.over ? '核准,並同意超過預估的核銷' : '核准']]) + '</div>' : '');
+}
+
+/* ───────── 畫面:專案花費 ───────── */
+function spendHTML(o){
+  o = o || {};
+  var row = function(id, name, a, c, s, r, u, p, red){ return '<tr id="' + id + '"' + (red ? ' class="over"' : '') + '><td>' + name + '</td><td class="r">' + a + '</td><td class="r">' + c + '</td><td class="r">' + s + '</td><td class="r' + (red ? ' neg' : '') + '">' + r + '</td><td class="r">' + u + '</td><td class="subtle">' + p + '</td></tr>'; };
+  var sub = '';
+  if (o.open === 'cat') sub = [['I01 樣機製作','480,000','0','162,400','317,600'],['I02 物料設備-測試','210,000','90,000','0','120,000'],['I03 模具與治具','520,000','560,000','0','-40,000',true],['I04 委外與認證','320,000','0','0','320,000'],['I05 出差費用','80,000','0','0','80,000']].map(function(x, i){ return row('cat' + i, '<span class="ind">' + x[0] + '</span>', x[1], x[2], x[3], x[4], '', '', x[5]); }).join('');
+  if (o.open === 'phase') sub = [['EVT1','1,290,000','650,000','162,400','477,600'],['EVT2','320,000','0','0','320,000']].map(function(x, i){ return row('ph' + i, '<span class="ind">▸ ' + x[0] + '</span>', x[1], x[2], x[3], x[4], '', ''); }).join('');
+  return '<h1>專案花費</h1><p>跟專案管理系統的預算頁是同一份帳;只算費用類別,不含人力。</p>' +
+    '<div class="grid" id="sgrid"><table class="tb"><tr><th>專案</th><th class="r">核准預算</th><th class="r">已核准・尚未發生</th><th class="r">已發生</th><th class="r">剩餘</th><th class="r">使用率</th><th>簽核中</th></tr>' +
+    row('pj0', 'D-20 充電站', '420,000', '0', '465,000', '-45,000', '111%', '—', true) +
+    row('pj1', '<b id="tri">' + (o.open ? '▾' : '▸') + '</b> M-100 巡檢機器人', '1,610,000', '650,000', '162,400', '797,600', '50%', '1 件 · 4,200') +
+    sub + row('pj2', 'X-5 研發平台', '還沒編預算', '12,000', '0', '—', '—', '—') + '</table></div>' +
+    (o.open ? '<div class="row"><span class="btn-m ghost" id="bycat">各類別</span><span class="btn-m ghost" id="byphase">看各階段</span></div>' : '');
+}
+
+/* ───────── 畫面:簽核設定 ───────── */
+function setHTML(o){
+  o = o || {};
+  var flow = [['專案角色','PMD','PMD',''],['專案角色','Project Leader','Project Leader',''],['組織單位主管','研發處(王主管)','研發處主管',''],['指定人員','林總經理','總經理', o.over || '']];
+  return '<h1>簽核設定</h1>' +
+    '<div class="cd" id="mail"><span class="ck"><i class="cb2' + (o.mail === false ? '' : ' on') + '" id="mailbox"></i>「待我簽核」有新項目時,寄 Email 通知簽核人</span><div class="subtle">寄信規則跟專案管理系統相同;關掉只停「等你簽核」的信。</div></div>' +
+    '<div class="cd" id="flowc"><h4>預設簽核流程(一關一列,各類別預設沿用)</h4><table class="tb"><tr><th>誰來簽</th><th>角色 / 單位 / 人</th><th>這一關的名稱</th><th>金額超過 N 元才簽</th></tr>' +
+    flow.map(function(f, i){ return '<tr id="fl' + i + '"><td><span class="v2">' + f[0] + ' ▾</span></td><td><span class="v2">' + f[1] + ' ▾</span></td><td><span class="v2">' + f[2] + '</span></td><td><span class="v2" id="over' + i + '">' + f[3] + '</span></td></tr>'; }).join('') +
+    '</table></div>' +
+    '<div class="cd" id="cat"><h4>I03 模具與治具 <span class="ck" id="usedef" style="float:right"><i class="cb2 on"></i>沿用預設</span></h4><table class="tb"><tr><th>會計代碼</th><th>會計名稱</th><th>預算類別</th><th>子項(第 3 階,一格一個)</th></tr>' +
+    '<tr id="acc0"><td><b>1636</b></td><td>模具設備成本</td><td class="subtle">模具 / 治具</td><td><span class="v2" id="si0">外殼鋼模</span> <span class="v2" id="si1">' + (o.si1 || '檢驗治具') + '</span> <span class="v2 subtle" id="siadd">＋ 加入</span></td></tr>' +
+    '<tr id="acc1"><td><b>6326</b></td><td>雜項購置</td><td class="subtle">模具 / 治具</td><td><span class="v2">簡易治具</span></td></tr></table></div>' +
+    (o.error ? '<div class="warnbox" id="errbox" style="margin-bottom:6px">儲存失敗:I03 › 1636 模具設備成本 › 子項「外殼鋼模」重複。點一下跳到那一格。</div>' : '') +
+    '<span class="btn-m" id="save">儲存設定</span>';
+}
+
+function modal(html){ return '<div class="scrim"></div><div class="modal" id="modal">' + html + '</div>'; }
+function setText(id, t){ var el = $(id, stage); if (el) el.textContent = t; }
+
+/* ═════════ 導覽步驟 ═════════ */
+var SECTIONS = ['認識畫面','預算申請','新增費用申請','簽核與進度','核銷','ERP 匯入','專案花費','簽核設定','需要協助'];
+
+/* —— 1 認識畫面 —— */
+step(0, '左邊是你的工作入口', '側邊欄有我的申請、新增申請、預算申請與待我簽核;有權限的人多一個「專案花費」,管理者再多「全部申請」與「簽核設定」。', 6600,
+  function(){ clearO(); frame(as(ADMIN, {nav:'list', appr:'1'}), listHTML({})); start(600, 330); },
+  function(e){
+    e(300, function(){ hl('.sb', 0); });
+    e(900, function(){ mv('#nav-new'); });
+    e(1900, function(){ mv('#nav-budget'); });
+    e(2900, function(){ mv('#nav-appr'); hl('#apprN', 4); say('#apprN', '輪到你簽的件數', 'down'); });
+    e(4700, function(){ say(); hl('#nav-spend', 3); mv('#nav-set'); });
+  });
+step(0, '一筆費用分三個階段', '① 整案先做「預算申請」,老闆同意後帶入專案的核准預算。② 花錢前送「費用申請」,核准記成預估(已承諾)。③ 花完向 ERP 請款後「核銷」,記成已發生。', 8200,
+  function(){ clearO(); frame(as(ME, {nav:'list'}), listHTML({})); addO('<div class="flow3" id="flow3"><div id="p1"><b>① 預算申請</b><small>整案 NRE、人力、材料<br>核准 → 核准預算</small></div><s>→</s><div id="p2"><b>② 費用申請</b><small>發生前申請、依序簽核<br>核准 → 預估(已承諾)</small></div><s>→</s><div id="p3"><b>③ 核銷</b><small>向 ERP 請款之後<br>→ 已發生(實際支出)</small></div></div>'); start(900, 540); },
+  function(e){
+    e(500, function(){ hl('#p1', 3); mv('#p1', .5, .8); });
+    e(2600, function(){ hl('#p2', 3); mv('#p2', .5, .8); });
+    e(5000, function(){ hl('#p3', 3); mv('#p3', .5, .8); });
+  });
+
+/* —— 2 預算申請 —— */
+step(1, 'PMD / Project Leader:整案打包申請', '選專案後,系統自動列出各階段的 NRE 報價、人力表算出的研發人力、BOM 的材料估算,每列寫出金額與這次增減。這些數字在這裡不能改,要改請回專案管理系統。', 8200,
+  function(){ clearO(); frame(as(PMD, {nav:'budget'}), budgetNewHTML({})); start(700, 560); },
+  function(e){
+    e(400, function(){ hl('#bgrid', 3); mv('#b0'); });
+    e(2400, function(){ hl('#b4', 0); mv('#b4'); say('#b4', '研發人力可展開各單位的人月與費用'); });
+    e(5200, function(){ say(); hl('#btotal', 4); mv('#btotal'); });
+  });
+step(1, '出差與物料測試可手動填,再送出', 'NRE 報價單沒有列的出差費用、物料設備-測試,在下面逐階段填「設定後的金額」;同一格又有 NRE 報價時兩者相加。同一個專案同時只能有一張簽核中的預算申請。', 8000,
+  function(){ clearO(); frame(as(PMD, {nav:'budget'}), budgetNewHTML({travel:''})); start(700, 420); },
+  function(e, typ){
+    e(300, function(){ hl('#manual', 3); });
+    e(900, function(){ mv('#m2'); });
+    e(1700, function(){ click(); hl('#m2', 3); });
+    var t = typ(2000, '#m2', '80,000', 140);
+    e(t + 700, function(){ hl(); mv('#bsend'); });
+    e(t + 1600, function(){ click(); addO(modal('<h3>送出預算申請</h3><div>M-100 巡檢機器人,合計 3,710,000 元。<br>簽核順序:PMD → Project Leader → 研發處主管 → 總經理。</div><div class="acts"><span class="btn-m" id="mok">送出</span><span class="btn-m ghost">取消</span></div>')); });
+    e(t + 2800, function(){ mv('#mok'); });
+  });
+step(1, '最後一關核准,才寫進核准預算', '依序簽核,最後一關核准的同一步,把報價與估算帶入專案的核准預算。申請單可以「匯出 Excel」印出來紙筆簽核;簽核中可以撤回。', 8600,
+  function(){ clearO(); frame(as(GM, {nav:'appr', appr:'1'}), budgetDetailHTML({sign:true})); start(700, 500); },
+  function(e){
+    e(300, function(){ hl('#xlsx', 3); mv('#xlsx'); say('#xlsx', '橫向 A4,含簽名欄與公司 LOGO'); });
+    e(2600, function(){ say(); hl('#bsteps', 3); });
+    e(3800, function(){ hl(); mv('#bok'); });
+    e(4700, function(){ click(); frame(as(GM, {nav:'budget'}), budgetDetailHTML({done:true})); toast('已核准:核准預算已帶入'); });
+    e(5600, function(){ hl('#applied', 3); mv('#applied', .5, .5); });
+  });
+
+/* —— 3 新增費用申請 —— */
+step(2, '選類型、專案與預算階段', '左側「新增申請」:申請類型是 I01–I05 五個大項;選專案與預算階段,費用就算在那個階段的預算上。I06 人力費用由人力表預估,不在這裡申請。', 8000,
+  function(){ clearO(); frame(as(ME, {nav:'new'}), newHTML({})); start(700, 500); },
+  function(e, typ){
+    e(300, function(){ mv('#f-type'); });
+    e(1000, function(){ click(); dd('#f-type', ['I01 樣機製作','I02 物料設備-測試','I03 模具與治具','I04 委外與認證','I05 出差費用'], 2); });
+    e(1900, function(){ mv('#dd2'); });
+    e(2500, function(){ click(); clearO(); setText('#f-type', FILLED.type); });
+    e(3100, function(){ mv('#f-board'); });
+    e(3600, function(){ click(); setText('#f-board', FILLED.project); setText('#f-phase', 'EVT1'); });
+    e(4300, function(){ hl('#f-phase', 3); say('#f-phase', '預設依費用產生日期,可以改'); });
+    e(5600, function(){ say(); hl(); mv('#f-title'); });
+    e(6000, function(){ click(); });
+    typ(6200, '#f-title', FILLED.title, 90);
+  });
+step(2, '依會計科目一列一列填', '每列選會計科目與子項、填金額與細部資訊;可以「新增一列」。申請金額就是各列的加總。會計科目清單由管理者在簽核設定維護。', 8600,
+  function(){ clearO(); frame(as(ME, {nav:'new'}), newHTML({type:FILLED.type, title:FILLED.title, project:FILLED.project, phase:'EVT1'})); start(720, 500); },
+  function(e, typ){
+    e(300, function(){ mv('#subj0'); });
+    e(900, function(){ click(); dd('#subj0', ['1636 模具設備成本','6326 雜項購置','6360 材料費'], 0); });
+    e(1700, function(){ mv('#dd0'); });
+    e(2200, function(){ click(); clearO(); setText('#subj0', FILLED.subj); });
+    e(2700, function(){ mv('#sub0'); });
+    e(3100, function(){ click(); setText('#sub0', FILLED.sub); });
+    e(3600, function(){ mv('#amt0'); });
+    e(4000, function(){ click(); });
+    var t = typ(4200, '#amt0', '560,000', 120);
+    e(t, function(){ setText('#total', '560,000'); });
+    e(t + 300, function(){ mv('#note0'); });
+    var t2 = typ(t + 700, '#note0', FILLED.note, 70);
+    e(t2 + 300, function(){ hl('#total', 4); mv('#addline'); });
+  });
+step(2, '歸到 NRE 項目', '專案的 NRE 報價單有項目時,可以挑一項把費用歸給它;有些費用只能掛到大項,維持「不指定」即可。看得到預算金額的人才看得到每一項的金額。', 6600,
+  function(){ clearO(); frame(as(ME, {nav:'new'}), newHTML(FILLED)); start(700, 560); },
+  function(e){
+    e(300, function(){ hl('#nre', 3); });
+    e(1400, function(){ mv('#nre1', .1, .5); });
+    e(2400, function(){ click(); var n = $('#nre', stage); if (n) { var i = n.querySelectorAll('.rad i'); i[0].className = ''; i[1].className = 'on'; } });
+    e(3300, function(){ say('#nre1', '也能從專案管理系統 NRE 報價單按「申請」帶過來'); });
+  });
+step(2, '送出前就看到超支', '看得到預算金額的人,表單上有「預算對照」;超過核准預算會標紅,只是提醒、不擋送出。按「儲存並送出」確認後進入簽核。', 8200,
+  function(){ clearO(); frame(as(ME, {nav:'new'}), newHTML(as(FILLED, {nre:true, check:true}))); start(760, 300); },
+  function(e){
+    e(300, function(){ hl('#check', 3); mv('#check', .8, .4); });
+    e(2400, function(){ hl('#flow', 3); });
+    e(3600, function(){ hl(); mv('#submit'); });
+    e(4500, function(){ click(); addO(modal('<h3>送出申請</h3><div>確定送出「EVT1 外殼鋼模開發」(560,000 元)嗎?<br>送出後依序簽核。</div><div class="acts"><span class="btn-m" id="mok">送出</span><span class="btn-m ghost">取消</span></div>')); });
+    e(5600, function(){ mv('#mok'); });
+    e(6500, function(){ click(); clearO(); frame(as(ME, {nav:'list'}), listHTML({ch4:['now','no','no','no']})); toast('已送出,通知第一關簽核人'); });
+  });
+
+/* —— 4 簽核與進度 —— */
+step(3, '在「我的申請」看進度', '每一關一個小標籤:綠色打勾已簽、琥珀色時鐘輪到這一關、紅色叉退回、灰色空圈還沒輪到。草稿與被退回的單,點狀態就能修改;簽核中可以撤回。', 8000,
+  function(){ clearO(); frame(as(ME, {nav:'list'}), listHTML({})); start(700, 520); },
+  function(e){
+    e(300, function(){ hl('#ch0', 2); mv('#ch0', .3, .5); });
+    e(2800, function(){ say('#ch0', '現在輪到研發處主管'); });
+    e(5000, function(){ say(); hl('#st3', 3); mv('#st3'); say('#st3', '草稿:點狀態直接修改', 'up'); });
+  });
+step(3, '輪到你:待我簽核', '簽核依序進行,一關簽完才輪到下一關;任何一關退回整張就退回,要寫原因。有新項目時除了站內通知,也會寄 Email。', 6800,
+  function(){ clearO(); frame(as(RD, {nav:'appr', appr:'1', bell:1}), apprHTML({})); start(720, 500); },
+  function(e){
+    e(300, function(){ mv('#nav-appr'); });
+    e(1100, function(){ hl('#card', 3); });
+    e(2300, function(){ hl('#ccheck', 3); mv('#ccheck'); });
+    e(3800, function(){ hl(); mv('#open'); });
+    e(4700, function(){ click(); frame(as(RD, {nav:'appr', appr:'1'}), panelHTML()); growBars(); });
+  });
+step(3, '簽核時就看到專案預算', '打開申請單,簽核人看得到這次花費、大項與整個專案的剩餘、占預算幾 % 的圓餅圖,以及各大項的長條圖;超出預算會用紅色提醒。', 9000,
+  function(){ clearO(); frame(as(RD, {nav:'appr', appr:'1'}), panelHTML()); start(760, 560); },
+  function(e){
+    e(200, function(){ growBars(); });
+    e(600, function(){ hl('#over', 3); mv('#over', .9, .5); });
+    e(2400, function(){ hl('#nums', 4); });
+    e(4200, function(){ hl('#donuts', 4); mv('#donuts', .25, .5); });
+    e(6000, function(){ hl('#bars', 4); mv('#bars', .6, .5); });
+  });
+step(3, '核准之後:已核准・尚未發生', '最後一關簽完,表示同意這筆費用會產生,但錢還沒花:專案預算記一筆「已承諾」,可用預算先扣掉。', 7000,
+  function(){ clearO(); frame(as(RD, {nav:'appr', appr:'1'}), panelHTML()); growBars(); start(600, 420); },
+  function(e){
+    e(400, function(){ mv('#ok'); });
+    e(1400, function(){ click(); frame(as(RD, {nav:'appr'}), apprHTML({gone:true})); toast('已核准,通知下一關'); });
+    e(3200, function(){ frame(as(ME, {nav:'list'}), listHTML({st4:badge('已核准・尚未發生','b-blue'), ch4:['ok','ok','ok','ok']})); toast('總經理核准後'); });
+    e(4200, function(){ hl('#st0', 3); mv('#st0'); });
+  });
+
+/* —— 5 核銷 —— */
+step(4, '花完、請款後按「核銷」', '到申請單填實際金額與發生日期、附上發票收據,按「核銷」。實際支出記進預算,已承諾同時結清,不會算兩次;比預估少的部分回到可用預算。', 9400,
+  function(){ clearO(); frame(as(ME, {nav:'list'}), settleHTML({})); start(760, 520); },
+  function(e, typ){
+    e(400, function(){ mv('#act0'); });
+    e(1100, function(){ click(); setText('#act0', ''); });
+    var t = typ(1400, '#act0', '162,400', 110);
+    e(t, function(){ var el = $('#atotal', stage); if (el) el.parentNode.innerHTML = '實際合計(已發生):<b id="atotal">162,400</b> 元　<span style="color:#067647">比預估的少 5,600 元</span>'; });
+    e(t + 500, function(){ mv('#file'); });
+    e(t + 1200, function(){ click(); setText('#file', '📎 發票.pdf'); });
+    e(t + 2200, function(){ mv('#dosettle'); });
+    e(t + 3100, function(){ click(); frame(as(ME, {nav:'list'}), settleHTML({state:'done'})); toast('已核銷:費用已發生'); });
+    e(t + 4000, function(){ hl('#box2', 3); });
+  });
+step(4, '實際超過預估:要再次同意', '超過核准的金額要在說明寫原因。按「核銷」後變成「核銷中・超過預估,等再次同意」,這時還沒記進預算,系統通知最後一關的簽核人。', 9000,
+  function(){ clearO(); frame(as(ME, {nav:'list'}), settleHTML({over:true, amt:'578,000'})); start(760, 520); },
+  function(e, typ){
+    e(300, function(){ hl('#act0', 3); mv('#act0'); });
+    e(1500, function(){ hl(); mv('#why'); });
+    e(2000, function(){ click(); });
+    var t = typ(2200, '#why', '模具廠追加滑塊加工', 90);
+    e(t + 600, function(){ mv('#dosettle'); });
+    e(t + 1500, function(){ click(); frame(as(ME, {nav:'list'}), settleHTML({over:true, state:'wait'})); });
+    e(t + 2400, function(){ hl('#waitbn', 3); });
+  });
+step(4, '最後一關「同意核銷」才記帳', '最後一關的簽核人按「同意核銷」,才記成實際支出;按「退回核銷」(要寫原因)就回到已核准,改好可以重新核銷。申請人在同意前也可以撤回核銷。', 7200,
+  function(){ clearO(); frame(as(GM, {nav:'appr', appr:'1'}), settleHTML({over:true, state:'wait', gm:true})); start(700, 500); },
+  function(e){
+    e(400, function(){ hl('#waitbn', 3); });
+    e(1800, function(){ hl(); mv('#agree'); });
+    e(2900, function(){ click(); frame(as(GM, {nav:'appr'}), settleHTML({over:true, state:'done'})); toast('已同意:記成實際支出'); });
+    e(3900, function(){ hl('#box2', 3); });
+  });
+
+/* —— 6 ERP 匯入 —— */
+step(5, '讀 ERP 報支單,自動填實際費用', '核銷表單最上面可以匯入 ERP 報支單的 Excel:讀出總計金額、各項明細與發生日期填進表單,Excel 同時存成憑證。讀進來只是預填,按「核銷」才算。', 8200,
+  function(){ clearO(); frame(as(ME, {nav:'list'}), settleHTML({trip:true})); start(700, 500); },
+  function(e){
+    e(400, function(){ hl('#erp', 3); mv('#erp'); });
+    e(1700, function(){ click(); hl(); addO(modal('<h3>選擇報支單</h3><div id="pick" class="v2">📄 出差旅費報支單.xlsx</div>')); });
+    e(2700, function(){ mv('#pick'); });
+    e(3500, function(){ click(); clearO(); frame(as(ME, {nav:'list'}), settleHTML({trip:true, filled:true})); });
+    e(4700, function(){ hl('#readbox', 3); mv('#readbox', .7, .4); });
+    e(6600, function(){ hl('#atotal', 4); mv('#atotal'); });
+  });
+step(5, '確認提醒、改好科目再核銷', '項目名稱只對得到一個科目才會自動歸好;分不出來的(例如國內、國外都有住宿費)歸「其他」,在表單上改。出差地點、期間對不上會用 ⚠ 提醒;比核准的多要寫原因。', 10200,
+  function(){ clearO(); frame(as(ME, {nav:'list'}), settleHTML({trip:true, filled:true})); start(700, 520); },
+  function(e, typ){
+    e(400, function(){ hl('#warn', 3); mv('#warn', .5, .6); });
+    e(2300, function(){ hl('#as0', 3); mv('#as0'); });
+    e(3300, function(){ click(); hl(); frame(as(ME, {nav:'list'}), settleHTML({trip:true, filled:true, fixed:true})); });
+    e(4100, function(){ hl('#alines', 3); });
+    e(5600, function(){ hl(); mv('#why'); });
+    e(6000, function(){ click(); });
+    var t = typ(6200, '#why', '高鐵改訂車次,另有雜費', 90);
+    e(t + 500, function(){ mv('#dosettle'); hl('#dosettle', 4); });
+  });
+
+/* —— 7 專案花費 —— */
+step(6, '各專案花了多少、還剩多少', '管理者與總經理看全部專案,其他人看管理者指定的範圍。超支的專案整列標紅、排在前面,還沒編預算卻有費用的也標出來。', 7200,
+  function(){ clearO(); frame(as(GM, {nav:'spend'}), spendHTML({})); start(700, 500); },
+  function(e){
+    e(300, function(){ mv('#nav-spend'); });
+    e(1100, function(){ hl('#pj0', 0); mv('#pj0'); });
+    e(3000, function(){ hl('#pj2', 0); mv('#pj2'); });
+    e(4800, function(){ hl(); mv('#tri'); });
+    e(5700, function(){ click(); frame(as(GM, {nav:'spend'}), spendHTML({open:'cat'})); });
+  });
+step(6, '展開看類別與階段', '點專案前的箭頭展開各類別;「看各階段」列出 EVT1、EVT2 各自的核准、已承諾、已發生與剩餘。數字跟專案管理系統的預算頁是同一份帳。', 7600,
+  function(){ clearO(); frame(as(GM, {nav:'spend'}), spendHTML({open:'cat'})); start(700, 560); },
+  function(e){
+    e(400, function(){ hl('#cat2', 0); mv('#cat2'); say('#cat2', '模具與治具超出 40,000'); });
+    e(2900, function(){ say(); hl(); mv('#byphase'); });
+    e(3800, function(){ click(); frame(as(GM, {nav:'spend'}), spendHTML({open:'phase'})); });
+    e(4700, function(){ hl('#ph0', 0); mv('#ph0'); });
+  });
+
+/* —— 8 簽核設定 —— */
+step(7, '管理者:誰來簽、要不要寄信', '「簽核設定」上面是寄信開關;預設簽核流程一關一列,誰來簽可以選專案角色、組織單位主管、申請人的第幾階主管或指定人員。', 7600,
+  function(){ clearO(); frame(as(ADMIN, {nav:'set'}), setHTML({})); start(700, 560); },
+  function(e){
+    e(300, function(){ mv('#nav-set'); });
+    e(1000, function(){ hl('#mail', 3); mv('#mailbox'); });
+    e(3000, function(){ hl('#flowc', 3); mv('#fl2', .1, .5); });
+    e(5200, function(){ hl('#fl0', 0); mv('#fl0', .1, .5); });
+  });
+step(7, '金額門檻與各類別自己的流程', '每一關都能填「金額超過 N 元才簽」。每個大項預設沿用預設流程;取消「沿用預設」,那一類就可以自己設簽核人員與順序。', 7600,
+  function(){ clearO(); frame(as(ADMIN, {nav:'set'}), setHTML({})); start(700, 500); },
+  function(e, typ){
+    e(300, function(){ mv('#over3'); });
+    e(1100, function(){ click(); hl('#over3', 3); });
+    var t = typ(1400, '#over3', '3,000', 140);
+    e(t + 600, function(){ say('#over3', '超過 3,000 元,總經理才要簽', 'up'); });
+    e(t + 2400, function(){ say(); hl('#usedef', 4); mv('#usedef'); });
+  });
+step(7, '大項 → 會計科目 → 子項', '三階分類像表格一樣直接點進去改;子項跟 NRE 報價單共用。存不進去時,有問題的欄位用紅框標出來,點訊息就跳到那一格。', 8600,
+  function(){ clearO(); frame(as(ADMIN, {nav:'set'}), setHTML({})); start(720, 540); },
+  function(e, typ){
+    e(300, function(){ hl('#cat', 3); });
+    e(1400, function(){ hl(); mv('#si1'); });
+    e(2000, function(){ click(); setText('#si1', ''); });
+    var t = typ(2300, '#si1', '外殼鋼模', 140);
+    e(t + 500, function(){ mv('#save'); });
+    e(t + 1300, function(){ click(); frame(as(ADMIN, {nav:'set'}), setHTML({si1:'外殼鋼模', error:true})); var el = $('#si1', stage); if (el) el.className = 'v2 err'; });
+    e(t + 2200, function(){ hl('#errbox', 3); mv('#errbox'); });
+  });
+
+/* —— 9 需要協助 —— */
+step(8, '不確定怎麼用?按「?」', '每個畫面右下角都有「?」:第一個按鈕開手冊裡你現在這個畫面的那一章;也可以選取畫面上的元素、搜尋手冊,或把問題寫下來送給管理者。', 6400,
+  function(){ clearO(); frame(as(ME, {nav:'new'}), newHTML({})); addO('<div class="help" id="help">?</div>'); start(700, 470); },
+  function(e){
+    e(300, function(){ mv('#help'); });
+    e(1200, function(){ click(); addO('<div class="pop" id="pop"><div class="hv" id="h1"><b>開啟使用手冊:費用申請:新增申請</b><small>在新分頁打開,你手上的畫面不會被換掉</small></div><div><b>選取畫面上的元素</b><small>點哪裡,就查哪裡</small></div><div><b>搜尋使用手冊</b><small>打關鍵字,至少兩個字</small></div><div><b>寫下你的問題</b><small>送給管理者,自動附上你在哪個畫面</small></div></div>'); });
+    e(2600, function(){ mv('#h1'); hl('#h1', 2); });
+  });
+step(8, '看完了,隨時回來查', '完整說明在「使用手冊」,裡面有每個畫面的圖。', 7000,
+  function(){ clearO(); frame(as(ME, {nav:'man'}), listHTML({})); start(800, 520); },
+  function(e){
+    e(200, function(){
+      var desc = ['側邊欄、三個階段','整案打包、帶入核准預算','大項、明細、NRE 項目','進度、待我簽核、預算圖','實際金額、憑證、再次同意','讀報支單、⚠ 提醒','類別與階段的剩餘','流程、門檻、會計科目','「?」與手冊'];
+      var items = SECTIONS.map(function(s, i){ return '<div><b>' + (i + 1) + '. ' + s + '</b><small>' + desc[i] + '</small></div>'; }).join('');
+      addO('<div class="final"><h2>費用申請系統使用導覽</h2><p>剛剛走過的九件事。不確定時,按右下角的「?」。</p><div class="g">' + items + '</div><div class="foot"><b>完整說明</b>在使用手冊:左側「使用手冊」,或按右下角「?」開目前畫面的章節。</div></div>');
+    });
+  });
+
+/* ═════════ 播放引擎 ═════════ */
+var HOLD = 700;
+var idx = 0, elapsed = 0, fired = 0, playing = true, last = 0, raf = 0, ended = false;
+var secsEl = $('#sections');
+SECTIONS.forEach(function(name, i){
+  var b = document.createElement('button');
+  b.className = 'chip'; b.type = 'button'; b.setAttribute('data-sec', i);
+  b.innerHTML = '<b>' + (i + 1) + '</b>' + name;
+  b.addEventListener('click', function(){ var n = STEPS.findIndex(function(s){ return s.sec === i; }); load(n); playing = true; syncPlay(); });
+  secsEl.appendChild(b);
+});
+function load(i){
+  idx = Math.max(0, Math.min(STEPS.length - 1, i));
+  var s = STEPS[idx];
+  elapsed = 0; fired = 0; ended = false;
+  cur.classList.remove('down');
+  s.setup();
+  $('#capSec').textContent = (s.sec + 1) + '. ' + SECTIONS[s.sec];
+  var inSec = STEPS.filter(function(x){ return x.sec === s.sec; });
+  $('#capStep').textContent = '本章第 ' + (inSec.indexOf(s) + 1) + ' / ' + inSec.length + ' 步';
+  $('#capTitle').textContent = s.title;
+  $('#capText').textContent = s.text;
+  $('#count').textContent = (idx + 1) + ' / ' + STEPS.length;
+  $('#barFill').style.width = '0%';
+  Array.prototype.forEach.call(secsEl.children, function(c, k){
+    c.setAttribute('aria-current', k === s.sec ? 'true' : 'false');
+    c.classList.toggle('done', k < s.sec);
+  });
+  var act = secsEl.children[s.sec]; if (act && act.scrollIntoView) { try { secsEl.scrollTo({left: act.offsetLeft - 20, behavior:'smooth'}); } catch (err) {} }
+  $('#prev').disabled = idx === 0;
+  $('#next').disabled = idx === STEPS.length - 1;
+}
+function tick(now){
+  var dt = Math.min(100, now - last); last = now;
+  var s = STEPS[idx];
+  if (playing && !ended) elapsed += dt;
+  while (fired < s.ev.length && s.ev[fired][0] <= elapsed){ try { s.ev[fired][1](); } catch (err) {} fired++; }
+  $('#barFill').style.width = Math.min(100, elapsed / (s.dur + HOLD) * 100) + '%';
+  if (playing && !ended && elapsed >= s.dur + HOLD){
+    if (idx < STEPS.length - 1) load(idx + 1); else { ended = true; playing = false; syncPlay(); }
+  }
+}
+function syncPlay(){
+  var b = $('#play');
+  b.textContent = ended ? '重播' : (playing ? '暫停' : '播放');
+}
+$('#play').addEventListener('click', function(){
+  if (ended){ load(0); playing = true; } else playing = !playing;
+  syncPlay();
+});
+$('#prev').addEventListener('click', function(){ load(idx - 1); playing = true; syncPlay(); });
+$('#next').addEventListener('click', function(){ load(idx + 1); playing = true; syncPlay(); });
+$('#replay').addEventListener('click', function(){ load(0); playing = true; syncPlay(); });
+document.addEventListener('keydown', function(e){
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === ' ' && e.target.tagName !== 'BUTTON'){ e.preventDefault(); $('#play').click(); }
+  else if (e.key === 'ArrowRight') $('#next').click();
+  else if (e.key === 'ArrowLeft') $('#prev').click();
+});
+
+fit();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+playing = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+load(0); syncPlay();
+last = performance.now(); setInterval(function(){ tick(performance.now()); }, 40);
+})();
+</script>
+</body>
+</html>
