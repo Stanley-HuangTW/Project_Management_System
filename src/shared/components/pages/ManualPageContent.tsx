@@ -7,7 +7,7 @@ import { hasTour, loadManual, type ManualKind } from "@/shared/lib/manualServer"
 const TOUR_SUMMARY: Record<ManualKind, string> = {
   pm: "四分鐘跟著畫面走一遍:看板、甘特圖、風險、階段閘門、預算、工時與簽核",
   issues: "三分鐘跟著畫面走一遍:回報、案件列表、流程、簽核、Mantis、統整與工時",
-  expense: "跟著畫面走一遍:新增申請、簽核、核銷與花費",
+  expense: "三分半鐘跟著畫面走一遍:預算申請、費用申請、簽核、核銷、專案花費與簽核設定",
   materials: "跟著畫面走一遍:請購、採購與物料管理",
 };
 
