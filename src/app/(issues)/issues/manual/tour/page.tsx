@@ -12,7 +12,7 @@ export default async function IssueManualTourPage() {
       </Link>
       <h1 className="mt-1 text-xl font-semibold text-neutral-900 dark:text-neutral-100">使用導覽</h1>
       <p className="mb-4 mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-        跟著畫面走一遍:回報案件、案件列表、案件頁與流程、簽核與結案、Mantis、統整與工時。畫面是示範資料,人名與客戶都是虛構的。可以暫停、上一步、下一步,或直接跳到某一章。
+        跟著畫面走一遍:回報案件(含附件、維修配件、手機快速版)、案件列表、案件頁與流程、簽核與結案(含代理人)、Mantis、統整與工時。畫面是示範資料,人名與客戶都是虛構的。可以暫停、上一步、下一步,或直接跳到某一章。
       </p>
       <ManualTourFrame kind="issues" />
     </div>

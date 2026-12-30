@@ -255,6 +255,81 @@ svg#lines{position:absolute;inset:0;width:1000px;height:600px;pointer-events:non
 .final .g small{color:#667085;font-size:11.5px}
 .final .foot{margin-top:18px;border-top:1px solid #e4e7ec;padding-top:14px;color:#475467;font-size:12.5px;line-height:1.8}
 .final .foot b{color:#1d4ed8}
+/* 側邊欄的系統切換 */
+.sw{display:flex;flex-direction:column;gap:2px;font-size:11px;font-weight:500;padding:2px 4px}
+.sw span{white-space:nowrap}
+/* 甘特圖:勾選框、工具列按鈕、要徑、比較疊圖、相依檢視 */
+.gcb{width:12px;height:12px;border:1.5px solid #98a2b3;border-radius:3px;margin-right:8px;flex:none;background:#fff}
+.gcb.on{background:#1d4ed8;border-color:#1d4ed8;box-shadow:inset 0 0 0 2px #fff}
+.tb{border:1px solid;border-radius:6px;padding:3px 10px;font-size:12px}
+.tb.red{color:#b42318;background:#fef3f2;border-color:#fda29b}.tb.red.on{background:#d92d20;border-color:#d92d20;color:#fff}
+.tb.blue{color:#1d4ed8;background:#eef4ff;border-color:#a4bcfd}.tb.blue.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.tb.green{color:#067647;background:#ecfdf3;border-color:#a6f4c5}
+.tb.violet.on{color:#fff;background:#6941c6;border-color:#6941c6}
+.gb.crit{box-shadow:0 0 0 2.5px #d92d20}
+.gbase{position:absolute;top:26px;height:4px;border-radius:2px;background:#98a2b3}
+.depb{display:flex;align-items:center;gap:10px;border:1px solid #fec84b;background:#fffaeb;color:#93370d;border-radius:8px;padding:5px 10px;margin-bottom:8px;font-size:12px}
+.depb .btn-m{margin-left:auto}
+/* 甘特圖下方:負載與樣機 */
+.lr{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:8px;margin:5px 0}
+.lr.sub{padding-left:16px;color:#667085;font-size:11.5px;animation:pop .25s ease-out}
+.wks{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.wks i{display:flex;align-items:center;justify-content:center;height:22px;border-radius:4px;color:#fff;font-style:normal;font-size:11px;font-weight:700}
+.bars{position:relative;height:14px}
+.bars s{position:absolute;top:2px;height:10px;border-radius:3px}
+/* 風險:排序篩選、待辦子列 */
+.flt{font-style:normal;color:#98a2b3}
+.flt.on{color:#1d4ed8;font-weight:700}
+.subrow{border-bottom:1px solid #f0f2f5;background:#fcfcfd;padding:5px 12px 6px 70px;font-size:11.5px}
+.subrow small{color:#667085;display:block}
+.subrow div{display:flex;align-items:center;gap:8px;margin-top:2px}
+.subrow .ck{width:12px;height:12px;border:1.5px solid #98a2b3;border-radius:3px;flex:none}
+.subrow .ck.on{background:#12b76a;border-color:#12b76a;box-shadow:inset 0 0 0 2px #fff}
+.subrow em{margin-left:auto;color:#667085;font-style:normal}
+.todo .who{margin-left:auto;color:#667085;font-size:11px;white-space:nowrap}
+.todo .who + .due{margin-left:0}
+.todo small.done{color:#067647}
+/* 閘門與追溯表 */
+.sigs{display:flex;flex-wrap:wrap;gap:6px}
+.sig{border:1px solid #d0d5dd;border-radius:8px;padding:4px 10px;font-size:12px}
+.sig em{font-style:normal;color:#b54708;font-size:10.5px;margin-left:6px}
+.sig.ok{background:#ecfdf3;border-color:#6ce9a6}
+.badge.tpl{background:#f4ebff;color:#6941c6}
+.blk-msg{margin-top:8px;border:1px solid #fda29b;background:#fef3f2;color:#b42318;border-radius:8px;padding:6px 10px;font-size:12px}
+.btn-m.off{background:#eaecf0;color:#98a2b3}
+.tc .tr{grid-template-columns:1.1fr .9fr 1fr .9fr 1.4fr 58px 44px 62px;gap:4px;padding-left:8px}
+.tc .tr span{font-size:11.5px;white-space:nowrap;overflow:hidden}
+.tc .tr span.blank{background:#fef7c3;border:1px dashed #eaaa08;border-radius:4px;height:22px}
+/* 預算 */
+.btabs{display:flex;gap:2px;border-bottom:1px solid #e4e7ec;margin-bottom:10px}
+.btabs span{padding:5px 12px;font-size:12.5px;color:#667085;border-bottom:2px solid transparent}
+.btabs span.on{color:#1d4ed8;border-color:#1d4ed8;font-weight:700}
+.pt .tr{grid-template-columns:1.6fr 1fr 1fr 1fr 1fr;padding-left:12px}
+.nre .tr{grid-template-columns:110px 130px 1fr 60px 80px 90px;padding-left:10px}
+.bom .tr{grid-template-columns:1.6fr 1fr 80px 100px;padding-left:12px}
+.bud .tr{grid-template-columns:1.6fr 1fr 1fr 1fr 1fr;padding-left:12px}
+.cellin{border-radius:4px;min-height:22px;display:flex;align-items:center}
+.cellin.ed{outline:2px solid #1d4ed8;background:#fff}
+.dd .og{color:#98a2b3;font-size:11px;font-weight:700;padding:3px 10px 1px}
+.eq{display:flex;align-items:center;justify-content:center;gap:18px}
+.eq div{text-align:center}.eq b{display:block;font-size:20px}.eq small{color:#667085}.eq i{font-style:normal;font-size:18px;color:#98a2b3}
+.yb{display:flex;align-items:center;gap:10px;border:1px solid #fec84b;background:#fffaeb;color:#93370d;border-radius:8px;padding:7px 12px;margin-bottom:8px}
+.yb .btn-m{margin-left:auto}
+/* 待我審核的其他件 */
+.ex{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e4e7ec;border-radius:9px;padding:6px 12px;margin-bottom:6px}
+.ex span:nth-child(2){color:#667085;font-size:11.5px;margin-right:auto}
+/* 對話、代理人 */
+.chat{display:grid;grid-template-columns:190px 1fr;background:#fff;border:1px solid #e4e7ec;border-radius:10px;height:420px;overflow:hidden}
+.cl{border-right:1px solid #e4e7ec;padding:6px}
+.cv{padding:7px 9px;border-radius:7px}.cv small{display:block;color:#98a2b3}.cv.on{background:#eef4ff}
+.cr{display:flex;flex-direction:column;padding:10px 12px;min-width:0}
+.msgs{flex:1}
+.msg{margin-bottom:10px;animation:pop .25s ease-out}
+.msg b{display:block;font-size:11.5px;color:#475467}
+.msg span{display:inline-block;background:#f2f4f7;border-radius:10px;padding:6px 11px}
+.msg.me{text-align:right}.msg.me span{background:#e0eaff}
+.proxy{position:absolute;left:0;right:0;top:0;background:#fdb022;color:#101828;text-align:center;padding:6px;font-weight:700;font-size:12.5px;z-index:9;animation:pop .25s ease-out}
+.proxy span{margin-left:14px;background:#101828;color:#fff;border-radius:6px;padding:1px 10px;font-weight:500}
 @media (prefers-reduced-motion: reduce){
   #cursor{transition:none}
   *{animation-duration:.001s !important}
@@ -265,7 +340,7 @@ svg#lines{position:absolute;inset:0;width:1000px;height:600px;pointer-events:non
 <div class="page">
   <header class="top">
     <h1>工作管理平台使用導覽</h1>
-    <p>跟著畫面走一遍:看板、項目、甘特圖、工時、風險、簽核。畫面是示範資料,人名與專案都是虛構的。</p>
+    <p>跟著畫面走一遍:看板、項目、甘特圖、風險、閘門、預算、工時與簽核。畫面是示範資料,人名與專案都是虛構的。</p>
   </header>
 
   <nav class="sections" id="sections" aria-label="章節"></nav>
@@ -365,26 +440,32 @@ function setO(html){ ov.innerHTML = html; }
 function addO(html){ ov.insertAdjacentHTML('beforeend', html); }
 function clearO(){ ov.innerHTML = ''; lines.innerHTML = ''; var f = $('.final', stage); if (f) f.remove(); }
 function toast(t){ addO('<div class="toast">' + t + '</div>'); var el = ov.lastChild; setTimeout(function(){ if (el && el.parentNode) el.remove(); }, 1500); }
-function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
 
 var PILL = {'Planned':'p-green','In Progress':'p-purple','Completed':'p-blue','Pending':'p-orange','HIGH':'p-purple','CRITICAL':'p-red','NORMAL':'p-green'};
 function pill(t){ return '<span class="pill ' + (PILL[t] || 'p-gray') + '">' + t + '</span>'; }
+function el(sel){ return $(sel, stage); }
+function cls(sel, c, on){ var e = el(sel); if (e) e.classList[on === false ? 'remove' : 'add'](c); }
+function txt(sel, t){ var e = el(sel); if (e) e.textContent = t; }
+function dd(anchor, id, html, w){ var b = box(anchor); addO('<div class="dd" id="' + id + '" style="left:' + b.x + 'px;top:' + (b.y + b.h + 2) + 'px' + (w ? ';min-width:' + w + 'px' : '') + '">' + html + '</div>'); }
+function drop(sel){ var e = el(sel); if (e) e.remove(); }
+function modal(html, w){ return '<div class="scrim"></div><div class="modal" id="modal"' + (w ? ' style="min-width:' + w + 'px"' : '') + '>' + html + '</div>'; }
 
 /* ───────── 外框:側邊欄 ───────── */
 function shell(o){
   o = o || {};
   var on = o.nav || 'bd';
-  function ni(id, key, label, badge){ return '<div class="ni' + (on === key ? ' on' : '') + '" id="' + id + '"><i class="ic"></i>' + label + (badge ? '<span class="bd" id="apprN">' + badge + '</span>' : '') + '</div>'; }
+  function ni(id, key, label, badge, bid){ return '<div class="ni' + (on === key ? ' on' : '') + '" id="' + id + '"><i class="ic"></i>' + label + (badge ? '<span class="bd" id="' + bid + '">' + badge + '</span>' : '') + '</div>'; }
   return '<aside class="sb">' +
     '<div class="logo"><i></i>看板</div><div class="find">搜尋所有看板…</div>' +
     ni('nav-dash','dash','儀表板') +
-    (o.approver ? ni('nav-appr','appr','待我審核', o.appr == null ? 4 : (o.appr || '')) : '') +
-    ni('nav-report','report','週報') + ni('nav-time','time','工時') +
-    '<div class="ni"><i class="ic"></i>資料備份</div>' +
+    ni('nav-appr','appr','待我審核', o.appr == null ? 6 : o.appr, 'apprN') +
+    ni('nav-report','report','週報') + ni('nav-upd','upd','更新記錄') + ni('nav-chat','chat','對話', o.chat, 'chatN') + ni('nav-time','time','工時') +
+    ni('nav-org','org','組織架構圖') +
     '<div class="ni' + (on === 'bd' ? ' on' : '') + '" id="nav-bd" style="margin-top:6px"><i class="ic"></i>示範專案 M-100</div>' +
     '<div class="sp"></div>' +
-    '<div class="me"><span class="av" style="background:' + (o.color || '#f0613a') + '">' + (o.user || '吳志').charAt(0) + '</span><span>' + (o.user || '吳志') + '</span>' +
+    '<div class="me"><span class="av" style="background:' + (o.color || '#f0613a') + '">' + (o.user || '吳志').charAt(0) + '</span><span id="myname">' + (o.user || '吳志') + '</span>' +
     '<span class="bell" id="bell"><i></i>' + (o.bell === 0 ? '' : '<span class="bd" id="bellN">' + (o.bell == null ? 3 : o.bell) + '</span>') + '</span></div>' +
+    '<div class="sw" id="sw"><span style="color:#b54708">切換到費用申請系統</span><span style="color:#6941c6">切換到物料採購系統</span><span style="color:#067647">切換到 ISSUE TRACKER</span></div>' +
     '</aside>';
 }
 function frame(o, inner){ win.innerHTML = shell(o) + '<section class="mn" id="mn">' + inner + '</section>'; }
@@ -396,7 +477,7 @@ function boardHead(active){ return '<div class="bh"><div><h1>示範專案 M-100<
 
 /* ───────── 畫面:表格 ───────── */
 var ROWS = [
-  ['1.1','需求與規格','張建','In Progress','HIGH','10/05','10/16'],
+  ['1.1','需求與規格','張建','Completed','HIGH','10/05','10/16'],
   ['1.2','機構設計','陳美','In Progress','HIGH','10/12','10/30'],
   ['1.3','電路設計','李小','In Progress','CRITICAL','10/12','10/26'],
   ['1.4','韌體開發','黃雅','In Progress','HIGH','10/19','11/06'],
@@ -409,139 +490,19 @@ function tableHTML(o){
     var st = r[0] === '1.5' && o.st15 ? o.st15 : r[3];
     var checked = (o.checked || []).indexOf(r[0]) >= 0;
     return '<div class="tr" id="tr-' + r[0] + '"><i class="cb' + (checked ? ' on' : '') + '" id="cb-' + r[0] + '"></i>' +
-      '<span class="nm" id="nm-' + r[0] + '"><b>' + r[0] + '</b>' + r[1] + '</span><span id="as-' + r[0] + '">' + r[2] + '</span>' +
+      '<span class="nm" id="nm-' + r[0] + '"><b>' + r[0] + '</b>' + r[1] + '</span><span>' + r[2] + '</span>' +
       '<span id="st-' + r[0] + '">' + pill(st) + '</span><span>' + pill(r[4]) + '</span>' +
       '<span class="dt">' + r[5] + '</span><span class="dt lock" id="en-' + r[0] + '">' + r[6] + '</span></div>';
   }).join('');
-  var nw = o.newRow ? '<div class="tr new" id="tr-1.7"><i class="cb"></i><span class="nm"><b>1.7</b>供應商審核</span><span class="subtle">—</span><span>' + pill('Planned') + '</span><span>' + pill('NORMAL') + '</span><span class="dt">—</span><span class="dt">—</span></div>' : '';
-  return '<div class="tools"><span>專案(分組)</span><span class="sel">全部</span><span class="srch">搜尋項目名稱…</span></div>' +
+  var nw = o.newRow ? '<div class="tr new"><i class="cb"></i><span class="nm"><b>1.7</b>供應商審核</span><span class="subtle">—</span><span>' + pill('Planned') + '</span><span>' + pill('NORMAL') + '</span><span class="dt">—</span><span class="dt">—</span></div>' : '';
+  return '<div class="tools"><span>專案(分組)</span><span class="sel">全部</span><span class="srch">搜尋項目名稱或編號…</span><span class="sel">+ 篩選</span><span class="sel">儲存的檢視</span></div>' +
     '<div class="grid" id="grid">' +
     '<div class="tr h"><span></span><span>項目名稱</span><span>負責人</span><span>Status</span><span>Priority</span><span>開始</span><span>結束</span></div>' +
     '<div class="tr gp"><span></span><span>EVT 階段</span><span></span><span></span><span></span><span></span><span class="subtle" style="font-weight:400">' + (o.newRow ? 7 : 6) + ' 項目</span></div>' +
     rows + nw +
-    '<div class="addrow" id="addrow">' + (o.adding ? '<span class="fi" id="addinp"></span>' : '+ 新增項目') + '</div></div>';
+    '<div class="addrow" id="addrow">+ 新增項目</div></div>';
 }
-function showTable(o, nav){ frame({approver:o && o.approver}, boardHead('table') + tableHTML(o)); }
-
-/* ───────── 畫面:甘特圖 ───────── */
-var GROWS = [
-  ['1.1','需求與規格','張建','#579bfc',0.0,1.7],
-  ['1.2','機構設計','陳美','#00c875',0.6,3.0],
-  ['1.3','電路設計','李小','#fdab3d',0.8,2.0],
-  ['1.4','韌體開發','黃雅','#a25ddc',2.7,2.4],
-  ['1.5','樣機組裝','吳志','#e2445c',5.4,1.5],
-  ['1.6','EVT 功能驗證','張建','#579bfc',7.0,1.6]
-];
-function ganttHTML(o){
-  o = o || {};
-  var wk = ''; for (var i = 41; i <= 49; i++) wk += '<span>W' + i + '</span>';
-  var rows = GROWS.map(function(r){
-    var start = r[4], len = r[5];
-    if (r[0] === '1.4') len += (o.ext || 0);
-    if (r[0] === '1.5') start += (o.shift || 0);
-    var pct = 100 / 9;
-    return '<div class="gr" id="gr-' + r[0] + '"><div class="nm"><b style="color:#667085;margin-right:8px">' + r[0] + '</b>' + r[1] + '</div><div class="tl">' +
-      '<div class="gb" id="bar-' + r[0] + '" style="left:' + (start*pct) + '%;width:' + (len*pct) + '%;background:' + r[3] + '">' + r[2].slice(0,2) + '<i class="dot l" id="dl-' + r[0] + '"></i><i class="dot r" id="dr-' + r[0] + '"></i></div></div></div>';
-  }).join('');
-  var sum = '<div class="gr" id="gr-sum"><div class="nm"><b style="margin-right:8px">1</b><span style="font-weight:700">EVT 階段</span></div><div class="tl"><div class="gb gray" id="bar-sum" style="left:0;width:' + ((8.6 + (o.ext||0)*0)*100/9) + '%"></div></div></div>';
-  var ms = '<div class="gr"><div class="nm"><b style="color:#667085;margin-right:8px">1.7</b>EVT 出口審查</div><div class="tl"><span class="star" id="star" style="left:' + (8.55*100/9) + '%">★</span></div></div>';
-  var line = '<div class="today" id="today" style="left:calc(200px + (100% - 200px) * ' + (3.2/9) + ')"></div>';
-  return '<div class="tools"><span class="sel">日 · <b>週</b> · 月</span><span class="sel">要徑</span><span class="sel">建立連結</span><span class="sel">相依篩選</span></div>' +
-    '<div class="gt" id="gt"><div class="gh"><span>項目</span>' + wk + '</div>' + sum + rows + ms + line + '</div>';
-}
-function showGantt(o){ frame({}, boardHead('gantt') + ganttHTML(o)); }
-
-/* ───────── 畫面:工時 ───────── */
-function weekHTML(o){
-  o = o || {};
-  var days = [['週一','11/09'],['週二','11/10'],['週三','11/11'],['週四','11/12'],['週五','11/13']];
-  var hrs = ''; for (var h = 9; h < 17; h++) hrs += '<div class="hr">' + h + ':00</div>';
-  var blocks = {
-    0:[['b',0,3,'1.5 樣機組裝 · 3h']],
-    1:[['p',0,2,'專案週會 · 2h'],['b',4,3,'1.5 樣機組裝 · 3h']],
-    2:[],
-    3:[['g',1,2,'教育訓練 · 2h']],
-    4:[['b',0,4,'1.5 樣機組裝 · 4h']]
-  };
-  var cols = days.map(function(d, i){
-    var sl = ''; for (var h = 0; h < 8; h++) sl += '<div class="sl" id="sl-' + i + '-' + h + '"></div>';
-    var bl = blocks[i].map(function(b){ return '<div class="blk ' + b[0] + '" style="top:' + (b[1]*40) + 'px;height:' + (b[2]*40 - 2) + 'px">' + b[3] + '</div>'; }).join('');
-    if (i === 2 && o.pending) bl += '<div class="blk pend" id="pend" style="top:40px;height:78px">1.5 樣機組裝 · 2h<br>待審</div>';
-    if (i === 2 && o.ghost) bl += '<div class="blk ghost" id="ghost" style="top:40px;height:' + o.ghost + 'px">10:00</div>';
-    return '<div class="col" id="col-' + i + '"><div class="hd" style="position:absolute;left:0;right:0;top:-44px;border-bottom:1px solid #e4e7ec;background:#fff">' + d[0] + '<b>' + d[1] + '</b></div>' + sl + bl + '</div>';
-  }).join('');
-  var total = o.pending ? 24 : 22;
-  return '<div class="tools"><span class="sel">‹ 11/09 – 11/15 ›</span><span class="sel">範本</span><span class="sel">複製上週</span><span style="margin-left:auto" id="wtotal">本週合計 <b>' + total + '</b> 小時</span></div>' +
-    '<div class="wk" style="margin-top:46px"><div style="padding-top:0">' + hrs + '</div>' + cols + '</div>';
-}
-function showTime(o){ frame({nav:'time'}, '<div class="pg"><h1>工時</h1><p>我的工時 · 統計</p>' + weekHTML(o) + '</div>'); }
-
-/* ───────── 畫面:風險 ───────── */
-function riskRows(o){
-  o = o || {};
-  var base = [
-    ['議題','M-100 治具到貨延誤','李小','16','處理中','林主管',0],
-    ['風險','外殼模具開模失敗','陳美','9','處理中','林主管',0]
-  ];
-  var extra = o.add ? [['風險','模具交期延誤','吳志','12',o.addStatus || '未處理','林主管',1]] : [];
-  var list = extra.concat(base);
-  return list.map(function(r, i){
-    var col = +r[3] >= 15 ? '#e2445c' : +r[3] >= 10 ? '#fdab3d' : '#12b76a';
-    var stClass = r[4] === '已結案' ? 'b-gray' : r[4] === '待審核' ? 'b-amber' : r[4] === '未處理' ? 'b-blue' : 'b-green';
-    return '<div class="tr' + (r[6] ? ' new' : '') + '" id="rk-' + (r[6] ? 'new' : i) + '"><span>' + r[0] + '</span><span class="nm">' + r[1] + '</span><span>' + r[2] + '</span><span><i class="sc" style="background:' + col + '">' + r[3] + '</i></span><span><i class="badge ' + stClass + '" id="rkst-' + (r[6] ? 'new' : i) + '">' + r[4] + '</i></span><span class="subtle">' + r[5] + '</span></div>';
-  }).join('');
-}
-function showRisk(o){
-  o = o || {};
-  frame({approver:o.approver, user:o.user, color:o.color, nav:'bd'},
-    boardHead('risk') + '<div class="tools"><span class="btn-m" id="addrisk">＋ 新增風險 / 議題</span><span class="subtle" style="margin-left:auto">分數 = 機率 × 衝擊</span></div>' +
-    '<div class="grid rk" id="rkgrid"><div class="tr h"><span>類型</span><span>標題</span><span>負責人</span><span>分數</span><span>狀態</span><span>審核人</span></div>' + riskRows(o) + '</div>');
-}
-
-/* ───────── 畫面:待我審核 ───────── */
-var APR = [
-  ['工時','陳美','示範專案 M-100 · 1.2 機構設計 · 11/09','4h','a1'],
-  ['工時','陳美','示範專案 M-100 · 1.2 機構設計 · 11/10','4h','a2'],
-  ['工時','李小','示範專案 M-100 · 1.3 電路設計 · 11/10','6h','a3'],
-  ['請假','黃雅','11/16 – 11/17 · 特休','2 天','a4']
-];
-function apprHTML(o){
-  o = o || {};
-  var gone = o.gone || [], sel = o.sel || [];
-  var rows = APR.filter(function(r){ return gone.indexOf(r[4]) < 0; }).map(function(r){
-    return '<div class="tr" id="' + r[4] + '"><i class="cb' + (sel.indexOf(r[4]) >= 0 ? ' on' : '') + '" id="cb-' + r[4] + '"></i><span><i class="badge ' + (r[0] === '工時' ? 'b-blue' : 'b-green') + '">' + r[0] + '</i></span><span>' + r[1] + ' <span class="subtle">' + r[2] + '</span></span><span class="subtle">需 1 階主管同意</span><span>' + r[3] + '</span><span style="text-align:right"><span class="btn-m green">核准</span> <span class="btn-m ghost">退回</span></span></div>';
-  }).join('');
-  var left = APR.length - gone.length;
-  return '<div class="pg"><h1>待我審核</h1><p>待處理 · 已處理</p>' +
-    '<div class="tools"><span class="sel" id="selall">全選</span><span class="sel" id="bypeople">依人員選取…</span><span class="subtle" id="selcount">已選 ' + sel.length + ' / ' + left + ' 筆</span>' +
-    '<span style="margin-left:auto;display:flex;gap:6px"><span class="btn-m green" id="approveSel">核准已選</span><span class="btn-m red" id="rejectSel">退回已選</span></span></div>' +
-    '<div class="grid ap" id="apgrid"><div class="tr h"><span></span><span>種類</span><span>誰 / 內容</span><span>進度</span><span>量</span><span></span></div>' + rows + '</div></div>';
-}
-function showAppr(o){
-  o = o || {};
-  var left = APR.length - (o.gone || []).length;
-  frame({nav:'appr', approver:true, appr:left, user:'林主管', color:'#7a5af8', bell:o.bell}, apprHTML(o));
-}
-
-/* ───────── 畫面:儀表板 / 週報 ───────── */
-var LOAD = [['張建',80,'#12b76a'],['陳美',98,'#fdab3d'],['李小',118,'#e2445c'],['黃雅',60,'#12b76a'],['吳志',85,'#12b76a']];
-function showDash(grown){
-  var bars = LOAD.map(function(l, i){ return '<div class="ld"><span>' + l[0] + '</span><div class="t"><i id="ldb-' + i + '" style="background:' + l[2] + ';width:' + (grown ? Math.min(100, l[1]/1.3) : 0) + '%"></i></div><span class="subtle">' + l[1] + '%</span></div>'; }).join('');
-  frame({nav:'dash', approver:true, user:'林主管', color:'#7a5af8'},
-    '<div class="pg"><h1>儀表板</h1><p>看板篩選:全部看板</p><div class="cards">' +
-    '<div class="card2" id="load"><h4>團隊工作量總覽 · 本週</h4>' + bars + '</div>' +
-    '<div class="card2" id="over"><h4>過度配置</h4><div style="margin:4px 0"><b>李小</b> 11/10 配置 120%</div><div class="subtle">有浮時的項目可以往後挪:1.3 電路設計(浮時 2 天)</div>' +
-    '<h4 style="margin-top:14px">待辦事項到期清單</h4><div class="kpi" id="kpi"><div><b style="color:#d92d20">1</b>逾期</div><div><b>3</b>本週完成</div><div><b>5</b>未來 7 天</div><div><b>9</b>未來 30 天</div></div></div>' +
-    '</div></div>');
-}
-function showReport(gen){
-  var d = gen ? '<div class="doc" id="doc"><h4>W46 週報 · 示範專案 M-100</h4><div class="subtle">涵蓋 11/04 – 11/10 · 產出時間 11/11 06:00</div>' +
-    '<h5>工作項資訊更新</h5><ul><li>1.2 機構設計:進度 40% → 60%,留言「外殼打樣完成」</li><li>1.4 韌體開發:狀態 Planned → In Progress</li></ul>' +
-    '<h5>里程碑</h5><ul><li>EVT 出口審查 · 12/04 · Planned</li></ul>' +
-    '<h5>風險與議題</h5><ul><li>治具到貨延誤(分數 16,處理中)</li></ul></div>' : '';
-  frame({nav:'report'}, '<div class="pg"><h1>週報</h1><p>每週一份,涵蓋範圍跟你看得到的看板一樣</p>' +
-    '<div class="tools"><span class="sel">產生上一週</span><span class="btn-m" id="genWeek">產生這一週(到目前為止)</span><span class="subtle" style="margin-left:12px">☑ 更新 ☑ 連結 ☑ 待辦事項 ☑ 欄位修改</span></div>' + d + '</div>');
-}
+function showTable(o){ frame({}, boardHead('table') + tableHTML(o)); }
 
 /* ───────── 項目卡片 ───────── */
 function drawer(o){
@@ -550,26 +511,243 @@ function drawer(o){
   var names = {upd:'更新', file:'檔案', link:'連結', act:'活動紀錄', card:'項目卡片', todo:'待辦事項', hrs:'工時與費用'};
   var tabs = '<div class="dtabs" id="dtabs">' + ['upd','file','link','act','card','todo','hrs'].map(function(k){ return '<span id="dt-' + k + '"' + (k === tab ? ' class="on"' : '') + '>' + names[k] + '</span>'; }).join('') + '</div>';
   var body = '';
-  if (tab === 'upd') body = '<div class="fi plain nocaret" id="cin" style="display:block;min-height:46px;color:#98a2b3">' + (o.cin || '寫下進度,輸入 @ 可以提及同事') + '</div><div style="text-align:right;margin-top:6px"><span class="btn-m" id="csend">送出</span></div><div id="cmts">' + (o.posted ? '<div class="cm"><b>吳志</b><small>剛剛</small><div><span class="mention">@陳美</span> 外殼打樣完成,請確認</div></div>' : '') + '</div>';
-  if (tab === 'todo') body = '<div class="todo"><i class="ck on"></i>確認治具到貨</div>' + (o.todoNew ? '<div class="todo new" id="todonew"><i class="ck"></i>確認外殼模具進度<span class="due">10/28・明天到期</span></div>' : '') +
-    '<div class="row" style="margin-top:10px"><span class="fi plain nocaret" id="tin" style="flex:1">' + (o.tin || '新增待辦事項') + '</span><span class="sel" id="tdue">' + (o.tdue || '期限') + '</span><span class="btn-m" id="tadd">新增</span></div>';
-  if (tab === 'hrs') body = '<div class="subtle" style="margin-bottom:6px">直接費用:預算與實際金額</div><div class="row"><span class="lbl">日期</span><span class="sel">11/12</span><span class="lbl" style="width:34px">小時</span><span class="sel" id="hin">' + (o.hin || '') + '</span><span class="btn-m" id="hreg">登記</span></div>' +
-    '<div class="subtle" style="margin:10px 0 4px">實際工時</div><div class="todo"><span>11/09 · 3h</span><i class="badge b-green" style="margin-left:auto">已核准</i></div>' + (o.hnew ? '<div class="todo new" id="hnew"><span>11/12 · 4h</span><i class="badge b-amber" style="margin-left:auto">待審</i></div>' : '');
-  return '<div class="drawer" id="drawer"><h3>1.5 樣機組裝</h3>' + tabs + body + '</div>';
+  if (tab === 'upd') body = '<div class="fi plain nocaret" id="cin" style="display:block;min-height:46px;color:#98a2b3">寫下進度,輸入 @ 可以提及同事</div><div style="text-align:right;margin-top:6px"><span class="btn-m" id="csend">送出</span></div>' + (o.posted ? '<div class="cm"><b>吳志</b><small>剛剛</small><div><span class="mention">@陳美</span> 外殼打樣完成,請確認</div></div>' : '');
+  if (tab === 'todo') body = '<div class="todo"><i class="ck on" id="ck0"></i><span>確認治具到貨<br><small class="done">✓ 李小 完成・10/20 14:32</small></span><span class="who">李小</span></div>' +
+    (o.todoNew ? '<div class="todo new" id="todonew"><i class="ck" id="ck1"></i><span id="tnew">確認外殼模具進度' + (o.done ? '<br><small class="done">✓ 吳志 完成・剛剛</small>' : '') + '</span><span class="who">陳美</span><span class="due">10/28・明天到期</span></div>' : '') +
+    '<div class="row" style="margin-top:10px"><span class="fi plain nocaret" id="tin" style="flex:1;min-width:0">新增待辦事項</span><span class="sel" id="tdue">期限</span><span class="sel" id="twho">處理者</span><span class="btn-m" id="tadd">新增</span></div>';
+  return '<div class="drawer" id="drawer"' + (o.still ? ' style="animation:none"' : '') + '><h3>1.5 樣機組裝</h3>' + tabs + body + '</div>';
 }
 
-/* ───────── 時程確認視窗等 ───────── */
-function modal(html){ return '<div class="scrim"></div><div class="modal" id="modal">' + html + '</div>'; }
+/* ───────── 畫面:甘特圖 ───────── */
+var GROWS = [
+  ['1.1','需求與規格','張建','#579bfc',0.0,1.7],
+  ['1.2','機構設計','陳美','#00c875',0.6,3.0],
+  ['1.3','電路設計','李小','#fdab3d',0.8,2.0],
+  ['1.4','韌體開發','黃雅','#a25ddc',2.8,2.4],
+  ['1.5','樣機組裝','吳志','#e2445c',5.4,1.5],
+  ['1.6','EVT 功能驗證','張建','#579bfc',7.0,1.6]
+];
+var CRIT = ['1.3','1.4','1.5','1.6'];
+function ganttHTML(o){
+  o = o || {};
+  var wk = ''; for (var i = 41; i <= 49; i++) wk += '<span>W' + i + '</span>';
+  var pct = 100 / 9;
+  var list = o.only ? GROWS.filter(function(r){ return o.only.indexOf(r[0]) >= 0; }) : GROWS;
+  var rows = list.map(function(r){
+    var start = r[4], len = r[5];
+    if (r[0] === '1.4') len += (o.ext || 0);
+    if (r[0] === '1.5' || r[0] === '1.6') start += (o.shift || 0);
+    var base = o.base && (r[0] === '1.4' || r[0] === '1.5' || r[0] === '1.6') ? '<div class="gbase" style="left:' + ((r[4] - (r[0] === '1.4' ? 0 : .45))*pct) + '%;width:' + (r[5]*pct) + '%"></div>' : '';
+    var crit = o.crit && CRIT.indexOf(r[0]) >= 0 ? ' crit' : '';
+    var checked = (o.checked || []).indexOf(r[0]) >= 0;
+    return '<div class="gr"><div class="nm"><i class="gcb' + (checked ? ' on' : '') + '" id="gcb-' + r[0] + '"></i><b style="color:#667085;margin-right:8px">' + r[0] + '</b>' + r[1] + '</div><div class="tl">' + base +
+      '<div class="gb' + crit + '" id="bar-' + r[0] + '" style="left:' + (start*pct) + '%;width:' + (len*pct) + '%;background:' + r[3] + '">' + r[2] + '<i class="dot l"></i><i class="dot r" id="dr-' + r[0] + '"></i></div></div></div>';
+  }).join('');
+  var sum = o.only ? '' : '<div class="gr"><div class="nm"><i class="gcb"></i><b style="margin-right:8px">1</b><span style="font-weight:700">EVT 階段</span></div><div class="tl"><div class="gb gray" id="bar-sum" style="left:0;width:' + (8.6*pct) + '%"></div></div></div>';
+  var ms = o.only || o.short ? '' : '<div class="gr"><div class="nm"><i class="gcb"></i><b style="color:#667085;margin-right:8px">1.7</b>EVT 出口審查</div><div class="tl"><span class="star" id="star" style="left:' + (8.55*pct) + '%">★</span></div></div>';
+  var line = '<div class="today" id="today" style="left:calc(200px + (100% - 200px) * ' + (3.2/9) + ')"></div>';
+  var tools = '<div class="tools"><span class="sel">天 · <b>週</b> · 月</span>' +
+    '<span class="tb red' + (o.crit ? ' on' : '') + '" id="b-crit">要徑</span><span class="tb blue' + (o.arrows ? ' on' : '') + '" id="b-arrow">相依箭頭</span>' +
+    '<span class="tb green">建立連結</span><span class="tb violet on" id="b-cmp">時程比較</span><span class="sel">全螢幕</span></div>';
+  var banner = o.only ? '<div class="depb" id="depb">相依檢視:「韌體開發」的前置與後續,共 ' + o.only.length + ' 項 · 前置在上、後續在下<span class="btn-m ghost" id="depx">結束相依檢視</span></div>' : '';
+  return tools + banner + '<div class="gt" id="gt"><div class="gh"><span>項目</span>' + wk + '</div>' + sum + rows + ms + line + '</div>';
+}
+function showGantt(o){ frame({}, boardHead('gantt') + ganttHTML(o)); }
+/* 前置連結的箭頭(照目前畫面上長條的位置畫) */
+function arrows(pairs, color){
+  lines.innerHTML = pairs.map(function(p){
+    var a = box('#bar-' + p[0].replace('.', '\\.')), b = box('#bar-' + p[1].replace('.', '\\.'));
+    var x1 = a.x + a.w, y1 = a.y + a.h/2, x2 = b.x, y2 = b.y + b.h/2, c = color || '#475467';
+    return '<path d="M' + x1 + ' ' + y1 + ' L' + (x1 + 8) + ' ' + y1 + ' L' + (x1 + 8) + ' ' + y2 + ' L' + x2 + ' ' + y2 + '" fill="none" stroke="' + c + '" stroke-width="1.6"/><path d="M' + (x2 - 6) + ' ' + (y2 - 4) + ' L' + x2 + ' ' + y2 + ' L' + (x2 - 6) + ' ' + (y2 + 4) + '" fill="none" stroke="' + c + '" stroke-width="1.6"/>';
+  }).join('');
+}
+function loadHTML(o){
+  o = o || {};
+  function cells(vals){ return vals.map(function(v){ var c = v > 100 ? '#e2445c' : v > 90 ? '#fdab3d' : v ? '#12b76a' : '#eaecf0'; return '<i style="background:' + c + '">' + (v ? v + '%' : '') + '</i>'; }).join(''); }
+  var detail = o.open ? '<div class="lr sub"><span>1.3 電路設計</span><div class="bars"><s style="left:4%;width:42%;background:#fdab3d"></s></div></div><div class="lr sub"><span>1.6 EVT 功能驗證</span><div class="bars"><s style="left:66%;width:30%;background:#579bfc"></s></div></div>' : '';
+  return '<div class="card2" style="margin-top:8px"><h4>成員工作量明細(這塊看板)</h4>' +
+    '<div class="lr" id="lr-li"><span>▸ 李小</span><div class="wks">' + cells([80,120,110,60,0,40]) + '</div></div>' + detail +
+    '<div class="lr"><span>▸ 陳美</span><div class="wks">' + cells([60,95,80,70,40,0]) + '</div></div></div>' +
+    '<div class="card2" id="proto" style="margin-top:8px"><h4>樣機使用時程 <span class="subtle" style="font-weight:400">日 · 週 · 月</span></h4>' +
+    '<div class="lr"><span>EVT 樣機 #1</span><div class="wks">' + cells([0,0,50,100,150,50]) + '</div></div>' +
+    '<div class="lr"><span>EVT 樣機 #2</span><div class="wks">' + cells([0,0,0,50,100,100]) + '</div></div></div>';
+}
+
+/* ───────── 畫面:風險與議題 ───────── */
+function riskRows(o){
+  o = o || {};
+  var list = [
+    ['議題','治具到貨延誤','李小','16','處理中','10/30','1',[['確認到貨日期',1,'李小'],['找備用治具',0,'黃雅']]],
+    ['風險','外殼模具開模失敗','陳美','9','處理中','11/13','2',[]]
+  ];
+  if (o.add) list.unshift(['風險','模具交期延誤','吳志','12', o.addStatus || '未處理','11/06','new',[]]);
+  if (o.sorted) list.sort(function(a, b){ return a[5] < b[5] ? -1 : 1; });
+  if (o.filter) list = list.filter(function(r){ return r[0] === '風險'; });
+  return list.map(function(r){
+    var col = +r[3] >= 15 ? '#e2445c' : +r[3] >= 10 ? '#fdab3d' : '#12b76a';
+    var stc = r[4] === '已結案' ? 'b-gray' : r[4] === '待審核' ? 'b-amber' : r[4] === '未處理' ? 'b-blue' : 'b-green';
+    var sub = o.todos && r[7].length ? '<div class="subrow" id="sub-' + r[6] + '"><small>待辦事項 1 / ' + r[7].length + ' 已完成</small>' + r[7].map(function(t){ return '<div><i class="ck' + (t[1] ? ' on' : '') + '"></i><span' + (t[1] ? ' style="text-decoration:line-through;color:#98a2b3"' : '') + '>' + t[0] + '</span><em>' + t[2] + '</em></div>'; }).join('') + '</div>' : '';
+    return '<div class="tr' + (r[6] === 'new' ? ' new' : '') + '" id="rk-' + r[6] + '"><span>' + r[0] + '</span><span class="nm">' + r[1] + '</span><span>' + r[2] + '</span><span><i class="sc" style="background:' + col + '">' + r[3] + '</i></span><span>' + r[5] + '</span><span><i class="badge ' + stc + '">' + r[4] + '</i></span></div>' + sub;
+  }).join('');
+}
+function showRisk(o){
+  o = o || {};
+  function th(id, t){ return '<span id="th-' + id + '">' + t + ' <i class="flt' + ((id === 'type' && o.filter) || (id === 'due' && o.sorted) ? ' on' : '') + '">▾</i></span>'; }
+  var sum = o.filter || o.sorted ? '<div class="subtle" style="margin-bottom:6px">' + (o.filter ? '篩選中:顯示 2 筆　' : '') + (o.sorted ? '依「到期日」升冪排序　' : '') + '<span style="color:#1d4ed8">清除篩選與排序</span></div>' : '';
+  frame({user:o.user, color:o.color},
+    boardHead('risk') + '<div class="tools"><span class="btn-m" id="addrisk">＋ 新增風險 / 議題</span><span class="subtle" style="margin-left:auto">分數 = 機率 × 衝擊</span></div>' + sum +
+    '<div class="grid rk"><div class="tr h">' + th('type','類型') + th('title','標題') + th('owner','負責人') + th('score','分數') + th('due','到期日') + th('status','狀態') + '</div>' + riskRows(o) + '</div>');
+}
+
+/* ───────── 畫面:階段閘門 ───────── */
+var CRITERIA = ['功能驗證完成,問題已列清單','高風險項目都有負責人與期限','DFM 問題已回饋設計','測試報告已上傳'];
+var SIGNERS = [['PMD','吳志'],['Project Leader','林主管'],['QA DM','張建'],['採購部主管','周採購']];
+function gateHTML(o){
+  o = o || {};
+  var head = '<div class="tools"><span class="btn-m" id="newgate">＋ 新增閘門</span></div>';
+  if (o.empty) return head + '<div class="card2 subtle">還沒有閘門</div>';
+  var met = o.met || 0, signed = o.signed || 0;
+  var stat = o.passed ? '<i class="badge b-green">已放行</i>' : o.pending ? '<i class="badge b-amber">待審</i>' : '<i class="badge b-gray">準備中</i>';
+  var crit = CRITERIA.map(function(c, i){ return '<div class="todo"><i class="ck' + (i < met ? ' on' : '') + '"></i><span>' + c + '</span><span class="who">必要</span></div>'; }).join('');
+  var sig = SIGNERS.map(function(s, i){ return '<span class="sig' + (i < signed ? ' ok' : '') + '">' + (i < signed ? '✓ ' : '') + s[0] + ' · ' + s[1] + '<em>必簽</em></span>'; }).join('');
+  var block = o.block ? '<div class="blk-msg" id="blockers">還不能放行:' + o.block + '</div>' : '';
+  var act = o.passed ? '' : o.pending ? '<span class="btn-m' + (o.block ? ' off' : ' green') + '" id="pass">放行</span> <span class="btn-m ghost">不通過</span>' : '<span class="btn-m" id="submit">送審</span>';
+  return head + '<div class="card2" id="gate"><div style="display:flex;gap:8px;align-items:center"><b>EVT 出口審查</b><i class="badge tpl" id="tpl">範本:EVT</i>' + stat + '<span style="margin-left:auto">' + act + '</span></div>' + block +
+    '<div id="crit" style="margin-top:6px">' + crit + '</div><div class="subtle" style="margin:8px 0 4px">必簽單位</div><div class="sigs" id="sigs">' + sig + '</div></div>';
+}
+function showGate(o){ frame({}, boardHead('gate') + gateHTML(o)); }
+function traceHTML(o){
+  o = o || {};
+  function cell(v, id){ return '<span' + (id ? ' id="' + id + '"' : '') + (v ? '' : ' class="blank"') + '>' + (v || '') + '</span>'; }
+  var h = ['需求 / 風險','失效模式','設計對策','驗證方法','允收標準','負責人','關卡','狀態'];
+  return '<div class="card2" style="margin-bottom:8px"><b>EVT 出口審查</b> <i class="badge b-amber">待審</i><div class="blk-msg" id="blockers"' + (o.clear ? ' style="display:none"' : '') + '>還不能放行:追溯表有 1 列沒填齊、1 列未結案</div></div>' +
+    '<div class="tools"><b>DFM / DFR 追溯表</b><span class="btn-m" style="margin-left:auto">新增一列</span><span class="btn-m ghost">匯出 Excel</span></div>' +
+    '<div class="grid tc" id="trace"><div class="tr h">' + h.map(function(x){ return '<span>' + x + '</span>'; }).join('') + '</div>' +
+    '<div class="tr">' + cell('落摔 1 m') + cell('外殼裂') + cell('加補強肋') + cell('落摔測試') + cell('無裂痕、功能正常') + cell('陳美') + cell('EVT') + cell('已結案') + '</div>' +
+    '<div class="tr">' + cell('-10 ℃ 開機') + cell('無法開機') + cell('換寬溫元件') + cell('低溫測試') + cell(o.filled, 'tc-acc') + cell('李小') + cell('EVT', 'tc-gate') + cell(o.status || '進行中', 'tc-st') + '</div></div>';
+}
+function showTrace(o){ frame({}, boardHead('gate') + traceHTML(o)); }
+
+/* ───────── 畫面:預算 ───────── */
+function btabs(on){
+  return '<div class="btabs">' + ['階段預算','NRE 報價單','人力表','樣機計畫','樣機 BOM','人力規劃彙總'].map(function(t, i){ return '<span id="bt-' + i + '"' + (i === on ? ' class="on"' : '') + '>' + t + '</span>'; }).join('') + '</div>';
+}
+function showBudget(on, inner){ frame({}, boardHead('bud') + btabs(on) + inner); }
+function peopleHTML(v){
+  v = v || '';
+  return '<div class="tools"><span class="sel">階段:EVT　10/05 – 12/04</span><span class="sel">＋ 階段</span></div>' +
+    '<div class="grid pt"><div class="tr h"><span>名額</span><span>10 月</span><span>11 月</span><span>12 月</span><span>合計人月</span></div>' +
+    '<div class="tr"><span>ME 機構工程師</span><span>1</span><span>1</span><span>0.5</span><span>2.5</span></div>' +
+    '<div class="tr"><span>EE 電子工程師</span><span>1</span><span>0.8</span><span>0.2</span><span>2</span></div>' +
+    '<div class="tr"><span>SW 韌體工程師</span><span>0.5</span><span id="pc" class="cellin">' + v + '</span><span></span><span id="ps">' + (v ? '1.5' : '0.5') + '</span></div></div>';
+}
+function nreHTML(o){
+  o = o || {};
+  return '<div class="tools"><span class="sel">EVT</span><span class="sel">匯出 Excel</span></div>' +
+    '<div class="card2"><h4>I01 樣機製作</h4><div class="grid nre"><div class="tr h"><span>會計科目</span><span>子項</span><span>細項說明</span><span>數量</span><span>單價</span><span>金額</span></div>' +
+    '<div class="tr"><span id="n-acc" class="cellin">' + (o.acc || '(未指定)') + '</span><span id="n-sub" class="cellin">' + (o.sub || '(未選)') + '</span><span id="n-desc">' + (o.desc || '') + '</span><span id="n-q">' + (o.q || '') + '</span><span id="n-p">' + (o.p || '') + '</span><span id="n-amt"><b>' + (o.amt || '') + '</b></span></div></div></div>' +
+    '<div class="card2 subtle" style="margin-top:8px">大項:I01 樣機製作 · I02 物料設備-測試 · I03 模具與治具 · I04 委外與認證 · I05 出差費用</div>';
+}
+function bomHTML(o){
+  o = o || {};
+  return '<div class="tools"><span class="sel">示範產品</span><span class="sel">階段:EVT</span><span class="btn-m">＋ 新增 BOM</span><span class="sel">從 Excel 貼上</span></div>' +
+    '<div class="grid bom"><div class="tr h"><span>名稱</span><span>廠商</span><span>數量</span><span>小計</span></div>' +
+    '<div class="tr"><span>▾ 底盤模組</span><span></span><span>1</span><span>8,400</span></div>' +
+    '<div class="tr"><span style="padding-left:18px">輪組馬達</span><span>甲公司</span><span>2</span><span>6,000</span></div>' +
+    '<div class="tr"><span style="padding-left:18px">鋁件</span><span>乙公司</span><span>4</span><span>2,400</span></div>' +
+    '<div class="tr"><span>▸ 電源模組</span><span></span><span>1</span><span>4,000</span></div></div>' +
+    '<div class="card2" id="mat" style="margin-top:8px"><div class="eq"><div><b>12,400</b><small>單台成本</small></div><i>×</i><div><b>5 台</b><small>樣機計畫(EVT)</small></div><i>=</i><div><b>62,000</b><small>EVT 材料估算</small></div></div></div>';
+}
+function phaseHTML(o){
+  o = o || {};
+  var ap = !!o.approved;
+  function row(n, est, budget, spent){ return '<div class="tr"><span>' + n + '</span><span>' + est + '</span><span>' + (ap ? budget : '—') + '</span><span>' + spent + '</span><span>' + (ap ? (o.left[n] || '') : '—') + '</span></div>'; }
+  o.left = {'I01 樣機製作':'110,000','I03 模具與治具':'300,000','I06 研發人力':'420,000'};
+  return (ap ? '' : '<div class="yb" id="yb">有預算還沒核准:估算跟核准預算不一樣<span class="btn-m" id="gobud">前往預算申請單</span></div>') +
+    '<div class="grid bud" id="bud"><div class="tr h"><span>EVT</span><span>估算</span><span>核准預算</span><span>已花費</span><span>剩餘</span></div>' +
+    row('I01 樣機製作','182,000','182,000','72,000') + row('I03 模具與治具','300,000','300,000','0') + row('I06 研發人力','600,000','600,000','180,000') + '</div>';
+}
+
+/* ───────── 畫面:工時 ───────── */
+function weekHTML(o){
+  o = o || {};
+  var days = [['週一','11/09'],['週二','11/10'],['週三','11/11'],['週四','11/12'],['週五','11/13']];
+  var hrs = ''; for (var h = 9; h < 17; h++) hrs += '<div class="hr">' + h + ':00</div>';
+  var blocks = {0:[['b',0,3,'1.5 樣機組裝 · 3h']], 1:[['p',0,2,'專案週會 · 2h'],['b',4,3,'1.5 樣機組裝 · 3h']], 2:[], 3:[['g',1,2,'教育訓練 · 2h']], 4:[['b',0,4,'1.5 樣機組裝 · 4h']]};
+  var cols = days.map(function(d, i){
+    var sl = ''; for (var h = 0; h < 8; h++) sl += '<div class="sl" id="sl-' + i + '-' + h + '"></div>';
+    var bl = blocks[i].map(function(b){ return '<div class="blk ' + b[0] + '" style="top:' + (b[1]*40) + 'px;height:' + (b[2]*40 - 2) + 'px">' + b[3] + '</div>'; }).join('');
+    if (i === 2 && o.pending) bl += '<div class="blk pend" id="pend" style="top:40px;height:78px">1.5 樣機組裝 · 2h<br>待審</div>';
+    if (i === 2 && o.ghost) bl += '<div class="blk ghost" style="top:40px;height:' + o.ghost + 'px">10:00</div>';
+    return '<div class="col"><div class="hd" style="position:absolute;left:0;right:0;top:-44px;border-bottom:1px solid #e4e7ec;background:#fff">' + d[0] + '<b>' + d[1] + '</b></div>' + sl + bl + '</div>';
+  }).join('');
+  return '<div class="tools"><span class="sel">‹ 11/09 – 11/15 ›</span><span class="sel">範本</span><span class="sel">複製上週</span><span style="margin-left:auto">本週合計 <b>' + (o.pending ? 24 : 22) + '</b> 小時</span></div>' +
+    '<div class="wk" style="margin-top:46px"><div>' + hrs + '</div>' + cols + '</div>';
+}
+function showTime(o){ frame({nav:'time'}, '<div class="pg"><h1>工時</h1><p>我的工時 · 統計</p>' + weekHTML(o) + '</div>'); }
+
+/* ───────── 畫面:待我審核 ───────── */
+var APR = [
+  ['工時','陳美','示範專案 M-100 · 1.2 機構設計 · 11/09','4h','a1'],
+  ['工時','陳美','示範專案 M-100 · 1.2 機構設計 · 11/10','4h','a2'],
+  ['工時','李小','示範專案 M-100 · 1.3 電路設計 · 11/10','6h','a3'],
+  ['請假','黃雅','11/16 – 11/17 · 特休','2 天','a4']
+];
+function showAppr(o){
+  o = o || {};
+  var gone = o.gone || [], sel = o.sel || [];
+  var left = APR.length - gone.length;
+  var rows = APR.filter(function(r){ return gone.indexOf(r[4]) < 0; }).map(function(r){
+    return '<div class="tr" id="' + r[4] + '"><i class="cb' + (sel.indexOf(r[4]) >= 0 ? ' on' : '') + '"></i><span><i class="badge ' + (r[0] === '工時' ? 'b-blue' : 'b-green') + '">' + r[0] + '</i></span><span>' + r[1] + ' <span class="subtle">' + r[2] + '</span></span><span class="subtle">需 1 階主管同意</span><span>' + r[3] + '</span><span style="text-align:right"><span class="btn-m green">核准</span> <span class="btn-m ghost">退回</span></span></div>';
+  }).join('');
+  function extra(id, title, what, yes, no){ return '<div class="ex" id="' + id + '"><b>' + title + '</b><span>' + what + '</span><span class="btn-m green">' + yes + '</span><span class="btn-m ghost">' + no + '</span></div>'; }
+  frame({nav:'appr', appr:left + 2, user:'林主管', color:'#7a5af8'},
+    '<div class="pg"><h1>待我審核</h1><p>待處理 · 已處理</p>' +
+    extra('ex-gate', '閘門等你簽核', 'EVT 出口審查 · 必要條件 4/4 · 出口條件與文件', '同意', '不同意') +
+    extra('ex-risk', '風險議題結案等你審核', '模具交期延誤 · 負責人 吳志', '同意結案', '退回') +
+    '<div class="tools" style="margin-top:8px"><span class="sel">全選</span><span class="sel" id="bypeople">依人員選取…</span><span class="subtle">已選 ' + sel.length + ' / ' + left + ' 筆</span>' +
+    '<span style="margin-left:auto;display:flex;gap:6px"><span class="btn-m green" id="approveSel">核准已選</span><span class="btn-m red" id="rejectSel">退回已選</span></span></div>' +
+    '<div class="grid ap"><div class="tr h"><span></span><span>種類</span><span>誰 / 內容</span><span>進度</span><span>量</span><span></span></div>' + rows + '</div></div>');
+}
+
+/* ───────── 畫面:儀表板 / 週報 / 對話 ───────── */
+var LOAD = [['張建',80,'#12b76a'],['陳美',98,'#fdab3d'],['李小',118,'#e2445c'],['黃雅',60,'#12b76a'],['吳志',85,'#12b76a']];
+function showDash(){
+  var bars = LOAD.map(function(l, i){ return '<div class="ld"><span>' + l[0] + '</span><div class="t"><i id="ldb-' + i + '" style="background:' + l[2] + ';width:0"></i></div><span class="subtle">' + l[1] + '%</span></div>'; }).join('');
+  frame({nav:'dash', user:'林主管', color:'#7a5af8'},
+    '<div class="pg"><h1>儀表板</h1><p>看板篩選:全部看板</p><div class="cards">' +
+    '<div class="card2" id="load"><h4>團隊工作量總覽 · 本週</h4>' + bars + '</div>' +
+    '<div class="card2" id="over"><h4>過度配置</h4><div style="margin:4px 0"><b>李小</b> 11/10 配置 120%</div><div class="subtle">有浮時的項目可以往後挪</div>' +
+    '<h4 style="margin-top:14px">待辦事項到期清單</h4><div class="kpi" id="kpi"><div><b style="color:#d92d20">1</b>逾期</div><div><b>3</b>本週完成</div><div><b>5</b>未來 7 天</div><div><b>9</b>未來 30 天</div></div>' +
+    '<h4 style="margin-top:14px">未結案的風險與議題</h4><div class="subtle">治具到貨延誤(16)· 模具交期延誤(12)</div></div>' +
+    '</div></div>');
+}
+function showReport(gen){
+  var d = gen ? '<div class="doc" id="doc"><h4>W46 週報 · 示範專案 M-100</h4><div class="subtle">涵蓋 11/04 – 11/10</div>' +
+    '<h5>工作項資訊更新</h5><ul><li>1.2 機構設計:進度 40% → 60%,留言「外殼打樣完成」</li><li>1.4 韌體開發:狀態 Planned → In Progress</li></ul>' +
+    '<h5>里程碑</h5><ul><li>EVT 出口審查 · 12/04</li></ul>' +
+    '<h5>風險與議題</h5><ul><li>治具到貨延誤(分數 16,處理中)</li></ul></div>' : '';
+  frame({nav:'report'}, '<div class="pg"><h1>週報</h1><p>每週一份,涵蓋範圍跟你看得到的看板一樣</p>' +
+    '<div class="tools"><span class="sel">產生上一週</span><span class="btn-m" id="genWeek">產生這一週(到目前為止)</span></div>' + d + '</div>');
+}
+function showChat(o){
+  o = o || {};
+  var conv = '<div class="cv on"><b># 示範專案 M-100</b><small>看板頻道</small></div><div class="cv" id="dm"><b>陳美</b><small>私訊' + (o.read ? '' : '') + '</small></div><div class="cv"><b>EVT 小組</b><small>群組</small></div>';
+  var msg = '<div class="msg"><b>陳美</b><span>治具今天到了,下午開始組裝</span></div>' +
+    (o.sent ? '<div class="msg me"><span><span class="mention">@李小</span> 組裝前先確認電路板版本</span></div>' : '') +
+    (o.reply ? '<div class="msg"><b>李小</b><span>確認過了,用 B 版</span></div><div class="subtle" style="text-align:right">已讀 2</div>' : '');
+  frame({nav:'chat', chat:o.sent ? '' : 1}, '<div class="pg"><h1>對話</h1><p>看板頻道、私訊、群組,訊息即時送達</p><div class="chat"><div class="cl">' + conv + '</div><div class="cr"><div class="msgs" id="msgs">' + msg + '</div><div class="row"><span class="fi plain nocaret" id="chin" style="flex:1"></span><span class="btn-m" id="chsend">送出</span></div></div></div></div>');
+}
 
 /* ═════════ 導覽步驟 ═════════ */
-var SECTIONS = ['認識畫面','表格','項目卡片','甘特圖','工時','風險與議題','待我審核','儀表板與週報','需要協助'];
+var SECTIONS = ['認識畫面','表格與項目卡片','甘特圖','風險與議題','階段閘門','預算','工時與簽核','儀表板與週報','協作與協助'];
 var STEPS = [];
 function step(sec, title, text, dur, setup, ev){
   var list = [];
   function e(t, fn){ list.push([t, fn]); }
   function typ(t, sel, str, per, prefix){
     for (var i = 1; i <= str.length; i++){
-      (function(i){ e(t + i * (per || 85), function(){ var el = $(sel, stage); if (el) el.textContent = (prefix || '') + str.slice(0, i); }); })(i);
+      (function(i){ e(t + i * (per || 85), function(){ var x = $(sel, stage); if (x) x.textContent = (prefix || '') + str.slice(0, i); }); })(i);
     }
     return t + str.length * (per || 85);
   }
@@ -580,301 +758,373 @@ function step(sec, title, text, dur, setup, ev){
 function start(x, y){ place(x == null ? 880 : x, y == null ? 540 : y); hl(); say(); }
 
 /* —— 1 認識畫面 —— */
-step(0, '左邊是你的工作入口', '側邊欄有儀表板、工時、週報,以及你能看到的所有看板。你的角色不同,看到的項目也不同,例如主管多一個「待我審核」。', 5200,
+step(0, '左邊是你的工作入口', '側邊欄有儀表板、待我審核、週報、對話、工時、組織架構圖,以及你看得到的所有看板。左下角可以切換到費用申請、物料採購、ISSUE TRACKER。', 6000,
   function(){ clearO(); showTable({}); start(600, 330); },
   function(e){
     e(300, function(){ hl('.sb', 0); });
-    e(700, function(){ mv('#nav-dash'); });
-    e(1700, function(){ mv('#nav-time'); });
-    e(2700, function(){ mv('#nav-bd'); });
-    e(3300, function(){ say('#nav-bd', '你能看到的看板都列在這裡'); });
+    e(900, function(){ mv('#nav-appr'); });
+    e(1900, function(){ mv('#nav-bd'); });
+    e(3100, function(){ mv('#sw'); hl('#sw', 2); say('#sw', '同一個帳號,其他系統從這裡切換', 'up'); });
   });
-step(0, '同一個看板有八種看法', '表格、看板、甘特圖、報表、風險、閘門、變更、預算。按上方分頁切換,資料是同一份。', 5400,
+step(0, '同一個看板有八種看法', '表格、看板、甘特圖、報表、風險、閘門、變更、預算。按上方分頁切換,資料是同一份;系統會記得你上次看到哪裡。', 5000,
   function(){ clearO(); showTable({}); start(300, 300); },
   function(e){
     e(300, function(){ hl('#tabs'); });
-    e(800, function(){ mv('#tab-gantt'); });
-    e(1700, function(){ click(); showGantt(); hl('#tabs'); });
-    e(3000, function(){ mv('#tab-table'); });
-    e(3800, function(){ click(); showTable({}); hl('#tabs'); });
+    e(700, function(){ mv('#tab-gantt'); });
+    e(1500, function(){ click(); showGantt(); hl('#tabs'); });
+    e(2700, function(){ mv('#tab-table'); });
+    e(3400, function(){ click(); showTable({}); hl('#tabs'); });
   });
-step(0, '鈴鐺:被指派、被提到、要審核', '有人指派工作、在留言提到你、對話或等你審核時,鈴鐺會出現數字。點一則通知,直接跳到那個項目。', 5600,
+step(0, '鈴鐺:被指派、被提到、要審核', '有人指派工作、在留言提到你、或等你審核時,鈴鐺會出現數字。點一則通知,直接跳到那個地方。', 5000,
   function(){ clearO(); showTable({}); start(500, 300); },
   function(e){
     e(300, function(){ mv('#bell'); });
-    e(1300, function(){ click(); hl(); addO('<div class="noti" id="noti"><div><span class="tag t-asg">指派</span><span>陳美 把「1.5 樣機組裝」指派給你</span></div><div><span class="tag t-cm">留言</span><span>李小 在「1.3 電路設計」提到你</span></div><div><span class="tag t-ap">簽核</span><span>你的工時已被核准</span></div></div>'); });
-    e(2600, function(){ mv('#noti div'); });
-    e(3300, function(){ hl('#noti', 3); });
+    e(1200, function(){ click(); addO('<div class="noti" id="noti"><div><span class="tag t-asg">指派</span><span>陳美 把「1.5 樣機組裝」指派給你</span></div><div><span class="tag t-cm">留言</span><span>李小 在「1.3 電路設計」提到你</span></div><div><span class="tag t-ap">簽核</span><span>EVT 出口審查等你簽核</span></div></div>'); });
+    e(2600, function(){ mv('#noti div'); hl('#noti', 3); });
   });
 
-/* —— 2 表格 —— */
-step(1, '點儲存格就能改', '狀態、人員從下拉選單選,文字輸入後按 Enter 就存好。灰底的日期是由前置依賴算出來的,不能直接改。', 7200,
+/* —— 2 表格與項目卡片 —— */
+step(1, '點儲存格就能改', '狀態、人員從下拉選單挑(人員可以打字搜尋),文字按 Enter 存好。灰底的日期是由前置依賴算出來的,不能直接改。', 6800,
   function(){ clearO(); showTable({}); start(700, 480); },
   function(e){
     e(400, function(){ mv('#st-1\\.5'); });
-    e(1500, function(){ click(); var b = box('#st-1\\.5'); addO('<div class="dd" id="dd" style="left:' + (b.x + 4) + 'px;top:' + (b.y + b.h + 2) + 'px"><div>Planned</div><div id="opt-ip">In Progress</div><div>Completed</div><div>Pending</div></div>'); });
-    e(2200, function(){ mv('#opt-ip'); var o = $('#opt-ip', stage); if (o) o.classList.add('hv'); });
-    e(3000, function(){ click(); clearO(); var c = $('#st-1\\.5', stage); if (c) c.innerHTML = pill('In Progress'); toast('已儲存'); });
-    e(4300, function(){ mv('#en-1\\.5'); });
-    e(5000, function(){ hl('#en-1\\.5', 3); say('#en-1\\.5', '灰底 = 由前置依賴或子項目算出,要改請改天數或前置依賴', 'up'); });
+    e(1300, function(){ click(); dd('#st-1\\.5', 'dd', '<div>Planned</div><div id="opt-ip">In Progress</div><div>Completed</div><div>Pending</div>'); });
+    e(2000, function(){ mv('#opt-ip'); cls('#opt-ip', 'hv'); });
+    e(2800, function(){ click(); drop('#dd'); var c = el('#st-1\\.5'); if (c) c.innerHTML = pill('In Progress'); toast('已儲存'); });
+    e(4000, function(){ mv('#en-1\\.5'); });
+    e(4600, function(){ hl('#en-1\\.5', 3); say('#en-1\\.5', '灰底 = 系統算出來的,要改請改天數或前置', 'up'); });
   });
-step(1, '新增項目', '在分組底下按「+ 新增項目」,輸入名稱按 Enter。要加子項目或在上方插入,用項目列右邊的「…」選單。', 6000,
+step(1, '新增項目、勾選後批次處理', '按「+ 新增項目」輸入名稱。勾選幾個項目,下方出現操作列:一次設定狀態、負責人,或複製、移動;做錯按「上一步」復原。', 7600,
   function(){ clearO(); showTable({st15:'In Progress'}); start(700, 500); },
   function(e, typ){
-    e(300, function(){ mv('#addrow', .08); });
-    e(1300, function(){ click(); var a = $('#addrow', stage); if (a) a.innerHTML = '<span class="fi" id="addinp"></span>'; });
-    var t = typ(1700, '#addinp', '供應商審核', 150);
-    e(t + 500, function(){ click(); });
-    e(t + 700, function(){ showTable({st15:'In Progress', newRow:true}); toast('已新增 1.7 供應商審核'); });
+    e(200, function(){ mv('#addrow', .08); });
+    e(1000, function(){ click(); var a = el('#addrow'); if (a) a.innerHTML = '<span class="fi" id="addinp"></span>'; });
+    var t = typ(1200, '#addinp', '供應商審核', 140);
+    e(t + 400, function(){ showTable({st15:'In Progress', newRow:true}); toast('已新增 1.7 供應商審核'); });
+    e(t + 1300, function(){ mv('#cb-1\\.2'); });
+    e(t + 2000, function(){ click(); cls('#cb-1\\.2', 'on'); });
+    e(t + 2600, function(){ mv('#cb-1\\.3'); });
+    e(t + 3200, function(){ click(); cls('#cb-1\\.3', 'on'); addO('<div class="bulk" id="bulk"><span><b>已選 2 項</b></span><span>設定狀態</span><span>負責人</span><span>複製</span><span>移動</span><span>相依檢視</span><span>刪除</span></div>'); });
+    e(t + 3900, function(){ hl('#bulk', 4); });
   });
-step(1, '勾選後一起處理', '勾選多個項目,下方出現操作列:一次設定狀態、負責人、人員分配,或複製、移動、刪除。做錯了按「上一步」復原。', 6600,
-  function(){ clearO(); showTable({st15:'In Progress', newRow:true}); start(700, 500); },
-  function(e){
-    e(400, function(){ mv('#cb-1\\.2'); });
-    e(1200, function(){ click(); var c = $('#cb-1\\.2', stage); if (c) c.classList.add('on'); });
-    e(1900, function(){ mv('#cb-1\\.3'); });
-    e(2600, function(){ click(); var c = $('#cb-1\\.3', stage); if (c) c.classList.add('on'); addO('<div class="bulk" id="bulk"><span><b>已選 2 項</b></span><span>設定狀態</span><span>負責人</span><span>人員分配</span><span>複製</span><span>移動</span><span>刪除</span></div>'); });
-    e(3600, function(){ mv('#bulk', .22, .5); hl('#bulk', 4); });
-  });
-
-/* —— 3 項目卡片 —— */
-step(2, '點名稱打開項目卡片', '卡片有七個分頁:更新、檔案、連結、活動紀錄、項目卡片、待辦事項、工時與費用。', 5400,
+step(1, '項目卡片:進度更新與提及同事', '點項目名稱打開卡片。在「更新」寫進度,輸入 @ 選同事,對方會收到通知。檔案、連結、活動紀錄也都在卡片裡。', 7400,
   function(){ clearO(); showTable({st15:'In Progress', newRow:true}); start(760, 480); },
-  function(e){
-    e(300, function(){ mv('#nm-1\\.5', .3); });
-    e(1300, function(){ click(); setO(drawer({tab:'upd'})); });
-    e(2400, function(){ hl('#dtabs'); });
-    e(2800, function(){ mv('#dt-act'); });
-    e(3500, function(){ say('#dt-act', '活動紀錄:誰、什麼時候、改了什麼', 'down'); });
-  });
-step(2, '更新:留言並提到同事', '在「更新」分頁寫進度,輸入 @ 選同事,他會收到通知。', 7000,
-  function(){ showTable({st15:'In Progress', newRow:true}); setO(drawer({tab:'upd'})); start(700, 420); },
   function(e, typ){
-    e(300, function(){ mv('#cin'); });
-    e(1100, function(){ click(); var c = $('#cin', stage); if (c) { c.textContent = ''; c.classList.remove('nocaret'); c.style.color = '#101828'; } });
-    e(1500, function(){ var c = $('#cin', stage); if (c) c.textContent = '@'; addO('<div class="dd" id="mdd" style="left:' + (box('#cin').x + 8) + 'px;top:' + (box('#cin').y + 28) + 'px"><div class="hv">陳美</div><div>李小</div><div>黃雅</div></div>'); });
-    e(2400, function(){ var c = $('#cin', stage); if (c) c.innerHTML = '<span class="mention">@陳美</span> '; var d = $('#mdd', stage); if (d) d.remove(); });
-    var t = typ(2700, '#cin', '外殼打樣完成,請確認', 90, '@陳美 ');
-    e(t + 400, function(){ mv('#csend'); });
-    e(t + 1200, function(){ click(); setO(drawer({tab:'upd', posted:true})); toast('已送出,陳美會收到通知'); });
+    e(200, function(){ mv('#nm-1\\.5', .3); });
+    e(900, function(){ click(); setO(drawer({tab:'upd'})); });
+    e(1800, function(){ mv('#cin'); });
+    e(2500, function(){ click(); var c = el('#cin'); if (c){ c.textContent = '@'; c.classList.remove('nocaret'); c.style.color = '#101828'; } dd('#cin', 'mdd', '<div class="hv">陳美</div><div>李小</div><div>黃雅</div>'); });
+    e(3300, function(){ drop('#mdd'); txt('#cin', '@陳美 '); });
+    var t = typ(3500, '#cin', '外殼打樣完成,請確認', 80, '@陳美 ');
+    e(t + 300, function(){ mv('#csend'); });
+    e(t + 1000, function(){ click(); setO(drawer({tab:'upd', posted:true, still:true})); toast('已送出,陳美會收到通知'); });
   });
-step(2, '待辦事項:拆小步驟、設期限', '每一筆待辦事項可以設期限;到期前一天、當天、逾期後各提醒一次,不是天天催。', 7200,
-  function(){ showTable({st15:'In Progress', newRow:true}); setO(drawer({tab:'todo'})); start(700, 420); },
+step(1, '待辦事項:誰做、何時到期', '每一筆待辦可以指定處理者、設期限;到期前一天、當天、逾期後各提醒一次。勾完成會記下誰、什麼時候完成。', 7600,
+  function(){ clearO(); showTable({st15:'In Progress', newRow:true}); setO(drawer({tab:'todo'})); start(700, 420); },
   function(e, typ){
     e(300, function(){ mv('#tin'); });
-    e(1000, function(){ click(); });
-    var t = typ(1300, '#tin', '確認外殼模具進度', 90);
-    e(t + 400, function(){ mv('#tdue'); });
-    e(t + 1100, function(){ click(); var d = $('#tdue', stage); if (d) d.textContent = '10/28'; });
-    e(t + 1700, function(){ mv('#tadd'); });
-    e(t + 2300, function(){ click(); setO(drawer({tab:'todo', todoNew:true})); });
-    e(t + 2800, function(){ hl('#todonew', 4); });
-  });
-step(2, '工時與費用:登記實際工時', '輸入日期與小時按「登記」。新登記的工時是「待審」,直屬主管核准後才計入成本報表。', 6400,
-  function(){ showTable({st15:'In Progress', newRow:true}); setO(drawer({tab:'hrs'})); start(700, 420); },
-  function(e, typ){
-    e(300, function(){ mv('#hin'); });
-    e(1000, function(){ click(); });
-    e(1300, function(){ var h = $('#hin', stage); if (h) h.textContent = '4'; });
-    e(2000, function(){ mv('#hreg'); });
-    e(2700, function(){ click(); setO(drawer({tab:'hrs', hnew:true, hin:'4'})); });
-    e(3300, function(){ hl('#hnew', 4); say('#hnew', '待審:主管核准後才算成本', 'up'); });
+    e(900, function(){ click(); txt('#tin', ''); });
+    var t = typ(1000, '#tin', '確認外殼模具進度', 80);
+    e(t + 300, function(){ mv('#tdue'); });
+    e(t + 800, function(){ click(); txt('#tdue', '10/28'); mv('#twho'); });
+    e(t + 1500, function(){ click(); txt('#twho', '陳美'); });
+    e(t + 2000, function(){ mv('#tadd'); });
+    e(t + 2500, function(){ click(); setO(drawer({tab:'todo', todoNew:true, still:true})); });
+    e(t + 3400, function(){ mv('#ck1'); });
+    e(t + 4000, function(){ click(); setO(drawer({tab:'todo', todoNew:true, done:true, still:true})); cls('#ck1', 'on'); hl('#tnew', 4); });
   });
 
-/* —— 4 甘特圖 —— */
-step(3, '看懂長條', '顏色依指派的人區分;灰色是沒指派人或父項;星形是里程碑;紅色豎線是今天。滑鼠停在長條上,看日期與工作天數。', 7600,
+/* —— 3 甘特圖 —— */
+step(2, '看懂甘特圖', '顏色依指派的人區分,灰色是父項,星形是里程碑,紅色豎線是今天。滑鼠停在長條上看日期與工作天數。', 6600,
   function(){ clearO(); showGantt(); start(700, 480); },
   function(e){
-    e(300, function(){ mv('#bar-sum', .5); });
-    e(1000, function(){ say('#bar-sum', '灰色:父項,範圍由子項統計', 'down'); });
-    e(2200, function(){ say(); mv('#star'); });
-    e(2900, function(){ say('#star', '星形:里程碑', 'up'); });
-    e(4000, function(){ say(); mv('#today', .5, .3); });
-    e(4700, function(){ say('#today', '紅線:今天', 'down'); });
-    e(5800, function(){ say(); mv('#bar-1\\.2', .4); });
-    e(6400, function(){ var b = box('#bar-1\\.2'); addO('<div class="tip" id="tip" style="left:' + (b.x + 30) + 'px;top:' + (b.y + 26) + 'px">陳美 · 投入 100%<br>10/12(週一) – 10/30(週五) · 15 工作天</div>'); });
+    e(300, function(){ mv('#bar-sum', .5); say('#bar-sum', '灰色:父項,範圍由子項統計'); });
+    e(1900, function(){ say(); mv('#star'); });
+    e(2500, function(){ say('#star', '星形:里程碑', 'up'); });
+    e(3800, function(){ say(); mv('#bar-1\\.2', .4); });
+    e(4500, function(){ var b = box('#bar-1\\.2'); addO('<div class="tip" style="left:' + (b.x + 30) + 'px;top:' + (b.y + 26) + 'px">陳美 · 投入 100%<br>10/12(週一) – 10/30(週五) · 15 工作天</div>'); });
   });
-step(3, '拖曳調整時程', '拖長條兩端改開始或結束日,拖的時候即時顯示「延長 3 天」。放開先跳確認視窗,列出新舊日期與連動的後續項目,按確定才套用。需要時程權限。', 9400,
+step(2, '拖曳調整時程,確認後才套用', '拖長條兩端改日期,放開先跳確認視窗,列出新舊日期與連動的後續項目,按確定才套用。需要時程權限。', 8400,
   function(){ clearO(); showGantt(); start(780, 470); },
   function(e){
-    e(300, function(){ mv('#bar-1\\.4', .985); var b = $('#bar-1\\.4', stage); if (b) b.classList.add('hov'); });
-    e(1300, function(){ cur.classList.add('down'); });
-    var steps = [0, .14, .29, .43], labs = ["延長 0 天", "延長 1 天", "延長 2 天", "延長 3 天 · 結束 11/09"];
-    steps.forEach(function(k, i){
-      e(1500 + i * 450, function(){
-        var b = $('#bar-1\\.4', stage); if (!b) return;
-        var pct = 100/9;
-        b.style.width = ((2.4 + k) * pct) + '%';
+    e(300, function(){ mv('#bar-1\\.4', .985); cls('#bar-1\\.4', 'hov'); });
+    e(1100, function(){ cur.classList.add('down'); });
+    [0, .15, .3, .45].forEach(function(k, i){
+      e(1300 + i * 420, function(){
+        var b = el('#bar-1\\.4'); if (!b) return;
+        b.style.width = ((2.4 + k) * 100/9) + '%';
         var bb = box(b);
         cur.style.transform = 'translate(' + (bb.x + bb.w - 2) + 'px,' + (bb.y + 10) + 'px)';
-        var d = $('#dlab', stage); if (!d) addO('<div class="dlabel" id="dlab"></div>'); d = $('#dlab', stage);
-        d.style.left = (bb.x + bb.w + 8) + 'px'; d.style.top = (bb.y - 22) + 'px';
-        d.textContent = labs[i];
+        if (!el('#dlab')) addO('<div class="dlabel" id="dlab"></div>');
+        var d = el('#dlab'); d.style.left = (bb.x + bb.w + 8) + 'px'; d.style.top = (bb.y - 22) + 'px';
+        d.textContent = '延長 ' + i + ' 天';
       });
     });
-    e(3500, function(){ cur.classList.remove('down'); setO(modal('<h3>確認調整時程</h3><div class="diff"><span>項目</span><b>1.4 韌體開發</b><span>結束日期</span><span><s>2026-11-06(週五)</s> → <b>2026-11-09(週一)</b></span><span>連動</span><span>後續項目 1.5 樣機組裝 順延 3 天</span></div><div class="acts"><span class="btn-m ghost">取消</span><span class="btn-m" id="okbtn">確定</span></div>')); });
-    e(4600, function(){ mv('#okbtn'); });
-    e(5400, function(){ click(); clearO(); showGantt({ext:.43, shift:.43}); toast('時程已更新'); });
-    e(6600, function(){ hl('#bar-1\\.5', 4); say('#bar-1\\.5', '後續項目跟著順延', 'up'); });
+    e(3200, function(){ cur.classList.remove('down'); setO(modal('<h3>確認調整時程</h3><div class="diff"><span>項目</span><b>1.4 韌體開發</b><span>結束日期</span><span><s>11/06(週五)</s> → <b>11/11(週三)</b></span><span>連動</span><span>1.5 樣機組裝、1.6 EVT 功能驗證順延 3 天</span></div><div class="acts"><span class="btn-m ghost">取消</span><span class="btn-m" id="okbtn">確定</span></div>')); });
+    e(4500, function(){ mv('#okbtn'); });
+    e(5200, function(){ click(); clearO(); showGantt({ext:.45, shift:.45}); toast('時程已更新'); });
+    e(6200, function(){ hl('#bar-1\\.5', 4); say('#bar-1\\.5', '後續項目跟著順延', 'up'); });
   });
-step(3, '建立前置連結', '滑鼠移到長條,兩端出現圓點。從前置任務的圓點拖到後續任務放開,就建立 FS、SS、FF、SF 關係。管理者與主管可以用。', 8200,
-  function(){ clearO(); showGantt({ext:.43, shift:.43}); start(780, 470); },
+step(2, '拖一條線建立前置關係', '滑鼠移到長條,兩端出現圓點。從前置任務的圓點拖到後續任務放開,就建立 FS、SS、FF、SF 關係。', 7000,
+  function(){ clearO(); showGantt({ext:.45, shift:.45}); start(780, 470); },
   function(e){
-    e(300, function(){ mv('#bar-1\\.3', .5); var b = $('#bar-1\\.3', stage); if (b) b.classList.add('hov'); });
-    e(1200, function(){ mv('#dr-1\\.3'); });
-    e(1900, function(){ cur.classList.add('down'); say('#bar-1\\.3', '從右端圓點(完成)拖出', 'down'); });
+    e(300, function(){ mv('#bar-1\\.3', .5); cls('#bar-1\\.3', 'hov'); });
+    e(1100, function(){ mv('#dr-1\\.3'); });
+    e(1800, function(){ cur.classList.add('down'); say('#bar-1\\.3', '從右端圓點(完成)拖出'); });
     [0, .33, .66, 1].forEach(function(k, i){
-      e(2100 + i * 380, function(){
+      e(2000 + i * 360, function(){
         var a = box('#dr-1\\.3'), b = box('#bar-1\\.4');
         var x1 = a.x + 4, y1 = a.y + 4, x2 = x1 + (b.x + 8 - x1) * k, y2 = y1 + (b.y + 10 - y1) * k;
         lines.innerHTML = '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="4 3"/>';
         cur.style.transform = 'translate(' + x2 + 'px,' + y2 + 'px)';
       });
     });
-    e(3800, function(){ say('#bar-1\\.4', '放在後續任務的左半 = 完成到開始(FS)', 'down'); });
-    e(5200, function(){
-      cur.classList.remove('down'); click(); say();
-      var a = box('#dr-1\\.3'), b = box('#bar-1\\.4'), x1 = a.x + 4, y1 = a.y + 4, x2 = b.x + 2, y2 = b.y + 10;
-      lines.innerHTML = '<path d="M' + x1 + ' ' + y1 + ' L' + (x1 + 10) + ' ' + y1 + ' L' + (x1 + 10) + ' ' + y2 + ' L' + x2 + ' ' + y2 + '" fill="none" stroke="#475467" stroke-width="1.6"/><path d="M' + (x2 - 6) + ' ' + (y2 - 4) + ' L' + x2 + ' ' + y2 + ' L' + (x2 - 6) + ' ' + (y2 + 4) + '" fill="none" stroke="#475467" stroke-width="1.6"/>';
-      toast('已建立前置連結 FS');
-    });
+    e(3600, function(){ say('#bar-1\\.4', '放在後續任務的左半 = 完成到開始(FS)'); });
+    e(4900, function(){ cur.classList.remove('down'); click(); say(); arrows([['1.3','1.4']]); toast('已建立前置連結 FS'); });
   });
-
-/* —— 5 工時 —— */
-step(4, '在行事曆上排工時', '側邊欄「工時」是一週一個畫面。在空白處點一下排一小時,或拖出一段時間。藍色是專案工作項,紫色是對應專案的會議,綠色是其他。', 7000,
-  function(){ clearO(); showTime({}); start(800, 500); },
+step(2, '相依檢視:只看一整條鏈', '勾選項目後按「相依檢視」,畫面只留下它整條前置與後續(含同群組其他看板),前置在上、後續在下。', 6600,
+  function(){ clearO(); showGantt({ext:.45, shift:.45}); start(600, 500); },
   function(e){
-    e(300, function(){ hl('.wk', 0); });
-    e(1100, function(){ hl(); mv('#sl-2-1', .5, .3); });
-    e(2000, function(){ cur.classList.add('down'); });
-    [0, 1].forEach(function(k, i){
-      e(2200 + i * 600, function(){
-        showTime({ghost: 38 + k * 40});
-        var s = box('#sl-2-' + (2 + k));
-        cur.style.transform = 'translate(' + (s.x + s.w/2) + 'px,' + (s.y + s.h - 4) + 'px)';
-      });
-    });
-    e(3800, function(){ cur.classList.remove('down'); click(); });
-    e(4300, function(){ setO(modal('<h3>登記工時</h3><div class="row"><span class="badge b-blue">專案工作項</span><span class="subtle">會議與其他</span></div><div class="row"><span class="lbl">工作項</span><span class="sel">示範專案 M-100 · 1.5 樣機組裝</span></div><div class="row"><span class="lbl">日期</span><span class="sel">11/11 週三 10:00</span><span class="lbl" style="width:34px">時數</span><span class="sel">2</span></div><div class="row"><span class="lbl">備註</span><span class="fi plain nocaret" style="flex:1" id="memo"></span></div><div class="acts"><span class="btn-m ghost">取消</span><span class="btn-m" id="reg">登記</span></div>')); });
+    e(300, function(){ mv('#gcb-1\\.4'); });
+    e(1100, function(){ click(); cls('#gcb-1\\.4', 'on'); addO('<div class="bulk" id="bulk"><span><b>已選 1 項</b></span><span>設定狀態</span><span>負責人</span><span>複製</span><span>移動</span><span id="bdep">相依檢視</span></div>'); });
+    e(2200, function(){ mv('#bdep'); });
+    e(2900, function(){ click(); clearO(); showGantt({ext:.45, shift:.45, only:['1.3','1.4','1.5','1.6'], checked:['1.4']}); arrows([['1.3','1.4'],['1.4','1.5'],['1.5','1.6']]); });
+    e(4000, function(){ hl('#depb', 3); say('#depb', '按「結束相依檢視」回到完整清單'); });
   });
-step(4, '登記後是「待審」', '專案工作項的工時要主管核准才計入成本,待審的用虛線框顯示;一天合計不能超過 24 小時。備註欄會記得你以前寫過的字。', 6200,
-  function(){ showTime({ghost: 78}); setO(modal('<h3>登記工時</h3><div class="row"><span class="badge b-blue">專案工作項</span><span class="subtle">會議與其他</span></div><div class="row"><span class="lbl">工作項</span><span class="sel">示範專案 M-100 · 1.5 樣機組裝</span></div><div class="row"><span class="lbl">日期</span><span class="sel">11/11 週三 10:00</span><span class="lbl" style="width:34px">時數</span><span class="sel">2</span></div><div class="row"><span class="lbl">備註</span><span class="fi plain nocaret" style="flex:1" id="memo"></span></div><div class="acts"><span class="btn-m ghost">取消</span><span class="btn-m" id="reg">登記</span></div>')); start(600, 360); },
-  function(e, typ){
-    e(300, function(){ mv('#memo'); });
-    e(900, function(){ click(); var m = $('#memo', stage); if (m) m.classList.remove('nocaret'); });
-    var t = typ(1200, '#memo', '治具調整', 120);
-    e(t + 500, function(){ mv('#reg'); });
-    e(t + 1200, function(){ click(); clearO(); showTime({pending:true}); toast('已登記,等主管核准'); });
-    e(t + 2300, function(){ hl('#pend', 4); say('#pend', '虛線框 = 待審', 'down'); });
+step(2, '要徑、相依箭頭、時程比較', '要徑(紅)標出延一天整個專案就延一天的項目;相依箭頭(藍)畫出前後關係;時程比較(紫)挑兩個時間點看哪些日期變了。', 8000,
+  function(){ clearO(); showGantt({ext:.45, shift:.45}); start(600, 500); },
+  function(e){
+    e(200, function(){ mv('#b-crit'); });
+    e(900, function(){ click(); showGantt({ext:.45, shift:.45, crit:true}); });
+    e(2100, function(){ mv('#b-arrow'); });
+    e(2800, function(){ click(); showGantt({ext:.45, shift:.45, crit:true, arrows:true}); arrows([['1.3','1.4'],['1.4','1.5'],['1.5','1.6']], '#1d4ed8'); });
+    e(4000, function(){ mv('#b-cmp'); });
+    e(4700, function(){ click(); setO(modal('<h3>時程比較</h3><div class="row"><span class="lbl">舊的</span><span class="sel">基準線 10/05</span><span class="lbl" style="width:40px">新的</span><span class="sel">目前時程</span></div><div class="diff"><span>1.4 韌體開發</span><span>完成日 <s>11/06</s> → <b>11/11</b></span><span>1.5 樣機組裝</span><span>開始日 <s>11/09</s> → <b>11/12</b></span></div><div class="acts"><span class="btn-m ghost">關閉</span><span class="btn-m" id="overlay">在甘特圖上疊圖</span></div>')); });
+    e(5900, function(){ mv('#overlay'); });
+    e(6500, function(){ click(); clearO(); showGantt({ext:.45, shift:.45, base:true}); toast('灰色細條 = 原本的時程'); });
+  });
+step(2, '甘特圖下方:人力與樣機負載', '每個人各週的負荷,點名字展開看工作事項,點長條可直接改日期與百分比。下面是每台樣機的使用時程,超過 100% 標紅。', 6600,
+  function(){ clearO(); frame({}, boardHead('gantt') + loadHTML()); start(600, 500); },
+  function(e){
+    e(300, function(){ mv('#lr-li', .08); });
+    e(1400, function(){ click(); frame({}, boardHead('gantt') + loadHTML({open:true})); });
+    e(2800, function(){ mv('#proto', .7, .5); hl('#proto', 3); say('#proto', '紅色:同一天超過 100%', 'up'); });
   });
 
-/* —— 6 風險與議題 —— */
-step(5, '新增風險或議題', '風險是還沒發生的事,議題是已經發生的。寫標題、機率與衝擊、對策與驗收標準,指定負責人與審核人。', 7400,
+/* —— 4 風險與議題 —— */
+step(3, '新增風險或議題', '風險是還沒發生的事,議題是已經發生的。寫標題、機率、衝擊、對策與驗收標準,指定負責人與審核人。', 6800,
   function(){ clearO(); showRisk({}); start(780, 470); },
   function(e, typ){
     e(300, function(){ mv('#addrisk'); });
-    e(1200, function(){ click(); setO(modal('<h3>新增風險 / 議題</h3><div class="row"><span class="lbl">類型</span><span class="sel">風險</span><span class="lbl" style="width:34px">機率</span><span class="sel">4</span><span class="lbl" style="width:34px">衝擊</span><span class="sel">3</span></div><div class="row"><span class="lbl">標題</span><span class="fi plain nocaret" style="flex:1" id="rtitle"></span></div><div class="row"><span class="lbl">對策</span><span class="sel" style="flex:1">先確認模具廠交期,備案找第二家報價</span></div><div class="row"><span class="lbl">負責人</span><span class="sel">吳志</span><span class="lbl" style="width:44px">審核人</span><span class="sel">林主管</span></div><div class="acts"><span class="btn-m ghost">取消</span><span class="btn-m" id="rsave">儲存</span></div>')); });
-    e(1900, function(){ var m = $('#rtitle', stage); if (m) m.classList.remove('nocaret'); });
-    var t = typ(2000, '#rtitle', '模具交期延誤', 110);
+    e(1000, function(){ click(); setO(modal('<h3>新增風險 / 議題</h3><div class="row"><span class="lbl">類型</span><span class="sel">風險</span><span class="lbl" style="width:34px">機率</span><span class="sel">4</span><span class="lbl" style="width:34px">衝擊</span><span class="sel">3</span></div><div class="row"><span class="lbl">標題</span><span class="fi plain nocaret" style="flex:1" id="rtitle"></span></div><div class="row"><span class="lbl">對策</span><span class="sel" style="flex:1">先確認模具廠交期,備案找第二家報價</span></div><div class="row"><span class="lbl">負責人</span><span class="sel">吳志</span><span class="lbl" style="width:44px">審核人</span><span class="sel">林主管</span></div><div class="acts"><span class="btn-m ghost">取消</span><span class="btn-m" id="rsave">儲存</span></div>')); });
+    var t = typ(1700, '#rtitle', '模具交期延誤', 100);
     e(t + 400, function(){ mv('#rsave'); });
-    e(t + 1100, function(){ click(); clearO(); showRisk({add:true}); toast('已新增,吳志與審核人會收到指派通知'); });
+    e(t + 1100, function(){ click(); clearO(); showRisk({add:true}); toast('已新增,負責人與審核人會收到通知'); });
   });
-step(5, '負責人更新進度、申請結案', '負責人在「進度更新」寫進度。處理完成後按「申請結案」,狀態變成「待審核」。要先指定至少一位審核人。', 6200,
+step(3, '待辦事項直接列在清單上', '每一筆下面列出它的待辦事項:完成與否、處理者、期限。點那一塊直接開到「待辦事項」分頁。', 5200,
+  function(){ clearO(); showRisk({add:true}); start(780, 500); },
+  function(e){
+    e(300, function(){ showRisk({add:true, todos:true}); });
+    e(1200, function(){ hl('#sub-1', 3); mv('#sub-1', .2, .6); });
+  });
+step(3, '欄位可以排序與篩選', '每個欄位標題旁可以升冪、降冪排序,或依類型、負責人、狀態勾選,用關鍵字、數字與日期區間篩選。', 7000,
+  function(){ clearO(); showRisk({add:true, todos:true}); start(780, 500); },
+  function(e){
+    e(300, function(){ mv('#th-due'); });
+    e(1100, function(){ click(); dd('#th-due', 'sdd', '<div id="asc">↑ 升冪</div><div>↓ 降冪</div>'); });
+    e(1800, function(){ mv('#asc'); cls('#asc', 'hv'); });
+    e(2500, function(){ click(); clearO(); showRisk({add:true, sorted:true}); });
+    e(3400, function(){ mv('#th-type'); });
+    e(4100, function(){ click(); dd('#th-type', 'fdd', '<div id="fr">☐ 風險</div><div>☐ 議題</div>'); });
+    e(4800, function(){ mv('#fr'); });
+    e(5400, function(){ click(); clearO(); showRisk({add:true, sorted:true, filter:true}); });
+  });
+step(3, '申請結案,審核人同意才算解除', '負責人處理完按「申請結案」,狀態變「待審核」。每位審核人都同意才結案;任何一位退回要寫原因,回到處理中。', 7200,
   function(){ clearO(); showRisk({add:true, user:'吳志'}); setO(modal('<h3>模具交期延誤</h3><div class="stepbar"><i class="badge b-green" id="rstat">處理中</i><span class="subtle">負責人:吳志 · 審核人:林主管</span><span class="btn-m" id="rask" style="margin-left:auto">申請結案</span></div><div class="cm"><b>吳志</b><small>剛剛</small><div>模具廠確認 11/20 交貨,備案報價已收到</div></div>')); start(760, 440); },
   function(e){
     e(300, function(){ mv('#rask'); });
-    e(1300, function(){ click(); var s = $('#rstat', stage); if (s){ s.className = 'badge b-amber'; s.textContent = '待審核'; } var b = $('#rask', stage); if (b) b.className = 'btn-m ghost', b.textContent = '撤回申請'; });
-    e(2300, function(){ hl('#rstat', 5); say('#rstat', '等審核人表態', 'down'); });
-  });
-step(5, '審核人同意才算解除', '每一位審核人都同意才會結案;任何一位退回(要寫原因),狀態回到處理中、同意票清空。審核人在「待我審核」就看得到。', 6600,
-  function(){ clearO(); showRisk({add:true, addStatus:'待審核', approver:true, user:'林主管', color:'#7a5af8'}); setO(modal('<h3>模具交期延誤</h3><div class="stepbar"><i class="badge b-amber" id="rstat">待審核</i><span class="subtle">等你審核</span><span style="margin-left:auto;display:flex;gap:6px"><span class="btn-m green" id="ragree">同意解除</span><span class="btn-m ghost">退回…</span></span></div><div class="cm"><b>吳志</b><small>剛剛</small><div>模具廠確認 11/20 交貨,備案報價已收到</div></div>')); start(760, 440); },
-  function(e){
-    e(300, function(){ mv('#ragree'); });
-    e(1400, function(){ click(); var s = $('#rstat', stage); if (s){ s.className = 'badge b-gray'; s.textContent = '已結案'; } });
-    e(2400, function(){ clearO(); showRisk({add:true, addStatus:'已結案', approver:true, user:'林主管', color:'#7a5af8'}); toast('全部審核人同意,已結案'); });
+    e(1200, function(){ click(); var s = el('#rstat'); if (s){ s.className = 'badge b-amber'; s.textContent = '待審核'; } txt('#rask', '撤回申請'); });
+    e(2600, function(){ clearO(); showRisk({add:true, addStatus:'待審核', user:'林主管', color:'#7a5af8'}); setO(modal('<h3>模具交期延誤</h3><div class="stepbar"><i class="badge b-amber">待審核</i><span class="subtle">等你審核</span><span style="margin-left:auto;display:flex;gap:6px"><span class="btn-m green" id="ragree">同意解除</span><span class="btn-m ghost">退回…</span></span></div>')); });
+    e(3600, function(){ mv('#ragree'); });
+    e(4700, function(){ click(); clearO(); showRisk({add:true, addStatus:'已結案', user:'林主管', color:'#7a5af8'}); toast('全部審核人同意,已結案'); });
   });
 
-/* —— 7 待我審核 —— */
-step(6, '主管在這裡簽核', '側邊欄「待我審核」旁的橘色數字是等你審核的件數:工時、請假、閘門、風險議題結案、變更單都在這裡。每一列寫著要幾階主管同意。', 6000,
-  function(){ clearO(); showAppr({}); start(800, 500); },
+/* —— 5 階段閘門 —— */
+step(4, '套用範本:條件與簽核單位先定好', '新增閘門時挑範本(概念、設計、EVT、DVT、PVT、量產),出口條件與必簽單位自動帶入;必要條件與必簽人員不能拿掉。', 7200,
+  function(){ clearO(); showGate({empty:true}); start(700, 480); },
   function(e){
-    e(300, function(){ mv('#nav-appr'); });
-    e(1200, function(){ hl('#apprN', 4); say('#apprN', '等你審核的件數', 'down'); });
-    e(2800, function(){ say(); hl(); mv('#a3', .45); hl('#a3', 3); });
-    e(3600, function(){ say('#a3', '進度寫在這:需幾階主管同意', 'down'); });
+    e(300, function(){ mv('#newgate'); });
+    e(1000, function(){ click(); setO(modal('<h3>新增閘門</h3><div class="row"><span class="lbl">範本</span><span class="sel" style="flex:1" id="tsel">不套用範本</span></div><div class="row"><span class="lbl">名稱</span><span class="fi plain nocaret" style="flex:1" id="gname"></span></div><div class="acts"><span class="btn-m ghost">取消</span><span class="btn-m" id="gsave">建立</span></div>')); });
+    e(1700, function(){ mv('#tsel'); });
+    e(2300, function(){ click(); dd('#tsel', 'tdd', '<div>概念 出口審查</div><div>設計 出口審查</div><div id="tevt">EVT 出口審查</div><div>DVT 出口審查</div>', 160); });
+    e(2900, function(){ mv('#tevt'); cls('#tevt', 'hv'); });
+    e(3500, function(){ click(); drop('#tdd'); txt('#tsel', 'EVT 出口審查'); txt('#gname', 'EVT 出口審查'); });
+    e(4200, function(){ mv('#gsave'); });
+    e(4800, function(){ click(); clearO(); showGate({}); });
+    e(5600, function(){ hl('#sigs', 4); say('#sigs', '專案角色或部門主管,指定誰一定要簽', 'up'); });
   });
-step(6, '一次處理很多筆', '可以全選,或用「依人員選取」選某個人所有待審的項目,再按「核准已選」。核准前會確認內容,每一筆都留稽核紀錄。', 8000,
-  function(){ clearO(); showAppr({}); start(800, 500); },
+step(4, '全部完成才能放行', '送審後,必要條件全部達成、每位必簽人都同意,才能放行;範本閘門沒有「有條件放行」。缺什麼畫面上直接寫出來。', 7400,
+  function(){ clearO(); showGate({}); start(700, 480); },
   function(e){
-    e(300, function(){ mv('#bypeople'); });
-    e(1200, function(){ click(); var b = box('#bypeople'); addO('<div class="dd" id="ppl" style="left:' + b.x + 'px;top:' + (b.y + b.h + 2) + 'px"><div id="optm">陳美(2)</div><div>李小(1)</div><div>黃雅(1)</div></div>'); });
-    e(1900, function(){ mv('#optm'); var o = $('#optm', stage); if (o) o.classList.add('hv'); });
-    e(2600, function(){ click(); clearO(); showAppr({sel:['a1','a2']}); });
-    e(3600, function(){ mv('#approveSel'); });
-    e(4300, function(){ click(); setO(modal('<h3>核准已選</h3><div>已選 2 筆(工時 2)。確定核准嗎?</div><div class="acts"><span class="btn-m ghost">取消</span><span class="btn-m green" id="okb">確定核准</span></div>')); });
-    e(5100, function(){ mv('#okb'); });
-    e(5800, function(){ click(); clearO(); showAppr({gone:['a1','a2']}); toast('已核准 2 筆'); });
-    e(6900, function(){ hl('#apprN', 4); });
+    e(200, function(){ mv('#submit'); });
+    e(900, function(){ click(); showGate({pending:true, met:2, signed:1, block:'必要條件 2 條未達成、3 人尚未簽核'}); });
+    e(1800, function(){ hl('#blockers', 3); mv('#blockers', .3); });
+    e(3000, function(){ hl(); showGate({pending:true, met:4, signed:2, block:'2 人尚未簽核'}); });
+    e(3900, function(){ showGate({pending:true, met:4, signed:4}); });
+    e(4600, function(){ mv('#pass'); });
+    e(5300, function(){ click(); showGate({passed:true, met:4, signed:4}); toast('已放行'); });
   });
-step(6, '退回一定要寫原因', '退回時要寫原因,讓對方知道要補什麼。有幾筆做不到(例如權限不足)不會擋住其他的。', 6800,
-  function(){ clearO(); showAppr({gone:['a1','a2'], sel:['a3']}); start(800, 500); },
+step(4, 'DFM / DFR 追溯表:空格就是漏項', '一列從需求或風險追到失效模式、對策、驗證方法、允收標準、負責人。空格標黃;掛在某一關的列沒填齊或未結案,那一關不能放行。', 7800,
+  function(){ clearO(); showTrace({}); start(700, 500); },
   function(e, typ){
-    e(300, function(){ mv('#rejectSel'); });
-    e(1200, function(){ click(); setO(modal('<h3>退回已選</h3><div class="subtle" style="margin-bottom:6px">請寫退回原因</div><span class="fi plain nocaret" id="why" style="display:block"></span><div class="acts"><span class="btn-m ghost">取消</span><span class="btn-m red" id="rj">退回</span></div>')); });
-    e(1800, function(){ var w = $('#why', stage); if (w) w.classList.remove('nocaret'); });
-    var t = typ(1900, '#why', '11/10 缺少工作說明,請補上', 90);
-    e(t + 500, function(){ mv('#rj'); });
-    e(t + 1200, function(){ click(); clearO(); showAppr({gone:['a1','a2','a3']}); toast('已退回,對方會看到原因'); });
+    e(400, function(){ hl('#tc-acc', 2); say('#tc-acc', '空格 = 還沒想清楚', 'up'); });
+    e(1600, function(){ say(); hl(); mv('#tc-acc'); });
+    e(2300, function(){ click(); cls('#tc-acc', 'blank', false); });
+    var t = typ(2400, '#tc-acc', '30 秒內開機', 100);
+    e(t + 600, function(){ mv('#tc-st'); });
+    e(t + 1300, function(){ click(); txt('#tc-st', '已結案'); });
+    e(t + 2000, function(){ showTrace({filled:'30 秒內開機', status:'已結案', clear:true}); toast('這一關可以放行了'); });
+  });
+
+/* —— 6 預算 —— */
+step(5, '人力表:先排階段,再填人月', '預算依階段編列(EVT、DVT…)。人力表先排各階段起訖,再填每個名額每月投入多少人月,算出人力估算。', 6000,
+  function(){ clearO(); showBudget(2, peopleHTML()); start(700, 480); },
+  function(e, typ){
+    e(400, function(){ mv('#pc'); });
+    e(1300, function(){ click(); cls('#pc', 'ed'); });
+    e(2000, function(){ txt('#pc', '1'); });
+    e(2800, function(){ showBudget(2, peopleHTML('1')); toast('已儲存'); });
+    e(3800, function(){ hl('#ps', 4); });
+  });
+step(5, 'NRE 報價單:大項 → 會計科目 → 子項', '一次性工程費用逐列填。挑子項時清單依會計科目分組,挑了之後科目自動帶出;數量乘單價就是金額。', 8000,
+  function(){ clearO(); showBudget(1, nreHTML()); start(700, 480); },
+  function(e, typ){
+    e(400, function(){ mv('#n-sub'); });
+    e(1100, function(){ click(); dd('#n-sub', 'nsd', '<div class="og">6360 材料費</div><div>物料</div><div id="opcb">PCB 製作</div><div class="og">6117 廣告費</div><div>市場宣傳 / 文宣費用</div>', 180); });
+    e(2200, function(){ mv('#opcb'); cls('#opcb', 'hv'); });
+    e(2900, function(){ click(); drop('#nsd'); txt('#n-sub', 'PCB 製作'); txt('#n-acc', '6360 材料費'); hl('#n-acc', 3); });
+    var t = typ(3600, '#n-desc', '主板打樣 2 版', 90);
+    e(t + 300, function(){ hl(); txt('#n-q', '10'); });
+    e(t + 900, function(){ txt('#n-p', '12,000'); });
+    e(t + 1500, function(){ var a = el('#n-amt'); if (a) a.innerHTML = '<b>120,000</b>'; hl('#n-amt', 4); });
+  });
+step(5, '樣機 BOM × 台數 = 材料估算', 'BOM 一列一個料、可往下分子集,算出單台成本;乘上樣機計畫排的台數,就是那個階段的材料估算。可從 Excel 直接貼上。', 6400,
+  function(){ clearO(); showBudget(4, bomHTML()); start(700, 480); },
+  function(e){
+    e(700, function(){ mv('#mat', .15); });
+    e(1700, function(){ mv('#mat', .5); });
+    e(2700, function(){ mv('#mat', .82); hl('#mat', 4); });
+  });
+step(5, '估算要送簽,核准了才是預算', '人力表、BOM 算出的只是估算。由 PMD 或 Project Leader 在費用申請系統送「專案預算申請單」,最後一關核准才寫進核准預算。', 7600,
+  function(){ clearO(); showBudget(0, phaseHTML()); start(700, 480); },
+  function(e){
+    e(400, function(){ hl('#yb', 3); });
+    e(1600, function(){ mv('#gobud'); });
+    e(2500, function(){ click(); hl(); setO(modal('<h3>專案預算申請單 EB-0012</h3><div class="subtle">人力估算、各階段材料估算、NRE 報價一起打包</div><div class="stepbar"><i class="badge b-green">PMD ✓</i><i class="badge b-green">Project Leader ✓</i><i class="badge b-green">研發處主管 ✓</i><i class="badge b-amber" id="gm">總經理 簽核中</i></div>', 440)); });
+    e(4200, function(){ var g = el('#gm'); if (g){ g.className = 'badge b-green'; g.textContent = '總經理 ✓'; } });
+    e(5200, function(){ clearO(); showBudget(0, phaseHTML({approved:true})); toast('已寫入核准預算'); });
+    e(6000, function(){ hl('#bud', 4); });
+  });
+
+/* —— 7 工時與簽核 —— */
+step(6, '在行事曆上排工時', '「工時」是一週一個畫面,拖出一段時間就能登記。專案工作項的工時要核准才計入成本,待審的用虛線框顯示。', 8200,
+  function(){ clearO(); showTime({}); start(800, 500); },
+  function(e){
+    e(300, function(){ mv('#sl-2-1', .5, .3); });
+    e(1000, function(){ cur.classList.add('down'); });
+    [0, 1].forEach(function(k, i){ e(1200 + i * 500, function(){ showTime({ghost: 38 + k * 40}); var s = box('#sl-2-' + (2 + k)); cur.style.transform = 'translate(' + (s.x + s.w/2) + 'px,' + (s.y + s.h - 4) + 'px)'; }); });
+    e(2600, function(){ cur.classList.remove('down'); click(); setO(modal('<h3>登記工時</h3><div class="row"><span class="lbl">工作項</span><span class="sel">示範專案 M-100 · 1.5 樣機組裝</span></div><div class="row"><span class="lbl">日期</span><span class="sel">11/11 週三 10:00</span><span class="lbl" style="width:34px">時數</span><span class="sel">2</span></div><div class="acts"><span class="btn-m ghost">取消</span><span class="btn-m" id="reg">登記</span></div>')); });
+    e(4200, function(){ mv('#reg'); });
+    e(5000, function(){ click(); clearO(); showTime({pending:true}); toast('已登記,等主管核准'); });
+    e(6000, function(){ hl('#pend', 4); say('#pend', '虛線框 = 待審'); });
+  });
+step(6, '待我審核:要你決定的都在這裡', '工時、請假、閘門簽核、風險議題結案、變更單都集中在這一頁,側邊欄的橘色數字是還有幾件。', 5800,
+  function(){ clearO(); showAppr({}); start(800, 500); },
+  function(e){
+    e(300, function(){ mv('#nav-appr'); hl('#apprN', 4); });
+    e(1600, function(){ hl('#ex-gate', 2); mv('#ex-gate', .3); });
+    e(2900, function(){ hl('#ex-risk', 2); mv('#ex-risk', .3); });
+    e(4200, function(){ hl('#a1', 2); mv('#a1', .4); });
+  });
+step(6, '一次核准很多筆,退回要寫原因', '用「依人員選取」勾某個人所有待審的項目,按「核准已選」。退回一定要寫原因,讓對方知道要補什麼。', 8200,
+  function(){ clearO(); showAppr({}); start(800, 500); },
+  function(e, typ){
+    e(200, function(){ mv('#bypeople'); });
+    e(800, function(){ click(); dd('#bypeople', 'ppl', '<div id="optm">陳美(2)</div><div>李小(1)</div><div>黃雅(1)</div>'); });
+    e(1500, function(){ mv('#optm'); cls('#optm', 'hv'); });
+    e(2100, function(){ click(); clearO(); showAppr({sel:['a1','a2']}); });
+    e(2700, function(){ mv('#approveSel'); });
+    e(3300, function(){ click(); showAppr({gone:['a1','a2']}); toast('已核准 2 筆'); });
+    e(4300, function(){ showAppr({gone:['a1','a2'], sel:['a3']}); mv('#rejectSel'); });
+    e(5000, function(){ click(); setO(modal('<h3>退回已選</h3><div class="subtle" style="margin-bottom:6px">請寫退回原因</div><span class="fi plain nocaret" id="why" style="display:block"></span><div class="acts"><span class="btn-m ghost">取消</span><span class="btn-m red" id="rj">退回</span></div>')); });
+    var t = typ(5400, '#why', '缺少工作說明,請補上', 90);
+    e(t + 300, function(){ mv('#rj'); });
+    e(t + 900, function(){ click(); clearO(); showAppr({gone:['a1','a2','a3']}); toast('已退回'); });
   });
 
 /* —— 8 儀表板與週報 —— */
-step(7, '儀表板:誰忙、誰超載', '登入後的首頁。看每個人的負載百分比、過度配置的日期,以及逾期與快到期的待辦事項。負載超過門檻會變紅。', 6600,
-  function(){ clearO(); showDash(false); start(800, 520); },
+step(7, '儀表板:誰忙、誰超載', '登入後的首頁:每個人的負載百分比、過度配置的日期、到期的待辦事項、未結案的風險與議題。', 6200,
+  function(){ clearO(); showDash(); start(800, 520); },
   function(e){
-    for (var i = 0; i < 5; i++) (function(i){ e(400 + i * 180, function(){ var b = $('#ldb-' + i, stage); if (b) b.style.width = Math.min(100, LOAD[i][1] / 1.3) + '%'; }); })(i);
-    e(1800, function(){ hl('#load', 3); mv('#ldb-2', .9); });
-    e(3000, function(){ hl('#over', 3); mv('#over'); });
-    e(4400, function(){ hl('#kpi', 3); mv('#kpi', .3); });
+    for (var i = 0; i < 5; i++) (function(i){ e(300 + i * 160, function(){ var b = el('#ldb-' + i); if (b) b.style.width = Math.min(100, LOAD[i][1] / 1.3) + '%'; }); })(i);
+    e(1700, function(){ hl('#load', 3); mv('#ldb-2', .9); });
+    e(3200, function(){ hl('#over', 3); mv('#kpi', .3); });
   });
-step(7, '週報:每週一份', '側邊欄「週報」。按「產生這一週」,內容有工作項資訊更新、里程碑、要徑、風險與議題。週報是產生當下的快照。', 6200,
+step(7, '週報:每週一份', '按「產生這一週」,內容有工作項更新、里程碑、要徑、風險與議題。也可以由管理者排程自動寄出。', 5600,
   function(){ clearO(); showReport(false); start(800, 520); },
   function(e){
-    e(300, function(){ mv('#nav-report'); });
-    e(1100, function(){ mv('#genWeek'); });
-    e(1900, function(){ click(); showReport(true); });
-    e(3200, function(){ hl('#doc', 4); mv('#doc', .6, .25); });
+    e(200, function(){ mv('#nav-report'); });
+    e(900, function(){ mv('#genWeek'); });
+    e(1700, function(){ click(); showReport(true); });
+    e(3000, function(){ hl('#doc', 4); mv('#doc', .6, .25); });
   });
 
-/* —— 9 需要協助 —— */
-step(8, '不確定怎麼用?按「?」', '每個畫面右下角都有「?」。第一個按鈕在新分頁打開手冊裡你現在這個畫面的那一章,你手上的畫面不會被換掉。', 6200,
-  function(){ clearO(); showGantt({ext:.43, shift:.43}); addO('<div class="help" id="help" style="pointer-events:none">?</div>'); start(700, 470); },
-  function(e){
-    e(300, function(){ mv('#help'); });
-    e(1200, function(){ click(); addO('<div class="pop" id="pop"><div class="hv" id="p1"><b>開啟「甘特圖」的說明</b><small>在新分頁打開手冊對應的章節</small></div><div id="p2"><b>選取畫面上的元素</b><small>點哪裡,就查哪裡</small></div><div><b>搜尋手冊</b><small>打關鍵字,至少兩個字</small></div><div><b>寫下你的問題</b><small>送給管理者,自動附上你在哪個畫面</small></div></div>'); });
-    e(2400, function(){ mv('#p1'); hl('#p1', 2); });
-    e(4200, function(){ mv('#p2'); hl('#p2', 2); var a = $('#p1', stage); if (a) a.classList.remove('hv'); var b = $('#p2', stage); if (b) b.classList.add('hv'); });
+/* —— 9 協作與協助 —— */
+step(8, '對話:討論就留在專案旁邊', '每個看板一間頻道,另外有私訊與群組。訊息即時送達、看得到已讀,可以 @ 同事、傳檔案、引用工作項與風險。', 6800,
+  function(){ clearO(); showChat({}); start(700, 500); },
+  function(e, typ){
+    e(300, function(){ mv('#chin'); });
+    e(900, function(){ click(); cls('#chin', 'nocaret', false); });
+    var t = typ(1100, '#chin', '@李小 組裝前先確認電路板版本', 70);
+    e(t + 300, function(){ mv('#chsend'); });
+    e(t + 900, function(){ click(); showChat({sent:true}); });
+    e(t + 2100, function(){ showChat({sent:true, reply:true}); });
   });
-step(8, '選取畫面上的元素', '不確定是哪裡有問題,或想問某個按鈕做什麼,就選它:滑鼠移過的地方會框藍框,點一下就選。這一下不會真的按到按鈕。可以查手冊,也可以回報問題。', 8400,
-  function(){ clearO(); showGantt({ext:.43, shift:.43}); addO('<div class="help" style="pointer-events:none">?</div>'); start(900, 520); },
+step(8, '請假前指定代理人', '點左下角自己的名字,指定代理人與起訖時間。代理人能用你的身分處理工作項與簽核,但不能刪除資料,紀錄會註明是誰代做。', 7600,
+  function(){ clearO(); showTable({st15:'In Progress', newRow:true}); start(500, 400); },
   function(e){
-    e(200, function(){ addO('<div class="banner">選取模式:點一下畫面上的地方,Esc 取消</div>'); });
-    e(900, function(){ mv('#bar-1\\.4', .5); });
-    e(1500, function(){ hl('#bar-1\\.4', 3); say('#bar-1\\.4', '甘特圖長條', 'down'); });
-    e(2600, function(){ mv('#tab-table', .5); hl('#tab-table', 3); say('#tab-table', '視圖分頁', 'down'); });
-    e(3800, function(){ mv('#bar-1\\.4', .5); hl('#bar-1\\.4', 3); say('#bar-1\\.4', '甘特圖長條', 'down'); });
-    e(4600, function(){ click(); say(); hl(); setO(modal('<h3>選取的地方:甘特圖長條</h3><div class="dtabs"><span class="on">查使用手冊</span><span>回報問題</span></div><div class="row"><span class="btn-m">開啟「甘特圖:拖曳調整時程」</span></div><div class="subtle">回報問題會自動附上選到的元素與瀏覽器視窗大小,管理者不用再問「是哪裡」。</div><div class="acts"><span class="btn-m ghost">重新選取</span></div>')); });
+    e(200, function(){ mv('#myname'); });
+    e(900, function(){ click(); setO(modal('<h3>代理人</h3><div class="row"><span class="lbl">代理人</span><span class="sel" style="flex:1" id="dsel">選一位同事</span></div><div class="row"><span class="lbl">開始</span><span class="sel" id="dfrom">不填=立刻</span><span class="lbl" style="width:34px">結束</span><span class="sel" id="dto">不填=取消為止</span></div><div class="acts"><span class="btn-m" id="dok">指定</span></div>', 420)); });
+    e(1800, function(){ mv('#dsel'); });
+    e(2300, function(){ click(); txt('#dsel', '陳美'); });
+    e(2900, function(){ txt('#dfrom', '12/25 09:00'); });
+    e(3500, function(){ txt('#dto', '12/31 18:00'); mv('#dok'); });
+    e(4300, function(){ click(); clearO(); toast('時間到自動生效、自動失效'); });
+    e(5300, function(){ addO('<div class="proxy">正在以代理人的身分代「吳志」操作<span>退出</span></div>'); });
   });
-step(8, '看完了,隨時回來查', '完整說明在使用手冊。ISSUE TRACKER(客服維修與問題追蹤)和費用申請系統各有自己的手冊,打開那個系統再按「?」就是它的手冊。', 7000,
+step(8, '不確定怎麼用?按「?」', '每個畫面右下角都有「?」:直接打開手冊裡這個畫面的那一章,或點選畫面上某個按鈕查它的說明、回報問題。', 7800,
+  function(){ clearO(); showGantt({ext:.45, shift:.45}); addO('<div class="help" id="help" style="pointer-events:none">?</div>'); start(700, 470); },
+  function(e){
+    e(200, function(){ mv('#help'); });
+    e(1000, function(){ click(); addO('<div class="pop" id="pop"><div class="hv"><b>開啟「甘特圖」的說明</b><small>在新分頁打開手冊對應的章節</small></div><div id="p2"><b>選取畫面上的元素</b><small>點哪裡,就查哪裡</small></div><div><b>搜尋手冊</b></div><div><b>寫下你的問題</b></div></div>'); });
+    e(2400, function(){ mv('#p2'); cls('#p2', 'hv'); });
+    e(3100, function(){ click(); drop('#pop'); addO('<div class="banner" id="bn">選取模式:點一下畫面上的地方,Esc 取消</div>'); });
+    e(3700, function(){ mv('#b-crit'); });
+    e(4300, function(){ hl('#b-crit', 3); say('#b-crit', '甘特圖工具列:要徑'); });
+    e(5300, function(){ click(); say(); hl(); drop('#bn'); setO(modal('<h3>選取的地方:要徑</h3><div class="row"><span class="btn-m">開啟「甘特圖」說明</span><span class="btn-m ghost">回報問題</span></div><div class="subtle">回報會自動附上選到的元素與視窗大小</div>')); });
+  });
+step(8, '看完了,隨時回來查', '完整說明在使用手冊。費用申請、物料採購、ISSUE TRACKER 各有自己的手冊,進到那個系統再按「?」就是它的。', 6600,
   function(){ clearO(); showTable({st15:'In Progress', newRow:true}); start(800, 520); },
   function(e){
     e(200, function(){
-      var items = SECTIONS.map(function(s, i){ return '<div><b>' + (i + 1) + '. ' + s + '</b><small>' + ['側邊欄、分頁、鈴鐺','編輯、新增、批次','留言、待辦、工時','長條、拖曳、連結','週行事曆、待審','新增、審核結案','一次核准、退回','負載、週報','「?」與選取元素'][i] + '</small></div>'; }).join('');
-      addO('<div class="final"><h2>工作管理平台使用導覽</h2><p>剛剛走過的九件事。不確定時,按右下角的「?」。</p><div class="g">' + items + '</div><div class="foot"><b>完整說明</b>在使用手冊:按右下角「?」,第一個按鈕就是你現在這個畫面的那一章。<br>ISSUE TRACKER(客服維修與問題追蹤)和費用申請系統各有自己的手冊,進到那個系統再按「?」就是它的。</div></div>');
+      var sub = ['側邊欄、分頁、鈴鐺','編輯、批次、卡片、待辦','拖曳、連結、要徑、負載','待辦、篩選、審核結案','範本、必簽、追溯表','人力表、NRE、BOM、核准','行事曆、待我審核','負載、週報','對話、代理人、「?」'];
+      var items = SECTIONS.map(function(s, i){ return '<div><b>' + (i + 1) + '. ' + s + '</b><small>' + sub[i] + '</small></div>'; }).join('');
+      addO('<div class="final"><h2>工作管理平台使用導覽</h2><p>剛剛走過的九個部分。不確定時,按右下角的「?」。</p><div class="g">' + items + '</div><div class="foot"><b>完整說明</b>在使用手冊:按右下角「?」,第一個按鈕就是你現在這個畫面的那一章。<br>費用申請、物料採購、ISSUE TRACKER 各有自己的手冊,進到那個系統再按「?」就是它的。</div></div>');
     });
   });
 
 /* ═════════ 播放引擎 ═════════ */
-var HOLD = 700;
+var HOLD = 400;
 var idx = 0, elapsed = 0, fired = 0, playing = true, last = 0, raf = 0, ended = false;
 var secsEl = $('#sections');
 SECTIONS.forEach(function(name, i){
