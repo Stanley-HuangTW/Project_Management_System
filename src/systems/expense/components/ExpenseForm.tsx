@@ -6,6 +6,7 @@ import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { getExpenseNreOptions, getExpensePhaseBudget, saveExpenseDraft, submitExpenseRequest, type ExpenseFormContext, type ExpenseNrePrefill, type ExpensePhaseBudget, type ExpenseRequestDto } from "@/systems/expense/actions/expense";
 import { PhaseBudgetPanel } from "@/systems/expense/components/PhaseBudgetPanel";
 import { checkPhaseBudget, phaseBudgetWarning, phaseForDate } from "@/systems/expense/lib/expensePhaseBudget";
+import { additionHref } from "@/systems/expense/lib/expenseBudget";
 import {
   EXPENSE_TYPES,
   SPEND_CATEGORY_LABELS,
@@ -344,7 +345,8 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
         if ("error" in resolved) return <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{resolved.error}</p>;
         const label = SPEND_CATEGORY_LABELS[resolved.category];
         const check = checkPhaseBudget(phaseBudget.data.rows[resolved.category], amountNum);
-        return <PhaseBudgetPanel phaseName={phaseBudget.data.phaseName} categoryLabel={label} check={check} warning={phaseBudgetWarning(check, phaseBudget.data.phaseName, label)} linked={phaseBudget.data.linked} />;
+        const addHref = phaseBudget.data.canAdd ? additionHref(boardId, { phaseId, category: resolved.category, amount: -check.remaining }) : null;
+        return <PhaseBudgetPanel phaseName={phaseBudget.data.phaseName} categoryLabel={label} check={check} warning={phaseBudgetWarning(check, phaseBudget.data.phaseName, label)} linked={phaseBudget.data.linked} addHref={addHref} newTab />;
       })()}
       <Field label="事由 / 說明">
         <textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={4} className={inputClass} data-field="purpose" />

@@ -63,6 +63,7 @@ export default async function ExpenseApprovalsPage() {
                     check={checks.get(r.id)!.check}
                     warning={checks.get(r.id)!.warning}
                     linked={checks.get(r.id)!.linked}
+                    addHref={checks.get(r.id)!.addHref}
                   />
                 </div>
               )}

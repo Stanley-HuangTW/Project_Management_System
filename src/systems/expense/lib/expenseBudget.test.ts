@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetLinesTotal, budgetSnapshotProblem, buildBudgetLines, buildManualLines, manualCategoryOfLabel, manualSnapshotProblem, normalizeBudgetLines, type BudgetBuildInput, type ManualCell } from "./expenseBudget";
+import { additionHref, additionLayer, additionsFromRequests, buildAdditionLines, type ApprovedCell, budgetLinesTotal, budgetSnapshotProblem, buildBudgetLines, buildManualLines, manualCategoryOfLabel, manualSnapshotProblem, normalizeBudgetLines, type BudgetBuildInput, type ManualCell } from "./expenseBudget";
 
 const phases = [
   { id: "p1", name: "EVT1" },
@@ -141,5 +141,68 @@ describe("normalizeBudgetLines", () => {
   it("格式不對的列丟掉", () => {
     expect(normalizeBudgetLines([{ source: "NRE", phaseId: "p", amount: 1, previous: 0 }, { source: "X" }, null])).toHaveLength(1);
     expect(normalizeBudgetLines("x")).toEqual([]);
+  });
+});
+
+describe("追加預算", () => {
+  const cells: ApprovedCell[] = [
+    { phaseId: "p1", phaseName: "EVT1", category: "TOOLING", current: 520_000 },
+    { phaseId: "p1", phaseName: "EVT1", category: "MATERIAL", current: 0 },
+  ];
+  const add = (over: object) => ({ phaseId: "p1", category: "TOOLING", name: "滑塊追加加工", amount: 80_000, reason: "模具廠追加", ...over });
+
+  it("金額是要增加的部分;記下原核准,同一格多列往下累加", () => {
+    const r = buildAdditionLines([add({}), add({ name: "第二套治具", amount: 20_000 }), add({ category: "MATERIAL", name: "新增感測器", amount: 5_000 })], cells);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.lines.map((l) => [l.source, l.category, l.label, l.description, l.amount, l.previous, l.cellBefore])).toEqual([
+      ["ADDITION", "TOOLING", "I03 模具與治具", "滑塊追加加工", 80_000, 0, 520_000],
+      ["ADDITION", "TOOLING", "I03 模具與治具", "第二套治具", 20_000, 0, 600_000],
+      ["ADDITION", "MATERIAL", "I01 樣機製作", "新增感測器", 5_000, 0, 0],
+    ]);
+    expect(budgetLinesTotal(r.lines)).toBe(105_000);
+    expect(normalizeBudgetLines(JSON.parse(JSON.stringify(r.lines)))).toEqual(r.lines);
+  });
+
+  it("擋掉:不存在的階段、人力、沒填項目或原因、金額不是正整數、太多列", () => {
+    for (const bad of [add({ phaseId: "x" }), add({ category: "LABOUR" }), add({ name: "  " }), add({ reason: "" }), add({ amount: 0 }), add({ amount: -1 }), add({ amount: 1.5 }), add({ amount: NaN })]) {
+      expect(buildAdditionLines([bad], cells)).toHaveProperty("error");
+    }
+    expect(buildAdditionLines(Array.from({ length: 51 }, () => add({})), cells)).toHaveProperty("error");
+  });
+
+  it("簽核期間的比對不管追加列(追加是加上去的,現況裡本來就沒有)", () => {
+    const r = buildAdditionLines([add({})], cells);
+    if ("error" in r) throw new Error(r.error);
+    expect(budgetSnapshotProblem(r.lines, [])).toBeNull();
+  });
+
+  it("從已核准的預算申請單加總出每一格追加了多少", () => {
+    const r = buildAdditionLines([add({}), add({ amount: 20_000 }), add({ category: "MATERIAL", amount: 5_000 })], cells);
+    if ("error" in r) throw new Error(r.error);
+    expect(additionsFromRequests([{ lines: r.lines }, { lines: [r.lines[0]] }, { lines: null }])).toEqual([
+      { phaseId: "p1", category: "TOOLING", amount: 180_000 },
+      { phaseId: "p1", category: "MATERIAL", amount: 5_000 },
+    ]);
+  });
+
+  it("材料估算的「之前已核准」要扣掉追加,不然追加後估算沒變也會被當成有變動", () => {
+    const input: BudgetBuildInput = {
+      ...base,
+      estimates: [{ phaseId: "p1", category: "MATERIAL", amount: 100_000 }],
+      budgets: [{ phaseId: "p1", category: "MATERIAL", amount: 130_000, note: "由 BOM 表計算" }],
+      additions: [{ phaseId: "p1", category: "MATERIAL", amount: 30_000 }],
+    };
+    expect(buildBudgetLines(input).lines).toEqual([]);
+  });
+
+  it("重新帶入前暫時拿掉的追加:最多拿掉那一格現有的金額,清掉的格子不生回來", () => {
+    const additions = [{ phaseId: "p1", category: "MATERIAL", amount: 30_000 }, { phaseId: "p2", category: "MATERIAL", amount: 9_000 }, { phaseId: "p1", category: "TOOLING", amount: 80_000 }];
+    const budgets = [{ phaseId: "p1", category: "MATERIAL", amount: 130_000 }, { phaseId: "p1", category: "TOOLING", amount: 50_000 }];
+    expect(additionLayer(budgets, additions)).toEqual([{ phaseId: "p1", category: "MATERIAL", amount: 30_000 }, { phaseId: "p1", category: "TOOLING", amount: 50_000 }]);
+  });
+
+  it("超支處的連結帶專案、階段、類別與差額", () => {
+    expect(additionHref("b 1", { phaseId: "p1", category: "TOOLING", amount: 40_000 })).toBe("/expense/budget/new?boardId=b+1&addPhase=p1&addCategory=TOOLING&addAmount=40000#addition");
+    expect(additionHref("b1", { phaseId: null, category: "TRAVEL", amount: 0 })).toBe("/expense/budget/new?boardId=b1&addCategory=TRAVEL#addition");
   });
 });

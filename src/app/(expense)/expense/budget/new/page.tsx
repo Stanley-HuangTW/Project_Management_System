@@ -6,9 +6,11 @@ import { ExpenseBudgetForm } from "@/systems/expense/components/ExpenseBudgetFor
 /**
  * 新增專案預算申請:?boardId=… 是專案管理系統 NRE 報價單「整案申請」帶來的。伺服器端重新讀這個專案的報價與估算,
  * 跟已核准的預算比,列出這次要申請的各列;沒帶 boardId 就先選專案(自己擔任 PMD / Project Leader 的)。
+ * addPhase / addCategory / addAmount 是超支的地方「申請追加預算」帶來的,只是預先填好,送出時伺服器端照樣檢查。
  */
-export default async function NewExpenseBudgetPage({ searchParams }: { searchParams: Promise<{ boardId?: string }> }) {
-  const { boardId } = await searchParams;
+export default async function NewExpenseBudgetPage({ searchParams }: { searchParams: Promise<{ boardId?: string; addPhase?: string; addCategory?: string; addAmount?: string }> }) {
+  const { boardId, addPhase, addCategory, addAmount } = await searchParams;
+  const prefill = addCategory ? { phaseId: addPhase ?? "", category: addCategory, amount: addAmount ?? "" } : undefined;
   if (!boardId) {
     const boards = await listBudgetRequestableBoards();
     return (
@@ -51,7 +53,7 @@ export default async function NewExpenseBudgetPage({ searchParams }: { searchPar
             下面是跟目前已核准的預算比、這次要申請的內容(NRE 報價單、人力表的人力估算、樣機 BOM 的材料估算);金額由系統讀取,不能在這裡改,要改請回專案管理系統調整後再申請。簽核順序:{draft.flow.join(" → ") || "不需要簽核"}。最後一關核准後,才會寫進專案的核准預算。
           </p>
           {draft.lines.length === 0 ? (
-            <p className="rounded-md border border-dashed border-neutral-200 py-10 text-center text-sm text-neutral-400 dark:border-neutral-700 dark:text-neutral-500">NRE 報價、人力表與 BOM 的估算目前沒有需要申請的內容(都已經核准了);下面還是可以手動設定各階段的出差費用與物料設備-測試預算。</p>
+            <p className="rounded-md border border-dashed border-neutral-200 py-10 text-center text-sm text-neutral-400 dark:border-neutral-700 dark:text-neutral-500">NRE 報價、人力表與 BOM 的估算目前沒有需要申請的內容(都已經核准了);下面還是可以追加預算,或手動設定各階段的出差費用與物料設備-測試預算。</p>
           ) : (
             <BudgetLinesTable lines={draft.lines} />
           )}
@@ -71,7 +73,7 @@ export default async function NewExpenseBudgetPage({ searchParams }: { searchPar
               ))}
             </div>
           )}
-          <ExpenseBudgetForm boardId={draft.boardId} disabled={draft.problems.length > 0} total={draft.total} cells={draft.manualCells} lines={draft.lines} />
+          <ExpenseBudgetForm boardId={draft.boardId} disabled={draft.problems.length > 0} total={draft.total} cells={draft.manualCells} lines={draft.lines} approvedCells={draft.cells} prefill={prefill} />
         </>
       )}
     </div>

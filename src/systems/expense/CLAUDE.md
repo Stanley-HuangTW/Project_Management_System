@@ -31,6 +31,7 @@
 - 新增申請頁的「歸屬的 NRE 項目」清單:**看得到專案的人都能挑**(使用者決定);金額、廠商、估算基礎只給看得到預算金額的人,在伺服器端拿掉(`withoutNreMoney`)。
 - 申請單頁的「專案預算與這次花費」(`getExpenseApprovalBudget` / `ApprovalBudgetPanel`):**這張單的簽核人看得到整個專案各大項的預算**(使用者要求),即使平常看不到預算金額;其他人要有預算可見權限。
 - 「待我簽核」多一筆的通知一律走 `notifySigners`(`expenseServer.ts`),不要直接用 `notifyApproval`:它看簽核設定的寄信開關(`ExpenseSetting.signEmail`,預設開),開著才照專案管理系統的寄信設定寄 Email。給申請人的結果通知仍用 `notifyApproval`。
+- **追加預算**(`ADDITION` 列):「要增加多少」,疊在估算 / 報價之上的另一層;已核准的追加從已核准的預算申請單 `lines` 加總(沒有另外的資料表)。帶入核准預算一律走 `applyBudgetRequest`(先拿掉追加、帶入、再加回),**不要直接呼叫 `applyApprovedBudget`**,不然重算估算會把追加蓋掉。
 - 預算申請單的手動列(`applyManualBudgetLines`)寫入的是**增減**(金額 − 之前已核准),同一張單的 NRE 報價可能剛帶進同一格,不要改回整格覆蓋。
 - 畫面與匯出的時間一律台北時間(`taipeiDateTime`),「今天」用 `taipeiTodayIso`;不要直接切 ISO 字串(那是 UTC)。
 - ERP 報支單 Excel 匯入只**預填**,按「核銷」才真的寫入。

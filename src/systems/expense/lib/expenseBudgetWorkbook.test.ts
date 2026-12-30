@@ -33,6 +33,16 @@ const texts = (ws: ExcelJS.Worksheet) => {
 };
 
 describe("預算申請單匯出 Excel", () => {
+  it("追加列:標「追加」,寫原因與原核准 → 追加後", async () => {
+    const wb = new ExcelJS.Workbook();
+    const line = { source: "ADDITION" as const, nreLineId: null, phaseId: "ph1", phaseName: "EVT1", label: "I03 模具與治具", description: "滑塊追加加工", vendor: null, amount: 80000, previous: 0, category: "TOOLING" as const, reason: "模具廠追加", cellBefore: 520000 };
+    await wb.xlsx.load((await buildExpenseBudgetWorkbook({ ...input, lines: [line] })) as unknown as ArrayBuffer);
+    const all = texts(wb.worksheets[0]);
+    expect(all).toContain("追加");
+    expect(all).toContain("滑塊追加加工\n原因:模具廠追加\n原核准 520,000 → 追加後 600,000");
+    expect(all.some((t) => t.includes("「追加」列的金額是要增加的部分"))).toBe(true);
+  });
+
   it("一個工作表、橫向 A4 一頁寬;上面有單號、專案、申請人、狀態與說明", async () => {
     const ws = await load();
     expect(ws.pageSetup).toMatchObject({ orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1 });

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ExpenseStages, ExpenseTable, StepProgress, nreItemText } from "./expenseUi";
 import { applySubItem, subItemsForSubject } from "./ExpenseLinesEditor";
+import { PhaseBudgetPanel } from "./PhaseBudgetPanel";
+import { checkPhaseBudget } from "@/systems/expense/lib/expensePhaseBudget";
 import type { ExpenseRequestDto } from "@/systems/expense/actions/expense";
 
 const row = (over: Partial<ExpenseRequestDto>): ExpenseRequestDto =>
@@ -132,5 +134,15 @@ describe("申請單詳情的 NRE 項目", () => {
     expect(nreItemText({ nreLineId: "n1", nreItem: item })).toBe("PCB 打樣(PCB 製作) · EVT1 · 報價 100,000 元");
     expect(nreItemText({ nreLineId: "n1", nreItem: { ...item, subItem: null, phaseName: null, amount: null } })).toBe("PCB 打樣 · 整個專案");
     expect(nreItemText({ nreLineId: "n1", nreItem: null })).toBe("原本歸的項目已經不在 NRE 報價單上");
+  });
+});
+
+describe("超支時的「申請追加預算」", () => {
+  const panel = (thisAmount: number, addHref: string | null) =>
+    renderToStaticMarkup(<PhaseBudgetPanel phaseName="EVT1" categoryLabel="模具與治具" check={checkPhaseBudget({ budget: 100, committed: 0, spent: 0 }, thisAmount)} warning={null} linked addHref={addHref} />);
+  it("超過核准預算、而且可以提(有連結)才顯示", () => {
+    expect(panel(150, "/expense/budget/new?boardId=b1")).toContain("data-budget-add");
+    expect(panel(150, null)).not.toContain("data-budget-add");
+    expect(panel(80, "/expense/budget/new?boardId=b1")).not.toContain("data-budget-add");
   });
 });

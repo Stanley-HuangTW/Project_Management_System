@@ -1,21 +1,29 @@
 "use client";
 
 import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { submitExpenseBudgetRequest } from "@/systems/expense/actions/expenseBudget";
-import { MANUAL_BUDGET_CATEGORIES, MANUAL_BUDGET_LABELS, nreDeltaFor, type BudgetLine, type ManualCell, type ManualInput } from "@/systems/expense/lib/expenseBudget";
+import { ADDITION_CATEGORIES, MANUAL_BUDGET_CATEGORIES, MANUAL_BUDGET_LABELS, MAX_ADDITIONS, nreDeltaFor, type AdditionInput, type ApprovedCell, type BudgetLine, type ManualCell, type ManualInput } from "@/systems/expense/lib/expenseBudget";
 import { money } from "@/systems/expense/components/expenseUi";
 import { actionErrorMessage } from "@/shared/lib/userError";
 
 const inputClass =
   "w-full rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100";
 
+/** 超支的地方帶過來的追加內容(還可以改)。 */
+export type AdditionPrefill = { phaseId: string; category: string; amount: string };
+
+type AdditionRow = AdditionPrefill & { id: number; name: string; reason: string };
+
+const emptyRow = (id: number, over: Partial<AdditionRow> = {}): AdditionRow => ({ id, phaseId: "", category: "", name: "", amount: "", reason: "", ...over });
+
 /**
- * 專案預算申請單的送出:手動設定「出差費用」與「物料設備-測試」各階段的核准預算(NRE、人力表、BOM 都沒有這兩類),
+ * 專案預算申請單的送出:追加預算(原本沒考慮到、或金額不夠,填要增加的金額與原因),手動設定「出差費用」與「物料設備-測試」各階段的核准預算(NRE、人力表、BOM 都沒有這兩類),
  * 加上說明和送出按鈕。自動帶入的內容由伺服器重新讀取,不信畫面上的數字;手動設定的金額也由伺服器對照現況檢查。
  */
-export function ExpenseBudgetForm({ boardId, disabled, total, cells, lines }: { boardId: string; disabled: boolean; total: number; cells: ManualCell[]; lines: BudgetLine[] }) {
+export function ExpenseBudgetForm({ boardId, disabled, total, cells, lines, approvedCells, prefill }: { boardId: string; disabled: boolean; total: number; cells: ManualCell[]; lines: BudgetLine[]; approvedCells: ApprovedCell[]; prefill?: AdditionPrefill }) {
   const router = useRouter();
   const { confirm, notify } = useDialogs();
   const [note, setNote] = useState("");
@@ -33,15 +41,28 @@ export function ExpenseBudgetForm({ boardId, disabled, total, cells, lines }: { 
     return Number.isFinite(amount) && amount === c.current ? [] : [{ phaseId: c.phaseId, category: c.category, amount: Number.isFinite(amount) ? amount : NaN, description: descs[c.phaseId] ?? "" }];
   });
   const manualDelta = manual.reduce((t, m) => t + (Number.isFinite(m.amount) ? m.amount - (cells.find((c) => c.phaseId === m.phaseId && c.category === m.category)?.current ?? 0) : 0), 0);
-  const grand = total + manualDelta;
-  const nothing = lines.length === 0 && manual.length === 0;
+  const [rows, setRows] = useState<AdditionRow[]>(() => (prefill ? [emptyRow(1, prefill)] : []));
+  // 整列都沒填的不送;填了一部分的由伺服器指出缺什麼。
+  const filled = rows.filter((r) => r.name.trim() || r.reason.trim() || r.amount.trim());
+  const additions: AdditionInput[] = filled.map((r) => ({ phaseId: r.phaseId, category: r.category, name: r.name, reason: r.reason, amount: Number(r.amount) }));
+  const additionTotal = additions.reduce((t, a) => t + (Number.isFinite(a.amount) ? a.amount : 0), 0);
+  const update = (id: number, over: Partial<AdditionRow>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...over } : r)));
+  /** 這一列的「原核准」:那一格目前的核准預算,加上前面幾列已經追加的。 */
+  const beforeOf = (index: number) => {
+    const row = rows[index];
+    const cell = approvedCells.find((c) => c.phaseId === row.phaseId && c.category === row.category);
+    if (!cell) return null;
+    return cell.current + rows.slice(0, index).reduce((t, r) => t + (r.phaseId === row.phaseId && r.category === row.category ? Number(r.amount) || 0 : 0), 0);
+  };
+  const grand = total + manualDelta + additionTotal;
+  const nothing = lines.length === 0 && manual.length === 0 && additions.length === 0;
 
   async function submit() {
     const ok = await confirm(`確定送出專案預算申請嗎?這次帶入核准預算的增減合計 ${grand.toLocaleString("zh-TW")} 元,依預設簽核流程簽核,最後一關核准後才會寫進專案的核准預算。`, { title: "送出專案預算申請", confirmLabel: "送出" });
     if (!ok) return;
     setBusy(true);
     try {
-      const result = await submitExpenseBudgetRequest(boardId, note, manual);
+      const result = await submitExpenseBudgetRequest(boardId, note, manual, additions);
       if (result.error || !result.id) {
         await notify(result.error ?? "無法送出", { title: "無法送出" });
         return;
@@ -57,6 +78,62 @@ export function ExpenseBudgetForm({ boardId, disabled, total, cells, lines }: { 
 
   return (
     <div className="space-y-3" data-expense-budget-form>
+      {phases.length > 0 && (
+        <section id="addition" className="scroll-mt-4 rounded-md border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-900" data-budget-addition>
+          <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">追加預算(選填)</h2>
+          <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">
+            專案開始時沒考慮到的費用,或原本的預算不夠:填<strong>要增加的金額</strong>(不是增加後的總額)和原因,簽核通過後加到那個階段的核准預算上。人力請改人力表,不在這裡追加。
+          </p>
+          {rows.length > 0 && (
+            <ul className="space-y-2">
+              {rows.map((r, index) => {
+                const before = beforeOf(index);
+                const amount = Number(r.amount);
+                return (
+                  <li key={r.id} className="rounded-md border border-neutral-200 p-2 dark:border-neutral-700" data-addition-row>
+                    <div className="grid gap-2 md:grid-cols-[8rem_11rem_1fr_8rem_auto]">
+                      <select value={r.phaseId} onChange={(e) => update(r.id, { phaseId: e.target.value })} className={inputClass} aria-label="階段" data-addition="phase">
+                        <option value="">選階段</option>
+                        {phases.map(([id, name]) => (
+                          <option key={id} value={id}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                      <select value={r.category} onChange={(e) => update(r.id, { category: e.target.value })} className={inputClass} aria-label="類別" data-addition="category">
+                        <option value="">選類別</option>
+                        {ADDITION_CATEGORIES.map((c) => (
+                          <option key={c.category} value={c.category}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                      <input value={r.name} onChange={(e) => update(r.id, { name: e.target.value })} maxLength={200} placeholder="項目名稱" className={inputClass} aria-label="項目名稱" data-addition="name" />
+                      <input type="number" min={1} step={1} value={r.amount} onChange={(e) => update(r.id, { amount: e.target.value })} placeholder="追加金額" className={`${inputClass} text-right`} aria-label="追加金額" data-addition="amount" />
+                      <button type="button" onClick={() => setRows((all) => all.filter((x) => x.id !== r.id))} className="justify-self-end rounded p-1 text-neutral-400 hover:text-red-600" aria-label="刪除這一列追加" data-addition-remove>
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                    <input value={r.reason} onChange={(e) => update(r.id, { reason: e.target.value })} maxLength={500} placeholder="追加的原因(必填,簽核的人會看到)" className={`${inputClass} mt-2`} aria-label="追加原因" data-addition="reason" />
+                    {before !== null && (
+                      <p className="mt-1 text-xs tabular-nums text-neutral-500 dark:text-neutral-400" data-addition-preview>
+                        原核准 {money(before)} → 追加後 {money(before + (amount > 0 ? amount : 0))}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {rows.length < MAX_ADDITIONS && (
+            <button type="button" onClick={() => setRows((all) => [...all, emptyRow(Math.max(0, ...all.map((r) => r.id)) + 1)])} className="mt-2 flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400" data-addition-add>
+              <Plus size={13} />
+              加一列追加項目
+            </button>
+          )}
+          {additions.length > 0 && <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-300">追加 {additions.length} 列,合計 +{additionTotal.toLocaleString("zh-TW")} 元。</p>}
+        </section>
+      )}
       {phases.length > 0 && (
         <section className="rounded-md border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-900" data-budget-manual>
           <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">手動設定各階段的出差費用與物料設備-測試預算(選填)</h2>

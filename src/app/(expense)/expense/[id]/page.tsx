@@ -61,6 +61,7 @@ export default async function ExpenseDetailPage({
           check={budgetCheck.check}
           warning={budgetCheck.warning}
           linked={budgetCheck.linked}
+          addHref={budgetCheck.addHref}
           thisLabel={request.status === "DRAFT" || request.status === "PENDING" || request.status === "REJECTED" ? "這張預估" : "這張(已計入)"}
         />
       )}

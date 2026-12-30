@@ -25,6 +25,7 @@ import { asPickerUser } from "@/shared/lib/suspension";
 import { DEFAULT_CATEGORY_INFO, MAX_CATEGORY_DETAIL, MAX_CATEGORY_NAME } from "@/shared/lib/expenseSubjects";
 import { NRE_CATEGORIES_OF_EXPENSE_TYPE, expenseTypeOfNreCategory, type NreSubItemInfo } from "@/shared/lib/nreSubItems";
 import { checkPhaseBudget, phaseBudgetWarning, type PhaseBudgetCheck } from "@/systems/expense/lib/expensePhaseBudget";
+import { additionHref } from "@/systems/expense/lib/expenseBudget";
 import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import {
   EXPENSE_CATEGORY_INFO,
@@ -348,6 +349,8 @@ export type ExpensePhaseBudget = {
   linked: boolean;
   /** 各費用類別的核准預算、已承諾(未結清)、已發生。 */
   rows: Record<string, { budget: number; committed: number; spent: number }>;
+  /** 看的人可不可以提追加預算(這個專案的 PMD / Project Leader 或管理者)。 */
+  canAdd: boolean;
 };
 
 /**
@@ -359,7 +362,7 @@ export async function getExpensePhaseBudget(boardId: string, phaseId: string): P
   const board = await prisma.board.findFirst({ where: { id: boardId, ...accessibleBoardWhere(session) }, select: { id: true } });
   if (!board || !(await canViewBudgetOn(boardId, session))) return { hidden: true };
   const data = await loadPhaseBudgetNumbers(boardId, phaseId);
-  return data ? { data } : { hidden: true };
+  return data ? { data: { ...data, canAdd: (await nreRequesterProblem(session, boardId)) === null } } : { hidden: true };
 }
 
 export type ExpenseBudgetCheckDto = {
@@ -368,6 +371,8 @@ export type ExpenseBudgetCheckDto = {
   categoryLabel: string;
   check: PhaseBudgetCheck;
   warning: string | null;
+  /** 超支、而且看的人可以提追加時:「申請追加預算」的連結(帶好階段、類別與差額)。 */
+  addHref: string | null;
 };
 
 /**
@@ -388,7 +393,8 @@ export async function getExpenseBudgetCheck(requestId: string): Promise<ExpenseB
   const counted = req.status === "DRAFT" || req.status === "PENDING" || req.status === "REJECTED";
   const check = checkPhaseBudget(numbers.rows[req.category], counted ? req.amount : 0);
   const categoryLabel = SPEND_CATEGORY_LABELS[req.category as keyof typeof SPEND_CATEGORY_LABELS] ?? req.category;
-  return { phaseName: numbers.phaseName, linked: numbers.linked, categoryLabel, check, warning: counted ? phaseBudgetWarning(check, numbers.phaseName, categoryLabel) : null };
+  const addHref = check.over && (await nreRequesterProblem(session, req.boardId)) === null ? additionHref(req.boardId, { phaseId: req.phaseId, category: req.category, amount: -check.remaining }) : null;
+  return { phaseName: numbers.phaseName, linked: numbers.linked, categoryLabel, check, warning: counted ? phaseBudgetWarning(check, numbers.phaseName, categoryLabel) : null, addHref };
 }
 
 export type ExpenseApprovalBudgetDto = ReturnType<typeof buildApprovalBudget> & { subs: SubUsage[]; typeLabels: Record<ExpenseRequestType, string> };

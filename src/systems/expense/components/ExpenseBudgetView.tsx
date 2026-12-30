@@ -1,7 +1,7 @@
 import { budgetLinesTotal, lineDelta, type BudgetLine } from "@/systems/expense/lib/expenseBudget";
 import { money } from "@/systems/expense/components/expenseUi";
 
-const SOURCE_LABELS: Record<BudgetLine["source"], string> = { NRE: "NRE 報價單", LABOUR: "人力表", MATERIAL: "樣機 BOM", MANUAL: "手動設定" };
+const SOURCE_LABELS: Record<BudgetLine["source"], string> = { NRE: "NRE 報價單", LABOUR: "人力表", MATERIAL: "樣機 BOM", MANUAL: "手動設定", ADDITION: "追加" };
 
 /** 預算申請單的明細表:依階段分組,每列來源、類別、說明、現在的金額、之前已核准的、這次增減;最後合計。 */
 export function BudgetLinesTable({ lines }: { lines: BudgetLine[] }) {
@@ -42,6 +42,12 @@ export function BudgetLinesTable({ lines }: { lines: BudgetLine[] }) {
                   {(l.subItemName || l.subject) && (
                     <span className="mt-0.5 block text-[11px] text-neutral-400 dark:text-neutral-500" data-budget-line-subject>
                       {[l.subItemName, l.subject].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
+                  {l.source === "ADDITION" && (
+                    <span className="mt-0.5 block text-xs text-neutral-500 dark:text-neutral-400" data-budget-addition-info>
+                      原因:{l.reason}
+                      <span className="block tabular-nums">原核准 {money(l.cellBefore ?? 0)} → 追加後 {money((l.cellBefore ?? 0) + l.amount)}</span>
                     </span>
                   )}
                 </td>

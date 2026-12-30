@@ -36,7 +36,7 @@ export type ExpenseBudgetWorkbookInput = {
   exportedOn: string;
 };
 
-const SOURCE_LABELS: Record<BudgetLine["source"], string> = { NRE: "NRE 報價單", LABOUR: "人力表", MATERIAL: "樣機 BOM", MANUAL: "手動設定" };
+const SOURCE_LABELS: Record<BudgetLine["source"], string> = { NRE: "NRE 報價單", LABOUR: "人力表", MATERIAL: "樣機 BOM", MANUAL: "手動設定", ADDITION: "追加" };
 const MONEY = "#,##0";
 const SIGNED_MONEY = "+#,##0;-#,##0;0";
 const HEADER_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEF7" } };
@@ -124,7 +124,8 @@ export async function buildExpenseBudgetWorkbook(input: ExpenseBudgetWorkbookInp
     r++;
     for (const l of g.rows) {
       const row = ws.getRow(r);
-      const text = [l.description, l.vendor ? `(${l.vendor})` : "", [l.subItemName, l.subject].filter(Boolean).length ? `\n${[l.subItemName, l.subject].filter(Boolean).join(" · ")}` : ""].join("");
+      const appended = l.source === "ADDITION" ? `\n原因:${l.reason}\n原核准 ${(l.cellBefore ?? 0).toLocaleString("zh-TW")} → 追加後 ${((l.cellBefore ?? 0) + l.amount).toLocaleString("zh-TW")}` : "";
+      const text = [l.description, l.vendor ? `(${l.vendor})` : "", [l.subItemName, l.subject].filter(Boolean).length ? `\n${[l.subItemName, l.subject].filter(Boolean).join(" · ")}` : "", appended].join("");
       row.getCell(1).value = l.label;
       row.getCell(2).value = text;
       row.getCell(3).value = SOURCE_LABELS[l.source];
@@ -206,7 +207,7 @@ export async function buildExpenseBudgetWorkbook(input: ExpenseBudgetWorkbookInp
   }
   r++;
   ws.mergeCells(r, 1, r, cols);
-  ws.getCell(r, 1).value = `匯出日期 ${input.exportedOn}・金額單位:新台幣(元)・「已核准」是之前已帶入專案預算的金額,「這次增減」= 金額 − 已核准`;
+  ws.getCell(r, 1).value = `匯出日期 ${input.exportedOn}・金額單位:新台幣(元)・「已核准」是之前已帶入專案預算的金額,「這次增減」= 金額 − 已核准${input.lines.some((l) => l.source === "ADDITION") ? "・「追加」列的金額是要增加的部分" : ""}`;
   ws.getCell(r, 1).font = { size: 9, color: { argb: "FF6B7280" } };
 
   return Buffer.from(await wb.xlsx.writeBuffer());

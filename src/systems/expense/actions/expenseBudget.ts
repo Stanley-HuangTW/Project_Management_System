@@ -7,19 +7,19 @@ import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
 import { logAudit } from "@/shared/lib/activityLog";
 import { notifyApproval } from "@/shared/lib/notify";
 import { UserError } from "@/shared/lib/userError";
-import { applyApprovedBudget } from "@/lib/budgetApply";
 import {
   budgetLinesTotal,
-  budgetSnapshotProblem,
+  buildAdditionLines,
   buildManualLines,
   formatBudgetNumber,
-  manualSnapshotProblem,
   normalizeBudgetLines,
+  type AdditionInput,
+  type ApprovedCell,
   type BudgetLine,
   type ManualCell,
   type ManualInput,
 } from "@/systems/expense/lib/expenseBudget";
-import { applyManualBudgetLines, loadBudgetLines, loadManualCells } from "@/systems/expense/lib/expenseBudgetServer";
+import { applyBudgetRequest, loadApprovedCells, loadBudgetLines, loadManualCells } from "@/systems/expense/lib/expenseBudgetServer";
 import { allSuspended, canSignNow, currentStep, planSteps, progressText, stepDisplayLabel, type ExpenseRequestStatus, type ExpenseStepKind } from "@/systems/expense/lib/expense";
 import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import { viaNameOf } from "@/shared/lib/delegation";
@@ -170,6 +170,8 @@ export type ExpenseBudgetDraft = {
   skipped: { description: string; reason: string }[];
   /** 手動設定用:每個階段「差旅」「其他」目前的核准預算。 */
   manualCells: ManualCell[];
+  /** 追加用:每個階段各類別目前的核准預算。 */
+  cells: ApprovedCell[];
   total: number;
   /** 預告簽核順序(每一關的名稱)。 */
   flow: string[];
@@ -196,31 +198,15 @@ export async function getExpenseBudgetDraft(boardId: string): Promise<{ draft?: 
   if (!board) return { error: "找不到這個專案,或你沒有權限" };
   const problem = await nreRequesterProblem(session, boardId);
   if (problem) return { error: problem.replace("從 NRE 報價單提出申請", "提出專案預算申請") };
-  const [{ lines, skipped }, defs, manualCells] = await Promise.all([loadBudgetLines(boardId), loadDefaultDefs(), loadManualCells(boardId)]);
+  const [{ lines, skipped }, defs, manualCells, cells] = await Promise.all([loadBudgetLines(boardId), loadDefaultDefs(), loadManualCells(boardId), loadApprovedCells(boardId)]);
   const total = budgetLinesTotal(lines);
   const plan = planSteps({ steps: await resolveSteps(defs, { boardId, groupId: null, applicantId: session.userId }), amount: Math.max(total, 0), applicantId: session.userId });
   const pending = await pendingRequestProblem(boardId);
-  return { draft: { boardId, boardName: board.name, lines, skipped, manualCells, total, flow: plan.steps.map((s) => s.label), problems: [...(pending ? [pending] : []), ...plan.problems] } };
-}
-
-/** 核准時把快照帶入核准預算(同一個 transaction):快照跟現況不一樣就擋下,請申請人重新送出。 */
-async function applyBudget(tx: Prisma.TransactionClient, req: { boardId: string; number: number; lines: unknown }, approvedById: string): Promise<void> {
-  const snapshot = normalizeBudgetLines(req.lines);
-  const live = await loadBudgetLines(req.boardId, tx);
-  const problem = budgetSnapshotProblem(snapshot, live.lines) ?? manualSnapshotProblem(snapshot, await loadManualCells(req.boardId, tx));
-  if (problem) throw new UserError(problem);
-  await applyApprovedBudget(tx, req.boardId, {
-    nreLineIds: snapshot.flatMap((l) => (l.source === "NRE" && l.nreLineId ? [l.nreLineId] : [])),
-    includeLabourEstimate: snapshot.some((l) => l.source === "LABOUR"),
-    includeMaterialEstimate: snapshot.some((l) => l.source === "MATERIAL"),
-    approvedById,
-  });
-  // 手動設定的列(差旅、其他):把那一階段那一類的核准預算設成申請的金額(0 就拿掉)。
-  await applyManualBudgetLines(tx, snapshot, formatBudgetNumber(req.number), approvedById);
+  return { draft: { boardId, boardName: board.name, lines, skipped, manualCells, cells, total, flow: plan.steps.map((s) => s.label), problems: [...(pending ? [pending] : []), ...plan.problems] } };
 }
 
 /** 送出專案預算申請單:依預設簽核流程逐關簽核,最後一關核准就帶入核准預算。 */
-export async function submitExpenseBudgetRequest(boardId: string, note: string, manual: ManualInput[] = []): Promise<Result & { id?: string }> {
+export async function submitExpenseBudgetRequest(boardId: string, note: string, manual: ManualInput[] = [], additions: AdditionInput[] = []): Promise<Result & { id?: string }> {
   const session = await requireExpenseActor();
   const text = note.trim();
   if (text.length > 4000) return { error: "說明太長了(上限 4000 字)" };
@@ -235,7 +221,9 @@ export async function submitExpenseBudgetRequest(boardId: string, note: string, 
   // 手動設定:階段 / 類別 / 金額都在伺服器端對照現況檢查,不信畫面送來的「之前已核准」。
   const built = buildManualLines(Array.isArray(manual) ? manual : [], await loadManualCells(boardId));
   if ("error" in built) return { error: built.error };
-  const lines = [...auto.lines, ...built.lines];
+  const appended = buildAdditionLines(Array.isArray(additions) ? additions : [], await loadApprovedCells(boardId));
+  if ("error" in appended) return { error: appended.error };
+  const lines = [...auto.lines, ...built.lines, ...appended.lines];
   if (lines.length === 0) return { error: "目前沒有需要申請的內容:NRE 報價、人力表與 BOM 的估算都已經核准了" };
   const total = budgetLinesTotal(lines);
   const defs = await loadDefaultDefs();
@@ -264,7 +252,7 @@ export async function submitExpenseBudgetRequest(boardId: string, note: string, 
           },
           select: { id: true, number: true, boardId: true, lines: true },
         });
-        if (status === "APPROVED") await applyBudget(tx, row, session.userId);
+        if (status === "APPROVED") await applyBudgetRequest(tx, row, session.userId);
         return { id: row.id, number: row.number };
       },
       { timeout: 30_000 }
@@ -316,7 +304,7 @@ export async function decideExpenseBudgetRequest(id: string, decision: "APPROVED
         }
         const next = req.steps.find((s) => s.order > step.order && s.decision === null);
         if (!next) {
-          await applyBudget(tx, req, session.userId);
+          await applyBudgetRequest(tx, req, session.userId);
           await tx.expenseBudgetRequest.update({ where: { id }, data: { status: "APPROVED", decidedAt: new Date() } });
           return { req: info, done: "APPROVED" as const };
         }

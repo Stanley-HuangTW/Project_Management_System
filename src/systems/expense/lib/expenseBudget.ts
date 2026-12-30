@@ -4,12 +4,15 @@
  *
  * 每一列:來源、階段、類別、說明、金額(現在的)、previous(之前已經核准的),申請的增減 = 金額 − previous。
  * 增減是 0 的列不列。NRE 列只有金額改了或還沒帶入的才列;人力 / BOM 估算列是估算跟已核準的不一樣才列。
+ *
+ * 追加預算(ADDITION 列):專案開始時沒考慮到、或原本的金額不夠,由 PMD / Project Leader 填「要增加的金額」與原因,
+ * 核准後加到那一階段那一類的核准預算上。追加是疊在估算 / 報價之上的另一層,重新帶入估算不會把它蓋掉。
  */
 import { NRE_COST_CATEGORY, NRE_LABELS, type NreCategoryKey } from "@/lib/nre";
 import { PLAN_NOTE } from "@/lib/budgetApproval";
 import type { CostCategory } from "@prisma/client";
 
-export type BudgetLineSource = "NRE" | "LABOUR" | "MATERIAL" | "MANUAL";
+export type BudgetLineSource = "NRE" | "LABOUR" | "MATERIAL" | "MANUAL" | "ADDITION";
 
 /** 預算申請單可以手動設定的類別:NRE、人力表、BOM 都沒有的「出差費用」與「物料設備-測試」。 */
 export const MANUAL_BUDGET_CATEGORIES = ["TRAVEL", "OTHER"] as const;
@@ -63,6 +66,98 @@ export function buildManualLines(inputs: ManualInput[], cells: ManualCell[]): { 
   return { lines };
 }
 
+/** 追加預算可以選的類別(不含人力:人力一律由人力表預估)。 */
+export const ADDITION_CATEGORIES = [
+  { category: "MATERIAL", label: "I01 樣機製作" },
+  { category: "OTHER", label: "I02 物料設備-測試" },
+  { category: "TOOLING", label: "I03 模具與治具" },
+  { category: "OUTSOURCING", label: "I04 委外設計" },
+  { category: "CERTIFICATION", label: "I04 委外認證" },
+  { category: "TRAVEL", label: "I05 出差費用" },
+] as const;
+export type AdditionCategory = (typeof ADDITION_CATEGORIES)[number]["category"];
+export const MAX_ADDITIONS = 50;
+
+/** 某階段某類別目前的核准預算(追加用)。 */
+export type ApprovedCell = { phaseId: string; phaseName: string; category: AdditionCategory; current: number };
+/** 申請人填的一列追加:amount = 要增加的金額。 */
+export type AdditionInput = { phaseId: string; category: string; name: string; amount: number; reason: string };
+
+/**
+ * 把追加的輸入變成預算申請單的列。階段要在這個專案、類別不能是人力、項目名稱與原因必填、金額是正整數。
+ * 同一階段同一類填了好幾列時,「原核准」往下累加(第二列的原核准 = 第一列追加後)。
+ */
+export function buildAdditionLines(inputs: AdditionInput[], cells: ApprovedCell[]): { lines: BudgetLine[] } | { error: string } {
+  if (inputs.length > MAX_ADDITIONS) return { error: `一張單最多追加 ${MAX_ADDITIONS} 列` };
+  const lines: BudgetLine[] = [];
+  const added = new Map<string, number>();
+  for (const [index, i] of inputs.entries()) {
+    const where = `追加第 ${index + 1} 列`;
+    const cell = cells.find((c) => c.phaseId === i.phaseId && c.category === i.category);
+    if (!cell) return { error: `${where}:請選階段與類別(人力請改人力表,不能在這裡追加)` };
+    const name = String(i.name ?? "").trim().slice(0, 200);
+    const reason = String(i.reason ?? "").trim().slice(0, 500);
+    if (!name) return { error: `${where}:要填項目名稱` };
+    if (!reason) return { error: `${where}:要填追加的原因,簽核的人才知道為什麼要加` };
+    if (!Number.isInteger(i.amount) || i.amount <= 0 || i.amount > 1_000_000_000) return { error: `${where}:追加金額要是大於 0 的整數(台幣,元)` };
+    const key = `${cell.phaseId}|${cell.category}`;
+    const before = cell.current + (added.get(key) ?? 0);
+    added.set(key, (added.get(key) ?? 0) + i.amount);
+    lines.push({
+      source: "ADDITION",
+      nreLineId: null,
+      phaseId: cell.phaseId,
+      phaseName: cell.phaseName,
+      label: ADDITION_CATEGORIES.find((c) => c.category === cell.category)!.label,
+      description: name,
+      vendor: null,
+      amount: i.amount,
+      previous: 0,
+      category: cell.category,
+      reason,
+      cellBefore: before,
+    });
+  }
+  return { lines };
+}
+
+/** 某一格(階段 × 類別)累計追加了多少。 */
+export type CellAmount = { phaseId: string; category: string; amount: number };
+
+/** 從已核准的預算申請單加總出每一格的追加金額。 */
+export function additionsFromRequests(requests: { lines: unknown }[]): CellAmount[] {
+  const sums = new Map<string, CellAmount>();
+  for (const l of requests.flatMap((r) => normalizeBudgetLines(r.lines))) {
+    if (l.source !== "ADDITION") continue;
+    const key = `${l.phaseId}|${l.category}`;
+    const sum = sums.get(key);
+    if (sum) sum.amount += l.amount;
+    else sums.set(key, { phaseId: l.phaseId, category: l.category!, amount: l.amount });
+  }
+  return [...sums.values()];
+}
+
+/**
+ * 重新帶入估算 / 報價之前,要先從各格暫時拿掉的追加金額(帶完再加回去)。
+ * 最多拿掉那一格現有的金額:預算頁被手動改少、或清掉的,不把追加又生出來。
+ */
+export function additionLayer(budgets: CellAmount[], additions: CellAmount[]): CellAmount[] {
+  return additions.flatMap((a) => {
+    const budget = budgets.find((b) => b.phaseId === a.phaseId && b.category === a.category);
+    const amount = Math.min(a.amount, Math.max(0, budget?.amount ?? 0));
+    return amount > 0 ? [{ phaseId: a.phaseId, category: a.category, amount }] : [];
+  });
+}
+
+/** 超支的地方「申請追加預算」的連結:帶專案、階段、類別與差額到預算申請頁(到那邊還可以改)。 */
+export function additionHref(boardId: string, prefill: { phaseId: string | null; category: string; amount: number }): string {
+  const q = new URLSearchParams({ boardId });
+  if (prefill.phaseId) q.set("addPhase", prefill.phaseId);
+  q.set("addCategory", prefill.category);
+  if (prefill.amount > 0) q.set("addAmount", String(prefill.amount));
+  return `/expense/budget/new?${q}#addition`;
+}
+
 export type BudgetLine = {
   source: BudgetLineSource;
   /** NRE 列的報價 id;估算列是 null。 */
@@ -82,6 +177,10 @@ export type BudgetLine = {
   subject?: string;
   /** 人力那一列底下的明細:這個階段各單位的人月與費用(給簽核的人看,金額加起來等於這一列的金額)。 */
   details?: { label: string; personMonths: number; amount: number }[];
+  /** 追加列:費用類別、原因、送出時這一格的原核准金額。 */
+  category?: AdditionCategory;
+  reason?: string;
+  cellBefore?: number;
 };
 
 /** 人力表算出來的「階段 × 單位」人月與金額(專案管理系統的 labourBreakdownForBoard)。 */
@@ -96,6 +195,8 @@ export type BudgetBuildInput = {
   budgets: { phaseId: string; category: string; amount: number; note: string | null }[];
   /** 人力表各階段各單位的人月與金額:有給,人力估算那一列就附上明細。 */
   labourBreakdown?: LabourBreakdownInput;
+  /** 之前核准過的追加預算:估算的「之前已核准」要扣掉它。 */
+  additions?: CellAmount[];
 };
 
 /** NRE 報價單類別 → 費用申請的類別代碼。用 Record<string, string>:專案管理新增類別(EQUIPMENT、TRAVEL)前後的型別都能過。 */
@@ -142,7 +243,8 @@ export function buildBudgetLines(input: BudgetBuildInput): { lines: BudgetLine[]
       const name = phaseName.get(e.phaseId);
       if (!name) continue;
       const budget = input.budgets.find((b) => b.phaseId === e.phaseId && b.category === category);
-      const previous = budget && budget.note === PLAN_NOTE[category] ? Math.max(0, budget.amount - appliedNre(e.phaseId, category)) : 0;
+      const appended = input.additions?.find((a) => a.phaseId === e.phaseId && a.category === category)?.amount ?? 0;
+      const previous = budget && budget.note === PLAN_NOTE[category] ? Math.max(0, budget.amount - appliedNre(e.phaseId, category) - appended) : 0;
       if (e.amount === previous) continue;
       const details =
         source === "LABOUR" && input.labourBreakdown
@@ -164,7 +266,9 @@ export function normalizeBudgetLines(input: unknown): BudgetLine[] {
   for (const raw of input) {
     if (!raw || typeof raw !== "object") continue;
     const o = raw as Record<string, unknown>;
-    if ((o.source !== "NRE" && o.source !== "LABOUR" && o.source !== "MATERIAL" && o.source !== "MANUAL") || typeof o.phaseId !== "string" || typeof o.amount !== "number" || typeof o.previous !== "number") continue;
+    if ((o.source !== "NRE" && o.source !== "LABOUR" && o.source !== "MATERIAL" && o.source !== "MANUAL" && o.source !== "ADDITION") || typeof o.phaseId !== "string" || typeof o.amount !== "number" || typeof o.previous !== "number") continue;
+    const addition = ADDITION_CATEGORIES.find((c) => c.category === o.category);
+    if (o.source === "ADDITION" && !addition) continue;
     out.push({
       source: o.source,
       nreLineId: typeof o.nreLineId === "string" ? o.nreLineId : null,
@@ -185,6 +289,9 @@ export function normalizeBudgetLines(input: unknown): BudgetLine[] {
             }),
           }
         : {}),
+      ...(o.source === "ADDITION" && addition
+        ? { category: addition.category, reason: typeof o.reason === "string" ? o.reason : "", cellBefore: typeof o.cellBefore === "number" ? o.cellBefore : 0 }
+        : {}),
     });
   }
   return out;
@@ -197,8 +304,8 @@ const keyOf = (l: BudgetLine) => `${l.source}|${l.nreLineId ?? l.phaseId}`;
  * 不一樣就回說明,要申請人重新送出;一樣回 null。
  */
 export function budgetSnapshotProblem(snapshotAll: BudgetLine[], live: BudgetLine[]): string | null {
-  // 手動設定的列不在「現況」(自動列)裡,另外用 manualSnapshotProblem 比對。
-  const snapshot = snapshotAll.filter((l) => l.source !== "MANUAL");
+  // 手動設定與追加的列不在「現況」(自動列)裡:手動的另外用 manualSnapshotProblem 比對,追加是加上去的、不用比金額。
+  const snapshot = snapshotAll.filter((l) => l.source !== "MANUAL" && l.source !== "ADDITION");
   const a = new Map(snapshot.map((l) => [keyOf(l), l]));
   const b = new Map(live.map((l) => [keyOf(l), l]));
   for (const [k, l] of a) {
@@ -212,8 +319,11 @@ export function budgetSnapshotProblem(snapshotAll: BudgetLine[], live: BudgetLin
   return null;
 }
 
-/** 手動設定的列,核准時目前的核准預算還要跟送出時的「之前已核准」一樣,不一樣就請重新送出。 */
+/** 手動設定的列,核准時目前的核准預算還要跟送出時的「之前已核准」一樣,不一樣就請重新送出。追加列只要階段還在。 */
 export function manualSnapshotProblem(snapshot: BudgetLine[], cells: ManualCell[]): string | null {
+  for (const l of snapshot.filter((x) => x.source === "ADDITION")) {
+    if (!cells.some((c) => c.phaseId === l.phaseId)) return `追加的階段「${l.phaseName}」在送出之後被刪掉了,請申請人重新送出`;
+  }
   for (const l of snapshot.filter((x) => x.source === "MANUAL")) {
     const cell = cells.find((c) => c.phaseId === l.phaseId && c.category === manualCategoryOfLabel(l.label));
     if (!cell || cell.current !== l.previous) return `「${l.phaseName} · ${l.label}」的核准預算在送出之後變動了,請申請人重新送出`;
