@@ -509,7 +509,7 @@ function importPage(o){
   var C = '40px 1fr 1fr 100px';
   var prev = '';
   if (o.preview){
-    prev = '<div class="cd pad" id="prev" style="margin-top:8px"><div><b>parts-1230.xlsx</b>:共 5 列有資料 → <span class="note-ok">新增 2</span> <span style="color:#1d4ed8">更新 0</span> <span class="dim">略過 1</span> <span class="note-bad" id="errn">錯誤 2</span></div>' +
+    prev = '<div class="cd pad" id="impprev" style="margin-top:8px"><div><b>parts-1230.xlsx</b>:共 5 列有資料 → <span class="note-ok">新增 2</span> <span style="color:#1d4ed8">更新 0</span> <span class="dim">略過 1</span> <span class="note-bad" id="errn">錯誤 2</span></div>' +
       '<div class="grid" style="margin:6px 0">' + trow(C, ['列','料號','品名','動作'], {h:true}) +
       trow(C, ['2','MTR-BLDC-24','無刷馬達 24V 100W','新增']) + trow(C, ['3','SW-TACT-6','輕觸開關 6mm','新增']) + trow(C, ['4','R-0603-10K','電阻 10KΩ 1% 0603','略過(已存在)']) + '</div>' +
       '<div id="errs" style="font-size:11.5px"><div class="note-bad" style="margin-bottom:2px"><b>有問題的列(不會匯入)</b> <span style="color:#1d4ed8;font-weight:400">下載錯誤明細</span></div>' +
@@ -780,7 +780,7 @@ step(1, 'Excel 匯入:先預覽,不會寫入', '一次建很多料號用「Excel
     e(300, function(){ hl('#filec', 4); mv('#filec'); });
     e(1500, function(){ hl(); mv('#prevbtn'); });
     e(2300, function(){ click(); setMain(importPage({file:true, preview:true})); });
-    e(3300, function(){ hl('#prev', 3); mv('#errn'); });
+    e(3300, function(){ hl('#impprev', 3); mv('#errn'); });
     e(5000, function(){ hl('#errs', 3); say('#errs', '有錯的列逐列寫出第幾列、什麼原因;廠商要先在「廠商」頁建立', 'up'); });
   });
 step(1, '確認匯入:有錯的列不寫入,其餘照匯', '沒問題就按「確認匯入」。有錯誤的列不會寫入,其餘照匯,整批一起成功或失敗。系統已有的料號可選「略過」(預設)或「更新」(檔案裡空白的格子不會蓋掉原本的值);檔案內重複的料號只採用第一次出現的那一列。', 7000,
