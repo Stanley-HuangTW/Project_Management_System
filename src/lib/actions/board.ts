@@ -49,6 +49,8 @@ export async function createBoard(name: string) {
     data: {
       name: trimmed,
       ownerId: session.userId,
+      // 新看板預設限制存取:要給誰看由擁有者在「看板分享設定」決定。
+      visibility: "RESTRICTED",
       levelColors: settings.levelColors,
       ganttDurationMode: settings.ganttDurationMode,
       ganttOverdueColor: settings.ganttOverdueColor,
