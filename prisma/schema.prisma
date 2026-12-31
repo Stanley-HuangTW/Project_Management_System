@@ -759,6 +759,8 @@ model TodoItem {
   note      String?
   /// 備註:可以有很多筆,每筆有自己的更新時間。
   noteEntries TodoNoteEntry[]
+  /// 切成完成時填的專案工時。
+  timeEntries TimeEntry[]
 
   @@index([itemId])
   @@index([dueDate])
@@ -1607,6 +1609,8 @@ model RiskTodo {
   note      String?
   /// 備註:可以有很多筆,每筆有自己的更新時間。
   noteEntries TodoNoteEntry[]
+  /// 切成完成時填的工時(對應專案,連到這筆風險 / 議題)。
+  timeEntries ActivityTimeEntry[]
 
   @@index([riskId])
   @@index([dueDate])
@@ -1769,6 +1773,9 @@ model TimeEntry {
   /// 從工作項預估匯入時,當初的預估時數(hours 是實際時數,可以再改)。null = 不是從預估匯入的。
   estimateHours Decimal?      @db.Decimal(6, 2)
   note         String?
+  /// 是哪一個待辦事項切成完成時填的。null = 直接登記在工作項上。
+  todoItemId   String?
+  todoItem     TodoItem?      @relation(fields: [todoItemId], references: [id], onDelete: SetNull)
   /// 一天中的開始時間(從 00:00 起算的分鐘數),行事曆畫面用來排位置。null = 沒排時間。
   startMinute  Int?
   /// 用「重複」一次建立的一批工時共用的識別;可以一次刪掉某一筆之後的整批。
@@ -1781,6 +1788,7 @@ model TimeEntry {
   createdAt    DateTime       @default(now())
 
   @@index([itemId])
+  @@index([todoItemId])
   @@index([userId, date])
   @@index([status])
   @@index([seriesId])
@@ -1822,6 +1830,9 @@ model ActivityTimeEntry {
   categoryId  String
   category    TimeCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   note        String?
+  /// 是哪一個風險 / 議題的待辦事項切成完成時填的。
+  riskTodoId  String?
+  riskTodo    RiskTodo?    @relation(fields: [riskTodoId], references: [id], onDelete: SetNull)
   /// 一天中的開始時間(從 00:00 起算的分鐘數),行事曆畫面用來排位置。null = 沒排時間。
   startMinute Int?
   /// 從外部日曆匯入的識別(「gcal:」+ Google 行程 id)。同一個人同一個行程只會有一筆,重複匯入就是更新。
@@ -1844,6 +1855,7 @@ model ActivityTimeEntry {
   createdAt   DateTime     @default(now())
 
   @@index([issueCaseId])
+  @@index([riskTodoId])
   @@unique([userId, externalId])
   @@index([seriesId])
   @@index([userId, date])

@@ -9,6 +9,7 @@ import { hasApprovalRole } from "@/shared/actions/approval";
 import { applyStoredOrder } from "@/lib/sidebarOrder";
 import { BoardAdminActionsProvider } from "@/components/board/BoardAdminActions";
 import { DialogProvider } from "@/shared/components/ui/DialogProvider";
+import { CompletionTimeProvider } from "@/components/board/CompletionTimeProvider";
 import { ImpersonationBanner } from "@/shared/components/sidebar/ImpersonationBanner";
 import { ChatProvider } from "@/components/chat/ChatProvider";
 import { getUnreadTotal } from "@/lib/chatServer";
@@ -71,6 +72,7 @@ export default async function DashboardLayout({
     <DialogProvider>
     <ThemeSync serverTheme={parseUiPrefs(currentUser?.uiPrefs).theme ?? null} impersonating={!!session.impersonatorId} />
     <ChatProvider enabled={chatEnabled} initialUnread={chatUnread}>
+    <CompletionTimeProvider>
     <BoardAdminActionsProvider>
       <div className="flex h-screen w-full flex-col">
       {session.impersonatorId && (
@@ -100,6 +102,7 @@ export default async function DashboardLayout({
       </div>
       </div>
     </BoardAdminActionsProvider>
+    </CompletionTimeProvider>
     </ChatProvider>
     </DialogProvider>
   );

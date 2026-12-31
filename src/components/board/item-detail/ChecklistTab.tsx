@@ -18,6 +18,7 @@ import { AssigneeSelect, reasonText, useAssignableUsers, useSuggestedAssignee } 
 import { TodoNotes } from "../TodoNotes";
 import { TodoTitle } from "../TodoTitle";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { useCompletionTime } from "../CompletionTimeProvider";
 import { SortableList } from "@/components/ui/SortableList";
 import { describeDeadline, formatDueShort, taipeiClock, type DeadlineTone } from "@/lib/todoDeadline";
 import { shortWithWeekday, withWeekday } from "@/shared/lib/weekdayLabel";
@@ -40,6 +41,7 @@ export function ChecklistTab({ boardId, itemId, onStats }: { boardId: string; it
   }, [todos, loading]);
   const [text, setText] = useState("");
   const { notify } = useDialogs();
+  const askTime = useCompletionTime();
   // 這個待辦事項的新增與完成要不要彙整進週報——預設要;新增之後下一個又回到預設。
   const [inWeekly, setInWeekly] = useState(true);
   // 新增時選填的期限;正在改期限的那一筆。
@@ -113,7 +115,11 @@ export function ChecklistTab({ boardId, itemId, onStats }: { boardId: string; it
   }
 
   async function handleToggle(todoId: string, done: boolean) {
+    // 切成完成要先填工時;取消就不完成。
+    const commit = done ? await askTime({ kind: "itemTodo", itemId, todoId }) : null;
+    if (done && !commit) return;
     await toggleTodoItem(boardId, itemId, todoId, done);
+    await commit?.();
     await refresh();
   }
 

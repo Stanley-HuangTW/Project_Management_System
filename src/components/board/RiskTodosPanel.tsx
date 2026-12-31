@@ -18,6 +18,7 @@ import { AssigneeSelect, reasonText, useAssignableUsers, useSuggestedAssignee } 
 import { TodoNotes } from "./TodoNotes";
 import { TodoTitle } from "./TodoTitle";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { useCompletionTime } from "./CompletionTimeProvider";
 import { SortableList } from "@/components/ui/SortableList";
 import { describeDeadline, formatDueShort, taipeiClock, type DeadlineTone } from "@/lib/todoDeadline";
 import { shortWithWeekday, withWeekday } from "@/shared/lib/weekdayLabel";
@@ -41,6 +42,7 @@ export function RiskTodosPanel({ boardId, riskId, onStats }: { boardId: string; 
   const [dueText, setDueText] = useState("");
   const [editingDueId, setEditingDueId] = useState<string | null>(null);
   const { notify } = useDialogs();
+  const askTime = useCompletionTime();
   // 台北的今天——期限是台北的日曆日,「逾期」「明天到期」都跟它比。
   const today = taipeiClock(new Date()).date;
   // 處理者:新增時預設是這一筆的負責人(文字裡 @ 了誰就是誰),可以改。
@@ -110,8 +112,12 @@ export function RiskTodosPanel({ boardId, riskId, onStats }: { boardId: string; 
   }
 
   async function handleToggle(todoId: string, done: boolean) {
+    // 切成完成要先填工時;取消就不完成。
+    const commit = done ? await askTime({ kind: "riskTodo", todoId }) : null;
+    if (done && !commit) return;
     const result = await toggleRiskTodo(todoId, done);
     if (result.error) await notify(result.error, { title: "無法更改" });
+    else await commit?.();
     await refresh();
   }
 
