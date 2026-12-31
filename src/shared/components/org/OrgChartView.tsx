@@ -593,9 +593,10 @@ function NodePanel({
             <ul className="space-y-1">
               {[...members].sort((a, b) => Number(!!a.suspended) - Number(!!b.suspended)).map((m) => (
                 <li key={m.id} data-org-member={m.id} className={`flex items-center gap-1.5 ${m.suspended ? "text-neutral-400 dark:text-neutral-500" : ""}`}>
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className="min-w-0 flex-1 break-words">
                     {m.name}
                     {m.id === node.headId && <span className="ml-1 text-[10px] text-blue-600 dark:text-blue-300">主管</span>}
+                    <UnitTag code={m.discipline} units={units} expected={unitCodesFromOrg(nodes, node.id).length > 0} />
                     <span className="ml-1 text-[10px] text-neutral-400 dark:text-neutral-500">
                       直屬:{m.supervisorId ? (personById.get(m.supervisorId)?.name ?? "?") : "—"}
                     </span>
@@ -615,9 +616,10 @@ function NodePanel({
               ))}
               {head && head.orgNodeId !== node.id && (
                 <li data-org-concurrent-member className="flex items-center gap-1.5">
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className="min-w-0 flex-1 break-words">
                     {head.name}
                     <span className="ml-1 text-[10px] text-amber-600 dark:text-amber-400">兼任主管</span>
+                    <UnitTag code={head.discipline} units={units} />
                     <span className="ml-1 text-[10px] text-neutral-400 dark:text-neutral-500">所屬:{homeName(head, nodeById)}</span>
                   </span>
                 </li>
@@ -679,6 +681,23 @@ function NodePanel({
         )}
       </div>
     </PanelCard>
+  );
+}
+
+/** 成員名字旁的所屬單位(系統設定「公司組織單位」的顯示名稱)。expected = 這個部門有對應單位,沒選的要標出來。 */
+function UnitTag({ code, units, expected = false }: { code: string | null; units: OrgUnit[]; expected?: boolean }) {
+  if (code) {
+    return (
+      <span data-org-member-unit className="ml-1 rounded bg-neutral-100 px-1 text-[10px] text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+        {unitLabel(units, code)}
+      </span>
+    );
+  }
+  if (!expected) return null;
+  return (
+    <span data-org-member-unit title="到「使用者管理」選他的所屬單位" className="ml-1 text-[10px] text-amber-600 dark:text-amber-400">
+      單位未設
+    </span>
   );
 }
 
