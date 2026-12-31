@@ -664,6 +664,9 @@ export function BoardRisks({
                                   期限 {withWeekday(t.dueDate)}
                                 </span>
                               )}
+                              <span data-todo-created className="shrink-0 text-[11px] text-neutral-400 dark:text-neutral-500">
+                                建立 {localeDateTimeWithWeekday(t.createdAt)}
+                              </span>
                             </li>
                           ))}
                         </ul>

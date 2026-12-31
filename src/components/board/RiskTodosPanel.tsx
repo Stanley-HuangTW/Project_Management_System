@@ -1,6 +1,7 @@
 "use client";
 
 import { TodoDoneStamp } from "./TodoDoneStamp";
+import { localeDateTimeWithWeekday } from "@/shared/lib/weekdayLabel";
 import { useEffect, useState } from "react";
 import { CalendarPlus, GripVertical, Plus, Trash2, X } from "lucide-react";
 import {
@@ -157,6 +158,9 @@ export function RiskTodosPanel({ boardId, riskId, onStats }: { boardId: string; 
             <input type="checkbox" checked={t.done} onChange={(e) => void handleToggle(t.id, e.target.checked)} className="shrink-0" />
             <div className="min-w-0">
               <TodoTitle todoId={t.id} value={t.text} done={t.done} onSave={(next) => changeTitle(t.id, next)} />
+              <p data-todo-created className="text-[10px] text-neutral-400 dark:text-neutral-500">
+                建立・{localeDateTimeWithWeekday(t.createdAt)}
+              </p>
               <TodoDoneStamp done={t.done} doneAt={t.doneAt} doneByName={t.doneByName} />
             </div>
             <AssigneeSelect value={t.assigneeId ?? ""} users={users} onChange={(v) => void changeAssignee(t.id, v)} data-todo-assignee={t.id} />
