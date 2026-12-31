@@ -10,13 +10,18 @@ export function categoryRowLabel(category: CostCategory): string {
   return CATEGORY_ROWS.find((r) => r.categories.includes(category))?.label ?? category;
 }
 
-/** 同一個 group 的列排在一起,組的先後照第一次出現。 */
-export function keepGroupsTogether<T extends { group: string | null }>(rows: T[]): T[] {
+/**
+ * 同一個 group 的列排在一起,組的先後照第一次出現。
+ * 沒分組、名稱就是某一組(階段)名稱的列(那個階段只有手填的核准預算)併進那一組,名稱改寫它的來源。
+ */
+export function keepGroupsTogether<T extends { group: string | null; label: string; detail: string | null }>(rows: T[]): T[] {
+  const groups = new Set(rows.map((r) => r.group));
+  const folded = rows.map((r) => (r.group === null && groups.has(r.label) ? { ...r, group: r.label, label: r.detail ?? r.label, detail: null } : r));
   const first = new Map<string | null, number>();
-  rows.forEach((r, i) => {
+  folded.forEach((r, i) => {
     if (!first.has(r.group)) first.set(r.group, i);
   });
-  return [...rows].sort((a, b) => first.get(a.group)! - first.get(b.group)!);
+  return [...folded].sort((a, b) => first.get(a.group)! - first.get(b.group)!);
 }
 
 /**
