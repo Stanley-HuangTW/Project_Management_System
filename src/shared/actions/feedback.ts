@@ -6,8 +6,9 @@ import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { UserError } from "@/shared/lib/userError";
 import { logAudit } from "@/shared/lib/activityLog";
-import { FEEDBACK_DAILY_LIMIT, feedbackSystemOf, normalizeFeedback, normalizeFeedbackSystem, type FeedbackCsvRow, type FeedbackInput } from "@/shared/lib/feedback";
+import { checkFeedbackFiles, FEEDBACK_DAILY_LIMIT, feedbackSystemOf, normalizeFeedback, normalizeFeedbackSystem, type FeedbackCsvRow, type FeedbackInput } from "@/shared/lib/feedback";
 import { normalizeContext } from "@/shared/lib/feedbackContext";
+import { removeFeedbackFiles, writeFeedbackFile } from "@/shared/lib/feedbackFilesServer";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOTE_MAX = 1000;
@@ -27,19 +28,23 @@ async function requireAdmin() {
  *
  * 管理者代操作別人的帳號時不能送:回報會變成被代操作的人寫的。
  */
-export async function submitFeedback(input: Partial<FeedbackInput>): Promise<{ error?: string }> {
+export async function submitFeedback(input: Partial<FeedbackInput>, attachments?: FormData): Promise<{ error?: string }> {
   const session = await requireSession();
   if (session.impersonatorId) return { error: "你正在代操作別人的帳號,不能送出回報(會變成對方寫的)。" };
 
   const checked = normalizeFeedback(input);
   if ("error" in checked) return { error: checked.error };
 
+  const files = (attachments?.getAll("files") ?? []).filter((f): f is File => f instanceof File);
+  const fileError = checkFeedbackFiles(files);
+  if (fileError) return { error: fileError };
+
   const sentToday = await prisma.userFeedback.count({
     where: { userId: session.userId, createdAt: { gte: new Date(Date.now() - DAY_MS) } },
   });
   if (sentToday >= FEEDBACK_DAILY_LIMIT) return { error: `今天已經送了 ${sentToday} 則了(一天最多 ${FEEDBACK_DAILY_LIMIT} 則),請明天再送,或直接跟管理者說。` };
 
-  await prisma.userFeedback.create({
+  const created = await prisma.userFeedback.create({
     data: {
       ...checked.value,
       context: checked.value.context as Prisma.InputJsonValue | undefined,
@@ -50,16 +55,32 @@ export async function submitFeedback(input: Partial<FeedbackInput>): Promise<{ e
       system: feedbackSystemOf(checked.value.path),
     },
   });
+  if (files.length > 0) {
+    try {
+      const stored = [];
+      for (const file of files) stored.push(await writeFeedbackFile(created.id, file));
+      await prisma.feedbackAttachment.createMany({ data: stored.map((f) => ({ ...f, feedbackId: created.id })) });
+    } catch {
+      // 附件沒存成功就整則不收,請對方重送——只留下文字會讓管理者以為他沒附。
+      await removeFeedbackFiles(created.id);
+      await prisma.userFeedback.delete({ where: { id: created.id } });
+      return { error: "附件存不起來,這則回報沒有送出,請稍後再試" };
+    }
+  }
   revalidatePath("/feedback");
   return {};
 }
 
-export type FeedbackRow = FeedbackCsvRow & { id: string };
+export type FeedbackRow = Omit<FeedbackCsvRow, "attachments"> & { id: string; attachments: { id: string; fileName: string; size: number }[] };
 
 /** 管理者頁:所有回報,新的在前(最多 500 則)。 */
 export async function listFeedback(): Promise<FeedbackRow[]> {
   await requireAdmin();
-  const rows = await prisma.userFeedback.findMany({ orderBy: { createdAt: "desc" }, take: 500 });
+  const rows = await prisma.userFeedback.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 500,
+    include: { attachments: { orderBy: { createdAt: "asc" }, select: { id: true, fileName: true, size: true } } },
+  });
   return rows.map((r) => ({
     id: r.id,
     createdAt: taipei(r.createdAt),
@@ -76,6 +97,7 @@ export async function listFeedback(): Promise<FeedbackRow[]> {
     resolvedByName: r.resolvedByName,
     // 讀出來也再檢查一次:資料庫裡的 JSON 不保證是現在這個形狀。
     context: normalizeContext(r.context),
+    attachments: r.attachments,
   }));
 }
 

@@ -102,7 +102,7 @@ describe("feedbackCsv", () => {
 
   it("has a header and one line per report", () => {
     const lines = feedbackCsv([row, { ...row, userName: "王主管" }]).split("\r\n");
-    expect(lines[0]).toBe('"送出時間","回報人","Email","系統","畫面","網址","手冊章節","內容","狀態","處理說明","處理時間","處理人","選取的元素","selector"');
+    expect(lines[0]).toBe('"送出時間","回報人","Email","系統","畫面","網址","手冊章節","內容","狀態","處理說明","處理時間","處理人","選取的元素","selector","附件"');
     // 表頭 + 兩列;內容裡的換行是 LF,不會被當成列的結尾(CRLF)。
     expect(lines).toHaveLength(3);
   });

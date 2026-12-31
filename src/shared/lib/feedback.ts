@@ -1,4 +1,5 @@
 import { normalizeContext, elementSummary, type FeedbackContext } from "./feedbackContext";
+import { formatFileSize } from "./bomFiles";
 
 /**
  * 使用者問題回報:送出的內容怎麼檢查、管理者頁的 CSV 怎麼排。純函式,不碰資料庫。
@@ -7,6 +8,21 @@ import { normalizeContext, elementSummary, type FeedbackContext } from "./feedba
 export const FEEDBACK_MAX_LENGTH = 2000;
 /** 一個人一天最多送幾則(擋手滑連按與灌水,不是限制正常使用)。 */
 export const FEEDBACK_DAILY_LIMIT = 20;
+/** 一則回報的附件上限。總量要小於上傳請求的上限(next.config.ts 的 100 MB)。 */
+export const FEEDBACK_MAX_FILES = 5;
+export const FEEDBACK_MAX_FILE_SIZE = 20 * 1024 * 1024;
+export const FEEDBACK_MAX_TOTAL_SIZE = 50 * 1024 * 1024;
+
+/** 附件合不合規定;null = 可以。畫面與伺服器共用。 */
+export function checkFeedbackFiles(files: { name: string; size: number }[]): string | null {
+  if (files.length > FEEDBACK_MAX_FILES) return `最多附加 ${FEEDBACK_MAX_FILES} 個檔案`;
+  const empty = files.find((f) => f.size <= 0);
+  if (empty) return `「${empty.name}」是空的檔案`;
+  const big = files.find((f) => f.size > FEEDBACK_MAX_FILE_SIZE);
+  if (big) return `「${big.name}」有 ${formatFileSize(big.size)},單一檔案上限 ${formatFileSize(FEEDBACK_MAX_FILE_SIZE)}`;
+  if (files.reduce((sum, f) => sum + f.size, 0) > FEEDBACK_MAX_TOTAL_SIZE) return `附件合計超過 ${formatFileSize(FEEDBACK_MAX_TOTAL_SIZE)}`;
+  return null;
+}
 
 /** 回報是從哪個系統送的。PM 專案管理系統、ISSUES ISSUE TRACKER、MATERIALS 物料採購系統、ENTRY 登入後的選系統頁 / 無權限頁。 */
 export type FeedbackSystem = "PM" | "ISSUES" | "MATERIALS" | "ENTRY";
@@ -83,6 +99,7 @@ export type FeedbackCsvRow = {
   resolvedByName: string | null;
   /** 選取的元素(簡短名稱)與它的 selector;沒選元素是 null。 */
   context: FeedbackContext | null;
+  attachments?: { fileName: string }[];
 };
 
 const csvCell = (value: string): string => `"${value.replace(/"/g, '""')}"`;
@@ -91,7 +108,7 @@ export const FEEDBACK_STATUS_LABELS = { OPEN: "未處理", RESOLVED: "已處理"
 
 /** 回報清單轉成 CSV(逗號分隔,每格用雙引號包起來,內容裡的雙引號與換行都保留)。給 Excel 開要在前面加 BOM,由下載的那一端加。 */
 export function feedbackCsv(rows: FeedbackCsvRow[]): string {
-  const header = ["送出時間", "回報人", "Email", "系統", "畫面", "網址", "手冊章節", "內容", "狀態", "處理說明", "處理時間", "處理人", "選取的元素", "selector"];
+  const header = ["送出時間", "回報人", "Email", "系統", "畫面", "網址", "手冊章節", "內容", "狀態", "處理說明", "處理時間", "處理人", "選取的元素", "selector", "附件"];
   const lines = rows.map((r) =>
     [
       r.createdAt,
@@ -108,6 +125,7 @@ export function feedbackCsv(rows: FeedbackCsvRow[]): string {
       r.resolvedByName ?? "",
       elementSummary(r.context) ?? "",
       r.context?.element?.selector ?? "",
+      (r.attachments ?? []).map((a) => a.fileName).join("、"),
     ]
       .map(csvCell)
       .join(",")

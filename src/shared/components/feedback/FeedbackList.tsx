@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, Check, Copy, Download, ExternalLink } from "lucide-react";
+import { BookOpen, Check, Copy, Download, ExternalLink, Paperclip } from "lucide-react";
+import { formatFileSize } from "@/shared/lib/bomFiles";
 import { setFeedbackStatus, type FeedbackRow } from "@/shared/actions/feedback";
 import { FEEDBACK_STATUS_LABELS, FEEDBACK_SYSTEM_LABELS, feedbackCsv, type FeedbackSystem } from "@/shared/lib/feedback";
 import { debugPrompt, elementSummary } from "@/shared/lib/feedbackContext";
@@ -161,6 +162,24 @@ export function FeedbackList({ rows }: { rows: FeedbackRow[] }) {
               <p className="mt-2 whitespace-pre-wrap break-words text-sm text-neutral-800 dark:text-neutral-100">
                 <LinkifiedText text={r.message} />
               </p>
+
+              {r.attachments.length > 0 && (
+                <ul data-feedback-attachments className="mt-2 flex flex-wrap gap-2 text-xs">
+                  {r.attachments.map((a) => (
+                    <li key={a.id}>
+                      <a
+                        href={`/api/feedback-attachments/${a.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-neutral-200 px-2 py-1 text-blue-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-blue-300 dark:hover:bg-neutral-800"
+                      >
+                        <Paperclip size={11} /> {a.fileName}
+                        <span className="text-neutral-400 dark:text-neutral-500">{formatFileSize(a.size)}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
               {r.context?.element && (
                 <details data-feedback-element className="mt-2 rounded-md bg-neutral-50 px-3 py-2 text-xs dark:bg-neutral-800">

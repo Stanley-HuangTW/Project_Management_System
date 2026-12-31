@@ -126,6 +126,7 @@ export type DebugPromptInput = {
   manualAnchor: string;
   message: string;
   context: FeedbackContext | null;
+  attachments?: { fileName: string }[];
 };
 
 const code = (value: string) => "`" + value.replace(/`/g, "'") + "`";
@@ -146,6 +147,11 @@ export function debugPrompt(r: DebugPromptInput): string {
   if (ctx?.userAgent) lines.push(`- 瀏覽器:${ctx.userAgent}`);
 
   lines.push("", "### 使用者說", "", r.message.trim());
+
+  const files = r.attachments ?? [];
+  if (files.length > 0) {
+    lines.push("", `### 附件(${files.length} 個,請回報的管理者從「使用者回報」頁下載後提供)`, "", ...files.map((f) => `- ${f.fileName}`));
+  }
 
   const el = ctx?.element;
   if (el) {

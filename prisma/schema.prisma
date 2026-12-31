@@ -2784,9 +2784,23 @@ model UserFeedback {
   resolvedAt   DateTime?
   resolvedByName String?
   createdAt    DateTime       @default(now())
+  attachments  FeedbackAttachment[]
 
   @@index([status, createdAt])
   @@index([userId])
+}
+
+/// 使用者回報的附件。檔案在 public/uploads/feedback/<回報>/ 底下,只有管理者能經 /api/feedback-attachments/<id> 下載。
+model FeedbackAttachment {
+  id         String       @id @default(cuid())
+  feedbackId String
+  feedback   UserFeedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  fileName   String
+  url        String
+  size       Int
+  createdAt  DateTime     @default(now())
+
+  @@index([feedbackId])
 }
 
 

@@ -5,12 +5,13 @@ import { usePathname } from "next/navigation";
 import * as Popover from "@radix-ui/react-popover";
 import { BookOpen, CheckCircle2, Crosshair, HelpCircle, Search, Send } from "lucide-react";
 import { submitFeedback } from "@/shared/actions/feedback";
-import { FEEDBACK_MAX_LENGTH } from "@/shared/lib/feedback";
+import { checkFeedbackFiles, FEEDBACK_MAX_LENGTH } from "@/shared/lib/feedback";
 import { helpTopicFor, manualHref } from "@/shared/lib/helpTopics";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { useCurrentHelpHint } from "./helpHint";
 import { useSystemBase } from "./useSystemBase";
 import { startElementPicker, useElementPickerAvailable } from "./pickerState";
+import { FeedbackFilePicker, feedbackFilesForm } from "./FeedbackFilePicker";
 
 /**
  * 每個畫面右下角的「?」:不知道怎麼用就開使用手冊裡這個畫面對應的那一章(新分頁,不換掉手上的畫面);
@@ -22,6 +23,7 @@ export function HelpButton({ isAdmin, impersonating }: { isAdmin: boolean; imper
   const base = useSystemBase();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -40,12 +42,13 @@ export function HelpButton({ isAdmin, impersonating }: { isAdmin: boolean; imper
         path: `${window.location.pathname}${window.location.search}`,
         pageLabel: topic.label,
         manualAnchor: topic.anchor,
-      });
+      }, feedbackFilesForm(files));
       if (result.error) {
         setError(result.error);
         return;
       }
       setMessage("");
+      setFiles([]);
       setSent(true);
     } catch (err) {
       setError(actionErrorMessage(err, "送出失敗,請稍後再試"));
@@ -151,6 +154,7 @@ export function HelpButton({ isAdmin, impersonating }: { isAdmin: boolean; imper
                   data-help-message
                   className="w-full resize-none rounded-md border border-neutral-300 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-blue-500 disabled:opacity-60 dark:border-neutral-600"
                 />
+                <FeedbackFilePicker files={files} onChange={setFiles} disabled={busy || impersonating} />
                 {error && <p data-help-error className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
                 <div className="mt-1.5 flex items-center justify-between gap-2">
                   <span className="text-[11px] text-neutral-400 dark:text-neutral-500">
@@ -160,7 +164,7 @@ export function HelpButton({ isAdmin, impersonating }: { isAdmin: boolean; imper
                   <button
                     type="button"
                     onClick={() => void send()}
-                    disabled={busy || impersonating || !message.trim()}
+                    disabled={busy || impersonating || !message.trim() || checkFeedbackFiles(files) !== null}
                     data-help-send
                     className="flex shrink-0 items-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                   >

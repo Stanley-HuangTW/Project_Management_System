@@ -6,7 +6,8 @@ import { usePathname } from "next/navigation";
 import { BookOpen, CheckCircle2, Crosshair, Search, Send } from "lucide-react";
 import { Modal } from "@/shared/components/ui/Modal";
 import { submitFeedback } from "@/shared/actions/feedback";
-import { FEEDBACK_MAX_LENGTH } from "@/shared/lib/feedback";
+import { checkFeedbackFiles, FEEDBACK_MAX_LENGTH } from "@/shared/lib/feedback";
+import { FeedbackFilePicker, feedbackFilesForm } from "./FeedbackFilePicker";
 import type { FeedbackContext } from "@/shared/lib/feedbackContext";
 import { helpTopicFor, helpTopicForElement, manualHref, systemBaseOf, type HelpTopic } from "@/shared/lib/helpTopics";
 import { actionErrorMessage } from "@/shared/lib/userError";
@@ -58,6 +59,7 @@ export function ElementPicker({ isAdmin, impersonating }: { isAdmin: boolean; im
   const [picked, setPicked] = useState<Picked | null>(null);
   const [tab, setTab] = useState<"manual" | "report">("manual");
   const [message, setMessage] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -146,6 +148,7 @@ export function ElementPicker({ isAdmin, impersonating }: { isAdmin: boolean; im
       });
       setTab("manual");
       setMessage("");
+      setFiles([]);
       setError(null);
       setSent(false);
       stopElementPicker();
@@ -180,12 +183,13 @@ export function ElementPicker({ isAdmin, impersonating }: { isAdmin: boolean; im
         pageLabel: picked.pageTopic.label,
         manualAnchor: (picked.elementTopic ?? picked.pageTopic).anchor,
         context: picked.context,
-      });
+      }, feedbackFilesForm(files));
       if (result.error) {
         setError(result.error);
         return;
       }
       setMessage("");
+      setFiles([]);
       setSent(true);
     } catch (err) {
       setError(actionErrorMessage(err, "送出失敗,請稍後再試"));
@@ -326,6 +330,7 @@ export function ElementPicker({ isAdmin, impersonating }: { isAdmin: boolean; im
                   data-picker-message
                   className="w-full resize-none rounded-md border border-neutral-300 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-blue-500 disabled:opacity-60 dark:border-neutral-600"
                 />
+                <FeedbackFilePicker files={files} onChange={setFiles} disabled={busy || impersonating} />
                 {error && <p data-picker-error className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
                 <div className="mt-1.5 flex items-center justify-between gap-2">
                   <span className="text-[11px] text-neutral-400 dark:text-neutral-500">
@@ -335,7 +340,7 @@ export function ElementPicker({ isAdmin, impersonating }: { isAdmin: boolean; im
                   <button
                     type="button"
                     onClick={() => void send()}
-                    disabled={busy || impersonating || !message.trim()}
+                    disabled={busy || impersonating || !message.trim() || checkFeedbackFiles(files) !== null}
                     data-picker-send
                     className="flex shrink-0 items-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                   >

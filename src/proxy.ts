@@ -16,6 +16,11 @@ const PUBLIC_PATHS = [
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // 使用者回報的附件只給管理者(走 /api/feedback-attachments/<id>),不能直接用上傳路徑拿。
+  if (pathname.toLowerCase().startsWith("/uploads/feedback")) {
+    return new NextResponse(null, { status: 404 });
+  }
+
   if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
     return NextResponse.next();
   }
