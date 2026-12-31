@@ -19,7 +19,8 @@ import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
  * 風險 / 議題的待辦事項。跟工作項的待辦事項同一個樣子(見 todo.ts):
  * 看得到那個看板的人都能新增、勾完成、改期限、刪;到期前一天、當天、逾期後各提醒一次(todoReminderServer)。
  * 進度更新才限負責人、建立者與審核人;待辦事項是大家一起的清單,跟工作項一樣不設限。
- * 只有勾完成不一樣:指定了處理者的,限處理者本人(管理者可以代勾),見 riskTodoRules。
+ * 只有兩件事不一樣:指定了處理者的,勾完成限處理者本人(管理者可以代勾),見 riskTodoRules;
+ * 改處理者限這個看板的 PMD、Project Leader(與管理者)。
  */
 
 export type RiskTodoRow = {
@@ -40,6 +41,8 @@ export type RiskTodoRow = {
   canComplete: boolean;
   /** 目前這個人是協作單位的成員(可以直接填工時)。 */
   canLogTime: boolean;
+  /** 目前這個人能不能改處理者。 */
+  canReassign: boolean;
 };
 
 /** 這筆風險所在的看板要進得去;回傳看板與標題(寫紀錄用),找不到回 null。 */
@@ -51,6 +54,12 @@ async function accessibleRisk(riskId: string) {
   return { session, risk };
 }
 
+/** 改處理者的人:管理者,或這個看板任一分組的 PMD / Project Leader。 */
+async function canReassignOnBoard(session: { userId: string; role: string }, boardId: string): Promise<boolean> {
+  if (session.role === "ADMIN") return true;
+  return (await prisma.groupRoleAssignment.count({ where: { userId: session.userId, role: { in: ["TEAM_LEADER", "PMD"] }, group: { boardId } } })) > 0;
+}
+
 export async function listRiskTodos(riskId: string): Promise<RiskTodoRow[]> {
   const found = await accessibleRisk(riskId);
   if (!found) return [];
@@ -60,6 +69,7 @@ export async function listRiskTodos(riskId: string): Promise<RiskTodoRow[]> {
     include: { units: { orderBy: { unit: { order: "asc" } }, select: { unitCode: true } } },
   });
   const me = await prisma.user.findUnique({ where: { id: found.session.userId }, select: { discipline: true } });
+  const canReassign = await canReassignOnBoard(found.session, found.risk.boardId);
   const entries = await prisma.todoNoteEntry.findMany({ where: { riskTodoId: { in: rows.map((t) => t.id) } } });
   const notes = await noteRowsByTodo(entries);
   return rows.map((t) => {
@@ -77,6 +87,7 @@ export async function listRiskTodos(riskId: string): Promise<RiskTodoRow[]> {
       unitCodes,
       canComplete: canCompleteRiskTodo(t, found.session),
       canLogTime: isRiskTodoCollaborator(unitCodes, me?.discipline ?? null),
+      canReassign,
     };
   });
 }
@@ -194,6 +205,7 @@ export async function setRiskTodoAssignee(todoId: string, assigneeId: string | n
   const found = await accessibleRisk(todo.riskId);
   if (!found) return { error: "找不到這筆紀錄" };
   if (todo.assigneeId === assigneeId) return {};
+  if (!(await canReassignOnBoard(found.session, found.risk.boardId))) return { error: "只有 PMD 或 Project Leader 可以改處理者(管理者也可以)" };
   const label = assigneeId ? await assigneeName(assigneeId) : null;
   if (assigneeId && !label) return { error: "找不到這位處理者" };
 

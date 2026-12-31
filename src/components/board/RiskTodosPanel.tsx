@@ -225,7 +225,14 @@ export function RiskTodosPanel({ boardId, riskId, onStats }: { boardId: string; 
                 )}
               </div>
             </div>
-            <AssigneeSelect value={t.assigneeId ?? ""} users={users} onChange={(v) => void changeAssignee(t.id, v)} data-todo-assignee={t.id} />
+            <AssigneeSelect
+              value={t.assigneeId ?? ""}
+              users={users}
+              onChange={(v) => void changeAssignee(t.id, v)}
+              disabled={!t.canReassign}
+              title={t.canReassign ? undefined : "只有 PMD、Project Leader(與管理者)可以改處理者"}
+              data-todo-assignee={t.id}
+            />
             {editingDueId === t.id ? (
               <span className="flex shrink-0 items-center gap-1">
                 <input
