@@ -44,6 +44,24 @@ export function spreadBackwards(input: {
   return { rows: rows.reverse(), unallocated: remaining / 4 };
 }
 
+/**
+ * 批次:每個工作項各自的時數依序往前攤,前面排掉的時間後面的就不能再用。
+ */
+export function spreadMany(input: {
+  endDate: string;
+  hours: number[];
+  hoursPerDay: number;
+  logged: Record<string, number>;
+  holidays: Set<string>;
+}): { rows: SpreadRow[]; unallocated: number }[] {
+  const logged = { ...input.logged };
+  return input.hours.map((hours) => {
+    const result = spreadBackwards({ ...input, hours, logged });
+    for (const row of result.rows) logged[row.date] = (logged[row.date] ?? 0) + row.hours;
+    return result;
+  });
+}
+
 type BoardLike = {
   columns: { id: string; type: string; name: string; options: unknown }[];
   progressColumnId: string | null;

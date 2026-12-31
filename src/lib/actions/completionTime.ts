@@ -145,6 +145,25 @@ export async function getCompletionContext(target: CompletionTarget): Promise<Co
   };
 }
 
+export type BulkCompletionContext = Omit<CompletionContext, "title" | "existing"> & {
+  items: { itemId: string; title: string; existing: LoggedOnTarget }[];
+};
+
+/** 批次把多個工作項切成完成時用:我的行事曆一份,每個工作項各自已登記的時數。 */
+export async function getBulkCompletionContext(itemIds: string[]): Promise<BulkCompletionContext | { error: string }> {
+  const session = await requireSession();
+  if (itemIds.length > 200) return { error: "一次最多把 200 個工作項設成完成,請分批" };
+  const items: BulkCompletionContext["items"] = [];
+  for (const itemId of itemIds) {
+    const found = await resolveTarget({ kind: "item", itemId });
+    if ("error" in found) return { error: found.error! };
+    items.push({ itemId, title: found.title, existing: await loggedOnTarget(found) });
+  }
+  const endDate = taipeiTodayIso();
+  const [settings, holidays, logged] = await Promise.all([getSystemSettings(), listHolidays(), myHoursByDate(session.userId, endDate)]);
+  return { endDate, hoursPerDay: settings.hoursPerDay, holidays: [...toHolidaySet(holidays)], logged, items };
+}
+
 export async function saveCompletionTime(
   target: CompletionTarget,
   rows: { date: string; hours: number }[],

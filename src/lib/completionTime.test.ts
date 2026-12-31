@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completingItem, spreadBackwards } from "./completionTime";
+import { completingItem, spreadBackwards, spreadMany } from "./completionTime";
 
 const base = { hoursPerDay: 8, logged: {}, holidays: new Set<string>() };
 
@@ -35,6 +35,20 @@ describe("spreadBackwards", () => {
     expect(rows.map((r) => [r.date, r.hours])).toEqual([
       ["2026-12-31", 1],
       ["2027-01-02", 8],
+    ]);
+  });
+});
+
+describe("spreadMany", () => {
+  it("後面的工作項接著往前排,不會重複用同一段時間", () => {
+    const [a, b] = spreadMany({ ...base, endDate: "2026-12-31", hours: [10, 8] });
+    expect(a.rows.map((r) => [r.date, r.hours])).toEqual([
+      ["2026-12-30", 2],
+      ["2026-12-31", 8],
+    ]);
+    expect(b.rows.map((r) => [r.date, r.hours, r.already])).toEqual([
+      ["2026-12-29", 2, 0],
+      ["2026-12-30", 6, 2],
     ]);
   });
 });

@@ -1,33 +1,47 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "@/shared/components/ui/Modal";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import {
+  getBulkCompletionContext,
   getCompletionContext,
   saveCompletionTime,
+  type BulkCompletionContext,
   type CompletionContext,
   type CompletionTarget,
 } from "@/lib/actions/completionTime";
-import { MAX_COMPLETION_HOURS, spreadBackwards, type SpreadRow } from "@/lib/completionTime";
+import { MAX_COMPLETION_HOURS, spreadBackwards, spreadMany, type SpreadRow } from "@/lib/completionTime";
 
 /** 按下「確認並完成」之後拿到的函式:完成動作成功了再呼叫,把工時存起來。null = 取消,不要完成。 */
 export type CommitTime = () => Promise<void>;
 type AskCompletionTime = (target: CompletionTarget, options?: { intro?: string }) => Promise<CommitTime | null>;
 
-const Ctx = createContext<AskCompletionTime | null>(null);
+/** 批次版:動作做完後,傳入實際改到的項目;回傳沒存成功的說明(空陣列 = 都存好了)。 */
+export type CommitBulkTime = (appliedIds: string[]) => Promise<string[]>;
+type AskBulkCompletionTime = (items: { id: string; parentId: string | null }[]) => Promise<CommitBulkTime | null>;
+
+const Ctx = createContext<{ ask: AskCompletionTime; askBulk: AskBulkCompletionTime } | null>(null);
 
 export function useCompletionTime(): AskCompletionTime {
-  return useContext(Ctx) ?? (async () => async () => {});
+  return useContext(Ctx)?.ask ?? (async () => async () => {});
+}
+
+export function useBulkCompletionTime(): AskBulkCompletionTime {
+  return useContext(Ctx)?.askBulk ?? (async () => async () => []);
 }
 
 type Pending = { target: CompletionTarget; intro?: string; context: CompletionContext };
+type BulkPending = { context: BulkCompletionContext; parents: Record<string, string | null> };
+type ItemRows = { itemId: string; rows: SpreadRow[] };
 
 export function CompletionTimeProvider({ children }: { children: React.ReactNode }) {
   const { notify } = useDialogs();
   const [pending, setPending] = useState<Pending | null>(null);
+  const [bulk, setBulk] = useState<BulkPending | null>(null);
   const resolver = useRef<((commit: CommitTime | null) => void) | null>(null);
+  const bulkResolver = useRef<((commit: CommitBulkTime | null) => void) | null>(null);
 
   const finish = useCallback((commit: CommitTime | null) => {
     resolver.current?.(commit);
@@ -57,6 +71,53 @@ export function CompletionTimeProvider({ children }: { children: React.ReactNode
     [notify]
   );
 
+  const finishBulk = useCallback((commit: CommitBulkTime | null) => {
+    bulkResolver.current?.(commit);
+    bulkResolver.current = null;
+    setBulk(null);
+  }, []);
+
+  const askBulk = useCallback<AskBulkCompletionTime>(
+    async (items) => {
+      let context: Awaited<ReturnType<typeof getBulkCompletionContext>>;
+      try {
+        context = await getBulkCompletionContext(items.map((i) => i.id));
+      } catch (err) {
+        context = { error: actionErrorMessage(err, "讀不到工時資料,請重新整理後再試一次。") };
+      }
+      if ("error" in context) {
+        await notify(context.error, { title: "無法完成" });
+        return null;
+      }
+      const loaded = context;
+      bulkResolver.current?.(null);
+      return new Promise<CommitBulkTime | null>((resolve) => {
+        bulkResolver.current = resolve;
+        setBulk({ context: loaded, parents: Object.fromEntries(items.map((i) => [i.id, i.parentId])) });
+      });
+    },
+    [notify]
+  );
+
+  function confirmBulk(entries: ItemRows[], note: string, titles: Map<string, string>) {
+    finishBulk(async (appliedIds) => {
+      const applied = new Set(appliedIds);
+      const failed: string[] = [];
+      for (const entry of entries) {
+        if (!applied.has(entry.itemId) || entry.rows.length === 0) continue;
+        let error: string | undefined;
+        try {
+          const rows = entry.rows.map((r) => ({ date: r.date, hours: r.hours }));
+          ({ error } = await saveCompletionTime({ kind: "item", itemId: entry.itemId }, rows, note));
+        } catch (err) {
+          error = actionErrorMessage(err, "儲存失敗");
+        }
+        if (error) failed.push(`「${titles.get(entry.itemId)}」的工時沒有存到:${error},請到「工時」頁補登`);
+      }
+      return failed;
+    });
+  }
+
   function confirm(target: CompletionTarget, rows: SpreadRow[], note: string) {
     finish(async () => {
       if (rows.length === 0) return;
@@ -70,9 +131,16 @@ export function CompletionTimeProvider({ children }: { children: React.ReactNode
     });
   }
 
+  const value = useMemo(() => ({ ask, askBulk }), [ask, askBulk]);
+
   return (
-    <Ctx.Provider value={ask}>
+    <Ctx.Provider value={value}>
       {children}
+      {bulk && (
+        <Modal open onOpenChange={(open) => !open && finishBulk(null)} title="填寫工時後完成" size="lg">
+          <BulkCompletionForm pending={bulk} onCancel={() => finishBulk(null)} onConfirm={confirmBulk} />
+        </Modal>
+      )}
       {pending && (
         <Modal open onOpenChange={(open) => !open && finish(null)} title="填寫工時後完成">
           <CompletionTimeForm
@@ -237,6 +305,150 @@ function CompletionTimeForm({
         工時照一般規定送主管核准。
       </p>
       {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-md border border-neutral-300 dark:border-neutral-600 px-3 py-1.5 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+        >
+          取消(不完成)
+        </button>
+        <button
+          type="submit"
+          disabled={!ready}
+          className="rounded-md bg-blue-600 px-3 py-1.5 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          確認並完成
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function BulkCompletionForm({
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  pending: BulkPending;
+  onCancel: () => void;
+  onConfirm: (entries: ItemRows[], note: string, titles: Map<string, string>) => void;
+}) {
+  const { context, parents } = pending;
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const [note, setNote] = useState("");
+  const firstRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => firstRef.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const hours = context.items.map((item) => Number(texts[item.itemId]?.trim() || 0));
+  const badInput = hours.some((h) => !Number.isFinite(h) || h < 0 || h > MAX_COMPLETION_HOURS || !Number.isInteger(h * 4));
+  const spreads = badInput
+    ? []
+    : spreadMany({
+        endDate: context.endDate,
+        hours,
+        hoursPerDay: context.hoursPerDay,
+        logged: context.logged,
+        holidays: new Set(context.holidays),
+      });
+  const unallocated = spreads.reduce((sum, s) => sum + s.unallocated, 0);
+
+  // 有時數的工作項,它的上層(摘要)項目就不用另外填。
+  const coveredByChild = new Set<string>();
+  context.items.forEach((item, index) => {
+    if (!(hours[index] > 0 || item.existing.total > 0)) return;
+    for (let id = parents[item.itemId]; id && !coveredByChild.has(id); id = parents[id] ?? null) coveredByChild.add(id);
+  });
+  const satisfied = (itemId: string, index: number, logged: number) => hours[index] > 0 || logged > 0 || coveredByChild.has(itemId);
+  const missing = context.items.filter((item, index) => !satisfied(item.itemId, index, item.existing.total)).length;
+  const ready = !badInput && unallocated === 0 && missing === 0;
+
+  const byDate = new Map<string, number>();
+  for (const s of spreads) for (const row of s.rows) byDate.set(row.date, (byDate.get(row.date) ?? 0) + row.hours);
+  const days = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const total = hours.reduce((sum, h) => sum + (Number.isFinite(h) ? h : 0), 0);
+
+  return (
+    <form
+      data-completion-bulk
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ready) return;
+        onConfirm(
+          context.items.map((item, i) => ({ itemId: item.itemId, rows: spreads[i].rows })),
+          note,
+          new Map(context.items.map((item) => [item.itemId, item.title]))
+        );
+      }}
+      className="space-y-3 text-sm text-neutral-700 dark:text-neutral-200"
+    >
+      <p>有 {context.items.length} 個工作項要切成完成,請分別填你花的工時。</p>
+      <div className="max-h-60 overflow-y-auto rounded-md border border-neutral-200 dark:border-neutral-700">
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 bg-neutral-50 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400">
+            <tr>
+              <th className="px-3 py-1 text-left font-medium">工作項</th>
+              <th className="px-3 py-1 text-right font-medium">已登記</th>
+              <th className="px-3 py-1 text-right font-medium">這次填</th>
+            </tr>
+          </thead>
+          <tbody>
+            {context.items.map((item, index) => (
+              <tr key={item.itemId} className="border-t border-neutral-100 dark:border-neutral-800 align-top">
+                <td className="px-3 py-1">
+                  {item.title}
+                  {spreads[index]?.rows.length ? (
+                    <span className="block text-[10px] text-neutral-400 dark:text-neutral-500">
+                      {spreads[index].rows.map((r) => `${r.date.slice(5)} ${r.hours}h`).join("、")}
+                    </span>
+                  ) : null}
+                </td>
+                <td className="px-3 py-1 text-right text-neutral-400 dark:text-neutral-500">
+                  {item.existing.total}
+                  {item.existing.fromTodos > 0 && <span className="block text-[10px]">待辦 {item.existing.fromTodos}</span>}
+                </td>
+                <td className="px-3 py-1 text-right">
+                  <input
+                    ref={index === 0 ? firstRef : undefined}
+                    type="number"
+                    min="0"
+                    step="0.25"
+                    inputMode="decimal"
+                    value={texts[item.itemId] ?? ""}
+                    onChange={(e) => setTexts((t) => ({ ...t, [item.itemId]: e.target.value }))}
+                    placeholder={satisfied(item.itemId, index, item.existing.total) ? "可留空" : "必填"}
+                    aria-label={`${item.title} 的時數`}
+                    className={`w-20 text-right ${INPUT}`}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {days.length > 0 && (
+        <p data-completion-days className="max-h-24 overflow-y-auto text-xs">
+          合計 {Math.round(total * 100) / 100} 小時:
+          {days.map(([date, h]) => `${date}(週${weekdayOf(date)}) ${Math.round(h * 100) / 100}h`).join("、")}
+        </p>
+      )}
+
+      <label className="flex items-center gap-2">
+        <span className="shrink-0">備註</span>
+        <input value={note} onChange={(e) => setNote(e.target.value)} className={`min-w-0 flex-1 ${INPUT}`} aria-label="備註" />
+      </label>
+
+      <p className="text-xs text-neutral-400 dark:text-neutral-500">
+        照清單順序從今天往前排,每天最多 {context.hoursPerDay} 小時(含當天已登記的),跳過週末與公司假日。
+        要改某一天的時數,送出後到「工時」頁調整。
+      </p>
+      {badInput && <p className="text-xs text-red-600 dark:text-red-400">時數要以 0.25 小時為單位,每項最多 {MAX_COMPLETION_HOURS} 小時</p>}
+      {unallocated > 0 && <p className="text-xs text-red-600 dark:text-red-400">往前排不下,還有 {unallocated} 小時沒有地方放</p>}
+      {!badInput && missing > 0 && <p className="text-xs text-neutral-500 dark:text-neutral-400">還有 {missing} 個工作項沒填時數</p>}
       <div className="flex justify-end gap-2">
         <button
           type="button"

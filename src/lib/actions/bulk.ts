@@ -23,6 +23,8 @@ export type BulkResult = {
   applied: number;
   /** Items left alone, and why — one line per reason, already counted. */
   skipped: string[];
+  /** 實際改到的項目(批次改欄位才有),切成完成時只幫這些記工時。 */
+  appliedIds?: string[];
 };
 
 /**
@@ -205,7 +207,7 @@ export async function bulkSetCellValue(
   const skipped: string[] = [];
   if (noPermission > 0) skipped.push(`${noPermission} 項因權限不足未變更`);
   if (locked > 0) skipped.push(`${locked} 項的此欄位是自動計算的,未變更`);
-  return { applied: changed.length, skipped };
+  return { applied: changed.length, skipped, appliedIds: changed };
 }
 
 /**

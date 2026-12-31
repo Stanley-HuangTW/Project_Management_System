@@ -10,6 +10,9 @@ import { getStatusOptions } from "@/shared/types/column";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { BulkAssignActions } from "./BulkAssignDialogs";
+import { completingItem } from "@/lib/completionTime";
+import { useBulkCompletionTime } from "./CompletionTimeProvider";
+import { useEditHistory } from "./EditHistoryProvider";
 
 /** 批次下拉 / 輸入框的外觀(表格的批次編輯列與甘特圖的選取列共用)。 */
 export const bulkSelectClass =
@@ -56,6 +59,24 @@ export function BulkStatusSelects({
   busy: boolean;
   run: (label: string, action: () => Promise<{ applied: number; skipped: string[] }>) => Promise<void>;
 }) {
+  const history = useEditHistory();
+  const askBulkTime = useBulkCompletionTime();
+
+  // 會把工作項切成完成的,先填工時(取消就整批不改);只幫實際改到的項目記工時。
+  async function apply(column: ColumnData, value: string) {
+    const board = history?.getBoard();
+    const completing = board
+      ? board.items.filter((i) => ids.includes(i.id) && completingItem(board, { itemId: i.id, columnId: column.id, before: null, after: value }))
+      : [];
+    const commit = completing.length > 0 ? await askBulkTime(completing.map((i) => ({ id: i.id, parentId: i.parentId }))) : null;
+    if (completing.length > 0 && !commit) return;
+    await run(`批次設定「${column.name}」`, async () => {
+      const result = await bulkSetCellValue(boardId, ids, column.id, value);
+      const failed = commit ? await commit(result.appliedIds ?? []) : [];
+      return { ...result, skipped: [...result.skipped, ...failed] };
+    });
+  }
+
   return (
     <>
       {columns
@@ -69,7 +90,7 @@ export function BulkStatusSelects({
             onChange={(e) => {
               const value = e.target.value;
               e.target.value = "";
-              if (value) run(`批次設定「${column.name}」`, () => bulkSetCellValue(boardId, ids, column.id, value));
+              if (value) void apply(column, value);
             }}
             className={bulkSelectClass}
           >
