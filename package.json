@@ -33,6 +33,7 @@
     "next": "16.4.5",
     "nodemailer": "^9.0.5",
     "prisma": "^6.19.3",
+    "qrcode-generator": "^2.0.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "tailwind-merge": "^3.6.0",
