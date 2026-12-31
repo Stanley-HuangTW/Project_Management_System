@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ExpenseStages, ExpenseTable, StepProgress, nreItemText } from "./expenseUi";
+import { ExpenseStages, ExpenseSteps, ExpenseTable, SignHistory, StepProgress, nreItemText } from "./expenseUi";
 import { applySubItem, subItemsForSubject } from "./ExpenseLinesEditor";
 import { PhaseBudgetPanel } from "./PhaseBudgetPanel";
 import { checkPhaseBudget } from "@/systems/expense/lib/expensePhaseBudget";
@@ -144,5 +144,29 @@ describe("超支時的「申請追加預算」", () => {
     expect(panel(150, "/expense/budget/new?boardId=b1")).toContain("data-budget-add");
     expect(panel(150, null)).not.toContain("data-budget-add");
     expect(panel(80, "/expense/budget/new?boardId=b1")).not.toContain("data-budget-add");
+  });
+});
+
+describe("簽核歷程與退回提示", () => {
+  const event = { stepLabel: "", viaName: null, note: "", changes: null, at: "2027-01-01T02:00:00.000Z" };
+  const history = [
+    { ...event, id: "1", action: "SUBMIT" as const, title: "送出", actorName: "陳PL" },
+    { ...event, id: "2", action: "SUBMIT" as const, title: "修改後重新送出", actorName: "陳PL", changes: ["合計:500,000 → 400,000 元"] },
+    { ...event, id: "3", action: "RETURN_PREVIOUS" as const, title: "總經理 退回前一關", stepLabel: "總經理", actorName: "林總", note: "請確認數量", viaName: null },
+  ];
+
+  it("歷程列出每一步、台北時間、備註與改了什麼", () => {
+    const out = renderToStaticMarkup(<SignHistory history={history} />);
+    for (const text of ["簽核歷程", "2027-01-01 10:00", "修改後重新送出", "合計:500,000 → 400,000 元", "請確認數量"]) expect(out).toContain(text);
+  });
+
+  it("沒有歷程就什麼都不畫", () => {
+    expect(renderToStaticMarkup(<SignHistory history={[]} />)).toBe("");
+  });
+
+  it("剛退回前一關:簽核區提示誰退的、為什麼", () => {
+    const out = renderToStaticMarkup(<ExpenseSteps request={{ status: "PENDING", steps: [], history }} />);
+    expect(out).toContain("data-returned-notice");
+    expect(out).toContain("請確認數量");
   });
 });

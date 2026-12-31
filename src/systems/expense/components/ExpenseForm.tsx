@@ -42,6 +42,9 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
   const { notify, confirm } = useDialogs();
   const today = taipeiTodayIso();
   const [busy, setBusy] = useState(false);
+  // 送過一次的單(被退回後修改):重新送出時可以回覆簽核人。
+  const resubmit = !!initial?.history.some((h) => h.action === "SUBMIT");
+  const [reply, setReply] = useState("");
   const [type, setType] = useState<ExpenseRequestType>(initial?.type ?? prefill?.type ?? "TRAVEL");
   const [boardId, setBoardId] = useState(initial?.boardId ?? prefill?.boardId ?? context.boards[0]?.id ?? "");
   const [groupId, setGroupId] = useState(initial?.groupId ?? prefill?.groupId ?? "");
@@ -162,7 +165,7 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
       if (thenSubmit) {
         const ok = await confirm(`確定送出「${title.trim()}」(${amountNum.toLocaleString("zh-TW")} 元)嗎?簽核順序:${flow || "不需要簽核"}。`, { title: "送出申請", confirmLabel: "送出" });
         if (ok) {
-          const sent = await submitExpenseRequest(saved.id);
+          const sent = await submitExpenseRequest(saved.id, reply);
           if (sent.error) {
             await notify(`${sent.error}\n\n申請已存成草稿,處理好之後可以再送出。`, { title: "無法送出" });
           }
@@ -355,6 +358,12 @@ export function ExpenseForm({ context, initial, prefill }: { context: ExpenseFor
       <p className="rounded-md bg-neutral-50 px-3 py-2 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300" data-expense-flow>
         簽核順序(依序):{flow || "不需要簽核"}。核准後請依實際花費核銷。
       </p>
+
+      {resubmit && (
+        <Field label="回覆簽核人:這次改了什麼" hint="選填;按「儲存並送出」時一起送出。改過的項目與金額系統會自己列出來。">
+          <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} maxLength={4000} className={inputClass} data-field="reply" />
+        </Field>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={busy} data-expense-save className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800">

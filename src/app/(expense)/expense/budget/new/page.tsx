@@ -1,15 +1,18 @@
 import Link from "next/link";
-import { getExpenseBudgetDraft, listBudgetRequestableBoards } from "@/systems/expense/actions/expenseBudget";
+import { getExpenseBudgetDraft, getExpenseBudgetRequest, listBudgetRequestableBoards } from "@/systems/expense/actions/expenseBudget";
 import { BudgetLinesTable } from "@/systems/expense/components/ExpenseBudgetView";
 import { ExpenseBudgetForm } from "@/systems/expense/components/ExpenseBudgetForm";
+import { SignHistory } from "@/systems/expense/components/expenseUi";
+import { resubmitFields } from "@/systems/expense/lib/expenseBudget";
 
 /**
  * 新增專案預算申請:?boardId=… 是專案管理系統 NRE 報價單「整案申請」帶來的。伺服器端重新讀這個專案的報價與估算,
  * 跟已核准的預算比,列出這次要申請的各列;沒帶 boardId 就先選專案(自己擔任 PMD / Project Leader 的)。
  * addPhase / addCategory / addAmount 是超支的地方「申請追加預算」帶來的,只是預先填好,送出時伺服器端照樣檢查。
+ * requestId = 修改被退回的那一張(只有申請人),帶回上次填的內容。
  */
-export default async function NewExpenseBudgetPage({ searchParams }: { searchParams: Promise<{ boardId?: string; addPhase?: string; addCategory?: string; addAmount?: string }> }) {
-  const { boardId, addPhase, addCategory, addAmount } = await searchParams;
+export default async function NewExpenseBudgetPage({ searchParams }: { searchParams: Promise<{ boardId?: string; addPhase?: string; addCategory?: string; addAmount?: string; requestId?: string }> }) {
+  const { boardId, addPhase, addCategory, addAmount, requestId } = await searchParams;
   const prefill = addCategory ? { phaseId: addPhase ?? "", category: addCategory, amount: addAmount ?? "" } : undefined;
   if (!boardId) {
     const boards = await listBudgetRequestableBoards();
@@ -34,16 +37,29 @@ export default async function NewExpenseBudgetPage({ searchParams }: { searchPar
     );
   }
 
-  const { draft, error } = await getExpenseBudgetDraft(boardId);
+  const [{ draft, error }, found] = await Promise.all([getExpenseBudgetDraft(boardId), requestId ? getExpenseBudgetRequest(requestId) : null]);
+  const old = found && found.canEdit && found.boardId === boardId ? found : null;
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-6" data-expense-budget-new>
       <div>
         <Link href="/expense/budget" className="text-xs text-neutral-500 hover:text-blue-600 dark:text-neutral-400">
           ← 回預算申請
         </Link>
-        <h1 className="mt-1 text-lg font-semibold text-neutral-900 dark:text-neutral-100">新增預算申請{draft ? `:${draft.boardName}` : ""}</h1>
+        <h1 className="mt-1 text-lg font-semibold text-neutral-900 dark:text-neutral-100">
+          {old ? `修改 ${old.numberLabel}` : "新增預算申請"}
+          {draft ? `:${draft.boardName}` : ""}
+        </h1>
       </div>
-      {error || !draft ? (
+      {old && (
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-900 dark:bg-amber-950/30">
+          <SignHistory history={old.history} />
+        </div>
+      )}
+      {requestId && !old ? (
+        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200" data-budget-error>
+          這一張不能修改(只有申請人能改自己被退回的預算申請)。
+        </p>
+      ) : error || !draft ? (
         <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200" data-budget-error>
           {error ?? "讀不到這個專案的預算內容"}
         </p>
@@ -73,7 +89,16 @@ export default async function NewExpenseBudgetPage({ searchParams }: { searchPar
               ))}
             </div>
           )}
-          <ExpenseBudgetForm boardId={draft.boardId} disabled={draft.problems.length > 0} total={draft.total} cells={draft.manualCells} lines={draft.lines} approvedCells={draft.cells} prefill={prefill} />
+          <ExpenseBudgetForm
+            boardId={draft.boardId}
+            disabled={draft.problems.length > 0}
+            total={draft.total}
+            cells={draft.manualCells}
+            lines={draft.lines}
+            approvedCells={draft.cells}
+            prefill={prefill}
+            resubmit={old ? { id: old.id, numberLabel: old.numberLabel, note: old.note, fields: resubmitFields(old.lines) } : undefined}
+          />
         </>
       )}
     </div>

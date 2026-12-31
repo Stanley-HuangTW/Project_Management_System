@@ -5,7 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import { submitExpenseBudgetRequest } from "@/systems/expense/actions/expenseBudget";
-import { ADDITION_CATEGORIES, MANUAL_BUDGET_CATEGORIES, MANUAL_BUDGET_LABELS, MAX_ADDITIONS, nreDeltaFor, type AdditionInput, type ApprovedCell, type BudgetLine, type ManualCell, type ManualInput } from "@/systems/expense/lib/expenseBudget";
+import { ADDITION_CATEGORIES, MANUAL_BUDGET_CATEGORIES, MANUAL_BUDGET_LABELS, MAX_ADDITIONS, nreDeltaFor, type AdditionInput, type ApprovedCell, type BudgetLine, type ManualCell, type ManualInput, type ResubmitFields } from "@/systems/expense/lib/expenseBudget";
 import { money } from "@/systems/expense/components/expenseUi";
 import { actionErrorMessage } from "@/shared/lib/userError";
 
@@ -22,15 +22,17 @@ const emptyRow = (id: number, over: Partial<AdditionRow> = {}): AdditionRow => (
 /**
  * 專案預算申請單的送出:追加預算(原本沒考慮到、或金額不夠,填要增加的金額與原因),手動設定「出差費用」與「物料設備-測試」各階段的核准預算(NRE、人力表、BOM 都沒有這兩類),
  * 加上說明和送出按鈕。自動帶入的內容由伺服器重新讀取,不信畫面上的數字;手動設定的金額也由伺服器對照現況檢查。
+ * resubmit:修改被退回的那一張(同一個單號),先帶回上次填的內容,送出時可以附一句回覆。
  */
-export function ExpenseBudgetForm({ boardId, disabled, total, cells, lines, approvedCells, prefill }: { boardId: string; disabled: boolean; total: number; cells: ManualCell[]; lines: BudgetLine[]; approvedCells: ApprovedCell[]; prefill?: AdditionPrefill }) {
+export function ExpenseBudgetForm({ boardId, disabled, total, cells, lines, approvedCells, prefill, resubmit }: { boardId: string; disabled: boolean; total: number; cells: ManualCell[]; lines: BudgetLine[]; approvedCells: ApprovedCell[]; prefill?: AdditionPrefill; resubmit?: { id: string; numberLabel: string; note: string; fields: ResubmitFields } }) {
   const router = useRouter();
   const { confirm, notify } = useDialogs();
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(resubmit?.note ?? "");
+  const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   // 每一格(階段 × 類別)輸入的「設定後金額」(字串,空白 = 不動);每個階段一個說明。
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const [descs, setDescs] = useState<Record<string, string>>({});
+  const [amounts, setAmounts] = useState<Record<string, string>>(resubmit?.fields.amounts ?? {});
+  const [descs, setDescs] = useState<Record<string, string>>(resubmit?.fields.descs ?? {});
   const phases = [...new Map(cells.map((c) => [c.phaseId, c.phaseName])).entries()];
   const key = (c: Pick<ManualCell, "phaseId" | "category">) => `${c.phaseId}|${c.category}`;
 
@@ -41,7 +43,7 @@ export function ExpenseBudgetForm({ boardId, disabled, total, cells, lines, appr
     return Number.isFinite(amount) && amount === c.current ? [] : [{ phaseId: c.phaseId, category: c.category, amount: Number.isFinite(amount) ? amount : NaN, description: descs[c.phaseId] ?? "" }];
   });
   const manualDelta = manual.reduce((t, m) => t + (Number.isFinite(m.amount) ? m.amount - (cells.find((c) => c.phaseId === m.phaseId && c.category === m.category)?.current ?? 0) : 0), 0);
-  const [rows, setRows] = useState<AdditionRow[]>(() => (prefill ? [emptyRow(1, prefill)] : []));
+  const [rows, setRows] = useState<AdditionRow[]>(() => (resubmit ? resubmit.fields.additions.map((a, i) => emptyRow(i + 1, a)) : prefill ? [emptyRow(1, prefill)] : []));
   // 整列都沒填的不送;填了一部分的由伺服器指出缺什麼。
   const filled = rows.filter((r) => r.name.trim() || r.reason.trim() || r.amount.trim());
   const additions: AdditionInput[] = filled.map((r) => ({ phaseId: r.phaseId, category: r.category, name: r.name, reason: r.reason, amount: Number(r.amount) }));
@@ -58,11 +60,12 @@ export function ExpenseBudgetForm({ boardId, disabled, total, cells, lines, appr
   const nothing = lines.length === 0 && manual.length === 0 && additions.length === 0;
 
   async function submit() {
-    const ok = await confirm(`確定送出專案預算申請嗎?這次帶入核准預算的增減合計 ${grand.toLocaleString("zh-TW")} 元,依預設簽核流程簽核,最後一關核准後才會寫進專案的核准預算。`, { title: "送出專案預算申請", confirmLabel: "送出" });
+    const what = resubmit ? `確定重新送出 ${resubmit.numberLabel} 嗎?從第一關重簽。` : "確定送出專案預算申請嗎?";
+    const ok = await confirm(`${what}這次帶入核准預算的增減合計 ${grand.toLocaleString("zh-TW")} 元,依預設簽核流程簽核,最後一關核准後才會寫進專案的核准預算。`, { title: resubmit ? "重新送出預算申請" : "送出專案預算申請", confirmLabel: "送出" });
     if (!ok) return;
     setBusy(true);
     try {
-      const result = await submitExpenseBudgetRequest(boardId, note, manual, additions);
+      const result = await submitExpenseBudgetRequest(boardId, note, manual, additions, resubmit ? { id: resubmit.id, reply } : undefined);
       if (result.error || !result.id) {
         await notify(result.error ?? "無法送出", { title: "無法送出" });
         return;
@@ -207,8 +210,14 @@ export function ExpenseBudgetForm({ boardId, disabled, total, cells, lines, appr
           data-field="note"
         />
       </label>
+      {resubmit && (
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">回覆簽核人:這次改了什麼(選填,改過的項目與金額系統會自己列出來)</span>
+          <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} maxLength={4000} className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-blue-500 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100" data-field="reply" />
+        </label>
+      )}
       <button type="button" disabled={busy || disabled || nothing} onClick={() => void submit()} data-expense-budget-submit className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40">
-        送出申請
+        {resubmit ? "重新送出" : "送出申請"}
       </button>
     </div>
   );

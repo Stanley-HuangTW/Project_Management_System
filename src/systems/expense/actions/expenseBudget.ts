@@ -20,6 +20,8 @@ import {
   type ManualInput,
 } from "@/systems/expense/lib/expenseBudget";
 import { applyBudgetRequest, loadApprovedCells, loadBudgetLines, loadManualCells } from "@/systems/expense/lib/expenseBudgetServer";
+import { budgetSnapshot, type SignEventDto } from "@/systems/expense/lib/expenseSignLog";
+import { ensureBudgetHistory, loadSignHistory, recordSignEvent } from "@/systems/expense/lib/expenseSignLogServer";
 import { allSuspended, canSignNow, currentStep, planSteps, progressText, stepDisplayLabel, type ExpenseRequestStatus, type ExpenseStepKind } from "@/systems/expense/lib/expense";
 import { taipeiTodayIso } from "@/shared/lib/timesheet";
 import { viaNameOf } from "@/shared/lib/delegation";
@@ -46,8 +48,14 @@ export type ExpenseBudgetDto = {
   steps: ExpenseStepDto[];
   progress: string;
   canSign: boolean;
+  /** 輪到我、而且前面還有一關:可以退回前一關。 */
+  canReturnPrevious: boolean;
   /** 申請人(或管理者)可以撤回簽核中的。 */
   canCancel: boolean;
+  /** 申請人可以修改後重新送出(被退回的)。 */
+  canEdit: boolean;
+  /** 簽核歷程(送出、核准、退回、重送…)。 */
+  history: SignEventDto[];
 };
 
 const include = { board: { select: { id: true, name: true } }, steps: { orderBy: { order: "asc" as const } } };
@@ -64,6 +72,7 @@ async function toDtos(rows: Awaited<ReturnType<typeof prisma.expenseBudgetReques
   const nameOf = new Map(users.map((u) => [u.id, u.name]));
   const approverNameOf = new Map(users.map((u) => [u.id, asPickerUser(u).name]));
   const signContext = await loadSignContext(viewer.userId);
+  const historyOf = await loadSignHistory(prisma, "budgetRequestId", rows.map((r) => r.id));
   return rows.map((r) => {
     const steps: ExpenseStepDto[] = r.steps.map((s) => ({
       order: s.order,
@@ -96,7 +105,10 @@ async function toDtos(rows: Awaited<ReturnType<typeof prisma.expenseBudgetReques
       steps,
       progress: progressText(steps, status),
       canSign: canSignNow(steps, status, signContext, r.applicantId),
+      canReturnPrevious: canSignNow(steps, status, signContext, r.applicantId) && steps.some((s) => s.order < (currentStep(steps)?.order ?? 0)),
       canCancel: (mine || viewer.role === "ADMIN") && status === "PENDING",
+      canEdit: mine && status === "REJECTED",
+      history: historyOf.get(r.id) ?? [],
     };
   });
 }
@@ -135,6 +147,7 @@ export async function exportExpenseBudgetRequest(id: string): Promise<{ filename
     submittedAt: request.submittedAt,
     lines: request.lines,
     steps: request.steps,
+    history: request.history,
     exportedOn: taipeiTodayIso(),
   });
   const safe = (name: string) => name.replace(/[\\/:*?"<>|]/g, "_").slice(0, 60);
@@ -205,9 +218,14 @@ export async function getExpenseBudgetDraft(boardId: string): Promise<{ draft?: 
   return { draft: { boardId, boardName: board.name, lines, skipped, manualCells, cells, total, flow: plan.steps.map((s) => s.label), problems: [...(pending ? [pending] : []), ...plan.problems] } };
 }
 
-/** 送出專案預算申請單:依預設簽核流程逐關簽核,最後一關核准就帶入核准預算。 */
-export async function submitExpenseBudgetRequest(boardId: string, note: string, manual: ManualInput[] = [], additions: AdditionInput[] = []): Promise<Result & { id?: string }> {
+/**
+ * 送出專案預算申請單:依預設簽核流程逐關簽核,最後一關核准就帶入核准預算。
+ * resubmit = 把被退回的那一張改好重送(同一個單號,從第一關重簽;reply 是給簽核人的回覆)。
+ */
+export async function submitExpenseBudgetRequest(boardId: string, note: string, manual: ManualInput[] = [], additions: AdditionInput[] = [], resubmit?: { id: string; reply: string }): Promise<Result & { id?: string }> {
   const session = await requireExpenseActor();
+  const reply = resubmit?.reply.trim() ?? "";
+  if (reply.length > 4000) return { error: "回覆太長了(上限 4000 字)" };
   const text = note.trim();
   if (text.length > 4000) return { error: "說明太長了(上限 4000 字)" };
   const board = await prisma.board.findFirst({ where: { id: boardId, ...accessibleBoardWhere(session) }, select: { id: true, name: true } });
@@ -239,19 +257,31 @@ export async function submitExpenseBudgetRequest(boardId: string, note: string, 
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"expense-budget:" + boardId}))`;
         const dup = await pendingRequestProblem(boardId, tx);
         if (dup) throw new UserError(dup);
-        const row = await tx.expenseBudgetRequest.create({
-          data: {
-            status,
-            boardId,
-            applicantId: session.userId,
-            note: text,
-            lines: lines as unknown as Prisma.InputJsonValue,
-            total,
-            decidedAt: status === "APPROVED" ? new Date() : null,
-            steps: { create: plan.steps.map((s) => ({ order: s.order, kind: s.kind, label: s.label, approverIds: s.approverIds })) },
-          },
-          select: { id: true, number: true, boardId: true, lines: true },
-        });
+        const data = {
+          status,
+          note: text,
+          lines: lines as unknown as Prisma.InputJsonValue,
+          total,
+          submittedAt: new Date(),
+          decidedAt: status === "APPROVED" ? new Date() : null,
+          steps: { create: plan.steps.map((s) => ({ order: s.order, kind: s.kind, label: s.label, approverIds: s.approverIds })) },
+        };
+        const select = { id: true, number: true, boardId: true, lines: true };
+        let row;
+        if (resubmit) {
+          await tx.$queryRaw`SELECT id FROM "ExpenseBudgetRequest" WHERE id = ${resubmit.id} FOR UPDATE`;
+          const old = await tx.expenseBudgetRequest.findUnique({ where: { id: resubmit.id }, select: { boardId: true, applicantId: true, status: true } });
+          if (!old || old.boardId !== boardId) throw new UserError("找不到要修改的那一張預算申請單");
+          if (old.applicantId !== session.userId) throw new UserError("權限不足:只有申請人可以修改後重新送出");
+          if (old.status !== "REJECTED") throw new UserError("只有被退回的預算申請可以修改後重新送出");
+          // 舊的關卡清掉之前,先確定簽核紀錄已經在歷程裡。
+          await ensureBudgetHistory(tx, resubmit.id);
+          await tx.expenseBudgetStep.deleteMany({ where: { requestId: resubmit.id } });
+          row = await tx.expenseBudgetRequest.update({ where: { id: resubmit.id }, data, select });
+        } else {
+          row = await tx.expenseBudgetRequest.create({ data: { ...data, boardId, applicantId: session.userId }, select });
+        }
+        await recordSignEvent(tx, { budgetRequestId: row.id }, { action: "SUBMIT", actorId: session.userId, actorName: session.name, note: reply, snapshot: budgetSnapshot(lines, total, text) });
         if (status === "APPROVED") await applyBudgetRequest(tx, row, session.userId);
         return { id: row.id, number: row.number };
       },
@@ -262,31 +292,35 @@ export async function submitExpenseBudgetRequest(boardId: string, note: string, 
     throw err;
   }
   const label = `${formatBudgetNumber(created.number)}(${board.name})`;
-  await logAudit("APPROVAL", session.userId, `送出專案預算申請 ${label}:${lines.length} 列,增減合計 ${total} 元,${status === "APPROVED" ? "不需要簽核,直接核准並帶入預算" : `共 ${plan.steps.length} 關`}`, boardId);
+  await logAudit("APPROVAL", session.userId, `${resubmit ? "修改後重新" : ""}送出專案預算申請 ${label}:${lines.length} 列,增減合計 ${total} 元,${status === "APPROVED" ? "不需要簽核,直接核准並帶入預算" : `共 ${plan.steps.length} 關`}`, boardId);
   if (plan.steps[0]) {
     await notifySigners({
       userIds: await approvalRecipients(plan.steps[0].approverIds, session.userId),
       actorId: session.userId,
-      message: `${session.name}送出專案預算申請 ${label}(增減 ${total.toLocaleString("zh-TW")} 元),等你簽核`,
+      message: `${session.name}${resubmit ? "修改後重新" : ""}送出專案預算申請 ${label}(增減 ${total.toLocaleString("zh-TW")} 元),等你簽核`,
       link: `/expense/budget/${created.id}`,
     });
   }
   revalidatePath("/expense/budget");
+  revalidatePath(`/expense/budget/${created.id}`);
   revalidatePath("/expense/approvals");
   if (status === "APPROVED") revalidatePath("/dashboard");
   return { id: created.id };
 }
 
-/** 輪到我的那一關:核准或退回(退回要寫原因)。最後一關核准 = 同一步把這張單帶入專案的核准預算。 */
-export async function decideExpenseBudgetRequest(id: string, decision: "APPROVED" | "REJECTED", comment = ""): Promise<Result> {
+/**
+ * 輪到我的那一關:核准或退回(退回要寫原因)。退回可以退給申請人(整張變「已退回」,改好重送)或前一關(那一關重看、重簽)。
+ * 最後一關核准 = 同一步把這張單帶入專案的核准預算。
+ */
+export async function decideExpenseBudgetRequest(id: string, decision: "APPROVED" | "REJECTED", comment = "", returnTo: "APPLICANT" | "PREVIOUS" = "APPLICANT"): Promise<Result> {
   const session = await requireExpenseActor();
   const reason = comment.trim();
-  if (decision === "REJECTED" && !reason) return { error: "退回要寫原因,申請人才知道要補什麼" };
+  if (decision === "REJECTED" && !reason) return { error: "退回要寫原因,對方才知道要補什麼" };
   if (reason.length > 4000) return { error: "內容太長了(上限 4000 字)" };
 
   const signContext = await loadSignContext(session.userId);
   let standIn = false;
-  let result: Result & { req?: { number: number; boardId: string; boardName: string; applicantId: string | null; total: number }; next?: string[]; done?: "APPROVED" | "REJECTED" };
+  let result: Result & { req?: { number: number; boardId: string; boardName: string; applicantId: string | null; total: number }; next?: string[]; done?: "APPROVED" | "REJECTED" | "BACK" };
   try {
     result = await prisma.$transaction(
       async (tx) => {
@@ -297,6 +331,23 @@ export async function decideExpenseBudgetRequest(id: string, decision: "APPROVED
         const step = currentStep(req.steps)!;
         standIn = allSuspended(step.approverIds, signContext.suspended) && !step.approverIds.includes(session.userId);
         const info = { number: req.number, boardId: req.boardId, boardName: req.board.name, applicantId: req.applicantId, total: req.total };
+        const previous = req.steps.filter((s) => s.order < step.order).at(-1);
+        const back = decision === "REJECTED" && returnTo === "PREVIOUS";
+        if (back && !previous) return { error: "這是第一關,只能退回給申請人" };
+        await ensureBudgetHistory(tx, id);
+        await recordSignEvent(tx, { budgetRequestId: id }, {
+          action: decision === "APPROVED" ? "APPROVE" : back ? "RETURN_PREVIOUS" : "RETURN_APPLICANT",
+          stepLabel: stepDisplayLabel(step),
+          actorId: session.userId,
+          actorName: session.name,
+          viaName: viaNameOf(session),
+          note: reason,
+        });
+        if (back && previous) {
+          // 前一關重看:清掉它的簽核(歷程裡還留著),單子維持簽核中。
+          await tx.expenseBudgetStep.update({ where: { id: previous.id }, data: { decision: null, comment: "", viaName: null, decidedById: null, decidedAt: null } });
+          return { req: info, next: previous.approverIds, done: "BACK" as const };
+        }
         await tx.expenseBudgetStep.update({ where: { id: step.id }, data: { decision, comment: reason, viaName: viaNameOf(session), decidedById: session.userId, decidedAt: new Date() } });
         if (decision === "REJECTED") {
           await tx.expenseBudgetRequest.update({ where: { id }, data: { status: "REJECTED", decidedAt: new Date() } });
@@ -321,11 +372,12 @@ export async function decideExpenseBudgetRequest(id: string, decision: "APPROVED
   await logAudit(
     "APPROVAL",
     session.userId,
-    `${decision === "APPROVED" ? "核准" : "退回"}專案預算申請 ${label}${standIn ? "(原簽核人帳號停用,管理者代簽)" : ""}${reason ? `:${reason}` : ""}${result.done === "APPROVED" ? ",已帶入專案的核准預算" : ""}`,
+    `${decision === "APPROVED" ? "核准" : result.done === "BACK" ? "退回前一關:" : "退回"}專案預算申請 ${label}${standIn ? "(原簽核人帳號停用,管理者代簽)" : ""}${reason ? `:${reason}` : ""}${result.done === "APPROVED" ? ",已帶入專案的核准預算" : ""}`,
     result.req.boardId
   );
   if (result.next) {
-    await notifySigners({ userIds: await approvalRecipients(result.next, result.req?.applicantId ?? null), actorId: session.userId, message: `專案預算申請 ${label} 輪到你簽核`, link: `/expense/budget/${id}` });
+    const message = result.done === "BACK" ? `${session.name}把專案預算申請 ${label} 退回給你重看:${reason}` : `專案預算申請 ${label} 輪到你簽核`;
+    await notifySigners({ userIds: await approvalRecipients(result.next, result.req?.applicantId ?? null), actorId: session.userId, message, link: `/expense/budget/${id}` });
   } else if (result.done && result.req.applicantId) {
     await notifyApproval({
       userIds: [result.req.applicantId],
@@ -347,7 +399,11 @@ export async function cancelExpenseBudgetRequest(id: string): Promise<Result> {
   if (!req) return { error: "找不到這張預算申請單" };
   if (req.applicantId !== session.userId && session.role !== "ADMIN") return { error: "權限不足:只有申請人或管理者可以撤回" };
   if (req.status !== "PENDING") return { error: "只有簽核中的預算申請可以撤回" };
-  await prisma.expenseBudgetRequest.update({ where: { id }, data: { status: "CANCELED", decidedAt: new Date() } });
+  await prisma.$transaction(async (tx) => {
+    await ensureBudgetHistory(tx, id);
+    await recordSignEvent(tx, { budgetRequestId: id }, { action: "WITHDRAW", actorId: session.userId, actorName: session.name });
+    await tx.expenseBudgetRequest.update({ where: { id }, data: { status: "CANCELED", decidedAt: new Date() } });
+  });
   await logAudit("APPROVAL", session.userId, `撤回專案預算申請 ${formatBudgetNumber(req.number)}`, req.boardId);
   revalidatePath("/expense/budget");
   revalidatePath(`/expense/budget/${id}`);

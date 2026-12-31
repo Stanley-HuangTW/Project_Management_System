@@ -3320,6 +3320,9 @@ model ExpenseRequest {
 
   steps ExpenseApprovalStep[]
 
+  /// 簽核歷程(送出、核准、退回、重送…),不會被覆蓋。
+  events ExpenseSignEvent[]
+
   @@index([applicantId, createdAt])
   @@index([boardId, status])
   @@index([status])
@@ -3369,6 +3372,7 @@ model ExpenseBudgetRequest {
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
 
+  events ExpenseSignEvent[]
   steps ExpenseBudgetStep[]
 
   @@index([boardId, status])
@@ -3628,4 +3632,41 @@ model TraceRow {
 
   @@index([boardId])
   @@index([gateId])
+}
+
+/// 簽核歷程的動作。
+enum ExpenseSignAction {
+  SUBMIT
+  APPROVE
+  RETURN_PREVIOUS
+  RETURN_APPLICANT
+  WITHDRAW
+  SETTLE_SUBMIT
+  SETTLE_APPROVE
+  SETTLE_RETURN
+  SETTLE_WITHDRAW
+}
+
+/// 費用申請 / 預算申請單的簽核歷程:每一步一筆,只新增不修改(requestId 與 budgetRequestId 擇一)。
+model ExpenseSignEvent {
+  id              String                @id @default(cuid())
+  /// 發生順序。
+  seq             Int                   @default(autoincrement())
+  requestId       String?
+  request         ExpenseRequest?       @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  budgetRequestId String?
+  budgetRequest   ExpenseBudgetRequest? @relation(fields: [budgetRequestId], references: [id], onDelete: Cascade)
+  action          ExpenseSignAction
+  stepLabel       String                @default("")
+  actorId         String?
+  /// 當下的名字:帳號之後刪掉,紀錄還看得懂。
+  actorName       String                @default("")
+  viaName         String?
+  note            String                @default("")
+  /// SUBMIT:送出當下的內容,前後兩次比出改了什麼。
+  snapshot        Json?
+  createdAt       DateTime              @default(now())
+
+  @@index([requestId, seq])
+  @@index([budgetRequestId, seq])
 }

@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { addLogoToTitleBand } from "@/shared/lib/xlsxLogo";
 import { EXPENSE_STATUS_LABELS, signerWithVia, type ExpenseRequestStatus } from "@/systems/expense/lib/expense";
 import { budgetLinesTotal, lineDelta, type BudgetLine } from "@/systems/expense/lib/expenseBudget";
+import type { SignEventDto } from "@/systems/expense/lib/expenseSignLog";
 import { taipeiDateTime } from "@/shared/lib/taipeiDateTime";
 
 /**
@@ -32,6 +33,8 @@ export type ExpenseBudgetWorkbookInput = {
   submittedAt: string;
   lines: BudgetLine[];
   steps: BudgetWorkbookStep[];
+  /** 簽核歷程(退回、重送的過程);沒有就不印這一段。 */
+  history?: SignEventDto[];
   /** 匯出日期 "YYYY-MM-DD"(台灣時間)。 */
   exportedOn: string;
 };
@@ -204,6 +207,26 @@ export async function buildExpenseBudgetWorkbook(input: ExpenseBudgetWorkbookInp
     }
     row.height = 44;
     r++;
+  }
+  // 簽核歷程:每一步一列,重新送出的把改了什麼列出來。
+  if (input.history?.length) {
+    r++;
+    ws.getCell(r, 1).value = "簽核歷程";
+    ws.getCell(r, 1).font = { bold: true, size: 12 };
+    r++;
+    for (const h of input.history) {
+      const row = ws.getRow(r);
+      ws.mergeCells(r, 2, r, cols);
+      const lines = [`${h.title} · ${signerWithVia(h.actorName, h.viaName)}`, ...(h.note ? [`備註:${h.note}`] : []), ...(h.changes ?? []).map((c) => `・${c}`)];
+      row.getCell(1).value = minutes(h.at);
+      row.getCell(2).value = lines.join("\n");
+      for (let c = 1; c <= cols; c++) {
+        row.getCell(c).border = BOX;
+        row.getCell(c).alignment = { vertical: "top", wrapText: true };
+      }
+      row.height = Math.min(300, 16 * Math.max(1, lines.reduce((t, x) => t + Math.ceil(x.length / 70), 0)));
+      r++;
+    }
   }
   r++;
   ws.mergeCells(r, 1, r, cols);

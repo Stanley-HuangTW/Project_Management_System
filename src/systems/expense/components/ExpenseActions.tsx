@@ -12,7 +12,7 @@ const approve = "rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-wh
 const danger = "rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-40 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/40";
 const plain = "rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800";
 
-/** 申請單上的動作:輪到我簽(核准 / 退回)、申請人的送審 / 修改 / 撤回 / 刪除。 */
+/** 申請單上的動作:輪到我簽(核准 / 退回前一關 / 退回申請人)、申請人的送審 / 修改 / 撤回 / 刪除。 */
 export function ExpenseActions({ request, compact = false, redirectAfterDelete = "/expense" }: { request: ExpenseRequestDto; compact?: boolean; redirectAfterDelete?: string }) {
   const router = useRouter();
   const { confirm, prompt, notify } = useDialogs();
@@ -35,20 +35,29 @@ export function ExpenseActions({ request, compact = false, redirectAfterDelete =
     }
   }
 
-  async function sign(decision: "APPROVED" | "REJECTED") {
-    const note = await prompt(
-      decision === "APPROVED"
-        ? `核准 ${request.numberLabel}「${request.title}」(${request.amount.toLocaleString("zh-TW")} 元)。要附備註的話寫在這裡,可以留空。`
-        : `退回 ${request.numberLabel}「${request.title}」,請寫下原因(申請人會收到通知)。`,
-      {
-        title: decision === "APPROVED" ? "核准" : "退回",
-        placeholder: decision === "APPROVED" ? "備註(選填)" : "原因",
-        required: decision === "REJECTED",
-        confirmLabel: decision === "APPROVED" ? "核准" : "退回",
-      }
-    );
+  async function sendBack(to: "PREVIOUS" | "APPLICANT") {
+    const title = to === "PREVIOUS" ? "退回前一關" : "退回申請人";
+    const hint = to === "PREVIOUS" ? "前一關的簽核人會收到通知,看過你的原因後重新簽。" : "申請人會收到通知,修改後重新送出,從第一關重簽。";
+    const note = await prompt(`${title}:${request.numberLabel}「${request.title}」。${hint}請寫下原因。`, { title, placeholder: "原因", required: true, confirmLabel: "退回" });
     if (note === null) return;
-    await run(() => decideExpenseRequest(request.id, decision, note), decision === "APPROVED" ? "無法核准" : "無法退回");
+    await run(() => decideExpenseRequest(request.id, "REJECTED", note, to), "無法退回");
+  }
+
+  async function approveIt() {
+    const note = await prompt(`核准 ${request.numberLabel}「${request.title}」(${request.amount.toLocaleString("zh-TW")} 元)。要附備註的話寫在這裡,可以留空。`, { title: "核准", placeholder: "備註(選填)", confirmLabel: "核准" });
+    if (note === null) return;
+    await run(() => decideExpenseRequest(request.id, "APPROVED", note), "無法核准");
+  }
+
+  /** 送出;送過一次的(被退回後改過)順便問一句回覆簽核人的話。 */
+  async function submitIt() {
+    let reply = "";
+    if (request.history.some((h) => h.action === "SUBMIT")) {
+      const note = await prompt(`重新送出 ${request.numberLabel}「${request.title}」,從第一關重簽。要回覆簽核人這次改了什麼的話寫在這裡,可以留空(改過的項目與金額系統會自己列出來)。`, { title: "重新送出申請", placeholder: "回覆(選填)", confirmLabel: "送出" });
+      if (note === null) return;
+      reply = note;
+    } else if (!(await confirm(`確定送出 ${request.numberLabel}「${request.title}」嗎?送出後會依序請每一關簽核。`, { title: "送出申請", confirmLabel: "送出" }))) return;
+    await run(() => submitExpenseRequest(request.id, reply), "無法送出");
   }
 
   /** 老闆再次同意:核銷的實際金額超過核准的預估。 */
@@ -97,11 +106,16 @@ export function ExpenseActions({ request, compact = false, redirectAfterDelete =
       )}
       {request.canSign && (
         <>
-          <button type="button" disabled={busy} onClick={() => void sign("APPROVED")} data-expense-approve className={approve}>
+          <button type="button" disabled={busy} onClick={() => void approveIt()} data-expense-approve className={approve}>
             核准
           </button>
-          <button type="button" disabled={busy} onClick={() => void sign("REJECTED")} data-expense-reject className={danger}>
-            退回
+          {request.canReturnPrevious && (
+            <button type="button" disabled={busy} onClick={() => void sendBack("PREVIOUS")} data-expense-back className={danger}>
+              退回前一關
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={() => void sendBack("APPLICANT")} data-expense-reject className={danger}>
+            退回申請人
           </button>
         </>
       )}
@@ -120,10 +134,7 @@ export function ExpenseActions({ request, compact = false, redirectAfterDelete =
             disabled={busy}
             data-expense-submit
             className={primary}
-            onClick={async () => {
-              const ok = await confirm(`確定送出 ${request.numberLabel}「${request.title}」嗎?送出後會依序請每一關簽核。`, { title: "送出申請", confirmLabel: "送出" });
-              if (ok) await run(() => submitExpenseRequest(request.id), "無法送出");
-            }}
+            onClick={() => void submitIt()}
           >
             送出申請
           </button>

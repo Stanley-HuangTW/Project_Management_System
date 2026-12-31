@@ -332,3 +332,25 @@ export function manualSnapshotProblem(snapshot: BudgetLine[], cells: ManualCell[
 }
 
 export const formatBudgetNumber = (n: number): string => `EB-${String(n).padStart(4, "0")}`;
+
+/** 修改被退回的預算申請單時,表單要先帶回的內容:手動設定的金額與說明、追加列(NRE / 人力 / BOM 的列由系統重新讀,不帶)。 */
+export type ResubmitFields = {
+  amounts: Record<string, string>;
+  descs: Record<string, string>;
+  additions: { phaseId: string; category: string; name: string; amount: string; reason: string }[];
+};
+
+export function resubmitFields(lines: BudgetLine[]): ResubmitFields {
+  const out: ResubmitFields = { amounts: {}, descs: {}, additions: [] };
+  for (const l of lines) {
+    if (l.source === "MANUAL") {
+      const category = manualCategoryOfLabel(l.label);
+      if (!category) continue;
+      out.amounts[`${l.phaseId}|${category}`] = String(l.amount);
+      if (l.description !== "手動設定預算") out.descs[l.phaseId] = l.description;
+    } else if (l.source === "ADDITION") {
+      out.additions.push({ phaseId: l.phaseId, category: l.category ?? "", name: l.description, amount: String(l.amount), reason: l.reason ?? "" });
+    }
+  }
+  return out;
+}

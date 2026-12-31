@@ -28,7 +28,9 @@ describe("代理人(費用申請)", () => {
   it("簽核、核銷再次同意的決定動作都有記代理人(viaName)", () => {
     const expense = readFileSync("src/systems/expense/actions/expense.ts", "utf8");
     const budget = readFileSync("src/systems/expense/actions/expenseBudget.ts", "utf8");
-    expect(expense.match(/viaName: viaNameOf\(session\)/g)?.length).toBe(1);
+    // 關卡本身與簽核歷程兩邊都要記。
+    expect(expense).toMatch(/expenseApprovalStep\.update\(\{\s*where: \{ id: step\.id \},\s*data: \{[^}]*viaName: viaNameOf\(session\)/);
+    expect(expense).toMatch(/recordSignEvent\([^)]*\{ requestId: id \}, \{[\s\S]*?viaName: viaNameOf\(session\)/);
     expect(expense).toContain("settleViaName: viaNameOf(session)");
     expect(budget).toContain("viaName: viaNameOf(session)");
   });

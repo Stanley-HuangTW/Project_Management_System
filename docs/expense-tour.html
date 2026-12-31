@@ -524,7 +524,7 @@ function budgetDetailHTML(o){
   var s = o.done ? [['ok','Project Leader · 陳美玲','核准'],['ok','研發處主管 · 王主管','核准'],['ok','總經理 · 林總經理','核准']]
     : [['ok','Project Leader · 陳美玲','核准'],['ok','研發處主管 · 王主管','核准'],['now','總經理 · 林總經理','等待簽核']];
   return '<div class="crumb">← 回預算申請</div><div class="ch"><h1>EB-0001 · M-100 巡檢機器人</h1><span id="ebst">' + (o.done ? badge('已核准','b-green') : badge('簽核中','b-amber')) + '</span></div>' +
-    '<div class="row" style="margin:0 0 8px"><span class="btn-m ghost" id="xlsx">匯出 Excel</span>' + (o.done || o.sign ? '' : '<span class="btn-m ghost" id="withdraw">撤回申請</span>') + (o.sign ? '<span class="btn-m green" id="bok" style="margin-left:auto">核准</span><span class="btn-m ghost ghostred">退回</span>' : '') + '</div>' +
+    '<div class="row" style="margin:0 0 8px"><span class="btn-m ghost" id="xlsx">匯出 Excel</span>' + (o.done || o.sign ? '' : '<span class="btn-m ghost" id="withdraw">撤回申請</span>') + (o.sign ? '<span class="btn-m green" id="bok" style="margin-left:auto">核准</span><span class="btn-m ghost ghostred">退回前一關</span><span class="btn-m ghost ghostred">退回申請人</span>' : '') + '</div>' +
     '<div class="cd" id="bsum"><div class="nums"><div><small>這次申請合計</small><b>3,710,000 元</b></div><div><small>EVT1</small><b>2,490,000 元</b></div><div><small>EVT2</small><b>1,220,000 元</b></div><div><small>其中研發人力</small><b>2,100,000 元</b></div></div></div>' +
     '<div class="cd" id="bsteps"><h4>簽核</h4>' + stepRows(s) + '</div>' +
     (o.done ? '<div class="cd" id="applied" style="border-color:#86efac;background:#f0fdf4"><b>已帶入專案管理系統的預算</b><div class="subtle">預算頁顯示「核准預算已由預算申請單 EB-0001 核准」。之後報價或估算變了,再申請一次,只列出不一樣的列。</div></div>' : '');
@@ -545,7 +545,7 @@ function addDetailHTML(o){
   o = o || {};
   var st = [['ok','Project Leader · 陳美玲','核准'],['ok','研發處主管 · 王主管','核准'], o.done ? ['ok','總經理 · 林總經理','核准'] : ['now','總經理 · 林總經理','等待簽核']];
   return '<div class="crumb">← 回預算申請</div><div class="ch"><h1>EB-0002 · M-100 巡檢機器人</h1>' + (o.done ? badge('已核准','b-green') : badge('簽核中','b-amber')) + '</div>' +
-    '<div class="row" style="margin:0 0 8px"><span class="btn-m ghost">匯出 Excel</span>' + (o.done ? '' : '<span class="btn-m green" id="bok" style="margin-left:auto">核准</span><span class="btn-m ghost ghostred">退回</span>') + '</div>' +
+    '<div class="row" style="margin:0 0 8px"><span class="btn-m ghost">匯出 Excel</span>' + (o.done ? '' : '<span class="btn-m green" id="bok" style="margin-left:auto">核准</span><span class="btn-m ghost ghostred">退回前一關</span><span class="btn-m ghost ghostred">退回申請人</span>') + '</div>' +
     '<div class="grid" id="addt"><table class="tb"><tr><th>階段</th><th>類別</th><th>說明</th><th>來源</th><th class="r">金額</th><th class="r">這次增減</th></tr>' +
     '<tr id="addrow"><td><b>EVT1</b></td><td>I03 模具與治具</td><td>外殼鋼模滑塊加工<div class="subtle">原因:試模後需增加側邊滑塊<br>原核准 520,000 元 → 追加後 560,000 元</div></td><td class="subtle">追加</td><td class="r">40,000</td><td class="r" style="color:#067647">+40,000</td></tr></table></div>' +
     '<div class="cd" id="bsteps" style="margin-top:8px"><h4>簽核</h4>' + stepRows(st) + '</div>';
@@ -576,12 +576,12 @@ function apprHTML(o){
     '<div class="subtle">李小明 · I03 模具與治具 · M-100 巡檢機器人 · EVT1</div>' +
     '<div class="warnbox" id="ccheck" style="margin:6px 0">預算對照:核准 520,000,這張預估 560,000,<b>剩餘 -40,000</b></div>' +
     '<div id="cprog">' + chips(['ok','ok','now','no']) + '</div>' +
-    '<div class="row"><span class="btn-m green" id="ok">核准</span><span class="btn-m ghost ghostred" id="no">退回</span><span class="btn-m ghost" id="open" style="margin-left:auto">查看</span></div></div>';
+    '<div class="row"><span class="btn-m green" id="ok">核准</span><span class="btn-m ghost ghostred">退回前一關</span><span class="btn-m ghost ghostred" id="no">退回申請人</span><span class="btn-m ghost" id="open" style="margin-left:auto">查看</span></div></div>';
 }
 function panelHTML(){
   var bar = function(name, w, color, line, right, red){ return '<div class="bar2"><span>' + name + '</span><div class="t"><i class="bi" data-w="' + w + '" style="background:' + color + '"></i><u style="left:' + line + '%"></u></div><span class="' + (red ? 'neg' : 'subtle') + '">' + right + '</span></div>'; };
   var donut = function(title, note){ return '<div class="dn"><span class="donut" style="background:conic-gradient(#f4722b 0 100%,#eee 0)"><i>108%</i></span><div><b>' + title + '</b><div class="subtle">' + note + '</div></div></div>'; };
-  return '<div class="ch" style="margin-bottom:5px"><h1>EX-0004 · EVT1 外殼鋼模開發</h1>' + badge('簽核中','b-amber') + '<span class="btn-m green" id="ok" style="margin-left:auto">核准</span><span class="btn-m ghost ghostred">退回</span></div>' +
+  return '<div class="ch" style="margin-bottom:5px"><h1>EX-0004 · EVT1 外殼鋼模開發</h1>' + badge('簽核中','b-amber') + '<span class="btn-m green" id="ok" style="margin-left:auto">核准</span><span class="btn-m ghost ghostred">退回前一關</span><span class="btn-m ghost ghostred">退回申請人</span></div>' +
     '<div class="cd" id="panel"><h4>專案預算與這次花費</h4>' +
     '<div class="warnbox" id="over">⚠ 超出預算:加上這次,「I03 模具與治具」超過核准預算 40,000 元。</div>' +
     '<div class="yel" id="nreover" style="margin-top:5px">⚠「外殼鋼模開發」超過 NRE 估算 40,000 元。</div>' +
@@ -764,7 +764,7 @@ step(3, '在「我的申請」看進度', '每一關一個小標籤:綠色打勾
     e(2800, function(){ say('#ch0', '現在輪到研發處主管'); });
     e(5000, function(){ say(); hl('#st3', 3); mv('#st3'); say('#st3', '草稿:點狀態直接修改', 'up'); });
   });
-step(3, '輪到你:待我簽核', '簽核依序進行,一關簽完才輪到下一關;任何一關退回整張就退回,要寫原因。有新項目時除了站內通知,也會寄 Email。', 6800,
+step(3, '輪到你:待我簽核', '簽核依序進行,一關簽完才輪到下一關;退回要寫原因,可以退回前一關重看,或退回申請人改好重送,每一步都留在簽核歷程。有新項目時除了站內通知,也會寄 Email。', 6800,
   function(){ clearO(); frame(as(RD, {nav:'appr', appr:'1', bell:1}), apprHTML({})); start(720, 500); },
   function(e){
     e(300, function(){ mv('#nav-appr'); });

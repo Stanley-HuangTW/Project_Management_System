@@ -4,7 +4,7 @@ import { PhaseBudgetPanel } from "@/systems/expense/components/PhaseBudgetPanel"
 import { listMyPendingBudgetSignatures } from "@/systems/expense/actions/expenseBudget";
 import { ExpenseBudgetActions } from "@/systems/expense/components/ExpenseBudgetActions";
 import { ExpenseActions } from "@/systems/expense/components/ExpenseActions";
-import { ExpenseSteps, StatusBadge, money } from "@/systems/expense/components/expenseUi";
+import { ExpenseSteps, SignHistory, StatusBadge, money } from "@/systems/expense/components/expenseUi";
 
 /** 待我簽核:輪到我這一關的費用申請(前面的關沒簽完的,還輪不到我)。 */
 export default async function ExpenseApprovalsPage() {
@@ -14,7 +14,7 @@ export default async function ExpenseApprovalsPage() {
   return (
     <div className="mx-auto max-w-3xl p-4 md:p-6" data-expense-approvals>
       <h1 className="mb-1 text-lg font-semibold text-neutral-900 dark:text-neutral-100">待我簽核</h1>
-      <p className="mb-4 text-xs text-neutral-500 dark:text-neutral-400">只列出已經輪到你這一關的申請。核准後換下一關簽;退回要寫原因,申請人修改後可以重新送出。</p>
+      <p className="mb-4 text-xs text-neutral-500 dark:text-neutral-400">只列出已經輪到你這一關的申請。核准後換下一關簽;退回要寫原因,可以退回前一關重看,或退回申請人修改後重新送出。</p>
       {budgets.length > 0 && (
         <section className="mb-6 space-y-3" data-expense-pending-budgets>
           <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">專案預算申請({budgets.length})</h2>
@@ -33,6 +33,11 @@ export default async function ExpenseApprovalsPage() {
               <div className="mb-3">
                 <ExpenseSteps request={b} />
               </div>
+              {b.history.length > 1 && (
+                <div className="mb-3">
+                  <SignHistory history={b.history} />
+                </div>
+              )}
               <ExpenseBudgetActions request={b} />
             </article>
           ))}

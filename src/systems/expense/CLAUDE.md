@@ -10,7 +10,7 @@
 | 純邏輯 + 讀資料庫的 helper | `src/systems/expense/lib/`(`expense.ts` 是純函式:簽核關卡規劃、驗證;`expenseServer.ts` 讀資料庫) |
 | Server Actions | `src/systems/expense/actions/expense.ts` |
 | 路由(Next 規定要在 `src/app`) | `src/app/(expense)/expense/*`:申請、新增、簽核、全部、專案花費總覽、設定、預算申請(`budget/*`) |
-| 資料表 | `prisma/schema.prisma` 裡的 `Expense*`(`ExpenseRequest`、`ExpenseApprovalStep`、`ExpenseTypeConfig`、`ExpenseSetting`、`ExpenseBudgetRequest`、`ExpenseBudgetStep`)與 `ExpenseStepKind` 等列舉 |
+| 資料表 | `prisma/schema.prisma` 裡的 `Expense*`(`ExpenseRequest`、`ExpenseApprovalStep`、`ExpenseTypeConfig`、`ExpenseSetting`、`ExpenseBudgetRequest`、`ExpenseBudgetStep`、`ExpenseSignEvent`)與 `ExpenseStepKind` 等列舉 |
 | 使用手冊 | `docs/費用申請系統使用手冊.md`(系統裡的 `/expense/manual`;畫面圖在 `docs/manual-images/expense-*.jpg`;改了要重建 PDF) |
 
 ## 邊界規則(`npm run lint` 會檢查)
@@ -31,6 +31,7 @@
 - 新增申請頁的「歸屬的 NRE 項目」清單:**看得到專案的人都能挑**(使用者決定);金額、廠商、估算基礎只給看得到預算金額的人,在伺服器端拿掉(`withoutNreMoney`)。
 - 申請單頁的「專案預算與這次花費」(`getExpenseApprovalBudget` / `ApprovalBudgetPanel`):**這張單的簽核人看得到整個專案各大項的預算**(使用者要求),即使平常看不到預算金額;其他人要有預算可見權限。
 - 「待我簽核」多一筆的通知一律走 `notifySigners`(`expenseServer.ts`),不要直接用 `notifyApproval`:它看簽核設定的寄信開關(`ExpenseSetting.signEmail`,預設開),開著才照專案管理系統的寄信設定寄 Email。給申請人的結果通知仍用 `notifyApproval`。
+- **退回與簽核歷程**:退回分「申請人」(`REJECTED`,改好重送、從第一關重簽;預算申請單是更新同一張)與「前一關」(清掉前一關的簽核,單子維持 `PENDING`)。`ExpenseSignEvent` 只新增不修改;任何簽核動作都要記一筆,而且**在清掉關卡或改內容之前**先呼叫 `ensureExpenseHistory` / `ensureBudgetHistory`(上線前的舊單靠它補歷程)。送出那一筆存內容快照,重送時比出改了什麼(`diffSnapshots`)。
 - **追加預算**(`ADDITION` 列):「要增加多少」,疊在估算 / 報價之上的另一層;已核准的追加從已核准的預算申請單 `lines` 加總(沒有另外的資料表)。帶入核准預算一律走 `applyBudgetRequest`(先拿掉追加、帶入、再加回),**不要直接呼叫 `applyApprovedBudget`**,不然重算估算會把追加蓋掉。
 - 預算申請單的手動列(`applyManualBudgetLines`)寫入的是**增減**(金額 − 之前已核准),同一張單的 NRE 報價可能剛帶進同一格,不要改回整格覆蓋。
 - 畫面與匯出的時間一律台北時間(`taipeiDateTime`),「今天」用 `taipeiTodayIso`;不要直接切 ISO 字串(那是 UTC)。

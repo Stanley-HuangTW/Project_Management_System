@@ -7,7 +7,7 @@ import { PhaseBudgetPanel } from "@/systems/expense/components/PhaseBudgetPanel"
 import { ApprovalBudgetPanel } from "@/systems/expense/components/ApprovalBudgetPanel";
 import { ExpenseSettleForm } from "@/systems/expense/components/ExpenseSettleForm";
 import { ExpenseReceipts } from "@/systems/expense/components/ExpenseReceipts";
-import { ExpenseFacts, ExpenseSteps, ExpenseStages, StatusBadge, money } from "@/systems/expense/components/expenseUi";
+import { ExpenseFacts, ExpenseSteps, ExpenseStages, SignHistory, StatusBadge, money } from "@/systems/expense/components/expenseUi";
 
 /** 一張申請單:內容、簽核紀錄、動作。申請人修改草稿 / 被退回的申請時顯示表單。 */
 export default async function ExpenseDetailPage({
@@ -27,6 +27,11 @@ export default async function ExpenseDetailPage({
     return (
       <div className="mx-auto max-w-3xl p-4 md:p-6">
         <h1 className="mb-4 text-lg font-semibold text-neutral-900 dark:text-neutral-100">修改 {request.numberLabel}</h1>
+        {request.history.length > 0 && (
+          <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-900 dark:bg-amber-950/30">
+            <SignHistory history={request.history} />
+          </div>
+        )}
         <ExpenseForm context={context} initial={request} />
       </div>
     );
@@ -78,6 +83,11 @@ export default async function ExpenseDetailPage({
       <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
         <h2 className="mb-2 text-sm font-semibold text-neutral-800 dark:text-neutral-100">簽核</h2>
         <ExpenseSteps request={request} />
+        {request.history.length > 0 && (
+          <div className="mt-4 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+            <SignHistory history={request.history} />
+          </div>
+        )}
       </section>
     </div>
   );

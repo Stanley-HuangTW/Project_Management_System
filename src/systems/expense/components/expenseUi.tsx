@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Check, Circle, Clock, Pencil, X } from "lucide-react";
 import { EXPENSE_STATUS_LABELS, signerWithVia, type ExpenseRequestStatus } from "@/systems/expense/lib/expense";
 import type { ExpenseRequestDto } from "@/systems/expense/actions/expense";
+import { returnedToMe, type SignEventDto } from "@/systems/expense/lib/expenseSignLog";
 import { sumLines, type ExpenseLine } from "@/systems/expense/lib/expense";
 import { taipeiDateTime } from "@/shared/lib/taipeiDateTime";
 
@@ -118,39 +119,80 @@ export function ExpenseTable({ rows, showApplicant = false, empty }: { rows: Exp
   );
 }
 
-/** 簽核紀錄:依序每一關,誰簽了、什麼時候、說了什麼;還沒簽的標出輪到誰。 */
-export function ExpenseSteps({ request }: { request: Pick<ExpenseRequestDto, "steps" | "status"> }) {
-  if (request.steps.length === 0) {
+/** 簽核歷程:送出、核准、退回、重新送出每一步,時間、誰、備註、改了什麼。 */
+export function SignHistory({ history }: { history: SignEventDto[] }) {
+  if (history.length === 0) return null;
+  return (
+    <div data-sign-history>
+      <h3 className="mb-1.5 text-xs font-semibold text-neutral-500 dark:text-neutral-400">簽核歷程</h3>
+      <ol className="space-y-1.5 border-l border-neutral-200 pl-3 dark:border-neutral-700">
+        {history.map((h) => (
+          <li key={h.id} className="text-sm" data-history-action={h.action}>
+            <div className="text-neutral-800 dark:text-neutral-100">
+              <span className="mr-2 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">{taipeiDateTime(h.at).slice(0, 16)}</span>
+              {h.title}
+              <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400">{signerWithVia(h.actorName, h.viaName)}</span>
+            </div>
+            {h.note && <p className="whitespace-pre-wrap text-xs text-neutral-600 dark:text-neutral-300">備註:{h.note}</p>}
+            {h.changes &&
+              (h.changes.length === 0 ? (
+                <p className="text-xs text-neutral-400">內容沒有修改。</p>
+              ) : (
+                <ul className="text-xs text-amber-700 dark:text-amber-300" data-history-changes>
+                  {h.changes.map((c, i) => (
+                    <li key={i}>・{c}</li>
+                  ))}
+                </ul>
+              ))}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** 簽核紀錄:依序每一關,誰簽了、什麼時候、說了什麼;還沒簽的標出輪到誰。剛被退回前一關的,先講誰退的、為什麼。 */
+export function ExpenseSteps({ request }: { request: Pick<ExpenseRequestDto, "steps" | "status"> & { history?: SignEventDto[] } }) {
+  const returned = request.status === "PENDING" ? returnedToMe(request.history ?? []) : null;
+  const notice = returned && (
+    <p className="mb-2 whitespace-pre-wrap rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200" data-returned-notice>
+      {returned.stepLabel}({returned.by})退回前一關,請重看後再簽:{returned.note}
+    </p>
+  );
+  if (request.steps.length === 0 && !notice) {
     return <p className="text-sm text-neutral-400">{request.status === "APPROVED" ? "這張申請不需要簽核(每一關都略過了)。" : "還沒送審。"}</p>;
   }
   const currentOrder = request.status === "PENDING" ? request.steps.find((s) => s.decision === null)?.order : undefined;
   return (
-    <ol className="space-y-2" data-expense-steps>
-      {request.steps.map((s) => (
-        <li key={s.order} className="flex items-start gap-2 text-sm" data-step-state={s.decision ?? (s.order === currentOrder ? "current" : "waiting")}>
-          <span className="mt-0.5 shrink-0">
-            {s.decision === "APPROVED" ? (
-              <Check size={15} className="text-green-600" />
-            ) : s.decision === "REJECTED" ? (
-              <X size={15} className="text-red-600" />
-            ) : s.order === currentOrder ? (
-              <Clock size={15} className="text-amber-500" />
-            ) : (
-              <Circle size={13} className="mt-0.5 text-neutral-300 dark:text-neutral-600" />
-            )}
-          </span>
-          <div className="min-w-0">
-            <div className="text-neutral-800 dark:text-neutral-100">
-              第 {s.order} 關 · {s.kindLabel}
-              <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400">
-                {s.decision ? `${signerWithVia(s.decidedByName, s.viaName)} ${s.decision === "APPROVED" ? "核准" : "退回"}${s.decidedAt ? `(${taipeiDateTime(s.decidedAt).slice(0, 16)})` : ""}` : `等 ${s.approverNames.join("、")}`}
-              </span>
+    <>
+      {notice}
+      <ol className="space-y-2" data-expense-steps>
+        {request.steps.map((s) => (
+          <li key={s.order} className="flex items-start gap-2 text-sm" data-step-state={s.decision ?? (s.order === currentOrder ? "current" : "waiting")}>
+            <span className="mt-0.5 shrink-0">
+              {s.decision === "APPROVED" ? (
+                <Check size={15} className="text-green-600" />
+              ) : s.decision === "REJECTED" ? (
+                <X size={15} className="text-red-600" />
+              ) : s.order === currentOrder ? (
+                <Clock size={15} className="text-amber-500" />
+              ) : (
+                <Circle size={13} className="mt-0.5 text-neutral-300 dark:text-neutral-600" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="text-neutral-800 dark:text-neutral-100">
+                第 {s.order} 關 · {s.kindLabel}
+                <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400">
+                  {s.decision ? `${signerWithVia(s.decidedByName, s.viaName)} ${s.decision === "APPROVED" ? "核准" : "退回"}${s.decidedAt ? `(${taipeiDateTime(s.decidedAt).slice(0, 16)})` : ""}` : `等 ${s.approverNames.join("、")}`}
+                </span>
+              </div>
+              {s.comment && <div className="text-xs text-neutral-500 dark:text-neutral-400">備註:{s.comment}</div>}
             </div>
-            {s.comment && <div className="text-xs text-neutral-500 dark:text-neutral-400">備註:{s.comment}</div>}
-          </div>
-        </li>
-      ))}
-    </ol>
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 

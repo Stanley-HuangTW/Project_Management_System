@@ -4,7 +4,7 @@ import { getExpenseBudgetRequest } from "@/systems/expense/actions/expenseBudget
 import { BudgetLinesTable } from "@/systems/expense/components/ExpenseBudgetView";
 import { ExpenseBudgetActions } from "@/systems/expense/components/ExpenseBudgetActions";
 import { ExpenseBudgetExportButton } from "@/systems/expense/components/ExpenseBudgetExportButton";
-import { ExpenseSteps, StatusBadge } from "@/systems/expense/components/expenseUi";
+import { ExpenseSteps, SignHistory, StatusBadge } from "@/systems/expense/components/expenseUi";
 import { taipeiDateTime } from "@/shared/lib/taipeiDateTime";
 
 /** 一張專案預算申請單:明細(送出當下的快照)、簽核紀錄、動作。 */
@@ -38,6 +38,11 @@ export default async function ExpenseBudgetDetailPage({ params }: { params: Prom
       <section className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
         <h2 className="mb-2 text-sm font-semibold text-neutral-800 dark:text-neutral-100">簽核</h2>
         <ExpenseSteps request={request} />
+        {request.history.length > 0 && (
+          <div className="mt-4 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+            <SignHistory history={request.history} />
+          </div>
+        )}
       </section>
     </div>
   );

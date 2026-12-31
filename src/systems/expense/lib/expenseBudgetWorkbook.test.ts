@@ -33,6 +33,22 @@ const texts = (ws: ExcelJS.Worksheet) => {
 };
 
 describe("預算申請單匯出 Excel", () => {
+  it("簽核歷程:每一步的時間、誰、備註,重新送出的列出改了什麼;沒有歷程就不印這一段", async () => {
+    const event = { id: "e", stepLabel: "", viaName: null, note: "", changes: null, at: "2026-12-17T09:00:00.000Z" };
+    const history = [
+      { ...event, action: "RETURN_APPLICANT" as const, title: "PMD 退回申請人", actorName: "吳PMD", note: "金額太高" },
+      { ...event, action: "SUBMIT" as const, title: "修改後重新送出", actorName: "陳PL", changes: ["合計:500,000 → 400,000 元"] },
+    ];
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await buildExpenseBudgetWorkbook({ ...input, history })) as unknown as ArrayBuffer);
+    const all = texts(wb.worksheets[0]);
+    expect(all).toContain("簽核歷程");
+    expect(all).toContain("2026-12-17 17:00");
+    expect(all).toContain("PMD 退回申請人 · 吳PMD\n備註:金額太高");
+    expect(all).toContain("修改後重新送出 · 陳PL\n・合計:500,000 → 400,000 元");
+    expect(texts(await load())).not.toContain("簽核歷程");
+  });
+
   it("追加列:標「追加」,寫原因與原核准 → 追加後", async () => {
     const wb = new ExcelJS.Workbook();
     const line = { source: "ADDITION" as const, nreLineId: null, phaseId: "ph1", phaseName: "EVT1", label: "I03 模具與治具", description: "滑塊追加加工", vendor: null, amount: 80000, previous: 0, category: "TOOLING" as const, reason: "模具廠追加", cellBefore: 520000 };
