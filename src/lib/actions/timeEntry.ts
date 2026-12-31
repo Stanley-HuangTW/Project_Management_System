@@ -83,7 +83,9 @@ export async function logTime(
   /** 用「重複」一次建立一批時共用的識別。 */
   seriesId?: string | null,
   /** 從工作項預估匯入的:當初的預估時數(hours 是實際,可以不一樣)。 */
-  estimateHours?: number | null
+  estimateHours?: number | null,
+  /** 從 Google 日曆匯入的行程識別。 */
+  externalId?: string | null
 ): Promise<{ error?: string }> {
   const session = await requireSession();
   const boardId = await requireItemBoardAccess(itemId, session);
@@ -112,6 +114,7 @@ export async function logTime(
       note: note.trim() || null,
       startMinute: startMinute ?? null,
       seriesId: seriesId ?? null,
+      externalId: externalId ?? null,
       ...(exempt ? { status: "APPROVED" as const, decidedAt: new Date(), decisionNote: EXEMPT_DECISION_NOTE } : {}),
     },
   });

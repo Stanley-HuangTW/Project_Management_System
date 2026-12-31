@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ExternalLink } from "lucide-react";
 import { Modal } from "@/shared/components/ui/Modal";
-import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
+import { SearchableSelect, type SelectOption } from "@/shared/components/ui/SearchableSelect";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
 import type { TimesheetOptions } from "@/shared/actions/activityTime";
 import {
   fetchGoogleCalendarRange,
   importGoogleCalendarEvents,
+  listCalendarTargets,
   type CalendarImportRow,
   type CalendarRangeResult,
 } from "@/lib/actions/googleCalendar";
@@ -85,6 +86,10 @@ export function GoogleCalendarDialog({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [categoryOf, setCategoryOf] = useState<Record<string, string>>({});
   const [boardOf, setBoardOf] = useState<Record<string, string>>({});
+  /** 掛到哪一筆:"risk:<id>" 或 "item:<id>",沒選是 ""。 */
+  const [targetOf, setTargetOf] = useState<Record<string, string>>({});
+  /** 選過的專案各有哪些可以掛(選了專案才去抓)。 */
+  const [targets, setTargets] = useState<Record<string, SelectOption[]>>({});
   const [busy, setBusy] = useState(false);
   // 內嵌瀏覽器(Claude 桌面版的預覽視窗等)Google 不給登入——先講清楚,不要讓人走到 Google 的 400 才知道。
   const [embedded] = useState(() => typeof navigator !== "undefined" && isEmbeddedBrowser(navigator.userAgent));
@@ -121,6 +126,7 @@ export function GoogleCalendarDialog({
           setSelected(new Set(r.rows.filter((x) => x.skip === null && x.state !== "imported").map((x) => x.externalId)));
           setCategoryOf({});
           setBoardOf({});
+          setTargetOf({});
         }
       } catch (err) {
         if (!cancelled) setResult({ status: "error", message: actionErrorMessage(err, "讀取失敗") });
@@ -146,6 +152,35 @@ export function GoogleCalendarDialog({
     });
   }
 
+  async function chooseBoard(externalId: string, boardId: string) {
+    setBoardOf((cur) => ({ ...cur, [externalId]: boardId }));
+    setTargetOf((cur) => ({ ...cur, [externalId]: "" }));
+    if (!boardId || targets[boardId]) return;
+    try {
+      const found = await listCalendarTargets(boardId);
+      setTargets((cur) => ({
+        ...cur,
+        [boardId]: [
+          ...found.risks.map((r) => ({
+            value: `risk:${r.id}`,
+            label: `[${r.tag}] ${r.closed ? "(已結案) " : ""}${r.title}`,
+          })),
+          ...found.items.map((i) => ({ value: `item:${i.id}`, label: `[工作項] ${i.path}` })),
+        ],
+      }));
+    } catch (err) {
+      await notify(actionErrorMessage(err, "讀取失敗"), { title: "無法列出可以掛的項目" });
+    }
+  }
+
+  /** 送出時的對應專案與掛到哪一筆;類別不能對應專案的一律不帶。 */
+  function linkOf(externalId: string) {
+    const category = options?.categories.find((c) => c.id === (categoryOf[externalId] || defaultCategoryId));
+    const boardId = category?.allowProject ? boardOf[externalId] || null : null;
+    const [kind, id] = boardId ? (targetOf[externalId] ?? "").split(":") : [];
+    return { boardId, riskEntryId: kind === "risk" ? id : null, itemId: kind === "item" ? id : null };
+  }
+
   async function runImport() {
     setBusy(true);
     try {
@@ -157,7 +192,7 @@ export function GoogleCalendarDialog({
           startMinute: r.startMinute,
           hours: r.hours,
           categoryId: categoryOf[r.externalId] || defaultCategoryId,
-          boardId: boardOf[r.externalId] || null,
+          ...linkOf(r.externalId),
         }))
       );
       if ("error" in response) {
@@ -245,12 +280,29 @@ export function GoogleCalendarDialog({
                 <SearchableSelect
                   options={(options?.boards ?? []).map((b) => ({ value: b.id, label: b.name }))}
                   value={boardOf[r.externalId] ?? ""}
-                  onChange={(v) => setBoardOf((cur) => ({ ...cur, [r.externalId]: v }))}
+                  onChange={(v) => void chooseBoard(r.externalId, v)}
                   emptyLabel="不屬於專案"
                   placeholder="對應專案"
                   className={`${selectClass} min-w-[10rem]`}
                   title="對應專案的工時要核准後才計入那個專案的成本"
                 />
+              )}
+              {category?.allowProject && boardOf[r.externalId] && (
+                <SearchableSelect
+                  options={targets[boardOf[r.externalId]] ?? []}
+                  value={targetOf[r.externalId] ?? ""}
+                  onChange={(v) => setTargetOf((cur) => ({ ...cur, [r.externalId]: v }))}
+                  disabled={!targets[boardOf[r.externalId]]}
+                  emptyLabel="只記到專案"
+                  placeholder="掛到風險 / 議題 / 工作項"
+                  aria-label="掛到風險、議題或工作項"
+                  className={`${selectClass} min-w-[12rem] max-w-full`}
+                />
+              )}
+              {category?.allowProject && targetOf[r.externalId]?.startsWith("item:") && (
+                <span className="w-full text-[11px] text-neutral-400 dark:text-neutral-500">
+                  掛到工作項的會記成那個工作項的工時(類別不另記)。
+                </span>
               )}
             </div>
           )}

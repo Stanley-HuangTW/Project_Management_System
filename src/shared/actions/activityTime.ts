@@ -104,7 +104,7 @@ export type TimesheetOptions = {
   /** 我看得到的專案(看板),給「對應專案」選。 */
   boards: { id: string; name: string }[];
   /** 我看得到的看板上的風險與議題(含從 Mantis 同步來的),給「連結風險 / 議題」選。 */
-  risks: { id: string; title: string; boardName: string; closed: boolean; tag: string }[];
+  risks: { id: string; title: string; boardId: string; boardName: string; closed: boolean; tag: string }[];
 };
 
 
@@ -229,7 +229,7 @@ export async function getTimesheetOptions(): Promise<TimesheetOptions> {
       where: { board: boardWhere },
       orderBy: { updatedAt: "desc" },
       take: 500,
-      select: { id: true, title: true, status: true, kind: true, mantisId: true, board: { select: { name: true } } },
+      select: { id: true, title: true, status: true, kind: true, mantisId: true, boardId: true, board: { select: { name: true } } },
     }),
     prisma.board.findMany({ where: boardWhere, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
@@ -260,6 +260,7 @@ export async function getTimesheetOptions(): Promise<TimesheetOptions> {
     risks: risks.map((r) => ({
       id: r.id,
       title: r.title,
+      boardId: r.boardId,
       boardName: r.board.name,
       closed: r.status === "CLOSED" || r.status === "NAI",
       tag: riskLinkTag(r),
@@ -316,9 +317,14 @@ async function validateActivityInput(
   }
 
   if (input.riskEntryId) {
-    if (!category.linkIssue) return "這個類別不能連結風險或議題";
+    // 類別開了「可連結風險 / 議題」的,看得到的都能連;沒開的,有對應專案時可以連那個專案的。
+    if (!category.linkIssue && !input.boardId) return "這個類別不能連結風險或議題";
     const risk = await prisma.riskEntry.findFirst({
-      where: { id: input.riskEntryId, board: accessibleBoardWhere(session) },
+      where: {
+        id: input.riskEntryId,
+        board: accessibleBoardWhere(session),
+        ...(category.linkIssue ? {} : { boardId: input.boardId! }),
+      },
       select: { id: true },
     });
     if (!risk) return "找不到這個風險或議題,或你沒有它所在看板的存取權限";

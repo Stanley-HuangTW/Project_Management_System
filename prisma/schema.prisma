@@ -1788,6 +1788,8 @@ model TimeEntry {
   /// 是哪一個待辦事項切成完成時填的。null = 直接登記在工作項上。
   todoItemId   String?
   todoItem     TodoItem?      @relation(fields: [todoItemId], references: [id], onDelete: SetNull)
+  /// 從 Google 日曆匯入、掛到工作項的:行程識別,同一個人同一個行程只會有一筆。
+  externalId   String?
   /// 一天中的開始時間(從 00:00 起算的分鐘數),行事曆畫面用來排位置。null = 沒排時間。
   startMinute  Int?
   /// 用「重複」一次建立的一批工時共用的識別;可以一次刪掉某一筆之後的整批。
@@ -1801,6 +1803,7 @@ model TimeEntry {
 
   @@index([itemId])
   @@index([todoItemId])
+  @@unique([userId, externalId])
   @@index([userId, date])
   @@index([status])
   @@index([seriesId])

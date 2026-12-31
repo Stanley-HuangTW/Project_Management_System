@@ -131,6 +131,9 @@ function EntryForm({
     : [];
   const effectiveCategoryId = categoryId || categories[0]?.id || "";
   const category = categories.find((c) => c.id === effectiveCategoryId);
+  // 類別沒開「可連結風險 / 議題」時,只能連對應專案自己的。
+  const canLinkRisk = !!category && (category.linkIssue || (category.allowProject && boardId !== ""));
+  const riskChoices = (options?.risks ?? []).filter((r) => category?.linkIssue || r.boardId === boardId);
   // 修改的舊紀錄,它的工作項可能已經不在「指派給我」的名單裡了——選單裡還是要有它自己。
   const proj = editing?.project;
   const items = options
@@ -200,7 +203,7 @@ function EntryForm({
           itemId: effectiveItemId,
           categoryId: effectiveCategoryId,
           boardId: category?.allowProject ? boardId : "",
-          riskEntryId: category?.linkIssue ? riskEntryId : "",
+          riskEntryId: canLinkRisk ? riskEntryId : "",
           issueCaseId: category?.linkIssueCase ? issueCaseId : "",
           repeat,
         },
@@ -293,7 +296,10 @@ function EntryForm({
           <SearchableSelect
             options={(options?.boards ?? []).map((b) => ({ value: b.id, label: b.name }))}
             value={boardId}
-            onChange={setBoardId}
+            onChange={(v) => {
+              setBoardId(v);
+              if (!category.linkIssue) setRiskEntryId("");
+            }}
             emptyLabel="不屬於專案"
             placeholder="對應專案"
             className={`${inputClass} mt-1 w-full`}
@@ -302,11 +308,11 @@ function EntryForm({
         </label>
       )}
 
-      {kind === "activity" && category?.linkIssue && (
+      {kind === "activity" && canLinkRisk && (
         <label className="block text-xs text-neutral-500 dark:text-neutral-400">
           連結風險 / 議題
           <SearchableSelect
-            options={(options?.risks ?? []).map((r) => ({
+            options={riskChoices.map((r) => ({
               value: r.id,
               label: `[${r.tag}] ${r.closed ? "(已結案) " : ""}${r.boardName} / ${r.title}`,
             }))}

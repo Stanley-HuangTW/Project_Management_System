@@ -15,6 +15,9 @@ import {
 import { addDaysIso, isValidIsoDate } from "@/shared/lib/timesheet";
 import { validateStartMinute } from "@/shared/lib/timeOfDay";
 import { logActivityTime, updateActivityTime } from "../../shared/actions/activityTime";
+import { accessibleBoardWhere } from "@/shared/lib/boardAccess";
+import { riskLinkTag } from "@/shared/lib/riskRegister";
+import { logTime, updateTimeEntry } from "./timeEntry";
 
 /** 清單上的一列:Google 的行程,加上它在工時裡的狀態。 */
 export type CalendarImportRow = CalendarCandidate & {
@@ -119,11 +122,16 @@ export async function fetchGoogleCalendarRange(from: string, to: string): Promis
   const body = (await response.json()) as { items?: GoogleEvent[]; nextPageToken?: string };
   const candidates = toCandidates(body.items ?? []);
 
-  const existing = await prisma.activityTimeEntry.findMany({
+  // 匯入過的可能是「會議與其他」,也可能掛到工作項(那是工作項工時),兩張表都要看。
+  const imported = {
     where: { userId: session.userId, externalId: { in: candidates.map((c) => c.externalId) } },
     select: { id: true, externalId: true, date: true, startMinute: true, hours: true },
-  });
-  const byExternalId = new Map(existing.map((e) => [e.externalId!, e]));
+  };
+  const [activity, project] = await Promise.all([
+    prisma.activityTimeEntry.findMany(imported),
+    prisma.timeEntry.findMany(imported),
+  ]);
+  const byExternalId = new Map([...activity, ...project].map((e) => [e.externalId!, e]));
 
   return {
     status: "ok",
@@ -143,15 +151,58 @@ export type CalendarImportItem = {
   date: string;
   startMinute: number;
   hours: number;
-  /** 新增時用的類別與對應專案;更新已匯入的只改時間,這兩個不看。 */
+  /** 新增時用的類別與對應專案;更新已匯入的只改時間,這幾個不看。 */
   categoryId: string;
   boardId: string | null;
+  /** 掛到對應專案底下的風險 / 議題,或工作項(兩個最多一個)。掛到工作項的記成那個工作項的工時。 */
+  riskEntryId?: string | null;
+  itemId?: string | null;
 };
+
+export type CalendarTargets = {
+  risks: { id: string; title: string; tag: string; closed: boolean }[];
+  /** path 是「群組 / 上層工作項 / 名稱」。 */
+  items: { id: string; path: string }[];
+};
+
+/** 匯入時選了對應專案後,可以掛到哪些風險 / 議題與工作項。 */
+export async function listCalendarTargets(boardId: string): Promise<CalendarTargets> {
+  const session = await requireSession();
+  const board = await prisma.board.findFirst({
+    where: { id: boardId, ...accessibleBoardWhere(session) },
+    select: { id: true },
+  });
+  if (!board) return { risks: [], items: [] };
+
+  const [risks, items] = await Promise.all([
+    prisma.riskEntry.findMany({
+      where: { boardId },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, title: true, status: true, kind: true, mantisId: true },
+    }),
+    prisma.item.findMany({
+      where: { boardId, deletedAt: null },
+      orderBy: [{ group: { order: "asc" } }, { order: "asc" }],
+      select: { id: true, name: true, parentId: true, group: { select: { name: true } } },
+    }),
+  ]);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const names = (item: (typeof items)[number]): string[] => {
+    const parent = item.parentId ? byId.get(item.parentId) : undefined;
+    return parent ? [...names(parent), item.name] : [item.group.name, item.name];
+  };
+  return {
+    risks: risks
+      .map((r) => ({ id: r.id, title: r.title, tag: riskLinkTag(r), closed: r.status === "CLOSED" || r.status === "NAI" }))
+      .sort((a, b) => Number(a.closed) - Number(b.closed)),
+    items: items.map((i) => ({ id: i.id, path: names(i).join(" / ") })),
+  };
+}
 
 export type CalendarImportResult = { created: number; updated: number; failed: string[] };
 
 /**
- * 把勾選的行程匯入成「會議與其他」工時。
+ * 把勾選的行程匯入成工時:預設是「會議與其他」(可連風險 / 議題),掛到工作項的記成工作項工時。
  *
  * 新的走一般登記(對應專案的要核准、免審核的人直接生效、一天 24 小時上限);已經匯入過的
  * 只更新日期、開始時間與時數,類別、對應專案、備註保留使用者自己改的。
@@ -178,33 +229,57 @@ export async function importGoogleCalendarEvents(items: CalendarImportItem[]): P
       continue;
     }
 
-    const existing = await prisma.activityTimeEntry.findFirst({
-      where: { userId: session.userId, externalId: item.externalId },
+    const where = { userId: session.userId, externalId: item.externalId };
+    const activity = await prisma.activityTimeEntry.findFirst({
+      where,
       select: { id: true, categoryId: true, boardId: true, riskEntryId: true, note: true },
     });
+    const project = activity
+      ? null
+      : await prisma.timeEntry.findFirst({ where, select: { id: true, itemId: true, note: true } });
     try {
-      const outcome = existing
-        ? await updateActivityTime(existing.id, {
-            date: item.date,
-            hours: item.hours,
-            startMinute: item.startMinute,
-            categoryId: existing.categoryId,
-            boardId: existing.boardId,
-            riskEntryId: existing.riskEntryId,
-            note: existing.note ?? "",
-          })
-        : await logActivityTime({
-            date: item.date,
-            hours: item.hours,
-            startMinute: item.startMinute,
-            categoryId: item.categoryId,
-            boardId: item.boardId || null,
-            riskEntryId: null,
-            note: item.title.slice(0, 200),
-            externalId: item.externalId,
-          });
+      const time = { date: item.date, hours: item.hours, startMinute: item.startMinute };
+      let outcome: { error?: string };
+      if (activity) {
+        outcome = await updateActivityTime(activity.id, {
+          ...time,
+          categoryId: activity.categoryId,
+          boardId: activity.boardId,
+          riskEntryId: activity.riskEntryId,
+          note: activity.note ?? "",
+        });
+      } else if (project) {
+        outcome = await updateTimeEntry(project.id, { ...time, itemId: project.itemId, note: project.note ?? "" });
+      } else if (item.itemId) {
+        const target = await prisma.item.findFirst({
+          where: { id: item.itemId, boardId: item.boardId ?? "", deletedAt: null },
+          select: { id: true },
+        });
+        outcome = target
+          ? await logTime(
+              target.id,
+              item.date,
+              item.hours,
+              item.title.slice(0, 200),
+              undefined,
+              item.startMinute,
+              null,
+              null,
+              item.externalId
+            )
+          : { error: "找不到這個工作項,或它不在選的專案裡" };
+      } else {
+        outcome = await logActivityTime({
+          ...time,
+          categoryId: item.categoryId,
+          boardId: item.boardId || null,
+          riskEntryId: item.riskEntryId || null,
+          note: item.title.slice(0, 200),
+          externalId: item.externalId,
+        });
+      }
       if (outcome.error) result.failed.push(`${label}:${outcome.error}`);
-      else if (existing) result.updated++;
+      else if (activity || project) result.updated++;
       else result.created++;
     } catch (err) {
       result.failed.push(`${label}:${err instanceof Error ? err.message : "匯入失敗"}`);

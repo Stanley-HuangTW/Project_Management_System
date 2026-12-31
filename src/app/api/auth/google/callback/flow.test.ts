@@ -15,7 +15,7 @@ vi.mock("@/shared/lib/session", () => ({
   getSession: async () => ({ userId: "u1", role: "MEMBER" }),
 }));
 vi.mock("@/shared/lib/prisma", () => ({
-  prisma: { activityTimeEntry: { findMany: async () => [] } },
+  prisma: { activityTimeEntry: { findMany: async () => [] }, timeEntry: { findMany: async () => [] } },
 }));
 vi.mock("@/shared/actions/activityTime", () => ({ logActivityTime: vi.fn(), updateActivityTime: vi.fn() }));
 
