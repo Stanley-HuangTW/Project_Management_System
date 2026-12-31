@@ -17,7 +17,7 @@ export function QuickReportQr({ url }: { url: string }) {
         </svg>
         <div>
           <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">用手機掃描,直接開「手機快速回報」</p>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">大按鈕、可以直接拍照。手機要先登入過這個系統。</p>
+          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">大按鈕、可以直接拍照。手機還沒登入的話,登入後會直接到快速回報頁。</p>
           <Link href="/issues/new/quick" className="mt-2 inline-block text-xs text-blue-700 hover:underline dark:text-blue-400" data-testid="to-quick-form-desktop">
             或在這台裝置開啟 →
           </Link>
