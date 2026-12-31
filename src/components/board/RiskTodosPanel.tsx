@@ -229,8 +229,8 @@ export function RiskTodosPanel({ boardId, riskId, onStats }: { boardId: string; 
               value={t.assigneeId ?? ""}
               users={users}
               onChange={(v) => void changeAssignee(t.id, v)}
-              disabled={!t.canReassign}
-              title={t.canReassign ? undefined : "只有 PMD、Project Leader(與管理者)可以改處理者"}
+              disabled={!t.canManage}
+              title={t.canManage ? undefined : "只有 PMD、Project Leader(與管理者)可以改處理者"}
               data-todo-assignee={t.id}
             />
             {editingDueId === t.id ? (
@@ -283,14 +283,16 @@ export function RiskTodosPanel({ boardId, riskId, onStats }: { boardId: string; 
                 <CalendarPlus size={14} />
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => void handleDelete(t.id)}
-              className="shrink-0 text-neutral-300 opacity-0 hover:text-red-600 group-hover:opacity-100 dark:text-neutral-600"
-              aria-label="刪除"
-            >
-              <Trash2 size={14} />
-            </button>
+            {t.canManage && (
+              <button
+                type="button"
+                onClick={() => void handleDelete(t.id)}
+                className="shrink-0 text-neutral-300 opacity-0 hover:text-red-600 group-hover:opacity-100 dark:text-neutral-600"
+                aria-label="刪除"
+              >
+                <Trash2 size={14} />
+              </button>
+            )}
             <div className="col-span-4 col-start-3 row-start-2 min-w-0">
               <TodoNotes boardId={boardId} target={{ kind: "risk", todoId: t.id }} notes={t.notes} onChanged={refresh} />
             </div>
