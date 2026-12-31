@@ -1,6 +1,7 @@
 "use server";
 
 import ExcelJS from "exceljs";
+import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/shared/lib/prisma";
 import { logAudit } from "@/shared/lib/activityLog";
@@ -8,7 +9,7 @@ import { UserError } from "@/shared/lib/userError";
 import { assertSafeXlsx } from "@/shared/lib/xlsxGuard";
 import { requireIssueManager } from "@/systems/issues/lib/issueServer";
 import { casePeriod, formatCaseNo } from "@/systems/issues/lib/issueCase";
-import { parseIssueSheet, usableCaseNo, type ImportedCase, type ImportRowError, type ParsedSheet } from "@/systems/issues/lib/issueImport";
+import { maxClaimedSeq, parseIssueSheet, usableCaseNo, type ImportedCase, type ImportRowError, type ParsedSheet } from "@/systems/issues/lib/issueImport";
 import type { IssueOptionKind } from "@/systems/issues/lib/issueOptions";
 
 /** 20MB,跟其他 Excel 匯入上限一致。 */
@@ -124,6 +125,8 @@ export async function runIssueImport(base64: string): Promise<IssueImportResult>
   let createdOptions = 0;
   let imported = 0;
   let skipped = 0;
+  // 出錯時告訴使用者卡在哪一列(正式環境只看得到 UserError 的內容,其他錯誤會變成一句「匯入失敗」)。
+  let current = "建立選項";
 
   await prisma.$transaction(
     async (tx) => {
@@ -156,9 +159,17 @@ export async function runIssueImport(base64: string): Promise<IssueImportResult>
       const claimed = records.map((r) => usableCaseNo(r.caseNo, r.issueDate)?.caseNo).filter((x): x is string => !!x);
       const dbHas = new Set((await tx.issueCase.findMany({ where: { caseNo: { in: claimed } }, select: { caseNo: true } })).map((x) => x.caseNo));
       const used = new Set<string>();
-      const bump = new Map<string, number>();
+
+      // 先把各月流水號推到檔案裡沿用的最大號:沒有編號的列重新產生時,才不會佔掉後面列要沿用的號碼
+      // (佔掉的話後面那一列會被當成重複而略過),之後新增案件也不會撞號。
+      for (const [period, seq] of maxClaimedSeq(records)) {
+        await tx.$executeRaw`
+          INSERT INTO "IssueCaseCounter" ("period", "last") VALUES (${period}, ${seq})
+          ON CONFLICT ("period") DO UPDATE SET "last" = GREATEST("IssueCaseCounter"."last", ${seq})`;
+      }
 
       for (const r of records) {
+        current = r.where;
         const claim = usableCaseNo(r.caseNo, r.issueDate);
         if (claim && (dbHas.has(claim.caseNo) || used.has(claim.caseNo))) {
           skipped++;
@@ -167,8 +178,6 @@ export async function runIssueImport(base64: string): Promise<IssueImportResult>
         let caseNo: string;
         if (claim) {
           caseNo = claim.caseNo;
-          const period = casePeriod(r.issueDate);
-          bump.set(period, Math.max(bump.get(period) ?? 0, claim.seq));
         } else {
           const period = casePeriod(r.issueDate);
           const rows = await tx.$queryRaw<{ last: number }[]>`
@@ -213,16 +222,15 @@ export async function runIssueImport(base64: string): Promise<IssueImportResult>
         });
         imported++;
       }
-
-      // 沿用檔案裡的 Case No 之後,各月流水號至少要到匯入的最大號,新增案件才不會撞號。
-      for (const [period, seq] of bump) {
-        await tx.$executeRaw`
-          INSERT INTO "IssueCaseCounter" ("period", "last") VALUES (${period}, ${seq})
-          ON CONFLICT ("period") DO UPDATE SET "last" = GREATEST("IssueCaseCounter"."last", ${seq})`;
-      }
     },
     { timeout: 300_000, maxWait: 30_000 }
-  );
+  ).catch((err: unknown) => {
+    if (err instanceof UserError) throw err;
+    console.error("ISSUE TRACKER Excel 匯入失敗", current, err);
+    const code = err instanceof Prisma.PrismaClientKnownRequestError ? err.code : "";
+    const why = code === "P2002" ? "案件編號或選項名稱重複" : code === "P2028" ? "資料太多,寫入逾時;請把檔案分成幾份匯入" : "這一列有資料庫收不下的內容,請檢查或把截圖回報給管理者";
+    throw new UserError(`匯入失敗(${current}):${why}。整批都沒有寫入。`);
+  });
 
   await logAudit("SETTINGS", userId, `ISSUE TRACKER 匯入 Excel:${imported} 筆案件(略過 ${skipped} 筆重複、${errors.length} 列有問題)`);
   revalidatePath("/issues", "layout");

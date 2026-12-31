@@ -4,7 +4,7 @@
  *
  * 欄位用「標題文字」對,不用欄位位置 —— 三年的欄位順序不一樣(Error Type 在 P / S / V 欄)。
  */
-import { isIsoDate } from "@/systems/issues/lib/issueCase";
+import { casePeriod, isIsoDate } from "@/systems/issues/lib/issueCase";
 
 export type ImportedCase = {
   /** 工作表名稱 + Excel 列號,錯誤訊息用。 */
@@ -155,6 +155,25 @@ function parseNumber(v: unknown): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
+/** 機器計數器欄位存得下的上限:次數是整數欄位,時數是小數兩位、整數八位。超過的整批寫入會失敗,所以在這裡擋掉那一列。 */
+const NUMBER_LIMITS = [
+  { field: "deckCount", label: "刀盤升降次數", max: 2_147_483_647 },
+  { field: "cutHours", label: "割草時數", max: 99_999_999 },
+  { field: "wheelHours", label: "行走時數", max: 99_999_999 },
+] as const;
+
+/** 各月份檔案裡沿用的最大流水號。匯入前要先把計數器推到這裡,重新產生的編號才不會撞到後面列要沿用的號碼。 */
+export function maxClaimedSeq(records: { caseNo: string | null; issueDate: string }[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const r of records) {
+    const claim = usableCaseNo(r.caseNo, r.issueDate);
+    if (!claim) continue;
+    const period = casePeriod(r.issueDate);
+    out.set(period, Math.max(out.get(period) ?? 0, claim.seq));
+  }
+  return out;
+}
+
 function parseStatus(v: unknown): ImportedCase["status"] | null {
   const t = cellText(v).toUpperCase();
   if (!t) return "OPEN";
@@ -228,6 +247,11 @@ export function parseIssueSheet(sheet: string, rows: unknown[][]): ParsedSheet {
     }
     if (closeDate && closeDate < issueDate) {
       errors.push({ where, message: "結案日期早於發生日期" });
+      continue;
+    }
+    const tooBig = NUMBER_LIMITS.find((l) => (parseNumber(get(row, l.field)) ?? 0) > l.max);
+    if (tooBig) {
+      errors.push({ where, message: `${tooBig.label}「${text(row, tooBig.field)}」超出範圍(上限 ${tooBig.max})` });
       continue;
     }
     const kindText = text(row, "kind").toLowerCase();

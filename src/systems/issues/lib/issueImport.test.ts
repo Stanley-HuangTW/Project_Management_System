@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellText, parseDate, parseIssueSheet, splitUnits, usableCaseNo } from "./issueImport";
+import { cellText, parseDate, parseIssueSheet, splitUnits, usableCaseNo, maxClaimedSeq } from "./issueImport";
 
 const H2026 = [" CS Number", "Repair/Issue", "Customer", "Model", "Region", "issue Date", "機器序號 (SN)", "QR code", "Description", "Specification and behavior", "Warranty ", "Status", "Close Date", "處理工作天", "Response", "Deck up/down times", "Cut_hr", "whl_hr", "QA Staff", "安排", "處理單位", "Error Type", "RMA", "RMA By Cutting Disk", "維修單號", "更換重要零件1", "更換重要零件2"];
 
@@ -87,5 +87,28 @@ describe("parseIssueSheet", () => {
   it("不是案件表的工作表(Dashboard、Reliability…)整個略過", () => {
     expect(parseIssueSheet("Reliability", [["", "counts"], ["M1 RMA", 5]]).recognized).toBe(false);
     expect(parseIssueSheet("Empty", []).recognized).toBe(false);
+  });
+});
+
+describe("匯入的數字超出範圍與沿用編號", () => {
+  const header = ["Case No", "Repair/Issue", "Customer", "issue Date", "Deck up/down times", "Cutting hours"];
+
+  it("超出資料庫欄位上限的數字:那一列列為問題、不讓整批寫入失敗", () => {
+    const out = parseIssueSheet("2026CSTable", [header, ["", "Issue", "甲", "2026-04-02", "99999999999", "1"], ["", "Issue", "乙", "2026-04-02", "5", "1234567890123"], ["", "Issue", "丙", "2026-04-02", "2147483647", "99999999"]]);
+    expect(out.records.map((r) => r.customer)).toEqual(["丙"]);
+    expect(out.errors.map((e) => e.where)).toEqual(["2026CSTable 第 2 列", "2026CSTable 第 3 列"]);
+    expect(out.errors[0].message).toContain("刀盤升降次數");
+    expect(out.errors[1].message).toContain("割草時數");
+  });
+
+  it("各月沿用的最大流水號(沒有編號、日期對不上的不算)", () => {
+    const max = maxClaimedSeq([
+      { caseNo: null, issueDate: "2026-03-09" },
+      { caseNo: "CS20260309-007", issueDate: "2026-03-09" },
+      { caseNo: "CS20260301-002", issueDate: "2026-03-01" },
+      { caseNo: "CS20260101-099", issueDate: "2026-03-01" },
+      { caseNo: "CS20260410-003", issueDate: "2026-04-10" },
+    ]);
+    expect([...max]).toEqual([["202603", 7], ["202604", 3]]);
   });
 });
