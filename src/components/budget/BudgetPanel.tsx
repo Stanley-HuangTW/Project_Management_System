@@ -32,6 +32,7 @@ import {
   type AttachmentRow,
 } from "@/lib/actions/budget";
 import { BreakdownList, HoverDetail } from "./BudgetBreakdownHover";
+import { categoryRowLabel, groupBySubItem, keepGroupsTogether } from "@/lib/budgetBreakdownGroups";
 import { HScrollPane } from "@/components/ui/HScrollPane";
 import { actionErrorMessage } from "@/shared/lib/userError";
 import { DateWeekdayHint } from "@/components/ui/DateWeekdayHint";
@@ -841,12 +842,10 @@ function CategoryTable({
     return notes.join("、") || "手動設定";
   };
   const budgetCellDetail = (categories: CostCategory[]) => {
-    const parts = categories.map(budgetCellDetailOf).filter(Boolean);
-    return parts.length === 0 ? null : <div className="space-y-3">{parts}</div>;
-  };
-  const budgetCellDetailOf = (category: CostCategory) => {
-    const rows = detail?.budget[category];
-    if (!rows || rows.length === 0) return null;
+    // I04 的委外設計、委外認證是同一列,細項併成一份。
+    const rows = keepGroupsTogether(categories.flatMap((c) => detail?.budget[c] ?? []));
+    if (rows.length === 0) return null;
+    const category = categories[0];
     const baseNote =
       category === "LABOUR" && view.labourFromPlan
         ? "來自人力規劃表:各單位的人月 × 月薪"
@@ -856,47 +855,45 @@ function CategoryTable({
     // 細項是照 DM 最新的人力表 / BOM 算的;還沒核準的時候,它跟目前的核准預算不是同一個數字,要講清楚。
     const waiting = (approval?.rows ?? []).some((r) => r.category === category && r.pending);
     const note = waiting ? `⚠ 下面是 DM 最新的估算,還沒經總經理核準,跟目前的核准預算不同。${baseNote ? ` ${baseNote}` : ""}` : baseNote;
-    return <BreakdownList title={`${CATEGORY_LABELS[category]}的核准預算`} note={note} rows={rows} showShare />;
+    return <BreakdownList title={`${categoryRowLabel(category)}的核准預算`} note={note} rows={rows} showShare />;
   };
   const budgetTotalDetail = () => {
     if (!detail) return null;
-    const rows: BreakdownRow[] = COST_CATEGORIES.flatMap((category) => {
-      const items = detail.budget[category];
-      if (!items || items.length === 0) return [];
-      return [{ group: null, label: CATEGORY_LABELS[category], detail: budgetSource(category, items), amount: items.reduce((t, r) => t + r.amount, 0) }];
+    const rows: BreakdownRow[] = CATEGORY_ROWS.flatMap(({ label, categories }) => {
+      const items = categories.flatMap((c) => detail.budget[c] ?? []);
+      if (items.length === 0) return [];
+      return [{ group: null, label, detail: budgetSource(categories[0], items), amount: items.reduce((t, r) => t + r.amount, 0) }];
     });
     return rows.length === 0 ? null : <BreakdownList title="核准預算:各類別與來源" rows={rows} showShare />;
   };
 
   /** NRE 報價的細項分成「已進核准預算」「還沒進核准預算」兩段;已進的顯示帶入的金額(報價後來改了會註明)。 */
-  const nreSections = (categories: CostCategory[], byCategoryHeading: boolean) => {
+  /** by = 每一段裡面怎麼分組:單一格看子項,合計看類別。 */
+  const nreSections = (categories: CostCategory[], by: "subItem" | "category") => {
     if (!detail) return null;
-    const rows = categories.flatMap((c) =>
+    const rows: BreakdownRow[] = categories.flatMap((c) =>
       (detail.nre[c] ?? []).map((r) => ({
-        category: c,
-        row: {
-          ...r,
-          group: byCategoryHeading ? CATEGORY_LABELS[c] : r.group,
-          label: byCategoryHeading && r.group ? `${r.group}・${r.label}` : r.label,
-          amount: r.appliedAmount != null ? r.appliedAmount : r.amount,
-          detail: [r.detail, r.appliedAmount != null && r.appliedAmount !== r.amount ? `報價現在是 ${formatMoney(r.amount)},跟帶入時不同` : null].filter(Boolean).join("・") || null,
-        } as BreakdownRow,
+        ...r,
+        amount: r.appliedAmount != null ? r.appliedAmount : r.amount,
+        detail: [r.detail, r.appliedAmount != null && r.appliedAmount !== r.amount ? `報價現在是 ${formatMoney(r.amount)},跟帶入時不同` : null].filter(Boolean).join("・") || null,
+        ...(by === "category" ? { group: categoryRowLabel(c), label: r.group ? `${r.group}・${r.label}` : r.label } : {}),
       }))
     );
     if (rows.length === 0) return null;
-    const section = (heading: string, picked: typeof rows) => {
+    const section = (heading: string, unsorted: BreakdownRow[]) => {
+      const picked = by === "subItem" ? groupBySubItem(unsorted) : keepGroupsTogether(unsorted);
       return (
         <div data-nre-section={heading} className="space-y-1.5">
           <div className="flex justify-between rounded bg-neutral-100 px-2 py-1 font-medium text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100">
             <span>{heading}</span>
-            <span className="tabular-nums">{picked.length > 0 ? formatMoney(picked.reduce((t, p) => t + p.row.amount, 0)) : "—"}</span>
+            <span className="tabular-nums">{picked.length > 0 ? formatMoney(picked.reduce((t, r) => t + r.amount, 0)) : "—"}</span>
           </div>
           {picked.length === 0 ? (
             <p className="px-2 text-[11px] text-neutral-400 dark:text-neutral-500">沒有</p>
           ) : (
             <BreakdownList
               title=""
-              rows={picked.map((p) => p.row)}
+              rows={picked}
               action={(row) =>
                 view.canUnapplyNre && row.lineId && row.appliedAmount != null && row.phaseId ? (
                   <button
@@ -918,8 +915,8 @@ function CategoryTable({
     };
     return (
       <div className="space-y-3">
-        {section("已進核准預算", rows.filter((r) => r.row.appliedAmount != null))}
-        {section("還沒進核准預算", rows.filter((r) => r.row.appliedAmount == null))}
+        {section("已進核准預算", rows.filter((r) => r.appliedAmount != null))}
+        {section("還沒進核准預算", rows.filter((r) => r.appliedAmount == null))}
       </div>
     );
   };
@@ -959,9 +956,10 @@ function CategoryTable({
   const nreCellDetail = (categories: CostCategory[]) => {
     const plan = planSection(categories);
     const withNre = categories.filter((c) => estimate[c] && (view.nre.byCategory[c] ?? 0) > 0);
-    const nre = withNre.length > 0 ? nreSections(withNre, categories.length > 1) : null;
+    const nre = withNre.length > 0 ? nreSections(withNre, "subItem") : null;
     return plan || nre ? (
       <div className="space-y-3">
+        <p data-hover-title className="font-medium text-neutral-900 dark:text-neutral-100">{categoryRowLabel(categories[0])}</p>
         {plan}
         {nre}
       </div>
@@ -969,7 +967,7 @@ function CategoryTable({
   };
   const nreTotalDetail = () => {
     const plan = planSection(COST_CATEGORIES);
-    const nre = nreSections(COST_CATEGORIES.filter((c) => (view.nre.byCategory[c] ?? 0) > 0), true);
+    const nre = nreSections(CATEGORY_ROWS.flatMap((r) => r.categories).filter((c) => (view.nre.byCategory[c] ?? 0) > 0), "category");
     return plan || nre ? (
       <div className="space-y-3">
         {plan}

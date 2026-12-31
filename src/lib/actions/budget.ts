@@ -1197,6 +1197,9 @@ export type BreakdownRow = {
   appliedAmount?: number | null;
   /** 這一筆掛在哪個階段(涵蓋整個專案的是 null):只有單一階段的列可以帶入。 */
   phaseId?: string | null;
+  /** NRE 報價列的子項(費用內容說明)與它在系統設定裡的順序;沒指定是 null。 */
+  subItem?: string | null;
+  subItemOrder?: number | null;
 };
 
 export type BudgetBreakdown = {
@@ -1338,7 +1341,7 @@ export async function getBudgetBreakdown(scope: BudgetScope): Promise<BudgetBrea
             ? { phase: { itemId: scope.id } }
             : { boardId: { in: boardIdsOfScope } },
     orderBy: [{ category: "asc" }, { order: "asc" }],
-    select: { id: true, category: true, phaseId: true, description: true, vendor: true, basis: true, amount: true, appliedAmount: true },
+    select: { id: true, category: true, phaseId: true, description: true, vendor: true, basis: true, amount: true, appliedAmount: true, subItem: { select: { name: true, order: true } } },
   });
   const nrePhaseIds = [...new Set(nreLines.map((l) => l.phaseId).filter((id): id is string => !!id && !phaseName.has(id)))];
   const nrePhaseNames =
@@ -1357,6 +1360,8 @@ export async function getBudgetBreakdown(scope: BudgetScope): Promise<BudgetBrea
       lineId: l.id,
       appliedAmount: l.appliedAmount,
       phaseId: l.phaseId,
+      subItem: l.subItem?.name ?? null,
+      subItemOrder: l.subItem?.order ?? null,
     });
   }
 
