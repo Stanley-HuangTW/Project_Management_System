@@ -3,7 +3,7 @@ import { execFile, spawn } from "child_process";
 import { promisify } from "util";
 import { pipeline } from "stream/promises";
 import { createReadStream, createWriteStream } from "fs";
-import { mkdir, readdir, rm, stat, unlink } from "fs/promises";
+import { mkdir, mkdtemp, readdir, rename, rm, stat, unlink } from "fs/promises";
 import { createGunzip, createGzip } from "zlib";
 import path from "path";
 
@@ -19,6 +19,8 @@ import path from "path";
 const execFileAsync = promisify(execFile);
 
 export const BACKUP_DIR = path.join(process.cwd(), "backups");
+/** 定期封存放這裡,跟每日備份分開;cleanupOldBackups 不會掃到,系統永遠不自動刪。 */
+export const ARCHIVE_DIR = path.join(process.cwd(), "backups-archive");
 const UPLOADS_DIR = path.join(process.cwd(), "public", "uploads");
 
 type DbConnection = { host: string; port: string; user: string; password: string; database: string };
@@ -112,21 +114,40 @@ async function restoreDatabase(conn: DbConnection, srcGzFile: string): Promise<v
 
 export type BackupResult = { timestamp: string; dbFile: string; uploadsFile: string };
 
-/** 備份資料庫 + 附件,寫進 backups/。 */
-export async function runBackup(): Promise<BackupResult> {
-  await mkdir(BACKUP_DIR, { recursive: true });
+/** 備份資料庫 + 附件,寫進 backups/(或指定的資料夾)。 */
+export async function runBackup(dir: string = BACKUP_DIR): Promise<BackupResult> {
+  await mkdir(dir, { recursive: true });
   await mkdir(UPLOADS_DIR, { recursive: true });
 
   const conn = dbConnection();
   const ts = timestamp();
-  const dbFile = path.join(BACKUP_DIR, `${conn.database}_${ts}.sql.gz`);
-  const uploadsFile = path.join(BACKUP_DIR, `uploads_${ts}.tgz`);
+  const dbFile = path.join(dir, `${conn.database}_${ts}.sql.gz`);
+  const uploadsFile = path.join(dir, `uploads_${ts}.tgz`);
 
   await dumpDatabase(conn, dbFile);
   // 附件目錄可能是空的(全新安裝)——tar 對空目錄一樣能打出一個有效的小檔案。
   await execFileAsync("tar", ["czf", uploadsFile, "-C", UPLOADS_DIR, "."]);
 
   return { timestamp: ts, dbFile, uploadsFile };
+}
+
+/**
+ * 做一份封存備份。先寫在暫存子資料夾,兩個檔都成功才搬進封存資料夾:封存的檔案不會自動清,
+ * 半成品留在裡面(還會每幾分鐘重試一次)會一直堆到磁碟滿。
+ */
+export async function runArchiveBackup(dir: string = ARCHIVE_DIR): Promise<BackupResult> {
+  await mkdir(dir, { recursive: true });
+  const temp = await mkdtemp(path.join(dir, ".tmp-"));
+  try {
+    const result = await runBackup(temp);
+    const dbFile = path.join(dir, path.basename(result.dbFile));
+    const uploadsFile = path.join(dir, path.basename(result.uploadsFile));
+    await rename(result.uploadsFile, uploadsFile);
+    await rename(result.dbFile, dbFile);
+    return { timestamp: result.timestamp, dbFile, uploadsFile };
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
 }
 
 export type BackupFile = {

@@ -17,7 +17,7 @@ import type { BackupFile } from "@/lib/dbBackup";
 
 const DOW_LABELS = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 
-function formatSize(bytes: number): string {
+export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -26,7 +26,7 @@ function formatSize(bytes: number): string {
 /** 還原的二次確認——要求輸入指定的識別字串(備份時間戳記,或上傳檔案的
  *  檔名),完全相符前「確認還原」維持 disabled。還原會覆蓋現有資料庫,
  *  只用一個「確定嗎」對話框不夠慎重。 */
-function RestoreConfirmModal({
+export function RestoreConfirmModal({
   open,
   onOpenChange,
   description,

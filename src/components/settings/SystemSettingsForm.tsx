@@ -26,6 +26,7 @@ import { ProgramCard, type ProgramBoard } from "./ProgramCard";
 import { ProgramReportSubscriptionCard } from "./ProgramReportSubscriptionCard";
 import { WeeklyReportScheduleCard } from "./WeeklyReportScheduleCard";
 import { BackupSettingsCard } from "./BackupSettingsCard";
+import { ArchiveBackupCard, type ArchiveCardData } from "./ArchiveBackupCard";
 import { DiskUsageCard } from "./DiskUsageCard";
 import { TimeCategoryCard } from "./TimeCategoryCard";
 import type { BackupScheduleInput } from "@/lib/actions/backup";
@@ -529,6 +530,7 @@ export function SystemSettingsForm({
   todayIso,
   weeklyReportLastRun,
   backupSchedule,
+  archive,
   reportSettingsBoards,
   statusColorBoards,
   defaultColumnsBoards,
@@ -579,6 +581,7 @@ export function SystemSettingsForm({
   todayIso: string;
   weeklyReportLastRun: { at: string; note: string } | null;
   backupSchedule: BackupScheduleInput;
+  archive: ArchiveCardData;
   reportSettingsBoards: ReportSettingsBoardWithName[];
   statusColorBoards: StatusColorBoard[];
   defaultColumnsBoards: DefaultColumnsBoard[];
@@ -622,6 +625,7 @@ export function SystemSettingsForm({
           <ProgramCard programs={programs} boards={programBoards} />
           <WeeklyReportScheduleCard initial={weeklyReportSchedule} lastRun={weeklyReportLastRun} todayIso={todayIso} />
           <BackupSettingsCard initial={backupSchedule} />
+          <ArchiveBackupCard data={archive} />
           <DiskUsageCard />
           <ProgramReportSubscriptionCard subscriptions={programReportSubscriptions} users={users} />
           <GanttColumnMappingCard boards={ganttMappingBoards} />

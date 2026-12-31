@@ -1361,6 +1361,18 @@ model SystemSettings {
   /// 上次成功備份的日期("YYYY-MM-DD")——跟 weeklyReportLastRunWeek 同一個
   /// 判斷邏輯,只是改成「今天跑過了沒」,DAILY/WEEKLY 共用同一個欄位。
   backupLastRunDate         String?
+  /// 定期封存:跟每日備份分開的另一份,放 backups-archive/,系統永遠不自動刪除。
+  /// 從 archiveStartDate 起,每 archiveEvery 個 archiveUnit("WEEK" | "MONTH" | "YEAR")一次。
+  archiveEnabled            Boolean            @default(false)
+  archiveEvery              Int                @default(1)
+  archiveUnit               String             @default("MONTH")
+  archiveStartDate          String?
+  archiveHour               Int                @default(3)
+  archiveMinute             Int                @default(30)
+  /// 最近一次已經做過的那一輪的日期("YYYY-MM-DD")。
+  archiveLastRunDate        String?
+  /// 上次封存失敗的時間與原因;成功就清掉。
+  archiveLastError          String?
   /// 上次替全部看板留下時程快照的日期("YYYY-MM-DD"):每天台北時間 23:50 之後做一次。
   scheduleSnapshotLastRunDate String?
   /// 請假、工時的「主管這一條路」要幾階主管都同意才算核准(1 = 只要直屬主管,2 = 直屬 + 二階 …)。

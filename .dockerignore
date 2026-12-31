@@ -5,4 +5,8 @@ node_modules
 .env.*
 npm-debug.log*
 public/uploads
+# 伺服器上的備份與週報不要進建置映像:又大又含真實資料,每次部署都複製一份會吃掉磁碟。
+backups
+backups-archive
+weekly-reports
 docs/*.pdf

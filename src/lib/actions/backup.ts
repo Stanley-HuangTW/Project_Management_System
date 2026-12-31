@@ -7,9 +7,20 @@ import { tmpdir } from "os";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { requireBoardAdmin } from "@/shared/lib/permissions";
+import { blockDeleteWhenDelegating } from "@/shared/lib/delegationGuard";
 import { logAudit } from "@/shared/lib/activityLog";
 import { getSystemSettings } from "@/shared/actions/systemSettings";
-import { cleanupOldBackups, listBackups, restoreFromFiles, runBackup, type BackupFile } from "@/lib/dbBackup";
+import {
+  ARCHIVE_DIR,
+  cleanupOldBackups,
+  listBackups,
+  restoreFromFiles,
+  runArchiveBackup,
+  runBackup,
+  type BackupFile,
+} from "@/lib/dbBackup";
+import { ARCHIVE_MAX_EVERY, ARCHIVE_UNIT_LABELS, isArchiveDate, type ArchiveSchedule } from "@/lib/archiveSchedule";
+import { unlink } from "fs/promises";
 
 // "use server" 檔案只能匯出 async function,這個小標籤表不能從
 // systemSettings.ts 匯出共用,直接在這裡放一份一樣的。
@@ -87,17 +98,93 @@ export async function triggerManualBackup(): Promise<{ error?: string; timestamp
   }
 }
 
+export async function setArchiveSchedule(schedule: ArchiveSchedule): Promise<{ error?: string }> {
+  const session = await requireSession();
+  requireBoardAdmin(session.role);
+
+  const { enabled, every, unit, startDate, hour, minute } = schedule;
+  if (!Number.isInteger(every) || every < 1 || every > ARCHIVE_MAX_EVERY) {
+    return { error: `間隔請填 1–${ARCHIVE_MAX_EVERY} 的整數` };
+  }
+  if (!Object.hasOwn(ARCHIVE_UNIT_LABELS, unit)) return { error: "週期單位不合法" };
+  if (startDate !== null && !isArchiveDate(startDate)) return { error: "起算日不合法" };
+  if (enabled && !startDate) return { error: "啟用定期封存要先選起算日" };
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return { error: "小時不合法" };
+  if (!Number.isInteger(minute) || minute < 0 || minute > 59) return { error: "分鐘不合法" };
+
+  const data = {
+    archiveEnabled: enabled,
+    archiveEvery: every,
+    archiveUnit: unit,
+    archiveStartDate: startDate,
+    archiveHour: hour,
+    archiveMinute: minute,
+  };
+  await prisma.systemSettings.upsert({ where: { id: "global" }, create: { id: "global", ...data }, update: data });
+
+  const hhmm = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  await logAudit(
+    "SETTINGS",
+    session.userId,
+    enabled
+      ? `定期封存備份設定為每 ${every} ${ARCHIVE_UNIT_LABELS[unit]}一次(${startDate} ${hhmm} 起)`
+      : "定期封存備份關閉"
+  );
+  revalidatePath("/settings");
+  return {};
+}
+
+export async function listArchiveFiles(): Promise<BackupFile[]> {
+  const session = await requireSession();
+  requireBoardAdmin(session.role);
+  return listBackups(ARCHIVE_DIR);
+}
+
+export async function triggerArchiveNow(): Promise<{ error?: string; timestamp?: string }> {
+  const session = await requireSession();
+  requireBoardAdmin(session.role);
+
+  try {
+    const result = await runArchiveBackup();
+    await prisma.systemSettings.updateMany({ where: { id: "global" }, data: { archiveLastError: null } });
+    await logAudit("SETTINGS", session.userId, `手動建立封存備份(${result.timestamp})`);
+    revalidatePath("/settings");
+    return { timestamp: result.timestamp };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "備份失敗" };
+  }
+}
+
+/** 封存備份只有這一條路會被刪掉。檔案一律從清單裡找,時間戳記不會被當成路徑用。 */
+export async function deleteArchive(timestamp: string): Promise<{ error?: string }> {
+  await blockDeleteWhenDelegating();
+  const session = await requireSession();
+  requireBoardAdmin(session.role);
+
+  const target = (await listBackups(ARCHIVE_DIR)).find((b) => b.timestamp === timestamp);
+  if (!target) return { error: "找不到這份封存備份" };
+  try {
+    await unlink(target.dbFile);
+    if (target.uploadsFile) await unlink(target.uploadsFile);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "刪除失敗" };
+  }
+  await logAudit("SETTINGS", session.userId, `刪除封存備份「${timestamp}」`);
+  return {};
+}
+
 /** 還原伺服器上既有的一份備份——confirmText 必須等於該備份的時間戳記。 */
 export async function restoreBackup(
   timestamp: string,
-  confirmText: string
+  confirmText: string,
+  source: "daily" | "archive" = "daily"
 ): Promise<{ error?: string; preRestoreTimestamp?: string }> {
   const session = await requireSession();
   requireBoardAdmin(session.role);
 
   if (confirmText !== timestamp) return { error: "確認文字不符,沒有執行還原" };
 
-  const backups = await listBackups();
+  const backups = await listBackups(source === "archive" ? ARCHIVE_DIR : undefined);
   const target = backups.find((b) => b.timestamp === timestamp);
   if (!target) return { error: "找不到這份備份" };
 

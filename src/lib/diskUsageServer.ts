@@ -1,12 +1,12 @@
 import { readdir, stat, statfs } from "node:fs/promises";
 import path from "node:path";
-import { BACKUP_DIR } from "@/lib/dbBackup";
+import { ARCHIVE_DIR, BACKUP_DIR } from "@/lib/dbBackup";
 import { reportDir } from "@/lib/weeklyReportDelivery";
 import { assessDisk, worstLevel, type DiskLevel } from "@/lib/diskUsage";
 
 /** 一個會長大的資料夾:自己多大,以及它所在的那顆磁碟還剩多少。 */
 export type DiskFolder = {
-  key: "backups" | "weeklyReports" | "uploads";
+  key: "backups" | "archive" | "weeklyReports" | "uploads";
   label: string;
   /** 資料夾自己佔的空間(遞迴加總)。 */
   sizeBytes: number;
@@ -62,6 +62,7 @@ async function diskOf(dir: string): Promise<{ totalBytes: number; freeBytes: num
 
 const FOLDERS: { key: DiskFolder["key"]; label: string; dir: () => string }[] = [
   { key: "backups", label: "資料庫與上傳檔備份(backups)", dir: () => BACKUP_DIR },
+  { key: "archive", label: "定期封存備份(backups-archive)", dir: () => ARCHIVE_DIR },
   { key: "weeklyReports", label: "週報檔案(weekly-reports)", dir: () => reportDir() },
   { key: "uploads", label: "上傳的附件與對話檔案(uploads)", dir: () => path.join(process.cwd(), "public", "uploads") },
 ];
@@ -81,9 +82,9 @@ export async function readDiskReport(): Promise<DiskReport> {
 
 /** 儀表板警示用:只問剩餘空間,不掃資料夾(每次開儀表板都會呼叫,要便宜)。 */
 export async function readDiskLevel(): Promise<{ level: DiskLevel; totalBytes: number; freeBytes: number } | null> {
-  // 備份與週報掛在主磁碟上(bind mount),附件是 Docker volume 在另一顆;兩顆都看,取最差的那顆。
+  // 備份與週報掛在主磁碟上(bind mount),附件是 Docker volume 在另一顆;封存可以另外指到別顆。全部看,取最差的那顆。
   const disks = (
-    await Promise.all([BACKUP_DIR, path.join(process.cwd(), "public", "uploads")].map((dir) => diskOf(dir)))
+    await Promise.all([BACKUP_DIR, ARCHIVE_DIR, path.join(process.cwd(), "public", "uploads")].map((dir) => diskOf(dir)))
   ).filter((d): d is { totalBytes: number; freeBytes: number } => d !== null);
   if (disks.length === 0) return null;
   const worst = disks.reduce((a, b) => (a.freeBytes / a.totalBytes <= b.freeBytes / b.totalBytes ? a : b));

@@ -2,6 +2,8 @@ import { asPickerUser } from "@/shared/lib/suspension";
 import { prisma } from "@/shared/lib/prisma";
 import { requireSession } from "@/shared/lib/session";
 import { getSystemSettings } from "@/shared/actions/systemSettings";
+import { taipeiDateTime } from "@/shared/lib/taipeiDateTime";
+import { archiveUnitOf } from "@/lib/archiveSchedule";
 import { listBomDefaultColumns, listDefaultBoardColumns } from "@/lib/actions/pmSettings";
 import { listHolidays } from "@/shared/lib/holidays";
 import { taipeiTodayIso } from "@/shared/lib/timesheet";
@@ -128,6 +130,19 @@ export default async function SettingsPage() {
           hour: settings.backupHour,
           minute: settings.backupMinute,
           retentionDays: settings.backupRetentionDays,
+        }}
+        archive={{
+          schedule: {
+            enabled: settings.archiveEnabled,
+            every: settings.archiveEvery,
+            unit: archiveUnitOf(settings.archiveUnit),
+            startDate: settings.archiveStartDate,
+            hour: settings.archiveHour,
+            minute: settings.archiveMinute,
+          },
+          lastRunDate: settings.archiveLastRunDate,
+          lastError: settings.archiveLastError,
+          now: taipeiDateTime(new Date()),
         }}
         reportSettingsBoards={boards}
         defaultColumnsBoards={boards.map((b) => ({

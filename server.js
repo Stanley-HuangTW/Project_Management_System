@@ -51,6 +51,7 @@ if (cluster.isPrimary && !dev) {
     setInterval(() => {
       tick("weekly-report-tick");
       tick("backup-tick");
+      tick("archive-tick");
       tick("mantis-sync-tick");
       tick("todo-deadline-tick");
       tick("schedule-snapshot-tick");

@@ -49,6 +49,9 @@ services:
       # 跟 scripts/backup-db.sh 寫入的是同一個資料夾——不管是那支腳本排程
       # 產生的、還是系統設定裡新的備份功能產生的,都在同一份清單裡看得到。
       - ./backups:/app/backups
+      # 定期封存備份(系統永遠不自動刪)。預設在專案資料夾下;要放到另一顆磁碟或 NAS,
+      # 在 .env.production 設 BACKUP_ARCHIVE_HOST_DIR=/掛載點/路徑 後重新部署。
+      - ${BACKUP_ARCHIVE_HOST_DIR:-./backups-archive}:/app/backups-archive
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
