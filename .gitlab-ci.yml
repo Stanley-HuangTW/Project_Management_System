@@ -14,4 +14,9 @@ auto-deploy:
   script:
     - cd /home/projectadmin/apps/ursrobot_project
     - git pull origin main
+    # 建置前先清掉舊映像與放超過一天的建置快取,不然會一直累積到磁碟滿、建置失敗。
+    # 放在建置「之前」:上一次建置失敗也清得到。只清沒在用的,不動執行中的容器與資料(volume)。
+    - docker image prune -f || true
+    - docker builder prune -af --filter "until=24h" || true
+    - df -h / || true
     - docker compose --env-file .env.production up -d --build
