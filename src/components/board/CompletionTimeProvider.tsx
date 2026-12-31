@@ -16,7 +16,8 @@ import { MAX_COMPLETION_HOURS, spreadBackwards, spreadMany, type SpreadRow } fro
 
 /** 按下「確認並完成」之後拿到的函式:完成動作成功了再呼叫,把工時存起來。null = 取消,不要完成。 */
 export type CommitTime = () => Promise<void>;
-type AskCompletionTime = (target: CompletionTarget, options?: { intro?: string }) => Promise<CommitTime | null>;
+/** logOnly:只填工時、不切成完成(協作單位用)。 */
+type AskCompletionTime = (target: CompletionTarget, options?: { intro?: string; logOnly?: boolean }) => Promise<CommitTime | null>;
 
 /** 批次版:動作做完後,傳入實際改到的項目;回傳沒存成功的說明(空陣列 = 都存好了)。 */
 export type CommitBulkTime = (appliedIds: string[]) => Promise<string[]>;
@@ -32,7 +33,7 @@ export function useBulkCompletionTime(): AskBulkCompletionTime {
   return useContext(Ctx)?.askBulk ?? (async () => async () => []);
 }
 
-type Pending = { target: CompletionTarget; intro?: string; context: CompletionContext };
+type Pending = { target: CompletionTarget; intro?: string; logOnly?: boolean; context: CompletionContext };
 type BulkPending = { context: BulkCompletionContext; parents: Record<string, string | null> };
 type ItemRows = { itemId: string; rows: SpreadRow[] };
 
@@ -58,14 +59,14 @@ export function CompletionTimeProvider({ children }: { children: React.ReactNode
         context = { error: actionErrorMessage(err, "讀不到工時資料,請重新整理後再試一次。") };
       }
       if ("error" in context) {
-        await notify(context.error, { title: "無法完成" });
+        await notify(context.error, { title: options?.logOnly ? "無法填工時" : "無法完成" });
         return null;
       }
       const loaded = context;
       resolver.current?.(null);
       return new Promise<CommitTime | null>((resolve) => {
         resolver.current = resolve;
-        setPending({ target, intro: options?.intro, context: loaded });
+        setPending({ target, intro: options?.intro, logOnly: options?.logOnly, context: loaded });
       });
     },
     [notify]
@@ -118,7 +119,7 @@ export function CompletionTimeProvider({ children }: { children: React.ReactNode
     });
   }
 
-  function confirm(target: CompletionTarget, rows: SpreadRow[], note: string) {
+  function confirm(target: CompletionTarget, rows: SpreadRow[], note: string, logOnly: boolean) {
     finish(async () => {
       if (rows.length === 0) return;
       let error: string | undefined;
@@ -127,7 +128,8 @@ export function CompletionTimeProvider({ children }: { children: React.ReactNode
       } catch (err) {
         error = actionErrorMessage(err, "儲存失敗");
       }
-      if (error) await notify(`已經切成完成,但工時沒有存到:${error}。請到「工時」頁補登。`, { title: "工時沒有存到" });
+      if (error) await notify(`${logOnly ? "" : "已經切成完成,但"}工時沒有存到:${error}。請到「工時」頁補登。`, { title: "工時沒有存到" });
+      else if (logOnly) await notify("工時已登記,可以在「工時」頁查看。", { title: "已儲存" });
     });
   }
 
@@ -142,12 +144,12 @@ export function CompletionTimeProvider({ children }: { children: React.ReactNode
         </Modal>
       )}
       {pending && (
-        <Modal open onOpenChange={(open) => !open && finish(null)} title="填寫工時後完成">
+        <Modal open onOpenChange={(open) => !open && finish(null)} title={pending.logOnly ? "填寫工時" : "填寫工時後完成"}>
           <CompletionTimeForm
             key={JSON.stringify(pending.target)}
             pending={pending}
             onCancel={() => finish(null)}
-            onConfirm={(rows, note) => confirm(pending.target, rows, note)}
+            onConfirm={(rows, note) => confirm(pending.target, rows, note, !!pending.logOnly)}
           />
         </Modal>
       )}
@@ -169,7 +171,7 @@ function CompletionTimeForm({
   onCancel: () => void;
   onConfirm: (rows: SpreadRow[], note: string) => void;
 }) {
-  const { target, intro, context } = pending;
+  const { target, intro, logOnly, context } = pending;
   const { existing } = context;
   const [hoursText, setHoursText] = useState("");
   const [rows, setRows] = useState<(SpreadRow & { text: string })[]>([]);
@@ -215,7 +217,7 @@ function CompletionTimeForm({
             : filled.some((r) => r.already + r.hours > 24)
               ? "有一天超過 24 小時"
               : null;
-  const ready = !error && (total > 0 || hasLogged);
+  const ready = !error && (total > 0 || (hasLogged && !logOnly));
   const kindLabel = target.kind === "item" ? "工作項" : "待辦事項";
 
   return (
@@ -229,7 +231,7 @@ function CompletionTimeForm({
     >
       {intro && <p>{intro}</p>}
       <p>
-        {kindLabel}「<span className="font-medium">{context.title}</span>」要切成完成,請填你花的工時。
+        {kindLabel}「<span className="font-medium">{context.title}</span>」{logOnly ? "" : "要切成完成,"}請填你花的工時。
       </p>
       {hasLogged && (
         <p data-completion-existing className="rounded-md bg-neutral-100 dark:bg-neutral-800 px-3 py-2 text-xs">
@@ -240,11 +242,11 @@ function CompletionTimeForm({
               {existing.fromChildren > 0 && `、子項目 ${existing.fromChildren}`}
             </>
           )}
-          (其中你自己 {existing.mine})。沒有額外花時間可以留空。
+          (其中你自己 {existing.mine})。{!logOnly && "沒有額外花時間可以留空。"}
         </p>
       )}
       <label className="flex items-center gap-2">
-        <span>{hasLogged ? "額外時數" : "花費時數"}</span>
+        <span>{hasLogged && !logOnly ? "額外時數" : "花費時數"}</span>
         <input
           ref={hoursRef}
           type="number"
@@ -254,7 +256,7 @@ function CompletionTimeForm({
           value={hoursText}
           onChange={(e) => changeTotal(e.target.value)}
           className={`w-28 ${INPUT}`}
-          aria-label={hasLogged ? "額外時數" : "花費時數"}
+          aria-label={hasLogged && !logOnly ? "額外時數" : "花費時數"}
         />
         <span className="text-xs text-neutral-400 dark:text-neutral-500">小時</span>
       </label>
@@ -311,14 +313,14 @@ function CompletionTimeForm({
           onClick={onCancel}
           className="rounded-md border border-neutral-300 dark:border-neutral-600 px-3 py-1.5 hover:bg-neutral-50 dark:hover:bg-neutral-800"
         >
-          取消(不完成)
+          {logOnly ? "取消" : "取消(不完成)"}
         </button>
         <button
           type="submit"
           disabled={!ready}
           className="rounded-md bg-blue-600 px-3 py-1.5 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          確認並完成
+          {logOnly ? "儲存工時" : "確認並完成"}
         </button>
       </div>
     </form>

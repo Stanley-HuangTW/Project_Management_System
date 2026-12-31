@@ -1243,6 +1243,8 @@ model OrgUnit {
   users User[]
   /// 對應到組織架構圖的哪些部門。
   orgNodes OrgNodeUnit[]
+  /// 哪些風險 / 議題的待辦事項把這個單位列為協作單位。
+  riskTodos RiskTodoUnit[]
   rate  DisciplineRate?
   plans LabourPlan[]
   slots LabourSlot[]
@@ -1623,6 +1625,8 @@ model RiskTodo {
   noteEntries TodoNoteEntry[]
   /// 切成完成時填的工時(對應專案,連到這筆風險 / 議題)。
   timeEntries ActivityTimeEntry[]
+  /// 協作單位:單位成員可以寫備註、填工時,不能勾完成。
+  units RiskTodoUnit[]
 
   @@index([riskId])
   @@index([dueDate])
@@ -1631,6 +1635,16 @@ model RiskTodo {
 
 /// 待辦事項的一筆備註——記錄處理的狀態、結果。一個待辦事項可以有很多筆,每筆有自己的更新時間(改內容時更新)。
 /// 工作項的待辦事項(TodoItem)與風險 / 議題的待辦事項(RiskTodo)共用,兩邊恰好其中一個有值。
+model RiskTodoUnit {
+  todoId   String
+  todo     RiskTodo @relation(fields: [todoId], references: [id], onDelete: Cascade)
+  unitCode String
+  unit     OrgUnit  @relation(fields: [unitCode], references: [code], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([todoId, unitCode])
+  @@index([unitCode])
+}
+
 model TodoNoteEntry {
   id         String    @id @default(cuid())
   todoItemId String?

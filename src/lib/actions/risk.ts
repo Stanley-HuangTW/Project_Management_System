@@ -89,7 +89,7 @@ export type RiskMantisInfo = {
 };
 
 /** 清單上列的待辦事項(只看,要改到那一筆的「待辦事項」分頁)。 */
-export type RiskRowTodo = { id: string; text: string; done: boolean; dueDate: string | null; assigneeName: string | null; createdAt: string };
+export type RiskRowTodo = { id: string; text: string; done: boolean; dueDate: string | null; assigneeName: string | null; createdAt: string; unitLabels: string[] };
 
 export type RiskRow = RiskInput & {
   id: string;
@@ -174,7 +174,7 @@ export async function listRisks(boardId: string): Promise<RiskRow[]> {
   const todos = await prisma.riskTodo.findMany({
     where: { riskId: { in: risks.map((r) => r.id) } },
     orderBy: [{ order: "asc" }, { createdAt: "asc" }],
-    select: { id: true, riskId: true, text: true, done: true, dueDate: true, assigneeId: true, createdAt: true },
+    select: { id: true, riskId: true, text: true, done: true, dueDate: true, assigneeId: true, createdAt: true, units: { orderBy: { unit: { order: "asc" } }, select: { unit: { select: { label: true } } } } },
   });
   // 建立者與待辦事項的處理者都只存 id,名字一次查好。
   const people = await prisma.user.findMany({
@@ -240,7 +240,7 @@ export async function listRisks(boardId: string): Promise<RiskRow[]> {
     requestedStatus: risk.requestedStatus,
     todos: todos
       .filter((t) => t.riskId === risk.id)
-      .map((t) => ({ id: t.id, text: t.text, done: t.done, dueDate: t.dueDate, assigneeName: t.assigneeId ? (nameById.get(t.assigneeId) ?? null) : null, createdAt: t.createdAt.toISOString() })),
+      .map((t) => ({ id: t.id, text: t.text, done: t.done, dueDate: t.dueDate, assigneeName: t.assigneeId ? (nameById.get(t.assigneeId) ?? null) : null, createdAt: t.createdAt.toISOString(), unitLabels: t.units.map((u) => u.unit.label) })),
     permissions: permissionsFor(risk, session, writeBack),
     };
   });

@@ -8,7 +8,9 @@ import {
   addRiskTodo,
   deleteRiskTodo,
   listRiskTodos,
-reorderRiskTodos,
+  listRiskTodoUnits,
+  setRiskTodoUnits,
+  reorderRiskTodos,
   setRiskTodoAssignee,
   setRiskTodoDueDate,
   renameRiskTodo,
@@ -19,6 +21,7 @@ import { AssigneeSelect, reasonText, useAssignableUsers, useSuggestedAssignee } 
 import { TodoNotes } from "./TodoNotes";
 import { TodoTitle } from "./TodoTitle";
 import { useDialogs } from "@/shared/components/ui/DialogProvider";
+import { MultiSelect } from "@/shared/components/ui/MultiSelect";
 import { useCompletionTime } from "./CompletionTimeProvider";
 import { SortableList } from "@/components/ui/SortableList";
 import { describeDeadline, formatDueShort, taipeiClock, type DeadlineTone } from "@/lib/todoDeadline";
@@ -48,6 +51,17 @@ export function RiskTodosPanel({ boardId, riskId, onStats }: { boardId: string; 
   const today = taipeiClock(new Date()).date;
   // 處理者:新增時預設是這一筆的負責人(文字裡 @ 了誰就是誰),可以改。
   const users = useAssignableUsers();
+  // 協作單位的選項。
+  const [unitOptions, setUnitOptions] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void listRiskTodoUnits().then((units) => {
+      if (!cancelled) setUnitOptions(units.map((u) => ({ id: u.code, name: u.label })));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const assignee = useSuggestedAssignee({ kind: "risk", id: riskId }, text);
 
   async function refresh() {
@@ -122,6 +136,21 @@ export function RiskTodosPanel({ boardId, riskId, onStats }: { boardId: string; 
     await refresh();
   }
 
+  async function toggleUnit(todoId: string, code: string) {
+    const current = todos.find((t) => t.id === todoId)?.unitCodes ?? [];
+    const next = current.includes(code) ? current.filter((c) => c !== code) : [...current, code];
+    setTodos((prev) => prev.map((t) => (t.id === todoId ? { ...t, unitCodes: next } : t)));
+    const result = await setRiskTodoUnits(todoId, next);
+    if (result.error) await notify(result.error, { title: "無法更改協作單位" });
+    await refresh();
+  }
+
+  /** 協作單位的成員只填工時,不把待辦事項切成完成。 */
+  async function logTime(todoId: string) {
+    const commit = await askTime({ kind: "riskTodo", todoId }, { logOnly: true });
+    await commit?.();
+  }
+
   async function handleDelete(todoId: string) {
     const result = await deleteRiskTodo(todoId);
     if (result.error) await notify(result.error, { title: "無法刪除" });
@@ -155,13 +184,46 @@ export function RiskTodosPanel({ boardId, riskId, onStats }: { boardId: string; 
             >
               <GripVertical size={14} />
             </button>
-            <input type="checkbox" checked={t.done} onChange={(e) => void handleToggle(t.id, e.target.checked)} className="shrink-0" />
+            <input
+              type="checkbox"
+              checked={t.done}
+              disabled={!t.canComplete}
+              title={t.canComplete ? undefined : "只有負責人可以勾完成(管理者可以代勾)"}
+              onChange={(e) => void handleToggle(t.id, e.target.checked)}
+              className="shrink-0 disabled:cursor-not-allowed"
+            />
             <div className="min-w-0">
               <TodoTitle todoId={t.id} value={t.text} done={t.done} onSave={(next) => changeTitle(t.id, next)} />
               <p data-todo-created className="text-[10px] text-neutral-400 dark:text-neutral-500">
                 建立・{localeDateTimeWithWeekday(t.createdAt)}
               </p>
               <TodoDoneStamp done={t.done} doneAt={t.doneAt} doneByName={t.doneByName} />
+              <div data-todo-units={t.id} className="mt-0.5 flex items-center gap-2">
+                <span className="shrink-0 text-[11px] text-neutral-400 dark:text-neutral-500">協作單位</span>
+                <div className="flex w-44 min-w-0">
+                  <MultiSelect
+                    options={unitOptions}
+                    selectedIds={new Set(t.unitCodes)}
+                    placeholder="無"
+                    searchPlaceholder="搜尋單位"
+                    noMatchText="找不到這個單位"
+                    emptyText="沒有單位"
+                    summaryLimit={99}
+                    onToggle={(code) => void toggleUnit(t.id, code)}
+                  />
+                </div>
+                {t.canLogTime && (
+                  <button
+                    type="button"
+                    data-todo-log-time={t.id}
+                    onClick={() => void logTime(t.id)}
+                    title="你是協作單位的成員:填你花在這一筆的工時(不會切成完成)"
+                    className="shrink-0 rounded border border-neutral-300 px-1.5 py-0.5 text-[11px] text-blue-600 hover:bg-blue-50 dark:border-neutral-600 dark:hover:bg-neutral-800"
+                  >
+                    填工時
+                  </button>
+                )}
+              </div>
             </div>
             <AssigneeSelect value={t.assigneeId ?? ""} users={users} onChange={(v) => void changeAssignee(t.id, v)} data-todo-assignee={t.id} />
             {editingDueId === t.id ? (

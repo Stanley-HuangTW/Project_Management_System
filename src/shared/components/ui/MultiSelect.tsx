@@ -22,6 +22,8 @@ export function MultiSelect({
   emptyText = "沒有可選的人",
   /** 收合時最多列幾個名字,超過就用「…等 N 人」收尾。 */
   summaryLimit = 4,
+  searchPlaceholder = "搜尋姓名",
+  noMatchText = "找不到符合的人",
   footer,
   onToggle,
 }: {
@@ -31,6 +33,9 @@ export function MultiSelect({
   placeholder?: string;
   emptyText?: string;
   summaryLimit?: number;
+  /** 選的不是人時換掉預設文字。 */
+  searchPlaceholder?: string;
+  noMatchText?: string;
   /** 掛在清單底下的東西,例如「顯示其他部門」那個開關。 */
   footer?: React.ReactNode;
   onToggle: (id: string) => void;
@@ -107,7 +112,7 @@ export function MultiSelect({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜尋姓名"
+              placeholder={searchPlaceholder}
               className="min-w-0 flex-1 bg-transparent text-xs outline-none"
             />
             {query && (
@@ -126,7 +131,7 @@ export function MultiSelect({
           >
             {matched.length === 0 ? (
               <p className="px-3 py-2 text-xs text-neutral-400 dark:text-neutral-500">
-                {query.trim() ? "找不到符合的人" : emptyText}
+                {query.trim() ? noMatchText : emptyText}
               </p>
             ) : (
               matched.map((o) => {

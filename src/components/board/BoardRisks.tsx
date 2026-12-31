@@ -654,6 +654,11 @@ export function BoardRisks({
                                 {t.text}
                               </span>
                               {t.assigneeName && <span className="shrink-0 text-neutral-500 dark:text-neutral-400">{t.assigneeName}</span>}
+                              {t.unitLabels.length > 0 && (
+                                <span data-todo-row-units className="shrink-0 text-neutral-500 dark:text-neutral-400">
+                                  協作:{t.unitLabels.join("、")}
+                                </span>
+                              )}
                               {t.dueDate && (
                                 <span
                                   className={

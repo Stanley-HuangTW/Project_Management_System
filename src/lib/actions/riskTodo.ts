@@ -12,11 +12,14 @@ import { assigneeName, suggestRiskAssignee } from "@/lib/todoAssigneeServer";
 import { normalizeTodoText, type TodoNoteRow } from "@/lib/todoNote";
 import { noteRowsByTodo } from "@/lib/todoNoteNames";
 import { mergeOrder } from "@/lib/mergeOrder";
+import { canCompleteRiskTodo, isRiskTodoCollaborator } from "@/lib/riskTodoRules";
+import { loadOrgUnits } from "@/shared/lib/orgUnitsServer";
 
 /**
  * 風險 / 議題的待辦事項。跟工作項的待辦事項同一個樣子(見 todo.ts):
  * 看得到那個看板的人都能新增、勾完成、改期限、刪;到期前一天、當天、逾期後各提醒一次(todoReminderServer)。
  * 進度更新才限負責人、建立者與審核人;待辦事項是大家一起的清單,跟工作項一樣不設限。
+ * 只有勾完成不一樣:指定了處理者的,限處理者本人(管理者可以代勾),見 riskTodoRules。
  */
 
 export type RiskTodoRow = {
@@ -31,6 +34,12 @@ export type RiskTodoRow = {
   /** 備註:可以有很多筆,每筆有自己的更新時間。 */
   notes: TodoNoteRow[];
   createdAt: string;
+  /** 協作單位的代號,照單位清單的順序。 */
+  unitCodes: string[];
+  /** 目前這個人能不能勾完成 / 取消完成。 */
+  canComplete: boolean;
+  /** 目前這個人是協作單位的成員(可以直接填工時)。 */
+  canLogTime: boolean;
 };
 
 /** 這筆風險所在的看板要進得去;回傳看板與標題(寫紀錄用),找不到回 null。 */
@@ -45,10 +54,71 @@ async function accessibleRisk(riskId: string) {
 export async function listRiskTodos(riskId: string): Promise<RiskTodoRow[]> {
   const found = await accessibleRisk(riskId);
   if (!found) return [];
-  const rows = await prisma.riskTodo.findMany({ where: { riskId }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] });
+  const rows = await prisma.riskTodo.findMany({
+    where: { riskId },
+    orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+    include: { units: { orderBy: { unit: { order: "asc" } }, select: { unitCode: true } } },
+  });
+  const me = await prisma.user.findUnique({ where: { id: found.session.userId }, select: { discipline: true } });
   const entries = await prisma.todoNoteEntry.findMany({ where: { riskTodoId: { in: rows.map((t) => t.id) } } });
   const notes = await noteRowsByTodo(entries);
-  return rows.map((t) => ({ id: t.id, text: t.text, done: t.done, doneAt: t.doneAt?.toISOString() ?? null, doneByName: t.doneByName, dueDate: t.dueDate, assigneeId: t.assigneeId, notes: notes.get(t.id) ?? [], createdAt: t.createdAt.toISOString() }));
+  return rows.map((t) => {
+    const unitCodes = t.units.map((u) => u.unitCode);
+    return {
+      id: t.id,
+      text: t.text,
+      done: t.done,
+      doneAt: t.doneAt?.toISOString() ?? null,
+      doneByName: t.doneByName,
+      dueDate: t.dueDate,
+      assigneeId: t.assigneeId,
+      notes: notes.get(t.id) ?? [],
+      createdAt: t.createdAt.toISOString(),
+      unitCodes,
+      canComplete: canCompleteRiskTodo(t, found.session),
+      canLogTime: isRiskTodoCollaborator(unitCodes, me?.discipline ?? null),
+    };
+  });
+}
+
+/** 協作單位的選項:組織單位清單。 */
+export async function listRiskTodoUnits(): Promise<{ code: string; label: string }[]> {
+  await requireSession();
+  return (await loadOrgUnits()).map((u) => ({ code: u.code, label: u.label }));
+}
+
+/** 整組換掉一筆待辦事項的協作單位。 */
+export async function setRiskTodoUnits(todoId: string, unitCodes: string[]): Promise<{ error?: string }> {
+  await requireSession();
+  const todo = await prisma.riskTodo.findUnique({ where: { id: todoId } });
+  if (!todo) return { error: "待辦事項不存在" };
+  const found = await accessibleRisk(todo.riskId);
+  if (!found) return { error: "找不到這筆紀錄" };
+  const wanted = [...new Set(unitCodes)];
+  const units = await prisma.orgUnit.findMany({ where: { code: { in: wanted } }, orderBy: { order: "asc" }, select: { code: true, label: true } });
+  if (units.length !== wanted.length) return { error: "找不到這個單位,請重新整理後再試一次" };
+
+  const { session, risk } = found;
+  await prisma.$transaction([
+    prisma.riskTodoUnit.deleteMany({ where: { todoId } }),
+    prisma.riskTodoUnit.createMany({ data: units.map((u) => ({ todoId, unitCode: u.code })) }),
+    prisma.activityLogEntry.create({
+      data: {
+        riskId: risk.id,
+        boardId: risk.boardId,
+        ...attributeAudit(
+          session,
+          session.userId,
+          units.length
+            ? `「${risk.title}」待辦事項「${todo.text}」的協作單位改為 ${units.map((u) => u.label).join("、")}`
+            : `「${risk.title}」清除待辦事項「${todo.text}」的協作單位`
+        ),
+        category: "RISK",
+      },
+    }),
+  ]);
+  revalidatePath(`/boards/${risk.boardId}`);
+  return {};
 }
 
 /** assigneeId:不給(undefined)就用預設——文字裡 @ 的人、那一筆的負責人;null = 不指定。 */
@@ -189,6 +259,10 @@ export async function toggleRiskTodo(todoId: string, done: boolean): Promise<{ e
   if (!found) return { error: "找不到這筆紀錄" };
 
   const { session, risk } = found;
+  if (!canCompleteRiskTodo(todo, session)) {
+    const owner = todo.assigneeId ? await assigneeName(todo.assigneeId) : null;
+    return { error: `這個待辦事項只有負責人${owner ? `(${owner})` : ""}可以勾完成,管理者可以代勾` };
+  }
   await prisma.$transaction([
     prisma.riskTodo.update({ where: { id: todoId }, data: doneData(done, todo.done, session) }),
     prisma.activityLogEntry.create({
