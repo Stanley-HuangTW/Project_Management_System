@@ -30,6 +30,9 @@ export async function proxy(request: NextRequest) {
 
   if (!session) {
     const loginUrl = new URL("/login", request.url);
+    // 帶著原本要去的頁面,登入後回到那裡(例如手機掃 QR Code)。login action 用 safeNextPath 擋站外網址。
+    const target = `${pathname}${request.nextUrl.search}`;
+    if (target !== "/") loginUrl.searchParams.set("next", target);
     return NextResponse.redirect(loginUrl);
   }
 

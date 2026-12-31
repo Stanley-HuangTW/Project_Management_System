@@ -43,7 +43,7 @@ const SHELL = [
   /^app\/(page|layout)\.tsx$/,
   /^app\/(select-system|no-access|login|forgot-password|reset-password|oauth|\.well-known)\//,
   /^app\/api\/(?!issue-attachments\/)/,
-  /^proxy\.ts$/,
+  /^proxy\.(test\.)?ts$/,
   /^app\/\(dashboard\)\/settings\/page\.tsx$/,
 ];
 
