@@ -8,6 +8,7 @@ import {
   NRE_LEGACY_LABELS,
   canCoverWholeProject,
   resolveNreAmount,
+  isNreAmountComputed,
   validateNreLine,
   type NreCategoryKey,
   type NreLineInput,
@@ -124,8 +125,8 @@ export async function buildNreWorkbook(input: NreWorkbookInput): Promise<Buffer>
         row.getCell(6).numFmt = MONEY_FORMAT;
       }
       const amount = resolveNreAmount(line);
-      // 數量與單價都有就是公式(跟畫面的規則一致:數量 > 0、單價 ≥ 0),否則金額就是填的那個數字。
-      const computed = line.quantity !== null && line.unitPrice !== null && line.quantity > 0 && line.unitPrice >= 0;
+      // 數量與單價都大於 0 就是公式(跟畫面的規則一致),否則金額就是填的那個數字。
+      const computed = isNreAmountComputed(line.quantity, line.unitPrice);
       row.getCell(7).value = computed ? { formula: `ROUND(E${r}*F${r},0)`, result: amount } : amount;
       row.getCell(7).numFmt = MONEY_FORMAT;
       row.getCell(8).value = line.note || null;

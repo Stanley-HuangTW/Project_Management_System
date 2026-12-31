@@ -27,6 +27,7 @@ import {
   type NreSection as NreSectionDef,
   parseNumberField,
   resolveNreAmount,
+  isNreAmountComputed,
   summarizeNre,
   type NreCategoryKey,
   type NreLineInput,
@@ -89,7 +90,8 @@ function toFields(line: NreLineRow): Fields {
     vendor: line.vendor,
     quantity: line.quantity === null ? "" : String(line.quantity),
     unitPrice: line.unitPrice === null ? "" : String(line.unitPrice),
-    amount: String(line.amount),
+    // 相乘算出來的金額不帶進輸入框:之後把數量或單價改成 0 時,金額格是空的(顯示 0),不是舊的乘積。
+    amount: isNreAmountComputed(line.quantity, line.unitPrice) ? "" : String(line.amount),
     note: line.note,
     startDate: line.startDate ?? "",
     endDate: line.endDate ?? "",
@@ -143,11 +145,9 @@ function sameAsLine(input: NreLineInput, line: NreLineRow): boolean {
   );
 }
 
-/** 數量跟單價都填了就自動相乘;否則金額自己填。 */
+/** 數量跟單價都大於 0 就自動相乘;否則金額自己填(NaN 不大於 0,也算自己填)。 */
 function isComputed(f: Fields): boolean {
-  const q = parseNumberField(f.quantity);
-  const p = parseNumberField(f.unitPrice);
-  return q !== null && p !== null && !Number.isNaN(q) && !Number.isNaN(p) && q > 0 && p >= 0;
+  return isNreAmountComputed(parseNumberField(f.quantity), parseNumberField(f.unitPrice));
 }
 
 /** 這一大項有沒有委託單位 / 時間範圍 / 範圍這幾欄:D 委外與認證有(委外設計、委外認證都可以涵蓋整個專案)。 */
@@ -282,7 +282,7 @@ function FieldCells({
             {formatMoney(computed)}
           </span>
         ) : (
-          <input value={fields.amount} onChange={set("amount")} disabled={disabled} inputMode="numeric" placeholder="金額" className={`${fieldClass} min-w-[6rem] text-right tabular-nums`} aria-label="金額" />
+          <input value={fields.amount} onChange={set("amount")} disabled={disabled} inputMode="numeric" placeholder={parseNumberField(fields.quantity) === 0 || parseNumberField(fields.unitPrice) === 0 ? "0" : "金額"} onFocus={(e) => e.target.select()} className={`${fieldClass} min-w-[6rem] text-right tabular-nums`} aria-label="金額" />
         )}
       </td>
       <td className="px-1.5 py-1">

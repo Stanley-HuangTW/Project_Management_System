@@ -225,10 +225,15 @@ export type NreLineInput = {
 export const MAX_NRE_LINES_PER_PHASE = 200;
 export const MAX_NRE_AMOUNT = 2_000_000_000;
 
-/** 有數量(大於 0)也有單價(0 以上)就是兩者相乘,四捨五入到元;否則用直接填的金額。 */
+/** 數量與單價都大於 0 才是相乘算出來的金額;任一個是 0 或沒填,金額由使用者自己填(預算金額)。 */
+export function isNreAmountComputed(quantity: number | null, unitPrice: number | null): boolean {
+  return quantity !== null && unitPrice !== null && quantity > 0 && unitPrice > 0;
+}
+
+/** 算得出來就是數量 × 單價,四捨五入到元;否則用直接填的金額。 */
 export function resolveNreAmount(input: Pick<NreLineInput, "quantity" | "unitPrice" | "amount">): number {
   const { quantity, unitPrice } = input;
-  if (quantity !== null && unitPrice !== null && quantity > 0 && unitPrice >= 0) return Math.round(quantity * unitPrice);
+  if (isNreAmountComputed(quantity, unitPrice)) return Math.round(quantity! * unitPrice!);
   return Math.round(input.amount);
 }
 

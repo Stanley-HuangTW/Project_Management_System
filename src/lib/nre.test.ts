@@ -55,8 +55,10 @@ describe("resolveNreAmount", () => {
     expect(resolveNreAmount({ quantity: 0, unitPrice: 30000, amount: 60000 })).toBe(60000);
   });
 
-  it("單價 0(例如免費治具)算數:金額是 0", () => {
-    expect(resolveNreAmount({ quantity: 3, unitPrice: 0, amount: 999 })).toBe(0);
+  it("數量或單價是 0 就用直接填的預算金額(沒填是 0)", () => {
+    expect(resolveNreAmount({ quantity: 3, unitPrice: 0, amount: 999 })).toBe(999);
+    expect(resolveNreAmount({ quantity: 0, unitPrice: 0, amount: 999 })).toBe(999);
+    expect(resolveNreAmount({ quantity: 3, unitPrice: 0, amount: 0 })).toBe(0);
   });
 });
 
