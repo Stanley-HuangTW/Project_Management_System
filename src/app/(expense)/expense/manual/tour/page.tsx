@@ -13,7 +13,7 @@ export default async function ExpenseManualTourPage() {
       </Link>
       <h1 className="mt-1 text-xl font-semibold text-neutral-900 dark:text-neutral-100">使用導覽</h1>
       <p className="mb-4 mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-        跟著畫面走一遍:預算申請、費用申請、簽核、核銷、ERP 匯入、專案花費與簽核設定。畫面是示範資料,人名與專案都是虛構的。可以暫停、上一步、下一步,或直接跳到某一章。
+        跟著畫面走一遍:預算申請、費用申請、簽核、核銷、ERP 匯入、專案花費、追加預算與簽核設定。畫面是示範資料,人名與專案都是虛構的。可以暫停、上一步、下一步,或直接跳到某一章。
       </p>
       <ManualTourFrame kind="expense" />
     </div>

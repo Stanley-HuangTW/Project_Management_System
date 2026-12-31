@@ -330,7 +330,7 @@ td > .v2{display:block;min-width:0}
 <div class="page">
   <header class="top">
     <h1>費用申請系統使用導覽</h1>
-    <p>跟著畫面走一遍:預算申請、費用申請、簽核、核銷、ERP 匯入、專案花費與簽核設定。畫面是示範資料,人名與專案都是虛構的。</p>
+    <p>跟著畫面走一遍:預算申請、費用申請、簽核、核銷、ERP 匯入、專案花費、追加預算與簽核設定。畫面是示範資料,人名與專案都是虛構的。</p>
   </header>
 
   <nav class="sections" id="sections" aria-label="章節"></nav>
@@ -514,14 +514,15 @@ function budgetNewHTML(o){
     '<div class="grid" id="bgrid"><table class="tb"><tr><th>階段</th><th>類別</th><th>來源</th><th class="r">金額</th><th class="r">這次增減</th></tr>' +
     rows.map(function(r, i){ return '<tr id="b' + i + '"><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td class="subtle">' + r[2] + '</td><td class="r">' + r[3] + '</td><td class="r" style="color:#067647">' + r[4] + '</td></tr>'; }).join('') +
     '<tr><td></td><td><b>合計</b></td><td></td><td class="r" id="btotal"><b>3,710,000</b></td><td class="r" style="color:#067647">+3,710,000</td></tr></table></div>' +
+    '<div class="cd" id="addmini" style="margin-top:8px"><b>追加預算(選填)</b><span class="subtle" style="margin-left:8px">原本沒考慮到,或金額不夠</span><span style="float:right;color:#1d4ed8">＋ 加一列追加項目</span></div>' +
     '<div class="cd" id="manual" style="margin-top:8px"><h4>手動設定各階段的出差費用與物料設備-測試預算</h4><div class="fg" style="grid-template-columns:repeat(4,1fr)">' +
     field('EVT1 物料設備-測試', '60,000', 'm1') + field('EVT1 出差費用', o.travel == null ? '80,000' : o.travel, 'm2') + field('EVT2 物料設備-測試', '') + field('EVT2 出差費用', '') + '</div></div>' +
     '<span class="btn-m" id="bsend">送出預算申請</span>';
 }
 function budgetDetailHTML(o){
   o = o || {};
-  var s = o.done ? [['ok','PMD · 吳志豪','核准'],['ok','Project Leader · 陳美玲','核准'],['ok','研發處主管 · 王主管','核准'],['ok','總經理 · 林總經理','核准']]
-    : [['ok','PMD · 吳志豪','核准'],['ok','Project Leader · 陳美玲','核准'],['ok','研發處主管 · 王主管','核准'],['now','總經理 · 林總經理','等待簽核']];
+  var s = o.done ? [['ok','Project Leader · 陳美玲','核准'],['ok','研發處主管 · 王主管','核准'],['ok','總經理 · 林總經理','核准']]
+    : [['ok','Project Leader · 陳美玲','核准'],['ok','研發處主管 · 王主管','核准'],['now','總經理 · 林總經理','等待簽核']];
   return '<div class="crumb">← 回預算申請</div><div class="ch"><h1>EB-0001 · M-100 巡檢機器人</h1><span id="ebst">' + (o.done ? badge('已核准','b-green') : badge('簽核中','b-amber')) + '</span></div>' +
     '<div class="row" style="margin:0 0 8px"><span class="btn-m ghost" id="xlsx">匯出 Excel</span>' + (o.done || o.sign ? '' : '<span class="btn-m ghost" id="withdraw">撤回申請</span>') + (o.sign ? '<span class="btn-m green" id="bok" style="margin-left:auto">核准</span><span class="btn-m ghost ghostred">退回</span>' : '') + '</div>' +
     '<div class="cd" id="bsum"><div class="nums"><div><small>這次申請合計</small><b>3,710,000 元</b></div><div><small>EVT1</small><b>2,490,000 元</b></div><div><small>EVT2</small><b>1,220,000 元</b></div><div><small>其中研發人力</small><b>2,100,000 元</b></div></div></div>' +
@@ -529,19 +530,40 @@ function budgetDetailHTML(o){
     (o.done ? '<div class="cd" id="applied" style="border-color:#86efac;background:#f0fdf4"><b>已帶入專案管理系統的預算</b><div class="subtle">預算頁顯示「核准預算已由預算申請單 EB-0001 核准」。之後報價或估算變了,再申請一次,只列出不一樣的列。</div></div>' : '');
 }
 
+/* ───────── 畫面:追加預算 ───────── */
+function addHTML(o){
+  o = o || {};
+  return '<h1>新增預算申請</h1><p>專案 <b>M-100 巡檢機器人</b>:報價與估算都已經核准,這次只追加。</p>' +
+    '<div class="cd" id="addc"><h4>追加預算(選填)</h4><div class="subtle" style="margin-bottom:4px">填<b>要增加的金額</b>和原因,簽核通過後加到那個階段的核准預算上。</div>' +
+    '<div class="fg" style="grid-template-columns:90px 160px 1fr 120px">' + field('階段', 'EVT1', 'ad-phase') + field('類別', 'I03 模具與治具', 'ad-cat') + field('項目名稱 *', o.name || '', 'ad-name') + field('追加金額 *', '40,000', 'ad-amt') + '</div>' +
+    '<div class="fg" style="grid-template-columns:1fr">' + field('追加的原因 *', o.reason || '', 'ad-reason') + '</div>' +
+    '<div class="subtle" id="ad-after" style="margin-top:3px">原核准 520,000 元 → 追加後 560,000 元</div>' +
+    '<div style="color:#1d4ed8;margin-top:5px">＋ 加一列追加項目</div></div>' +
+    '<span class="btn-m" id="bsend">送出預算申請</span>';
+}
+function addDetailHTML(o){
+  o = o || {};
+  var st = [['ok','Project Leader · 陳美玲','核准'],['ok','研發處主管 · 王主管','核准'], o.done ? ['ok','總經理 · 林總經理','核准'] : ['now','總經理 · 林總經理','等待簽核']];
+  return '<div class="crumb">← 回預算申請</div><div class="ch"><h1>EB-0002 · M-100 巡檢機器人</h1>' + (o.done ? badge('已核准','b-green') : badge('簽核中','b-amber')) + '</div>' +
+    '<div class="row" style="margin:0 0 8px"><span class="btn-m ghost">匯出 Excel</span>' + (o.done ? '' : '<span class="btn-m green" id="bok" style="margin-left:auto">核准</span><span class="btn-m ghost ghostred">退回</span>') + '</div>' +
+    '<div class="grid" id="addt"><table class="tb"><tr><th>階段</th><th>類別</th><th>說明</th><th>來源</th><th class="r">金額</th><th class="r">這次增減</th></tr>' +
+    '<tr id="addrow"><td><b>EVT1</b></td><td>I03 模具與治具</td><td>外殼鋼模滑塊加工<div class="subtle">原因:試模後需增加側邊滑塊<br>原核准 520,000 元 → 追加後 560,000 元</div></td><td class="subtle">追加</td><td class="r">40,000</td><td class="r" style="color:#067647">+40,000</td></tr></table></div>' +
+    '<div class="cd" id="bsteps" style="margin-top:8px"><h4>簽核</h4>' + stepRows(st) + '</div>';
+}
+
 /* ───────── 畫面:新增費用申請 ───────── */
 function newHTML(o){
   o = o || {};
   var line = function(i, subj, sub, amt, note){ return '<tr id="ln' + i + '"><td><span class="v2" id="subj' + i + '">' + (subj || '選擇會計科目') + '</span></td><td><span class="v2" id="sub' + i + '">' + (sub || '不指定子項') + '</span></td><td><span class="v2 r" id="amt' + i + '">' + (amt || '') + '</span></td><td><span class="v2" id="note' + i + '">' + (note || '') + '</span></td></tr>'; };
   var nre = '<div class="cd" id="nre"><h4>歸屬的 NRE 項目</h4><div class="rad"><i class="' + (o.nre ? '' : 'on') + '"></i>不指定項目,只掛到大項</div><div class="rad" id="nre1"><i class="' + (o.nre ? 'on' : '') + '"></i>外殼鋼模開發 · 520,000 元</div></div>';
-  var chk = o.check ? '<div class="warnbox" id="check"><b>預算對照 · EVT1 · 模具與治具</b><div class="nums" style="color:#101828;margin:3px 0"><div><small>核准預算</small>520,000</div><div><small>已核准+已發生</small>0</div><div><small>這張預估</small>560,000</div><div><small>剩餘</small><b style="color:#d92d20;font-size:13px">-40,000</b></div></div><div style="font-size:11.5px">超過核准預算 40,000 元。只是提醒,仍可送出;簽核的人看得到。</div></div>' : '<div class="cd subtle" id="check">選了階段與金額後,這裡顯示預算對照。</div>';
+  var chk = o.check ? '<div class="warnbox" id="check"><b>預算對照 · EVT1 · 模具與治具</b><div class="nums" style="color:#101828;margin:3px 0"><div><small>核准預算</small>520,000</div><div><small>已核准+已發生</small>0</div><div><small>這張預估</small>560,000</div><div><small>剩餘</small><b style="color:#d92d20;font-size:13px">-40,000</b></div></div><div style="font-size:11.5px">超過核准預算 40,000 元。只是提醒,仍可送出;簽核的人看得到。</div>' + (o.add ? '<span class="btn-m ghost ghostred" id="addbtn" style="margin-top:4px">申請追加預算(開新分頁)</span>' : '') + '</div>' : '<div class="cd subtle" id="check">選了階段與金額後,這裡顯示預算對照。</div>';
   return '<h1>新增費用申請</h1>' +
     '<div class="cd"><div class="fg" style="grid-template-columns:repeat(3,1fr)">' +
     field('申請類型(大項) *', o.type, 'f-type') + field('申請名稱 *', o.title, 'f-title', 2) + field('專案 *', o.project, 'f-board') + field('預算階段', o.phase, 'f-phase') + field('費用產生日期 *', '2026/12/30') + '</div></div>' +
     '<div class="cd" id="lines2"><h4>預估費用明細(台幣,元)</h4><table class="tb"><tr><th style="width:190px">會計科目</th><th style="width:130px">子項</th><th style="width:100px" class="r">金額</th><th>細部資訊</th></tr>' +
     line(0, o.subj, o.sub, o.amt, o.note) + (o.row2 ? line(1) : '') + '</table><div class="row" style="margin:4px 0 0"><span class="btn-m ghost" id="addline">＋ 新增一列</span><span style="margin-left:auto">預估合計(申請金額):<b id="total">' + (o.amt || '0') + '</b> 元</span></div></div>' +
     '<div class="two3">' + nre + chk + '</div>' +
-    '<div class="row"><span class="subtle" id="flow">簽核順序(依序):PMD → Project Leader → 研發處主管 → 總經理</span><span class="btn-m ghost" id="draft" style="margin-left:auto">存成草稿</span><span class="btn-m" id="submit">儲存並送出</span></div>';
+    '<div class="row"><span class="subtle" id="flow">簽核順序(依序):' + (o.add ? '' : 'PMD → ') + 'Project Leader → 研發處主管 → 總經理</span><span class="btn-m ghost" id="draft" style="margin-left:auto">存成草稿</span><span class="btn-m" id="submit">儲存並送出</span></div>';
 }
 var FILLED = {type:'I03 模具與治具', title:'EVT1 外殼鋼模開發', project:'M-100 巡檢機器人', phase:'EVT1', subj:'1636 模具設備成本', sub:'外殼鋼模', amt:'560,000', note:'上蓋、下蓋鋼模各一套'};
 
@@ -604,12 +626,12 @@ function spendHTML(o){
   o = o || {};
   var row = function(id, name, a, c, s, r, u, p, red){ return '<tr id="' + id + '"' + (red ? ' class="over"' : '') + '><td>' + name + '</td><td class="r">' + a + '</td><td class="r">' + c + '</td><td class="r">' + s + '</td><td class="r' + (red ? ' neg' : '') + '">' + r + '</td><td class="r">' + u + '</td><td class="subtle">' + p + '</td></tr>'; };
   var sub = '';
-  if (o.open === 'cat') sub = [['I01 樣機製作','480,000','0','162,400','317,600'],['I02 物料設備-測試','210,000','90,000','0','120,000'],['I03 模具與治具','520,000','560,000','0','-40,000',true],['I04 委外與認證','320,000','0','0','320,000'],['I05 出差費用','80,000','0','0','80,000']].map(function(x, i){ return row('cat' + i, '<span class="ind">' + x[0] + '</span>', x[1], x[2], x[3], x[4], '', '', x[5]); }).join('');
+  if (o.open === 'cat') sub = [['I01 樣機製作','480,000','0','162,400','317,600'],['I02 物料設備-測試','210,000','90,000','0','120,000'],o.added ? ['I03 模具與治具','560,000','560,000','0','0'] : ['I03 模具與治具','520,000','560,000','0','-40,000',true],['I04 委外與認證','320,000','0','0','320,000'],['I05 出差費用','80,000','0','0','80,000']].map(function(x, i){ return row('cat' + i, '<span class="ind">' + x[0] + '</span>', x[1], x[2], x[3], x[4], '', '', x[5]); }).join('');
   if (o.open === 'phase') sub = [['EVT1','1,290,000','650,000','162,400','477,600'],['EVT2','320,000','0','0','320,000']].map(function(x, i){ return row('ph' + i, '<span class="ind">▸ ' + x[0] + '</span>', x[1], x[2], x[3], x[4], '', ''); }).join('');
   return '<h1>專案花費</h1><p>跟專案管理系統的預算頁是同一份帳;只算費用類別,不含人力。</p>' +
     '<div class="grid" id="sgrid"><table class="tb"><tr><th>專案</th><th class="r">核准預算</th><th class="r">已核准・尚未發生</th><th class="r">已發生</th><th class="r">剩餘</th><th class="r">使用率</th><th>簽核中</th></tr>' +
     row('pj0', 'D-20 充電站', '420,000', '0', '465,000', '-45,000', '111%', '—', true) +
-    row('pj1', '<b id="tri">' + (o.open ? '▾' : '▸') + '</b> M-100 巡檢機器人', '1,610,000', '650,000', '162,400', '797,600', '50%', '1 件 · 4,200') +
+    row('pj1', '<b id="tri">' + (o.open ? '▾' : '▸') + '</b> M-100 巡檢機器人', o.added ? '1,650,000' : '1,610,000', '650,000', '162,400', o.added ? '837,600' : '797,600', o.added ? '49%' : '50%', '1 件 · 4,200') +
     sub + row('pj2', 'X-5 研發平台', '還沒編預算', '12,000', '0', '—', '—', '—') + '</table></div>' +
     (o.open ? '<div class="row"><span class="btn-m ghost" id="bycat">各類別</span><span class="btn-m ghost" id="byphase">看各階段</span></div>' : '');
 }
@@ -634,7 +656,7 @@ function modal(html){ return '<div class="scrim"></div><div class="modal" id="mo
 function setText(id, t){ var el = $(id, stage); if (el) el.textContent = t; }
 
 /* ═════════ 導覽步驟 ═════════ */
-var SECTIONS = ['認識畫面','預算申請','新增費用申請','簽核與進度','核銷','ERP 匯入','專案花費','簽核設定','需要協助'];
+var SECTIONS = ['認識畫面','預算申請','新增費用申請','簽核與進度','核銷','ERP 匯入','專案花費','追加預算','簽核設定','需要協助'];
 
 /* —— 1 認識畫面 —— */
 step(0, '左邊是你的工作入口', '側邊欄有我的申請、新增申請、預算申請與待我簽核;有權限的人多一個「專案花費」,管理者再多「全部申請」與「簽核設定」。', 6600,
@@ -670,7 +692,7 @@ step(1, '出差與物料測試可手動填,再送出', 'NRE 報價單沒有列�
     e(1700, function(){ click(); hl('#m2', 3); });
     var t = typ(2000, '#m2', '80,000', 140);
     e(t + 700, function(){ hl(); mv('#bsend'); });
-    e(t + 1600, function(){ click(); addO(modal('<h3>送出預算申請</h3><div>M-100 巡檢機器人,合計 3,710,000 元。<br>簽核順序:PMD → Project Leader → 研發處主管 → 總經理。</div><div class="acts"><span class="btn-m" id="mok">送出</span><span class="btn-m ghost">取消</span></div>')); });
+    e(t + 1600, function(){ click(); addO(modal('<h3>送出預算申請</h3><div>M-100 巡檢機器人,合計 3,710,000 元。<br>簽核順序:Project Leader → 研發處主管 → 總經理。</div><div class="acts"><span class="btn-m" id="mok">送出</span><span class="btn-m ghost">取消</span></div>')); });
     e(t + 2800, function(){ mv('#mok'); });
   });
 step(1, '最後一關核准,才寫進核准預算', '依序簽核,最後一關核准的同一步,把報價與估算帶入專案的核准預算。申請單可以「匯出 Excel」印出來紙筆簽核;簽核中可以撤回。', 8600,
@@ -846,8 +868,40 @@ step(6, '展開看類別與階段', '點專案前的箭頭展開各類別;「看
     e(4700, function(){ hl('#ph0', 0); mv('#ph0'); });
   });
 
-/* —— 8 簽核設定 —— */
-step(7, '管理者:誰來簽、要不要寄信', '「簽核設定」上面是寄信開關;預設簽核流程一關一列,誰來簽可以選專案角色、組織單位主管、申請人的第幾階主管或指定人員。', 7600,
+/* —— 8 追加預算 —— */
+step(7, '超支了:申請追加預算', '原本沒考慮到、或金額不夠時:預算對照超過核准預算,這個專案的 PMD / Project Leader(管理者)會看到「申請追加預算」。表單、申請單頁、待我簽核都有。', 8600,
+  function(){ clearO(); frame(as(PMD, {nav:'new'}), newHTML(as(FILLED, {nre:true, check:true, add:true}))); start(760, 300); },
+  function(e){
+    e(300, function(){ hl('#check', 3); });
+    e(2000, function(){ hl('#addbtn', 3); mv('#addbtn'); say('#addbtn', '階段、類別與超出的金額會帶過去'); });
+    e(5600, function(){ say(); hl(); click(); frame(as(PMD, {nav:'budget'}), addHTML({})); toast('新分頁:預算申請'); });
+    e(6800, function(){ hl('#addc', 3); mv('#ad-amt'); });
+  });
+step(7, '填要增加的金額與原因', '追加填的是「要增加多少」,不是增加後的總額;項目名稱與原因必填,欄位下方寫出原核准 → 追加後。也可以自己在預算申請頁「加一列追加項目」,一次多列。', 9400,
+  function(){ clearO(); frame(as(PMD, {nav:'budget'}), addHTML({})); start(720, 520); },
+  function(e, typ){
+    e(300, function(){ mv('#ad-name'); });
+    e(900, function(){ click(); });
+    var t = typ(1100, '#ad-name', '外殼鋼模滑塊加工', 90);
+    e(t + 300, function(){ mv('#ad-reason'); });
+    e(t + 800, function(){ click(); });
+    var t2 = typ(t + 1000, '#ad-reason', '試模後需增加側邊滑塊', 90);
+    e(t2 + 300, function(){ hl('#ad-after', 3); mv('#ad-after', .2, .5); });
+    e(t2 + 1900, function(){ hl(); mv('#bsend'); });
+    e(t2 + 2700, function(){ click(); frame(as(PMD, {nav:'budget'}), addDetailHTML({})); toast('已送出,通知第一關簽核人'); });
+  });
+step(7, '簽核通過,加到核准預算', '走跟預算申請一樣的簽核流程,最後一關核准後加到那個階段那一類的核准預算上。之後重新帶入 BOM 或人力估算,追加的金額會保留。', 9600,
+  function(){ clearO(); frame(as(GM, {nav:'appr', appr:'1'}), addDetailHTML({})); start(720, 500); },
+  function(e){
+    e(300, function(){ hl('#addrow', 2); mv('#addrow', .4, .6); });
+    e(2600, function(){ hl(); mv('#bok'); });
+    e(3500, function(){ click(); frame(as(GM, {nav:'budget'}), addDetailHTML({done:true})); toast('已核准:核准預算增加 40,000'); });
+    e(5600, function(){ frame(as(GM, {nav:'spend'}), spendHTML({open:'cat', added:true})); });
+    e(6400, function(){ hl('#cat2', 0); mv('#cat2'); say('#cat2', '核准預算 520,000 → 560,000'); });
+  });
+
+/* —— 9 簽核設定 —— */
+step(8, '管理者:誰來簽、要不要寄信', '「簽核設定」上面是寄信開關;預設簽核流程一關一列,誰來簽可以選專案角色、組織單位主管、申請人的第幾階主管或指定人員。', 7600,
   function(){ clearO(); frame(as(ADMIN, {nav:'set'}), setHTML({})); start(700, 560); },
   function(e){
     e(300, function(){ mv('#nav-set'); });
@@ -855,7 +909,7 @@ step(7, '管理者:誰來簽、要不要寄信', '「簽核設定」上面是寄
     e(3000, function(){ hl('#flowc', 3); mv('#fl2', .1, .5); });
     e(5200, function(){ hl('#fl0', 0); mv('#fl0', .1, .5); });
   });
-step(7, '金額門檻與各類別自己的流程', '每一關都能填「金額超過 N 元才簽」。每個大項預設沿用預設流程;取消「沿用預設」,那一類就可以自己設簽核人員與順序。', 7600,
+step(8, '金額門檻與各類別自己的流程', '每一關都能填「金額超過 N 元才簽」。每個大項預設沿用預設流程;取消「沿用預設」,那一類就可以自己設簽核人員與順序。', 7600,
   function(){ clearO(); frame(as(ADMIN, {nav:'set'}), setHTML({})); start(700, 500); },
   function(e, typ){
     e(300, function(){ mv('#over3'); });
@@ -864,7 +918,7 @@ step(7, '金額門檻與各類別自己的流程', '每一關都能填「金額�
     e(t + 600, function(){ say('#over3', '超過 3,000 元,總經理才要簽', 'up'); });
     e(t + 2400, function(){ say(); hl('#usedef', 4); mv('#usedef'); });
   });
-step(7, '大項 → 會計科目 → 子項', '三階分類像表格一樣直接點進去改;子項跟 NRE 報價單共用。存不進去時,有問題的欄位用紅框標出來,點訊息就跳到那一格。', 8600,
+step(8, '大項 → 會計科目 → 子項', '三階分類像表格一樣直接點進去改;子項跟 NRE 報價單共用。存不進去時,有問題的欄位用紅框標出來,點訊息就跳到那一格。', 8600,
   function(){ clearO(); frame(as(ADMIN, {nav:'set'}), setHTML({})); start(720, 540); },
   function(e, typ){
     e(300, function(){ hl('#cat', 3); });
@@ -876,21 +930,21 @@ step(7, '大項 → 會計科目 → 子項', '三階分類像表格一樣直接
     e(t + 2200, function(){ hl('#errbox', 3); mv('#errbox'); });
   });
 
-/* —— 9 需要協助 —— */
-step(8, '不確定怎麼用?按「?」', '每個畫面右下角都有「?」:第一個按鈕開手冊裡你現在這個畫面的那一章;也可以選取畫面上的元素、搜尋手冊,或把問題寫下來送給管理者。', 6400,
+/* —— 10 需要協助 —— */
+step(9, '不確定怎麼用?按「?」', '每個畫面右下角都有「?」:第一個按鈕開手冊裡你現在這個畫面的那一章;也可以選取畫面上的元素、搜尋手冊,或把問題寫下來送給管理者。', 6400,
   function(){ clearO(); frame(as(ME, {nav:'new'}), newHTML({})); addO('<div class="help" id="help">?</div>'); start(700, 470); },
   function(e){
     e(300, function(){ mv('#help'); });
     e(1200, function(){ click(); addO('<div class="pop" id="pop"><div class="hv" id="h1"><b>開啟使用手冊:費用申請:新增申請</b><small>在新分頁打開,你手上的畫面不會被換掉</small></div><div><b>選取畫面上的元素</b><small>點哪裡,就查哪裡</small></div><div><b>搜尋使用手冊</b><small>打關鍵字,至少兩個字</small></div><div><b>寫下你的問題</b><small>送給管理者,自動附上你在哪個畫面</small></div></div>'); });
     e(2600, function(){ mv('#h1'); hl('#h1', 2); });
   });
-step(8, '看完了,隨時回來查', '完整說明在「使用手冊」,裡面有每個畫面的圖。', 7000,
+step(9, '看完了,隨時回來查', '完整說明在「使用手冊」,裡面有每個畫面的圖。', 7000,
   function(){ clearO(); frame(as(ME, {nav:'man'}), listHTML({})); start(800, 520); },
   function(e){
     e(200, function(){
-      var desc = ['側邊欄、三個階段','整案打包、帶入核准預算','大項、明細、NRE 項目','進度、待我簽核、預算圖','實際金額、憑證、再次同意','讀報支單、⚠ 提醒','類別與階段的剩餘','流程、門檻、會計科目','「?」與手冊'];
+      var desc = ['側邊欄、三個階段','整案打包、帶入核准預算','大項、明細、NRE 項目','進度、待我簽核、預算圖','實際金額、憑證、再次同意','讀報支單、⚠ 提醒','類別與階段的剩餘','超支時追加、加到預算','流程、門檻、會計科目','「?」與手冊'];
       var items = SECTIONS.map(function(s, i){ return '<div><b>' + (i + 1) + '. ' + s + '</b><small>' + desc[i] + '</small></div>'; }).join('');
-      addO('<div class="final"><h2>費用申請系統使用導覽</h2><p>剛剛走過的九件事。不確定時,按右下角的「?」。</p><div class="g">' + items + '</div><div class="foot"><b>完整說明</b>在使用手冊:左側「使用手冊」,或按右下角「?」開目前畫面的章節。</div></div>');
+      addO('<div class="final"><h2>費用申請系統使用導覽</h2><p>剛剛走過的十件事。不確定時,按右下角的「?」。</p><div class="g">' + items + '</div><div class="foot"><b>完整說明</b>在使用手冊:左側「使用手冊」,或按右下角「?」開目前畫面的章節。</div></div>');
     });
   });
 
